@@ -7,21 +7,15 @@
 
       <nav ref="railNavEl" class="cc__rail-nav" aria-label="console">
         <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
-        <component
-          :is="item.action ? 'button' : 'router-link'"
+        <router-link
           v-for="item in railLinks"
           :key="item.to"
+          :to="item.to"
           :ref="(el: unknown) => setRailItemRef(item.to, el)"
-          :to="item.action ? undefined : item.to"
-          :type="item.action ? 'button' : undefined"
           class="cc__rail-item"
-          :class="[
-            { 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) },
-            { 'cc__rail-item--action': !!item.action },
-          ]"
+          :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
           @pointerenter="preloadRouteFromEvent(item.to)"
           @pointerdown="preloadRouteFromEvent(item.to)"
-          @click="item.action ? runRailAction(item.to, item.action) : undefined"
         >
           <span class="cc__rail-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -29,7 +23,7 @@
             </svg>
           </span>
           <span class="cc__rail-label">{{ item.label }}</span>
-        </component>
+        </router-link>
       </nav>
 
       <div class="cc__rail-prefs">
@@ -146,17 +140,14 @@
           <transition name="cc-drawer">
             <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" role="menu" @click.stop>
               <div class="cc__drawer-links" aria-label="console">
-                <component
-                  :is="item.action ? 'button' : 'router-link'"
+                <router-link
                   v-for="item in railLinks"
                   :key="item.to"
-                  :to="item.action ? undefined : item.to"
-                  :type="item.action ? 'button' : undefined"
+                  :to="item.to"
                   class="cc__drawer-item"
                   :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
                   @pointerenter="preloadRouteFromEvent(item.to)"
                   @pointerdown="preloadRouteFromEvent(item.to)"
-                  @click="item.action ? runRailAction(item.to, item.action) : undefined"
                 >
                   <span class="cc__drawer-ico" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -164,7 +155,7 @@
                     </svg>
                   </span>
                   <span class="cc__drawer-label">{{ item.label }}</span>
-                </component>
+                </router-link>
               </div>
               <div class="cc__drawer-prefs">
                 <div class="cc__drawer-row">
@@ -204,8 +195,6 @@ import UserFooter from './UserFooter.vue'
 import { useAuthStore } from '@/stores'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
-import { useOnboardingTour } from '@/composables/useOnboardingTour'
-import { useOnboardingStore } from '@/stores/onboarding'
 
 withDefaults(defineProps<{ showFooter?: boolean }>(), { showFooter: true })
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
@@ -237,7 +226,6 @@ const ICONS: Record<string, string[]> = {
   '/affiliate': ['M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M2.5 19c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5', 'M16 11a3 3 0 100-6 3 3 0 000 6z', 'M15.5 14c2.8 0 5 1.6 5 4.5'],
   '/settings/mcp': ['M4 7h16v10H4z', 'M8 7V5h8v2', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   '/profile': ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M4.5 20c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5'],
-  '/guide': ['M12 6.5C10 4.9 7.5 4.2 4 4.5v13c3.5-.3 6 .4 8 2 2-1.6 4.5-2.3 8-2v-13c-3.5-.3-6 .4-8 2z', 'M12 6.5v13'],
 }
 
 const ACCOUNT_ICONS: Record<string, string[]> = {
@@ -259,15 +247,12 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + '/')
 }
 
-/* ---- 侧栏导航：用户端固定十项（仪表盘 / API Key / 充值 / 使用记录 / 可用渠道 /
-   渠道状态 / 兑换 / 邀请返利 / 个人资料 / 新手教程）。
-   这组入口由产品直接指定，不再按后端 feature flags 过滤——功能页自己处理空状态。
-   新手教程不是路由，是触发引导的动作项（见 runRailAction）。 */
+/* ---- 侧栏导航：用户端固定九项（仪表盘 / API Key / 充值 / 使用记录 / 可用渠道 /
+   渠道状态 / 兑换 / 邀请返利 / 个人资料）。
+   这组入口由产品直接指定，不按后端 feature flags 过滤——功能页自己处理空状态。 */
 interface RailItem {
   to: string
   label: string
-  /** 非路由项：点击时执行动作而不跳转 */
-  action?: 'tour'
 }
 
 const railLinks = computed<RailItem[]>(() => {
@@ -281,7 +266,6 @@ const railLinks = computed<RailItem[]>(() => {
     { to: '/redeem', label: c('account.redeem') },
     { to: '/affiliate', label: c('account.affiliate') },
     { to: '/profile', label: c('nav.profile') },
-    { to: '/guide', label: c('nav.tutorial'), action: 'tour' },
   ]
   return items
 })
@@ -407,23 +391,6 @@ function closeDrawerOnOutside(e: MouseEvent) {
 watch(() => route.fullPath, () => { drawerOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 
-/* ---- 新手教程：复用已有 driver.js 引导（getUserSteps），管理员走管理端步骤 ---- */
-const { replayTour } = useOnboardingTour({ storageKey: 'user_guide', autoStart: false })
-const onboardingStore = useOnboardingStore()
-onMounted(() => {
-  onboardingStore.setReplayCallback(replayTour)
-})
-function runRailAction(to: string, action?: 'tour') {
-  if (action === 'tour') {
-    drawerOpen.value = false
-    // 引导第一步指向侧栏「API Key」，先把用户带到该页再开始
-    if (!isActive('/keys')) void router.push('/keys')
-    window.setTimeout(() => replayTour(), 320)
-    return
-  }
-  void router.push(to)
-}
-
 /* ---- 视图预加载：路由组件是懒加载 chunk，慢网络下点击要等 chunk 下载完才会换页。
    预热两条路径：① 外壳挂载后空闲时把侧栏全部视图 chunk 拉进内存；② 指标悬停/按下时
    提前拉对应 chunk。这样点击后路由在微任务内确认，视图立即切换（数据由页面自己显示加载态）。 */
@@ -442,9 +409,7 @@ function preloadRouteView(to: string): void {
   }
 }
 function preloadAllRailViews(): void {
-  railLinks.value.forEach((item) => {
-    if (!item.action) preloadRouteView(item.to)
-  })
+  railLinks.value.forEach((item) => preloadRouteView(item.to))
 }
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
@@ -652,15 +617,6 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
   /* 只过渡文字颜色；背景色不过渡——激活切换瞬时完成，旧项不会渐隐闪烁 */
   transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
-}
-/* 动作项（新手教程等）渲染为 <button>，清掉按钮默认样式使其与链接项一致 */
-.cc__rail-item--action {
-  width: 100%;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 .cc__rail-item:hover {
   color: var(--st-ink);
@@ -1084,15 +1040,6 @@ onBeforeUnmount(() => {
   text-decoration: none;
   user-select: none;
   transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
-}
-/* 抽屉里的动作项同样是 <button>，清掉默认样式 */
-.cc__drawer-item {
-  width: 100%;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 .cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
 .cc__drawer-item--on,
