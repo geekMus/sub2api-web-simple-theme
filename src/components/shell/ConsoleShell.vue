@@ -33,6 +33,19 @@
     <div class="cc__body">
       <header class="cc__top">
         <div class="cc__top-inner">
+          <button
+            ref="burgerRef"
+            class="cc__burger"
+            type="button"
+            :aria-label="c('nav.menu')"
+            :aria-expanded="drawerOpen"
+            @click="drawerOpen = !drawerOpen"
+          >
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path v-if="!drawerOpen" d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke-linecap="round" />
+              <path v-else d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
+            </svg>
+          </button>
           <div class="cc__page-head">
             <span class="cc__page-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -120,6 +133,36 @@
             </transition>
           </div>
         </div>
+          <transition name="cc-drawer">
+            <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" role="menu" @click.stop>
+              <div class="cc__drawer-links" aria-label="console">
+                <router-link
+                  v-for="item in railLinks"
+                  :key="item.to"
+                  :to="item.to"
+                  class="cc__drawer-item"
+                  :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+                >
+                  <span class="cc__drawer-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
+                      <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <span class="cc__drawer-label">{{ item.label }}</span>
+                </router-link>
+              </div>
+              <div class="cc__drawer-prefs">
+                <div class="cc__drawer-row">
+                  <span class="cc__drawer-row-label">{{ c('console.theme') }}</span>
+                  <ThemeToggle variant="tabs" class="cc__drawer-theme" />
+                </div>
+                <div class="cc__drawer-row">
+                  <span class="cc__drawer-row-label">{{ c('console.language') }}</span>
+                  <LocaleSwitcher block class="cc__drawer-lang" />
+                </div>
+              </div>
+            </div>
+          </transition>
       </header>
 
       <main class="cc__main">
@@ -261,6 +304,11 @@ const pageTitle = computed(() => {
   return typeof route.meta.title === 'string' ? route.meta.title : c('nav.overview')
 })
 
+/* ---- 桌面端判定：与 App 的 consoleChrome 同一断点（min-width: 1024px） ----
+   桌面端显示常驻侧栏；窄屏侧栏隐藏，入口改挂顶栏菜单按钮 + 抽屉。 */
+const isDesktop = ref(typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1024px)').matches)
+let railMq: MediaQueryList | null = null
+
 /* ---- 乐观高亮：懒加载路由落地前先点亮目标项，避免快速切换时旧菜单残留闪烁 ----
    router.beforeEach 覆盖点击 / 前进后退 / 程序化跳转；落地后交还 route 驱动。 */
 const pendingTo = ref<string | null>(null)
@@ -302,8 +350,32 @@ function closeMenuOnOutside(e: MouseEvent) {
   menuOpen.value = false
 }
 function closeMenuOnEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape') menuOpen.value = false
+  if (e.key === 'Escape') {
+    menuOpen.value = false
+    drawerOpen.value = false
+  }
 }
+
+/* ---- 移动端菜单抽屉：<1024px 时侧栏隐藏，功能入口改挂顶栏菜单按钮 ---- */
+const drawerOpen = ref(false)
+const drawerRef = ref<HTMLElement | null>(null)
+const burgerRef = ref<HTMLElement | null>(null)
+
+function closeDrawerOnOutside(e: MouseEvent) {
+  if (!drawerOpen.value) return
+  const eventPath = typeof e.composedPath === 'function' ? e.composedPath() : []
+  const isInside = (el: HTMLElement | null) => {
+    if (!el) return false
+    if (eventPath.includes(el)) return true
+    const target = e.target as Node | null
+    return !!target && target.isConnected && el.contains(target)
+  }
+  if (isInside(drawerRef.value) || isInside(burgerRef.value) || isInside(avatarRef.value)) return
+  drawerOpen.value = false
+}
+// 切换路由后抽屉自动收起；宽度跨回桌面端（侧栏回归）时也收起，避免抽屉悬空
+watch(() => route.fullPath, () => { drawerOpen.value = false })
+watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 
 async function signOut() {
   menuOpen.value = false
@@ -329,12 +401,26 @@ watch(() => route.fullPath, () => {
 
 onMounted(() => {
   syncPageDirection()
+  if (typeof window.matchMedia === 'function') {
+    railMq = window.matchMedia('(min-width: 1024px)')
+    syncRailDesktop()
+    if (typeof railMq.addEventListener === 'function') railMq.addEventListener('change', syncRailDesktop)
+    else railMq.addListener?.(syncRailDesktop)
+  }
   document.addEventListener('click', closeMenuOnOutside)
+  document.addEventListener('click', closeDrawerOnOutside)
   document.addEventListener('keydown', closeMenuOnEsc)
 })
+function syncRailDesktop(e?: MediaQueryListEvent) {
+  isDesktop.value = e ? e.matches : !!railMq?.matches
+}
 onBeforeUnmount(() => {
   removePendingGuards.forEach((remove) => remove())
+  if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
+  else railMq?.removeListener?.(syncRailDesktop)
+  railMq = null
   document.removeEventListener('click', closeMenuOnOutside)
+  document.removeEventListener('click', closeDrawerOnOutside)
   document.removeEventListener('keydown', closeMenuOnEsc)
 })
 </script>
@@ -817,8 +903,122 @@ onBeforeUnmount(() => {
 @media (max-width: 1180px) {
   .cc { gap: 16px; padding-inline: 14px; }
 }
+/* ---- 移动端菜单按钮：默认隐藏，<1024px 才出现 ---- */
+.cc__burger {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  padding: 0;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+  background: var(--st-bg-sink);
+  color: var(--st-ink-2);
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+}
+.cc__burger:hover { color: var(--st-ink); }
+.cc__burger:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+
+/* ---- 移动端抽屉：顶栏正下方弹出的侧栏替身，同胶囊语言 ---- */
+.cc__drawer {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--st-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--st-bg) 92%, transparent);
+  box-shadow: var(--st-shadow-3);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+.cc__drawer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cc__drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--st-ink-2);
+  font-size: 0.88rem;
+  text-decoration: none;
+  user-select: none;
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+}
+.cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
+.cc__drawer-item--on,
+.cc__drawer-item--on:hover {
+  color: var(--st-brand-ink);
+  background: var(--st-brand);
+  font-weight: 600;
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+}
+.cc__drawer-ico { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
+.cc__drawer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc__drawer-prefs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 4px 4px;
+  border-top: 1px solid var(--st-line);
+}
+.cc__drawer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cc__drawer-row-label { flex: none; color: var(--st-ink-3); font-size: 0.74rem; }
+.cc__drawer-theme { flex: none; width: auto; }
+.cc__drawer-theme :deep(.ttg-tabs__label) { display: none; }
+.cc__drawer-theme :deep(.ttg-tabs__seg) { height: 28px; }
+.cc__drawer-lang { width: auto; max-width: 140px; }
+.cc__drawer-lang :deep(.ls__trigger) { height: 30px; border-radius: 999px; }
+/* 抽屉进出场：自上而下展开 */
+.cc-drawer-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cc-drawer-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
+.cc-drawer-enter-from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+.cc-drawer-leave-to { opacity: 0; transform: translateY(-8px) scale(0.99); }
+
+/* ---- 窄屏（<1024）：侧栏退场，入口改挂顶栏菜单按钮 + 抽屉 ---- */
+@media (max-width: 1023px) {
+  .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 10px 12px 0; }
+  /* 侧栏整体隐藏：功能入口由抽屉接管 */
+  .cc__rail { display: none; }
+  /* 顶栏显示菜单按钮 */
+  .cc__burger { display: grid; }
+  .cc__top { width: 100%; max-width: none; top: 10px; }
+  .cc__top-inner { min-height: 48px; padding: 0 10px 0 8px; gap: 12px; }
+  /* 标题紧挨菜单按钮居左，用户入口贴右 */
+  .cc__page-head { flex: 1 1 auto; min-width: 0; }
+  .cc__body { min-height: calc(100dvh - 20px); }
+  .cc__main { padding-top: 0; }
+  /* 用户入口窄屏只留头像圆钮，名字隐藏 */
+  .cc__user-trigger { padding: 4px; gap: 0; }
+  .cc__user-copy { display: none; }
+  .cc__user-chev { display: none; }
+  /* 用户卡片窄屏贴右缘，不溢出屏幕 */
+  .cc__user-card { right: auto; left: 50%; transform: translateX(-50%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
-  .cc-pop-enter-active, .cc-pop-leave-active, .cc-page-enter-active, .cc-page-leave-active { transition: none; }
+  .cc-pop-enter-active, .cc-pop-leave-active, .cc-page-enter-active, .cc-page-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
 </style>
