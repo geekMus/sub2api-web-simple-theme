@@ -463,11 +463,6 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   font-size: 0.78rem;
 }
-.cc__rail-lang :deep(.ls__menu) {
-  left: 0;
-  right: 0;
-  width: 100%;
-}
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
 .cc__rail-nav {

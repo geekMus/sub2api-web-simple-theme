@@ -64,7 +64,7 @@ const i18n = (() => {
 const locale = i18n?.locale ?? { value: 'zh' }
 
 /** block：触发器撑满父容器、下拉与触发器等宽（菜单/设置页里用） */
-withDefaults(defineProps<{ block?: boolean }>(), { block: false })
+const props = withDefaults(defineProps<{ block?: boolean }>(), { block: false })
 
 const switching = ref(false)
 const open = ref(false)
@@ -85,6 +85,8 @@ const menuStyle = computed(() => ({
   top: menuPosition.value.y + 'px',
   left: menuPosition.value.x + 'px',
   right: 'auto' as const,
+  // block 形态（侧栏/设置页）下拉与触发器等宽；普通形态保持内容宽度
+  width: props.block && triggerRef.value ? triggerRef.value.offsetWidth + 'px' : undefined,
   minWidth: triggerRef.value ? triggerRef.value.offsetWidth + 'px' : undefined,
   maxHeight: menuMaxHeight.value ? menuMaxHeight.value + 'px' : undefined,
   overflowY: menuMaxHeight.value ? ('auto' as const) : undefined,
