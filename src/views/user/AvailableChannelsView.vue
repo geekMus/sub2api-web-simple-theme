@@ -136,9 +136,9 @@
                     :class="{ 'ch__model--copied': isCopied(section.platform, m.name) }"
                     :title="copyHint(m.name)"
                     @click="copyModel(section.platform, m.name)"
-                    @mouseenter="onModelEnter($event, m, section.platform)"
+                    @mouseenter="onModelEnter($event, m)"
                     @mouseleave="onModelLeave"
-                    @focus="onModelEnter($event, m, section.platform)"
+                    @focus="onModelEnter($event, m)"
                     @blur="onModelLeave"
                   >
                     <span class="ch__model-name">{{ m.name }}</span>
@@ -235,7 +235,6 @@
         <template v-if="pricingModel">
           <div class="ch__pricing-head">
             <span class="ch__pricing-name">{{ pricingModel.model.name }}</span>
-            <span class="ch__pricing-platform">{{ pricingModel.platform }}</span>
           </div>
           <div class="ch__pricing-body">
             <template v-if="pricingModel.model.pricing">
@@ -300,7 +299,7 @@ const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 
 /* ---- 模型费率：hover / focus 时用浮层展示详细单价 ---- */
-const pricingModel = ref<{ model: UserSupportedModel; platform: string } | null>(null)
+const pricingModel = ref<{ model: UserSupportedModel } | null>(null)
 const pricingTrigger = ref<HTMLElement | null>(null)
 const {
   floatingRef: pricingEl,
@@ -320,9 +319,9 @@ const pricingStyle = computed<Record<string, string>>(() => ({
   overflowY: pricingMaxHeight.value ? 'auto' : '',
 }))
 
-function onModelEnter(event: Event, model: UserSupportedModel, platform: string) {
+function onModelEnter(event: Event, model: UserSupportedModel) {
   pricingTrigger.value = event.currentTarget as HTMLElement | null
-  pricingModel.value = { model, platform }
+  pricingModel.value = { model }
 }
 
 function onModelLeave() {
@@ -932,16 +931,6 @@ onMounted(loadChannels)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ch__pricing-platform {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--st-bg-sink);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--st-ink-3);
 }
 .ch__pricing-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; }
 .ch__pricing-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.78rem; color: var(--st-ink-2); }
