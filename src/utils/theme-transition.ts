@@ -105,6 +105,15 @@ function freezeTransitions(): HTMLStyleElement {
     '*, *::before, *::after { transition: none !important; }',
     '.st-reveal, .st-fade-in { opacity: 1 !important; transform: none !important; }',
     '*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
+    // 毛玻璃被冻结后，悬浮面（侧栏/顶栏/抽屉/用户卡片）的半透明底会直接透出
+    // 下面的页面内容——模糊没了，内容清晰可见（移动端抽屉展开时切主题实测）。
+    // 切换的 300ms 里给这些面换实底，切换结束立即恢复毛玻璃。新增毛玻璃悬浮面
+    // 时需要同步补进这份选择器清单。
+    [
+      '.cc__rail, .cc__top-inner, .cc__drawer, .cc__user-card {',
+      '  background: var(--st-bg) !important;',
+      '}',
+    ].join('\n'),
   ].join('\n')
   document.head.appendChild(style)
   return style
