@@ -167,6 +167,8 @@
               </button>
             </div>
 
+            <!-- 详情区：固定高度；SK 与分组之外的内容都在这里滚动 -->
+            <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
             <!-- 核心指标：今日消耗 / 限额 -->
             <div class="keys__stats" :class="{ 'keys__stats--single': !isColumnVisible('usage') }">
               <div v-if="isColumnVisible('usage')" class="keys__stat">
@@ -194,8 +196,6 @@
               </div>
             </div>
 
-            <!-- 详情区：高度固定，内容超出时在本区域内滚动 -->
-            <div class="keys__scroll">
             <div class="keys__details">
             <dl class="keys__facts">
               <div v-if="isColumnVisible('current_concurrency')" class="keys__fact">
@@ -269,7 +269,7 @@
               </template>
             </div>
             </div>
-            </div>
+            </OverlayScrollbars>
 
             <footer class="keys__card-foot">
               <button v-if="isColumnVisible('group')" type="button" class="keys__group-btn" :ref="(el) => setGroupButtonRef(row.id, el)" :title="t('keys.clickToChangeGroup')" @click="openGroupSelector(row)">
@@ -961,6 +961,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
 	import Icon from '@/components/icons/Icon.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
+	import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -968,6 +969,7 @@ import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
+import { osScrollbarOptions } from '@/utils/osTheme'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
@@ -2122,16 +2124,9 @@ onUnmounted(() => {
 .keys__scroll {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  padding-right: 4px;
-  margin-right: -4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--st-line-2) transparent;
-  overscroll-behavior: contain;
+  padding-right: 2px;
+  margin-right: -2px;
 }
-.keys__scroll::-webkit-scrollbar { width: 6px; }
-.keys__scroll::-webkit-scrollbar-thumb { background: var(--st-line-2); border-radius: 999px; }
-.keys__scroll::-webkit-scrollbar-track { background: transparent; }
 .keys__stats--single { grid-template-columns: minmax(0, 1fr); }
 
 .keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
