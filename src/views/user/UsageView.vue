@@ -302,47 +302,12 @@
           </div>
 
           <div v-else class="logs">
-            <article v-for="(group, gi) in usageDayGroups" :key="group.key" class="day st-reveal" :style="{ '--i': gi + 1 }">
-              <header class="day__head">
-                <span class="day__date">{{ group.label }}</span>
-                <span class="day__sum">
-                  <span class="st-num">{{ group.count }}</span>
-                  <span class="day__sum-unit">{{ c('usage.sum.requests') }}</span>
-                  <span class="day__sum-cost st-num">{{ fmtMoney(group.spend, 4) }}</span>
-                </span>
-              </header>
-              <div class="st-list day__list">
-                <button
-                  v-for="log in group.rows"
-                  :key="log.id"
-                  type="button"
-                  class="st-row log log--btn"
-                  :title="c('usage.detail.open')"
-                  @click="openLogDetail(log)"
-                >
-                  <span v-if="showField('created_at')" class="log__time st-num">{{ logTime(log) }}</span>
-                  <span class="log__main">
-                    <span v-if="showField('model')" class="st-row__title">{{ log.model || '—' }}</span>
-                    <span v-if="logMetaParts(log).length" class="st-row__meta log__meta">
-                      {{ logMetaParts(log).join(' · ') }}
-                    </span>
-                  </span>
-                  <span class="log__right">
-                    <span v-if="showField('tokens')" class="log__tokens st-num">
-                      <span class="log__tok">{{ fmtCompact(log.input_tokens) }}<i>{{ c('usage.logs.tokensIn') }}</i></span>
-                      <span class="log__tok">{{ fmtCompact(log.output_tokens) }}<i>{{ c('usage.logs.tokensOut') }}</i></span>
-                      <span v-if="(log.cache_read_tokens ?? 0) > 0" class="log__tok log__tok--cache">
-                        {{ fmtCompact(log.cache_read_tokens) }}<i>{{ c('usage.logs.tokensCache') }}</i>
-                      </span>
-                    </span>
-                    <span v-if="showField('latency')" class="log__latency st-num">
-                      {{ log.duration_ms != null ? Math.round(log.duration_ms) + ' ms' : '—' }}
-                    </span>
-                    <span v-if="showField('cost')" class="log__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
-                  </span>
-                </button>
-              </div>
-            </article>
+            <UsageLogsTable
+              :logs="usageLogs"
+              :columns="visibleColumns"
+              @open="openLogDetail"
+              @ipGeoBatchFailed="handleIpGeoBatchFailed"
+            />
           </div>
 
           <UsageLogDetailDialog :show="detailOpen" :log="detailLog" @close="detailOpen = false" />
@@ -394,6 +359,7 @@ import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import UsageLogDetailDialog from '@/components/user/usage/UsageLogDetailDialog.vue'
+import UsageLogsTable from '@/components/user/usage/UsageLogsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
@@ -510,63 +476,7 @@ function openLogDetail(log: UsageLog) {
   detailOpen.value = true
 }
 
-function formatDayLabel(key: string): string {
-  if (!key) return '—'
-  const date = new Date(key + 'T00:00:00')
-  if (Number.isNaN(date.getTime())) return key
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })
-}
 
-interface UsageDayGroup {
-  key: string
-  label: string
-  rows: UsageLog[]
-  spend: number
-  count: number
-}
-
-const usageDayGroups = computed<UsageDayGroup[]>(() => {
-  const groups: UsageDayGroup[] = []
-  for (const log of usageLogs.value) {
-    const key = String(log.created_at || '').slice(0, 10)
-    let group = groups.find((item) => item.key === key)
-    if (!group) {
-      group = { key, label: formatDayLabel(key), rows: [], spend: 0, count: 0 }
-      groups.push(group)
-    }
-    group.rows.push(log)
-    group.spend += Number(log.actual_cost ?? 0)
-    group.count += 1
-  }
-  return groups
-})
-
-function logTime(log: UsageLog): string {
-  const raw = String(log.created_at || '')
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return raw.slice(11, 16) || '—'
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
-
-function showField(key: string): boolean {
-  return visibleColumns.value.some((column) => column.key === key)
-}
-
-/** 明细行副标题：按「显示字段」的开关逐项拼装，勾了什么就显示什么 */
-function logMetaParts(log: UsageLog): string[] {
-  const parts: string[] = []
-  if (showField('api_key') && log.api_key?.name) parts.push(log.api_key.name)
-  if (showField('group') && log.group?.name) parts.push(log.group.name)
-  if (showField('reasoning_effort') && log.reasoning_effort) {
-    parts.push(formatReasoningEffort(log.reasoning_effort))
-  }
-  if (showField('endpoint') && log.inbound_endpoint) parts.push(log.inbound_endpoint)
-  if (showField('stream')) parts.push(log.stream ? c('usage.detail.yes') + ' ' + c('usage.detail.stream') : c('usage.detail.no') + ' ' + c('usage.detail.stream'))
-  if (showField('billing_mode') && log.billing_mode) parts.push(log.billing_mode)
-  if (showField('ip_address') && log.ip_address) parts.push(log.ip_address)
-  if (showField('user_agent') && log.user_agent) parts.push(log.user_agent)
-  return parts
-}
 
 type DistributionMetric = 'tokens' | 'actual_cost'
 
@@ -1058,9 +968,10 @@ const ALWAYS_VISIBLE = ['created_at']
 /* 默认只显示一眼要看的：时间 / 模型 / Key / 端点 / Token / 延迟 / 费用。
    分组、IP、流式、计费模式、User-Agent 属于排查时才关心的，默认收起，
    在「显示字段」里按需打开——避免每行堆成一大串。 */
-const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'ip_address', 'stream', 'billing_mode', 'group']
+/* IP 与归属地是排查的核心信息，默认展示；只有真正冗长的字段才默认收起。 */
+const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'billing_mode', 'reasoning_effort']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
-const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v2'].join('-')
+const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v3'].join('-')
 
 const allColumns = computed<Column[]>(() => [
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
