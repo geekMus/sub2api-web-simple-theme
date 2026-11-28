@@ -26,6 +26,16 @@ export function getKeyGroupProvider(platform: GroupPlatform): KeyGroupProvider {
   return PROVIDER_BY_PLATFORM[platform] ?? 'other'
 }
 
+/**
+ * 分组是否属于某个厂商桶。
+ * composite（混合平台）分组可以同时路由多个上游平台，因此对每个厂商都可用：
+ * 否则用户能看到「可用渠道」里的国产模型，创建密钥时却因为分组被归到「其他」
+ * 而无法选择「国产模型」。
+ */
+export function groupMatchesKeyProvider(platform: GroupPlatform, provider: KeyGroupProvider): boolean {
+  return platform === 'composite' || getKeyGroupProvider(platform) === provider
+}
+
 // Collections use representative provider marks rather than an invented brand logo.
 export const KEY_GROUP_PROVIDER_ICONS: Record<KeyGroupProvider, GroupPlatform[]> = {
   anthropic: ['anthropic'],
