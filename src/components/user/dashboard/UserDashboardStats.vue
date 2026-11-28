@@ -135,7 +135,7 @@ function formatDuration(ms: number | null | undefined): string {
 .dash-stats__tile-meta { margin-top: auto; font-size: 0.76rem; color: var(--st-ink-3); }
 .dash-stats__tile--balance { border-color: var(--st-brand-line); background: linear-gradient(150deg, var(--st-brand-soft), transparent 65%), var(--st-bg); }
 .dash-stats__tile--balance .st-stat__value { color: var(--st-brand-text); }
-/* ---- 更多细节：四条并列指标，图标 + 标签 + 数值，用竖线分隔 ---- */
+/* ---- 关键指标：四条并列指标，图标 + 标签 + 数值，用竖线分隔 ---- */
 .dash-stats__strip { display: flex; flex-direction: column; gap: 14px; }
 .dash-stats__strip-title {
   margin: 0;
