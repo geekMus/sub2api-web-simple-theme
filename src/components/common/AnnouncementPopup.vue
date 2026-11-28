@@ -49,9 +49,26 @@
           </div>
 
           <!-- Body -->
-          <div class="max-h-[50vh] overflow-y-auto bg-white px-8 py-8 dark:bg-dark-800">
+          <OverlayScrollbars
+            v-if="!isAdmin"
+            class="max-h-[50vh] bg-white px-8 py-8 dark:bg-dark-800"
+            :options="osScrollbarOptions"
+            :defer="true"
+          >
             <div class="relative">
               <div class="absolute left-0 top-0 bottom-0 w-1 rounded-full bg-gradient-to-b from-amber-500 via-orange-500 to-yellow-500"></div>
+              <div class="pl-6">
+                <div
+                  class="markdown-body prose prose-sm max-w-none dark:prose-invert"
+                  v-html="renderedContent"
+                ></div>
+              </div>
+            </div>
+          </OverlayScrollbars>
+          <!-- 管理员分支：保持原始结构与原生滚动条（管理端冻结） -->
+          <div v-else class="max-h-[50vh] overflow-y-auto bg-white px-8 py-8 dark:bg-dark-800">
+            <div class="relative">
+              <div class="absolute bottom-0 left-0 top-0 w-1 rounded-full bg-gradient-to-b from-amber-500 via-orange-500 to-yellow-500"></div>
               <div class="pl-6">
                 <div
                   class="markdown-body prose prose-sm max-w-none dark:prose-invert"
@@ -92,6 +109,9 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
+import { osScrollbarOptions } from '@/utils/osTheme'
+import { useAuthStore } from '@/stores/auth'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeWithDateTime } from '@/utils/format'
 import type { Announcement, UserAnnouncement } from '@/types'
@@ -112,6 +132,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const authStore = useAuthStore()
+/** 管理端界面冻结（AGENTS.md）：管理员看到的公告弹窗保持原始原生滚动条 */
+const isAdmin = computed(() => authStore.isAdmin)
 const announcementStore = useAnnouncementStore()
 const displayedAnnouncement = computed(() => (
   props.preview ? props.announcement : announcementStore.currentPopup
@@ -181,7 +204,7 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-/* Scrollbar Styling */
+/* Scrollbar Styling —— 仅管理员分支的原始 div 使用 */
 .overflow-y-auto::-webkit-scrollbar {
   width: 8px;
 }

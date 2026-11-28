@@ -1,0 +1,78 @@
+/* ==========================================================================
+   用户端滚动条主题 —— overlayscrollbars + 原生兜底
+   ----------------------------------------------------------------------------
+   范围约定（AGENTS.md：管理端界面冻结）：
+   - overlayscrollbars 主题样式只影响被 <OverlayScrollbars> 接管的容器，
+     目前仅用于用户端公告弹窗（组件内部对管理员走原始渲染分支）；
+   - 原生兜底通过 html:has(body .st-root) 限定在「用户端页面」（项目约定：
+     用户端视图根节点带 .st-root，管理端 AppLayout 不带），管理端保持原生滚动条。
+   ========================================================================== */
+
+/* ---------- 1. overlayscrollbars 自定义主题（悬浮、按需浮现、可拖拽） ----------
+   基础样式里 .os-scrollbar 默认 --os-size: 0（无主题即隐形），
+   因此自定义主题必须自带完整变量集。 */
+.os-theme-custom.os-scrollbar {
+  --os-size: 10px;
+  --os-padding-perpendicular: 2px;
+  --os-padding-axis: 2px;
+  --os-track-border-radius: 999px;
+  --os-track-bg: transparent;
+  --os-track-bg-hover: transparent;
+  --os-track-bg-active: transparent;
+  --os-handle-border-radius: 999px;
+  --os-handle-bg: rgba(0, 0, 0, 0.24);
+  --os-handle-bg-hover: rgba(0, 0, 0, 0.42);
+  --os-handle-bg-active: rgba(0, 0, 0, 0.55);
+  --os-handle-min-size: 44px;
+  --os-handle-interactive-area-offset: 6px;
+}
+
+.dark .os-theme-custom.os-scrollbar {
+  --os-handle-bg: rgba(255, 255, 255, 0.26);
+  --os-handle-bg-hover: rgba(255, 255, 255, 0.44);
+  --os-handle-bg-active: rgba(255, 255, 255, 0.58);
+}
+
+/* ---------- 2. 用户端原生滚动条兜底（与 os 同一视觉语言） ----------
+   文档级滚动条用标准属性（Firefox/Chrome 121+ 都认），
+   页面内元素（下拉、内滚容器）用 webkit 伪元素；均限定在用户端作用域。 */
+html:has(body .st-root) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(107, 114, 128, 0.34) transparent;
+}
+
+html.dark:has(body .st-root) {
+  scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+}
+
+/* 文档级（视口）滚动条：webkit 伪元素需直接挂在 html 上才会生效 */
+html:has(body .st-root)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html:has(body .st-root) ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html:has(body .st-root) ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html:has(body .st-root) ::-webkit-scrollbar-thumb {
+  background-color: rgba(107, 114, 128, 0.34);
+  border-radius: 999px;
+}
+
+html:has(body .st-root) ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(107, 114, 128, 0.55);
+}
+
+html.dark:has(body .st-root) ::-webkit-scrollbar-thumb {
+  background-color: rgba(156, 163, 175, 0.3);
+}
+
+html.dark:has(body .st-root) ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(156, 163, 175, 0.5);
+}
