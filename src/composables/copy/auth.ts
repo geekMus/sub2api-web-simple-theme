@@ -12,7 +12,7 @@ const zh: Dict = {
   'auth.tab.register': '注册',
   // 左侧品牌叙事
   'auth.aside.eyebrow': '统一入口',
-  'auth.aside.title1': '一个 API Key，',
+  'auth.aside.title1': '一个 API 密钥，',
   'auth.aside.title2': '接入所有主流 AI 模型',
   'auth.aside.lede':
     '把 Claude、GPT、Gemini、Grok 放在同一个入口。拿到密钥后改一行代码就能换模型，账单和用量都在一个地方看。',
@@ -31,8 +31,8 @@ const zh: Dict = {
   'auth.login.passkeyBusy': '正在验证…',
 
   // 注册
-  'auth.register.eyebrow': '开通 API Key',
-  'auth.register.title': '创建你的 API Key',
+  'auth.register.eyebrow': '开通 API 密钥',
+  'auth.register.title': '创建你的 API 密钥',
   'auth.register.lede': '填好邮箱和密码，几十秒后就能拿到第一把密钥。',
   'auth.register.submit': '创建账号',
   'auth.register.submitting': '正在创建…',
