@@ -76,7 +76,8 @@ const formatCost = (c: number) => c.toFixed(4)
 .dash-recent__list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .dash-recent__row {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  /* 数值列用定宽：auto 会让每行各按自身内容算宽，行与行之间就错位了 */
+  grid-template-columns: 8px minmax(0, 1fr) 92px 92px;
   grid-template-areas:
     "dot model cost standard"
     ". time tokens tokens";
@@ -99,7 +100,7 @@ const formatCost = (c: number) => c.toFixed(4)
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dash-recent__time { grid-area: time; font-size: 0.76rem; color: var(--st-ink-3); white-space: nowrap; }
+.dash-recent__time { grid-area: time; justify-self: start; font-size: 0.76rem; color: var(--st-ink-3); white-space: nowrap; }
 .dash-recent__tokens { grid-area: tokens; justify-self: end; font-size: 0.76rem; color: var(--st-ink-3); white-space: nowrap; }
 .dash-recent__cost { grid-area: cost; font-size: 0.86rem; font-weight: 600; color: var(--st-ink); text-align: right; white-space: nowrap; }
 .dash-recent__cost-standard { grid-area: standard; display: none; font-size: 0.74rem; color: var(--st-ink-3); text-align: right; white-space: nowrap; }
@@ -126,7 +127,8 @@ const formatCost = (c: number) => c.toFixed(4)
 
 @media (min-width: 900px) {
   .dash-recent__row {
-    grid-template-columns: 8px minmax(0, 1.6fr) minmax(0, 1fr) auto auto auto;
+    /* 同样全部定宽：模型列吃余量，其余四列固定，跨行严格对齐 */
+    grid-template-columns: 8px minmax(0, 1.6fr) 152px 108px 92px 92px;
     grid-template-areas: "dot model time tokens cost standard";
     align-items: center;
     column-gap: 12px;
