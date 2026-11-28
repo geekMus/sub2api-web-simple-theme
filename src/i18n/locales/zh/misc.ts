@@ -93,6 +93,7 @@ export default {
     markRead: '标记已读',
     markAllRead: '全部已读',
     viewAll: '查看全部公告',
+    detail: '查看详情',
     markedAsRead: '已标记为已读',
     allMarkedAsRead: '所有公告已标记为已读',
     newCount: '有 {count} 条新公告',

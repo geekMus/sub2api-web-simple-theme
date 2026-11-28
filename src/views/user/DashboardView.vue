@@ -25,15 +25,36 @@
 
         <template v-else-if="stats">
           <!-- 最新公告放第一块：进页面先看到站点在说什么，完整列表在顶栏铃铛里 -->
-          <article v-if="latestAnnouncement" class="st-card st-card--pad dash__ann st-reveal" style="--i: 1">
+          <article
+            v-if="latestAnnouncement"
+            class="st-card st-card--pad dash__ann st-reveal"
+            style="--i: 1"
+            role="button"
+            tabindex="0"
+            @click="announcementOpen = true"
+            @keydown.enter.prevent="announcementOpen = true"
+            @keydown.space.prevent="announcementOpen = true"
+          >
             <header class="dash__ann-head">
               <span class="dash__ann-dot" aria-hidden="true"></span>
               <span class="dash__ann-label">{{ t('announcements.title') }}</span>
               <span class="dash__ann-date st-num">{{ announcementDate }}</span>
+              <span class="dash__ann-more">
+                {{ t('announcements.detail') }}
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M6 3.5l5 4.5-5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
             </header>
             <h3 class="dash__ann-title">{{ latestAnnouncement.title }}</h3>
             <p class="dash__ann-body">{{ announcementExcerpt }}</p>
           </article>
+
+          <AnnouncementDetailDialog
+            :show="announcementOpen"
+            :item="latestAnnouncement"
+            @close="announcementOpen = false"
+          />
 
           <UserDashboardStats
             class="st-reveal"
@@ -62,6 +83,7 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import { useAnnouncementStore } from '@/stores/announcements'
+import AnnouncementDetailDialog from '@/components/common/AnnouncementDetailDialog.vue'
 import type { UsageLog } from '@/types'
 import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
@@ -72,7 +94,8 @@ const { c } = useUserCoreCopy()
 const { t } = useI18n()
 const user = computed(() => authStore.user)
 
-/* ---- 最新公告：仪表盘只放一条摘要 ---- */
+/* ---- 最新公告：仪表盘只放一条摘要，点击看全文 ---- */
+const announcementOpen = ref(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
 const announcementDate = computed(() => {
   const value = latestAnnouncement.value?.created_at
@@ -140,7 +163,21 @@ onMounted(() => {
 .dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
 
 /* 最新公告：一条摘要卡，不抢指标卡的视觉重量 */
-.dash__ann { display: flex; flex-direction: column; gap: 6px; border-color: var(--st-brand-line); }
+.dash__ann {
+  display: flex; flex-direction: column; gap: 6px;
+  border-color: var(--st-brand-line);
+  cursor: pointer;
+  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+}
+.dash__ann:hover { background: var(--st-bg-soft); border-color: var(--st-brand); }
+.dash__ann:active { transform: scale(0.997); }
+.dash__ann:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.dash__ann-more {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;
+  font-size: 0.7rem; color: var(--st-ink-3);
+  transition: color var(--st-t-fast) var(--st-ease);
+}
+.dash__ann:hover .dash__ann-more { color: var(--st-brand-text); }
 .dash__ann-head { display: flex; align-items: center; gap: 7px; }
 .dash__ann-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
 .dash__ann-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }

@@ -95,6 +95,7 @@ export default {
     markRead: 'Mark as read',
     markAllRead: 'Mark all as read',
     viewAll: 'View all announcements',
+    detail: 'View details',
     markedAsRead: 'Marked as read',
     allMarkedAsRead: 'All announcements marked as read',
     newCount: '{count} new announcement | {count} new announcements',

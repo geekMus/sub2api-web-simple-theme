@@ -51,18 +51,7 @@
     </transition>
 
     <!-- 详情：点条目后开弹窗，正文长文在这里读 -->
-    <BaseDialog :show="detailOpen" :title="detailItem?.title || t('announcements.title')" width="wide" @close="closeDetail">
-      <div v-if="detailItem" class="ann-detail">
-        <div class="ann-detail__meta">
-          <span class="st-pill st-pill--dot">{{ t('announcements.title') }}</span>
-          <span class="ann-detail__date st-num">{{ formatFullDate(detailItem.created_at) }}</span>
-        </div>
-        <p class="ann-detail__body">{{ detailItem.content }}</p>
-      </div>
-      <template #footer>
-        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="closeDetail">{{ t('common.close') }}</button>
-      </template>
-    </BaseDialog>
+    <AnnouncementDetailDialog :show="detailOpen" :item="detailItem" @close="closeDetail" />
   </div>
 </template>
 
@@ -70,7 +59,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import AnnouncementDetailDialog from '@/components/common/AnnouncementDetailDialog.vue'
 import type { UserAnnouncement } from '@/types'
 
 const { t } = useI18n()
@@ -137,13 +126,6 @@ function formatDate(value: string | null | undefined): string {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
-}
-
-function formatFullDate(value: string | null | undefined): string {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 function excerpt(content: string): string {
@@ -213,12 +195,6 @@ function excerpt(content: string): string {
 .ann__item-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 550; color: var(--st-ink); }
 .ann__item-date { flex: none; font-size: 0.7rem; color: var(--st-ink-3); }
 .ann__item-body { display: block; padding-left: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 详情弹窗正文 */
-.ann-detail { display: flex; flex-direction: column; gap: 12px; }
-.ann-detail__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ann-detail__date { font-size: 0.74rem; color: var(--st-ink-3); }
-.ann-detail__body { margin: 0; font-size: 0.88rem; line-height: 1.75; color: var(--st-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .ann-pop-enter-active { transition: opacity 140ms var(--st-ease), transform 160ms var(--st-ease); }
 .ann-pop-leave-active { transition: opacity 100ms ease, transform 100ms ease; }
