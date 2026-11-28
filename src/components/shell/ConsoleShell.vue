@@ -319,7 +319,8 @@ onBeforeUnmount(() => {
 /* ---- 左侧功能胶囊 ---- */
 .cc__rail {
   position: sticky;
-  top: 12px;
+  /* 吸附位置必须等于自然位置（.cc 的 padding-top），否则从页顶起滚/滚回页顶时会跳 2px */
+  top: 14px;
   z-index: 45;
   display: flex;
   flex: 0 0 auto;
@@ -476,7 +477,8 @@ onBeforeUnmount(() => {
 
 .cc__top {
   position: sticky;
-  top: 12px;
+  /* 同 .cc__rail：吸附位置对齐 .cc 的 padding-top，避免滚动起始抖动 */
+  top: 14px;
   z-index: 40;
   flex: 0 0 auto;
   /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
