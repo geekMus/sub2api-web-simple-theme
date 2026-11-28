@@ -21,7 +21,9 @@
                 {{ preset.label }}
               </button>
             </div>
+            <!-- 日期选择只在「自定义」下出现：选预设时区间已定，不需要再挑日期 -->
             <UserDateRangePicker
+              v-if="usageRangePreset === 'custom'"
               v-model:start-date="startDate"
               v-model:end-date="endDate"
               :active-preset="usageRangePreset"
@@ -794,15 +796,22 @@ const resetFilters = () => {
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
-  usageRangePreset.value = range.preset === 'today'
-    ? 'today'
-    : range.preset === '24h' || range.preset === 'last24Hours'
-      ? '24h'
-      : range.preset === '7days'
-        ? '7d'
-        : range.preset === '30days'
-          ? '30d'
-          : 'custom'
+  // 预设 key 必须与本页 usageRangePresets 对齐；未命中任何预设才归为 custom，
+  // 否则自定义日期选择器会在选了预设之后仍然留在页面上。
+  const PRESET_KEYS = ['today', '24h', '7d', '30d', 'custom'] as const
+  type PresetKey = (typeof PRESET_KEYS)[number]
+  const raw = range.preset ?? ''
+  const alias: Record<string, PresetKey> = {
+    today: 'today',
+    '24h': '24h',
+    last24Hours: '24h',
+    '7d': '7d',
+    '7days': '7d',
+    '30d': '30d',
+    '30days': '30d',
+    custom: 'custom',
+  }
+  usageRangePreset.value = alias[raw] ?? 'custom'
   startDate.value = range.startDate
   endDate.value = range.endDate
   filters.value.start_date = range.startDate
