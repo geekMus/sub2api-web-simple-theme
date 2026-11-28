@@ -33,19 +33,6 @@
           </div>
 
           <div class="board__controls st-reveal" style="--i: 3">
-            <div class="st-seg board__seg" role="group" :aria-label="c('status.window')">
-              <button
-                v-for="option in windowOptions"
-                :key="option.value"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': currentWindow === option.value }"
-                @click="handleWindowChange(option.value)"
-              >
-                {{ option.label }}
-              </button>
-            </div>
-
             <button
               type="button"
               class="st-btn st-btn--quiet st-btn--sm"
@@ -189,16 +176,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import {
   list as listChannelMonitorViews,
-  status as fetchChannelMonitorDetail,
   type UserMonitorView,
-  type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import UserShell from '@/components/shell/UserShell.vue'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog.vue'
@@ -206,8 +191,6 @@ import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL, STATUS_DEGRADED } from '@
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import { useMiscCopy } from '@/composables/copy/misc'
-
-type MonitorWindow = '7d' | '15d' | '30d'
 
 const { t } = useI18n()
 const { c } = useMiscCopy()
@@ -218,8 +201,6 @@ const { providerLabel, formatMonitorModel } = useChannelMonitorFormat()
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
 const loadError = ref(false)
-const currentWindow = ref<MonitorWindow>('7d')
-const detailCache = reactive<Record<number, UserMonitorDetail>>({})
 const showDetail = ref(false)
 const detailTarget = ref<UserMonitorView | null>(null)
 
@@ -236,12 +217,6 @@ const autoRefresh = useAutoRefresh({
 const countdown = autoRefresh.countdown
 
 // ── Computed ──
-const windowOptions: { value: MonitorWindow; label: string }[] = [
-  { value: '7d', label: c('status.win7d') },
-  { value: '15d', label: c('status.win15d') },
-  { value: '30d', label: c('status.win30d') },
-]
-
 /** 页头三个大数字：渠道数 / 正常数 / 平均延迟。 */
 const operationalCount = computed(
   () => items.value.filter((it) => it.primary_status === STATUS_OPERATIONAL).length
@@ -273,13 +248,9 @@ function toneOf(status: string): 'ok' | 'warn' | 'bad' {
   return 'bad'
 }
 
+/** 可用率固定看近 7 天：更远的窗口对「现在能不能用」没有指导意义，不再提供切换。 */
 function resolveAvailability(item: UserMonitorView): number | null {
-  if (currentWindow.value === '7d') return item.availability_7d ?? null
-  const detail = detailCache[item.id]
-  if (!detail) return null
-  const primary = detail.models.find((m) => m.model === item.primary_model)
-  if (!primary) return null
-  return currentWindow.value === '15d' ? primary.availability_15d ?? null : primary.availability_30d ?? null
+  return item.availability_7d ?? null
 }
 
 function availabilityText(item: UserMonitorView): string {
@@ -312,12 +283,8 @@ function latencyText(item: UserMonitorView): string {
   return v == null ? '-' : `${Math.round(v)} ms`
 }
 
-/** 当前时间窗的短标签（卡片可用率标题用） */
-const windowLabel = computed(() => {
-  if (currentWindow.value === '7d') return c('status.win7d')
-  if (currentWindow.value === '15d') return c('status.win15d')
-  return c('status.win30d')
-})
+/** 卡片可用率标题上的窗口标签，固定 7 天。 */
+const windowLabel = computed(() => c('status.win7d'))
 
 function lastChecked(item: UserMonitorView): string {
   const last = item.timeline?.[item.timeline.length - 1]
@@ -352,33 +319,9 @@ async function reload(silent = false) {
 
 async function refresh(silent = false) {
   await reload(silent)
-  // After base reload, refresh any cached detail records so non-7d availability
-  // values stay in sync without forcing the user to switch tabs again.
-  if (currentWindow.value !== '7d') {
-    await Promise.all(items.value.map(it => loadDetail(it.id, true)))
-  }
-}
-
-async function loadDetail(id: number, force = false) {
-  if (!force && detailCache[id]) return
-  try {
-    detailCache[id] = await fetchChannelMonitorDetail(id)
-  } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('channelStatus.detailLoadError')))
-  }
-}
-
-async function ensureDetailsForWindow() {
-  if (currentWindow.value === '7d') return
-  await Promise.all(items.value.map(it => loadDetail(it.id)))
 }
 
 // ── Handlers ──
-async function handleWindowChange(value: MonitorWindow) {
-  currentWindow.value = value
-  await ensureDetailsForWindow()
-}
-
 function toggleAutoRefresh() {
   autoRefresh.setEnabled(!autoRefresh.enabled.value)
 }
@@ -392,10 +335,6 @@ function closeDetail() {
   showDetail.value = false
   detailTarget.value = null
 }
-
-watch(items, () => {
-  void ensureDetailsForWindow()
-})
 
 watch(
   () => appStore.cachedPublicSettings?.channel_monitor_enabled,
@@ -458,7 +397,6 @@ onBeforeUnmount(() => {
 .board__stat-inline { display: flex; align-items: baseline; gap: 2px; }
 
 .board__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.board__seg { background: var(--st-bg-soft); }
 .board__autodot {
   width: 6px;
   height: 6px;
@@ -480,15 +418,15 @@ onBeforeUnmount(() => {
 /* ---- 渠道卡片网格（对齐上游站的信息密度，沿用我们的胶囊/卡片语言） ---- */
 .board__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
 }
 .board__card {
   --row-tone: var(--tone-ok);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+  gap: 18px;
+  padding: clamp(18px, 1.8vw, 24px);
   text-align: left;
   cursor: pointer;
   transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease),
@@ -500,8 +438,8 @@ onBeforeUnmount(() => {
 .board__card--warn { --row-tone: var(--tone-warn); }
 .board__card--bad { --row-tone: var(--tone-bad); }
 
-.board__card-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
-.board__card-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.board__card-head { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.board__card-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 
 .board__dot {
   flex: none;
@@ -517,9 +455,9 @@ onBeforeUnmount(() => {
 .board__badge {
   flex: none;
   align-self: flex-start;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
   color: var(--row-tone);
@@ -528,37 +466,38 @@ onBeforeUnmount(() => {
 }
 
 /* 两格指标：延迟 / PING */
-.board__card-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.board__card-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .board__metric {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 5px;
+  padding: 11px 13px;
   border-radius: var(--st-r-sm, 10px);
   background: var(--st-bg-sink);
 }
-.board__metric-k { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
-.board__metric-v { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); font-variant-numeric: tabular-nums; }
+.board__metric-k { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
+.board__metric-v { font-size: 0.95rem; font-weight: 600; color: var(--st-ink); font-variant-numeric: tabular-nums; }
 
 /* 可用率：本卡主角，但仍控制在正文 2 倍以内 */
-.board__card-avail { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 2px; }
+.board__card-avail { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 4px; }
+.board__card-avail .board__avail-k { font-size: 0.78rem; color: var(--st-ink-3); }
 .board__card-avail .board__avail-v {
   font-family: var(--st-font-display);
-  font-size: 1.42rem;
+  font-size: 1.85rem;
   font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--row-tone);
 }
-.board__card-avail .board__avail-v i { margin-left: 1px; font-style: normal; font-size: 0.72rem; font-weight: 500; opacity: 0.75; }
+.board__card-avail .board__avail-v i { margin-left: 2px; font-style: normal; font-size: 0.85rem; font-weight: 500; opacity: 0.75; }
 
 /* 最近检测记录条：一格一个采样点 */
 .board__card-spark {
   display: flex;
-  gap: 1px;
-  height: 16px;
+  gap: 2px;
+  height: 22px;
   align-items: stretch;
 }
-.board__spark-cell { flex: 1 1 0; min-width: 1px; border-radius: 1px; background: var(--st-line); }
+.board__spark-cell { flex: 1 1 0; min-width: 1px; border-radius: 2px; background: var(--st-line); }
 .board__spark-cell--ok { background: var(--tone-ok); opacity: 0.85; }
 .board__spark-cell--warn { background: var(--tone-warn); }
 .board__spark-cell--bad { background: var(--tone-bad); }
@@ -568,15 +507,15 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 2px;
+  padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
 }
-.board__card-foot .board__checked-v { font-size: 0.72rem; color: var(--st-ink-3); }
+.board__card-foot .board__checked-v { font-size: 0.78rem; color: var(--st-ink-3); }
 .board__card:hover .board__go { color: var(--st-brand-text); }
 
 .board__id { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .board__name {
-  font-size: 0.92rem;
+  font-size: 1.02rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--st-ink);
@@ -585,7 +524,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .board__meta {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--st-ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -687,8 +626,6 @@ onBeforeUnmount(() => {
   .board__stats { gap: 14px 18px; }
   .board__intro { flex: 1 1 100%; }
   .board__controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
-  .board__seg { grid-column: 1 / -1; width: 100%; }
-  .board__seg .st-seg__item { flex: 1; }
   .board__stat { flex: 1 1 0; }
   .board__avail-k,
   .board__checked-k,

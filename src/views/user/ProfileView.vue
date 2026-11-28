@@ -37,14 +37,26 @@
             />
           </section>
 
-          <!-- 联系客服：沉到页尾，作为兜底通道 -->
-          <footer v-if="contactInfo" class="profile-contact st-reveal">
-            <span class="profile-contact__icon"><Icon name="chat" size="sm" /></span>
-            <div class="profile-contact__copy">
-              <p class="profile-contact__label">{{ t('common.contactSupport') }}</p>
-              <p class="profile-contact__value">{{ contactInfo }}</p>
+          <!-- 联系客服：后端公开配置 contact_info，有值才出现；以卡片呈现并支持一键复制 -->
+          <section v-if="contactInfo" class="profile-section st-reveal" style="--i: 6">
+            <div class="st-card profile-contact">
+              <span class="profile-contact__icon" aria-hidden="true"><Icon name="chat" size="md" /></span>
+              <div class="profile-contact__copy">
+                <p class="profile-contact__label">{{ t('common.contactSupport') }}</p>
+                <p class="profile-contact__hint">{{ lc('遇到问题？直接联系，我们尽快回复。', 'Stuck somewhere? Reach out and we will get back to you.') }}</p>
+              </div>
+              <button
+                type="button"
+                class="profile-contact__value"
+                :title="lc('点击复制', 'Click to copy')"
+                @click="copyContact"
+              >
+                <span class="profile-contact__text">{{ contactInfo }}</span>
+                <Icon v-if="!contactCopied" name="copy" size="sm" class="profile-contact__act" />
+                <Icon v-else name="check" size="sm" class="profile-contact__act profile-contact__act--ok" />
+              </button>
             </div>
-          </footer>
+          </section>
         </div>
       </div>
     </section>
@@ -64,14 +76,40 @@ import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useClipboard } from '@/composables/useClipboard'
 
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const { copyToClipboard } = useClipboard()
 const user = computed(() => authStore.user)
 
+/** 页内小文案：中英各写一句，与全站 lc 习惯一致。 */
+const isZh = computed(() => {
+  const raw = (locale as unknown as { value?: unknown })?.value ?? locale
+  return String(raw ?? '').toLowerCase().startsWith('zh')
+})
+function lc(zh: string, en: string): string {
+  return isZh.value ? zh : en
+}
+
 const contactInfo = ref('')
+const contactCopied = ref(false)
+let contactCopiedTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 客服联系方式一键复制：成功后图标切勾，1.6s 复位。 */
+async function copyContact() {
+  if (!contactInfo.value) return
+  const ok = await copyToClipboard(contactInfo.value)
+  if (!ok) return
+  contactCopied.value = true
+  if (contactCopiedTimer) clearTimeout(contactCopiedTimer)
+  contactCopiedTimer = setTimeout(() => {
+    contactCopied.value = false
+    contactCopiedTimer = null
+  }, 1600)
+}
 const balanceLowNotifyEnabled = ref(false)
 const systemDefaultThreshold = ref(0)
 const linuxdoOAuthEnabled = ref(false)
@@ -134,28 +172,68 @@ onMounted(async () => {
   .profile-security__password { grid-row: span 2; }
 }
 
-/* ---- 页尾客服 ---- */
+/* ---- 联系客服：一张独立信息卡，左侧图标、中间说明、右侧可复制的联系方式 ---- */
 .profile-contact {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding-top: clamp(18px, 2.2vw, 26px);
-  border-top: 1px solid var(--st-line);
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 18px);
+  padding: clamp(16px, 1.8vw, 22px);
   min-width: 0;
 }
 .profile-contact__icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: var(--st-brand-soft);
   color: var(--st-brand-text);
+  border: 1px solid var(--st-brand-line);
 }
-.profile-contact__copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.profile-contact__label { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.profile-contact__value { font-size: 0.9rem; color: var(--st-ink); overflow-wrap: anywhere; }
+.profile-contact__copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.profile-contact__label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--st-ink);
+}
+.profile-contact__hint { font-size: 0.78rem; line-height: 1.6; color: var(--st-ink-3); }
+
+/* 右侧联系方式：整块可点复制，悬停给品牌色反馈 */
+.profile-contact__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  max-width: min(46%, 340px);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg-soft);
+  color: var(--st-ink);
+  font-family: var(--st-font-mono);
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease),
+    background-color var(--st-t) var(--st-ease);
+}
+.profile-contact__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-contact__act { flex: none; opacity: 0.55; transition: opacity var(--st-t) var(--st-ease); }
+.profile-contact__act--ok { opacity: 1; color: var(--st-brand-text); }
+.profile-contact__value:hover,
+.profile-contact__value:focus-visible {
+  color: var(--st-brand-text);
+  border-color: var(--st-brand-line);
+  background: var(--st-brand-soft);
+  outline: none;
+}
+.profile-contact__value:hover .profile-contact__act { opacity: 0.9; }
+
+@media (max-width: 719px) {
+  .profile-contact { flex-wrap: wrap; align-items: flex-start; }
+  .profile-contact__value { width: 100%; max-width: 100%; }
+}
 
 :deep(.st-card) { box-shadow: var(--st-shadow-2); }
 :deep(.profile-hero) { box-shadow: var(--st-shadow-2); }
