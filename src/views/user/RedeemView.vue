@@ -79,16 +79,6 @@
               </div>
             </transition>
 
-            <transition name="fade">
-              <div v-if="errorMessage" class="notice notice--bad">
-                <span class="notice__mark"><Icon name="exclamationCircle" size="lg" /></span>
-                <div class="notice__body">
-                  <h2 class="notice__title">{{ t('redeem.redeemFailed') }}</h2>
-                  <p class="st-body">{{ errorMessage }}</p>
-                  <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.errorRetry') }}</button>
-                </div>
-              </div>
-            </transition>
           </div>
 
           <section class="hist st-reveal" style="--i: 4">
@@ -200,7 +190,6 @@ const redeemResult = ref<{
   group_name?: string
   validity_days?: number
 } | null>(null)
-const errorMessage = ref('')
 const redeemInputRef = ref<HTMLInputElement | null>(null)
 const historyError = ref(false)
 
@@ -290,7 +279,6 @@ const fetchHistory = async (page = 1) => {
 }
 
 function focusRedeemInput() {
-  errorMessage.value = ''
   redeemInputRef.value?.focus()
 }
 
@@ -301,7 +289,6 @@ const handleRedeem = async () => {
   }
 
   submitting.value = true
-  errorMessage.value = ''
   redeemResult.value = null
 
   try {
@@ -336,9 +323,8 @@ const handleRedeem = async () => {
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
   } catch (error: any) {
-    errorMessage.value = error.response?.data?.detail || t('redeem.failedToRedeem')
-
-    appStore.showError(t('redeem.redeemFailed'))
+    // 失败只弹 toast 提示，不在页面上留常驻错误块
+    appStore.showError(error.response?.data?.detail || t('redeem.failedToRedeem'))
   } finally {
     submitting.value = false
   }
@@ -427,10 +413,10 @@ onMounted(async () => {
   background: var(--st-bg-soft);
 }
 .notice--ok { border-color: var(--st-brand-line); background: var(--st-brand-soft); }
-.notice--bad { border-color: var(--st-danger-soft); background: var(--st-danger-soft); }
+
 .notice__mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; }
 .notice--ok .notice__mark { background: var(--st-brand); color: var(--st-brand-ink); }
-.notice--bad .notice__mark { background: var(--st-danger); color: #fff; }
+
 .notice__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
 .notice__title { margin: 0; font-family: var(--st-font-display); font-size: 1rem; font-weight: 650; color: var(--st-ink); }
 .notice__list { display: flex; flex-direction: column; width: 100%; margin-top: 2px; }
