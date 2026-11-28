@@ -5,11 +5,13 @@
         <BrandMark to="/dashboard" class="cc__brand" />
       </div>
 
-      <nav class="cc__rail-nav" aria-label="console">
+      <nav ref="railNavEl" class="cc__rail-nav" aria-label="console">
+        <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
         <router-link
           v-for="item in railLinks"
           :key="item.to"
           :to="item.to"
+          :ref="(el) => setRailItemRef(item.to, el)"
           class="cc__rail-item"
           :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
         >
@@ -166,11 +168,9 @@
       </header>
 
       <main class="cc__main">
-        <transition name="cc-page" mode="out-in">
-          <div :key="route.path" class="cc__page" :class="pageDirClass">
-            <slot />
-          </div>
-        </transition>
+        <div :key="route.path" class="cc__page">
+          <slot />
+        </div>
       </main>
 
       <UserFooter v-if="showFooter" />
@@ -179,7 +179,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
@@ -329,6 +329,44 @@ watch(() => route.path, () => {
   pendingTo.value = null
 })
 
+/* ---- 滑动高亮胶囊：激活底色在功能项之间平滑滑行（WAAPI，与底部 Tab 同套曲线） ----
+   目标 = 乐观高亮(pendingTo) 优先，路由落地后回退 activeItem——点击瞬间胶囊就开始滑行。 */
+const railNavEl = ref<HTMLElement | null>(null)
+const railSliderEl = ref<HTMLElement | null>(null)
+const railItemEls = new Map<string, HTMLElement>()
+const railSlider = ref({ y: 0, h: 0, ready: false })
+function setRailItemRef(to: string, el: unknown) {
+  const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
+  if (dom) railItemEls.set(to, dom)
+  else railItemEls.delete(to)
+}
+const railSliderTarget = computed(() => pendingTo.value ?? activeItem.value?.to ?? null)
+const railSliderStyle = computed(() => ({
+  top: `${railSlider.value.y}px`,
+  height: `${railSlider.value.h}px`,
+  opacity: railSlider.value.ready ? 1 : 0,
+}))
+async function syncRailSlider() {
+  await nextTick()
+  const nav = railNavEl.value
+  const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
+  // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
+  if (!nav || !el || nav.offsetWidth === 0) return
+  const navRect = nav.getBoundingClientRect()
+  const rect = el.getBoundingClientRect()
+  const to = { y: rect.top - navRect.top + nav.scrollTop, h: rect.height }
+  const from = railSlider.value.ready ? railSlider.value : null
+  railSlider.value = { y: to.y, h: to.h, ready: true }
+  if (from && railSliderEl.value && (from.y !== to.y || from.h !== to.h)) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    railSliderEl.value.animate(
+      [{ transform: `translateY(${from.y - to.y}px)`, height: `${from.h}px` }, { transform: 'translateY(0)', height: `${to.h}px` }],
+      { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }
+}
+watch([() => route.path, () => pendingTo.value, () => railLinks.value.length, isDesktop], syncRailSlider, { immediate: true })
+
 const { accountMenu } = useNavLinks()
 /** 用户卡片里的入口：个人资料 / 订单 / 兑换 / 设置 等，来自统一的账户菜单 */
 const userMenu = computed(() => [
@@ -383,24 +421,12 @@ async function signOut() {
   router.push('/login')
 }
 
-/* ---- 页面方向过渡：按侧栏功能顺序判断进场方向 ---- */
-const pageDirClass = ref('')
-let lastNavIndex: number | null = null
-function syncPageDirection() {
-  const currentIndex = railLinks.value.findIndex((item) => isActive(item.to))
-  if (lastNavIndex !== null && currentIndex >= 0 && currentIndex !== lastNavIndex) {
-    pageDirClass.value = currentIndex > lastNavIndex ? 'cc-page--from-below' : 'cc-page--from-above'
-  }
-  if (currentIndex >= 0) lastNavIndex = currentIndex
-}
-
 watch(() => route.fullPath, () => {
   menuOpen.value = false
-  syncPageDirection()
 })
 
 onMounted(() => {
-  syncPageDirection()
+  syncRailSlider()
   if (typeof window.matchMedia === 'function') {
     railMq = window.matchMedia('(min-width: 1024px)')
     syncRailDesktop()
@@ -410,6 +436,7 @@ onMounted(() => {
   document.addEventListener('click', closeMenuOnOutside)
   document.addEventListener('click', closeDrawerOnOutside)
   document.addEventListener('keydown', closeMenuOnEsc)
+  window.addEventListener('resize', syncRailSlider)
 })
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
@@ -422,6 +449,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', closeMenuOnOutside)
   document.removeEventListener('click', closeDrawerOnOutside)
   document.removeEventListener('keydown', closeMenuOnEsc)
+  window.removeEventListener('resize', syncRailSlider)
 })
 </script>
 
@@ -516,6 +544,7 @@ onBeforeUnmount(() => {
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
 .cc__rail-nav {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -528,6 +557,8 @@ onBeforeUnmount(() => {
 }
 .cc__rail-item {
   display: flex;
+  position: relative;
+  z-index: 1;
   flex: 0 0 auto;
   align-items: center;
   gap: 10px;
@@ -551,12 +582,24 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
+/* 激活底色由 .cc__rail-slider 滑动胶囊承担，项本身只切文字颜色与字重 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
   color: var(--st-brand-ink);
-  background: var(--st-brand);
+  background: transparent;
   font-weight: 600;
+}
+.cc__rail-slider {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--st-brand);
   box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+  pointer-events: none;
+  transition: opacity 200ms var(--st-ease);
+  will-change: transform, height;
 }
 .cc__rail-ico {
   display: grid;
@@ -892,14 +935,7 @@ onBeforeUnmount(() => {
 }
 /* 方向语义与纵向侧栏一致：点下方项 → 新页自下而上进场、旧页向上退；
    点上方项 → 新页自上而下进场、旧页向下退 */
-.cc-page-enter-active { transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-.cc-page-leave-active { transition: opacity 140ms ease-in, transform 160ms ease-in; }
-.cc-page-enter-from { opacity: 0; transform: translateY(10px); }
-.cc-page-leave-to { opacity: 0; transform: translateY(-6px); }
-.cc-page--from-below.cc-page-enter-from { transform: translateY(24px); }
-.cc-page--from-below.cc-page-leave-to { transform: translateY(-12px); }
-.cc-page--from-above.cc-page-enter-from { transform: translateY(-24px); }
-.cc-page--from-above.cc-page-leave-to { transform: translateY(12px); }
+
 
 @media (max-width: 1180px) {
   .cc { gap: 16px; padding-inline: 14px; }
@@ -1021,6 +1057,6 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
-  .cc-pop-enter-active, .cc-pop-leave-active, .cc-page-enter-active, .cc-page-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
+  .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
 </style>
