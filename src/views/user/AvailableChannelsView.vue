@@ -108,16 +108,17 @@
                   <span class="ch__meta">{{ countLabel(section.groups.length, 'ch.groups') }} · {{ countLabel(section.supported_models.length, 'ch.models') }}</span>
                 </div>
 
-                <div v-if="section.groups.length" class="ch__pills">
+                <div v-if="section.groups.length" class="ch__groups">
                   <span
                     v-for="g in section.groups"
                     :key="g.id"
-                    class="st-pill ch__pill"
-                    :class="{ 'ch__pill--exclusive': g.is_exclusive, 'ch__pill--sub': g.subscription_type === 'subscription' }"
+                    class="ch__group"
+                    :class="{ 'ch__group--exclusive': g.is_exclusive, 'ch__group--sub': g.subscription_type === 'subscription' }"
                     :title="g.name"
                   >
-                    {{ g.name }}
-                    <b class="st-num ch__rate">{{ formatRate(rateOf(g.id, g.rate_multiplier)) }}x</b>
+                    <i class="ch__group-dot" aria-hidden="true"></i>
+                    <span class="ch__group-name">{{ g.name }}</span>
+                    <b class="ch__group-rate st-num">{{ formatRate(rateOf(g.id, g.rate_multiplier)) }}x</b>
                   </span>
                 </div>
 
@@ -556,19 +557,54 @@ onMounted(loadChannels)
 .ch__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--st-line-2); }
 .ch__meta { font-size: 0.72rem; color: var(--st-ink-3); font-variant-numeric: tabular-nums; }
 
-.ch__pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ch__pill {
+/* ---- 分组标签：比模型标签更有分量——平台色点 + 名称 + 倍率徽章 ---- */
+.ch__groups { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   max-width: 100%;
-  font-size: 0.74rem;
-  padding: 3px 9px;
-  border-radius: 999px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 4px 5px 4px 9px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--st-line));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 15%, transparent),
+    color-mix(in srgb, var(--accent) 5%, var(--st-bg-soft))
+  );
+  color: var(--st-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
 }
-.ch__pill--exclusive { border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
-.ch__pill--sub { border-style: dashed; }
-.ch__rate { font-size: 10px; font-weight: 600; color: var(--accent); margin-left: 3px; }
+.ch__group:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.ch__group-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ch__group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch__group-rate {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* 专属分组：左侧实心条强调授权范围 */
+.ch__group--exclusive {
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+/* 订阅分组：虚线边框区分计费方式 */
+.ch__group--sub { border-style: dashed; }
 
 /* ---- 模型标签：单独可点，点击即复制 ---- */
 .ch__models { display: flex; flex-wrap: wrap; gap: 5px; }
