@@ -337,10 +337,12 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 6px;
+  min-height: 40px;
+  padding: 2px 8px 10px;
+  /* 头部与功能区的分界：极淡内缩分隔线，比偏好区的分隔线更弱 */
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
+  margin-bottom: 2px;
 }
 /* ---- 侧栏底部偏好区：和顶部首页工具组区分开 ---- */
 .cc__rail-prefs {

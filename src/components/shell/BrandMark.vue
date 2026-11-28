@@ -20,14 +20,22 @@ const logo = computed(() => sanitizeUrl(appStore.siteLogo || '/logo.svg', { allo
 </script>
 
 <style scoped>
-.bm { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--st-ink); flex-shrink: 0; }
+.bm { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--st-ink); flex-shrink: 0; }
 .bm__mark {
   display: grid; place-items: center;
-  width: 28px; height: 28px; overflow: hidden; border-radius: 8px;
+  width: 30px; height: 30px; overflow: hidden; border-radius: 9px;
   background: transparent;
 }
 .bm--lg .bm__mark { width: 32px; height: 32px; border-radius: 9px; }
 .bm__mark img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
-.bm__name { font-family: var(--st-font-display); font-size: 0.94rem; font-weight: 600; letter-spacing: -0.02em; }
-.bm--lg .bm__name { font-size: 1rem; }
+.bm__name {
+  overflow: hidden;
+  font-family: var(--st-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm--lg .bm__name { font-size: 1.04rem; }
 </style>
