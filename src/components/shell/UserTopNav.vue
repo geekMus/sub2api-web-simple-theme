@@ -87,7 +87,7 @@
               <span class="nv__sheet-balance-label">{{ c('nav.balance') }}</span>
               <span class="nv__sheet-balance-num st-num">{{ money }}</span>
             </div>
-            <router-link to="/purchase" class="st-btn st-btn--primary st-btn--sm nv__sheet-recharge" @click="sheetOpen = false">
+            <router-link to="/topup" class="st-btn st-btn--primary st-btn--sm nv__sheet-recharge" @click="sheetOpen = false">
               {{ c('nav.recharge') }}
             </router-link>
           </div>

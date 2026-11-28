@@ -103,7 +103,7 @@
                   <span class="cc__card-balance-label">{{ c('nav.balance') }}</span>
                   <div class="cc__card-balance-row">
                     <span class="cc__card-balance-num st-num">{{ money }}</span>
-                    <router-link to="/purchase" class="cc__card-topup" @click="menuOpen = false">{{ c('nav.recharge') }}</router-link>
+                    <router-link to="/topup" class="cc__card-topup" @click="menuOpen = false">{{ c('nav.recharge') }}</router-link>
                   </div>
                 </div>
 
