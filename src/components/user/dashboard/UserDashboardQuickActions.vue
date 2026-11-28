@@ -65,10 +65,10 @@ const actions = computed(() => {
     })
   }
   items.push({
-    to: '/redeem',
-    title: c('usercore.dash.quickRedeemTitle'),
-    body: c('usercore.dash.quickRedeemBody'),
-    paths: ['M4 9h16v11H4z', 'M2 6h20v3H2z', 'M12 6v14', 'M12 6c-1.5-2-4.5-2.5-4.5-.5S10 6 12 6z', 'M12 6c1.5-2 4.5-2.5 4.5-.5S14 6 12 6z'],
+    to: '/available-channels',
+    title: c('usercore.dash.quickChannelsTitle'),
+    body: c('usercore.dash.quickChannelsBody'),
+    paths: ['M4 6h16', 'M4 12h16', 'M4 18h10', 'M18 16l2 2-2 2'],
   })
   if (canUseBatchImage.value) {
     items.push({
