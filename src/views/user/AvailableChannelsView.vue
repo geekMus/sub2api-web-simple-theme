@@ -123,7 +123,7 @@
 
                 <div v-if="section.supported_models.length" class="ch__models">
                   <button
-                    v-for="m in section.supported_models"
+                    v-for="m in visibleModels(channel, section)"
                     :key="m.name"
                     type="button"
                     class="ch__model"
@@ -140,10 +140,32 @@
                       <path d="M3.5 8.5l3 3 6-6.5" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                   </button>
+                  <button
+                    v-if="section.supported_models.length > MODEL_FOLD_LIMIT"
+                    type="button"
+                    class="ch__more"
+                    @click="toggleModels(channel, section)"
+                  >
+                    {{ isExpanded(channel, section)
+                      ? lc('收起', 'Show less')
+                      : lc('+' + (section.supported_models.length - MODEL_FOLD_LIMIT) + ' 个', '+' + (section.supported_models.length - MODEL_FOLD_LIMIT) + ' more') }}
+                  </button>
                 </div>
                 <p v-else class="ch__empty-line">{{ t('availableChannels.noModels') }}</p>
               </section>
             </div>
+
+            <!-- 页脚：钉在卡片底部，内容少的卡也不会显得下半截空着 -->
+            <footer class="ch__card-foot">
+              <span class="ch__foot-item">
+                <span class="ch__foot-k">{{ c('ch.statPlatforms') }}</span>
+                <span class="ch__foot-v st-num">{{ channel.platforms.length }}</span>
+              </span>
+              <span class="ch__foot-item">
+                <span class="ch__foot-k">{{ c('ch.statModels') }}</span>
+                <span class="ch__foot-v st-num">{{ modelCountOf(channel) }}</span>
+              </span>
+            </footer>
           </article>
         </div>
 
@@ -197,7 +219,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/components/shell/UserShell.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import userChannelsAPI, { type UserAvailableChannel } from '@/api/channels'
+import userChannelsAPI, { type UserAvailableChannel, type UserChannelPlatformSection } from '@/api/channels'
 import userGroupsAPI from '@/api/groups'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -276,6 +298,41 @@ function primaryPlatform(channel: UserAvailableChannel): GroupPlatform {
 
 function accentOfChannel(channel: UserAvailableChannel): string {
   return accentOfPlatform(channel.platforms[0]?.platform ?? '')
+}
+
+/* ---- 模型折叠：卡片高度差异的最大来源是模型条数，超过阈值先收起 ---- */
+const MODEL_FOLD_LIMIT = 8
+const expandedSections = ref<Set<string>>(new Set())
+
+function sectionKey(channel: UserAvailableChannel, section: UserChannelPlatformSection): string {
+  return channel.name + '::' + section.platform
+}
+
+function isExpanded(channel: UserAvailableChannel, section: UserChannelPlatformSection): boolean {
+  return expandedSections.value.has(sectionKey(channel, section))
+}
+
+function toggleModels(channel: UserAvailableChannel, section: UserChannelPlatformSection) {
+  const key = sectionKey(channel, section)
+  const next = new Set(expandedSections.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedSections.value = next
+}
+
+/** 折叠态只展示前 N 个模型，「+N 个」按钮展开其余。 */
+function visibleModels(channel: UserAvailableChannel, section: UserChannelPlatformSection) {
+  if (isExpanded(channel, section) || section.supported_models.length <= MODEL_FOLD_LIMIT) {
+    return section.supported_models
+  }
+  return section.supported_models.slice(0, MODEL_FOLD_LIMIT)
+}
+
+/** 卡片底部统计：该渠道去重后的模型总数。 */
+function modelCountOf(channel: UserAvailableChannel): number {
+  const set = new Set<string>()
+  for (const p of channel.platforms) for (const m of p.supported_models) set.add(m.name)
+  return set.size
 }
 
 /* ---- 模型标签：单击复制模型名 ---- */
@@ -402,11 +459,11 @@ onMounted(loadChannels)
 @keyframes ch-spin { to { transform: rotate(360deg); } }
 
 /* ---- 卡片网格：每张卡一个渠道，按平台主色着色 ---- */
+/* 行内等高：不设 align-items，卡片默认 stretch 撑满整行，同排卡片高度天然一致 */
 .ch__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 14px;
-  align-items: start;
+  gap: 16px;
 }
 
 .ch__card {
@@ -414,7 +471,9 @@ onMounted(loadChannels)
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  /* 撑满行高：内容少的卡不会缩成一截，同排底边对齐 */
+  height: 100%;
   padding: clamp(16px, 1.8vw, 20px);
   border-radius: var(--st-r-lg, 20px);
   border: 1px solid var(--st-line);
@@ -475,7 +534,7 @@ onMounted(loadChannels)
 }
 
 /* ---- 平台段：图标 + 名称 + 计数，分组与模型在其下 ---- */
-.ch__sections { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.ch__sections { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; }
 .ch__section {
   --accent: var(--st-brand);
   display: flex;
@@ -553,6 +612,38 @@ onMounted(loadChannels)
 }
 .ch__model--copied .ch__model-act--copy { display: none; }
 .ch__model--copied .ch__model-act--ok { display: inline; opacity: 1; }
+
+/* 「+N 个」展开按钮：与模型标签同高，虚线区分于可复制的实线标签 */
+.ch__more {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 32%, var(--st-line));
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.71rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
+}
+.ch__more:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 52%, transparent); }
+.ch__more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- 卡片页脚：钉底，同排卡片底边信息对齐 ---- */
+.ch__card-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--st-line) 70%, transparent);
+}
+.ch__foot-item { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; }
+.ch__foot-k { font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--st-ink-3); }
+.ch__foot-v { font-size: 0.8rem; font-weight: 600; color: var(--st-ink-2); }
 
 .ch__empty-line { margin: 0; font-size: 0.74rem; color: var(--st-ink-3); }
 
