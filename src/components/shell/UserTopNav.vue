@@ -117,10 +117,15 @@
             </router-link>
           </div>
 
-          <!-- 窄屏：主行动入口收进菜单（不再单列「登录」） -->
+          <!-- 窄屏：主行动入口收进菜单（不再单列「登录」）；认证页上与 PC 一致切「返回首页」 -->
           <div v-if="!user" class="nv__sheet-cta">
-            <router-link to="/login" class="st-btn st-btn--primary nv__sheet-cta-btn" @click="sheetOpen = false">
-              {{ c('nav.authEntry') }}
+            <router-link
+              :to="isAuthRoute ? '/home' : '/login'"
+              class="st-btn nv__sheet-cta-btn"
+              :class="isAuthRoute ? 'st-btn--quiet' : 'st-btn--primary'"
+              @click="sheetOpen = false"
+            >
+              {{ isAuthRoute ? c('nav.backHome') : c('nav.authEntry') }}
             </router-link>
           </div>
         </div>
