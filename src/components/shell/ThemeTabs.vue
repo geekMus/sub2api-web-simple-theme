@@ -1,5 +1,5 @@
 <template>
-  <div class="tt" role="radiogroup" :aria-label="label">
+  <div class="tt" :class="{ 'tt--compact': compact }" role="radiogroup" :aria-label="label">
     <button
       v-for="item in options"
       :key="item.value"
@@ -14,7 +14,7 @@
       <svg class="tt__ico" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <path v-for="(d, i) in item.paths" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
-      <span class="tt__label">{{ item.label }}</span>
+      <span v-if="!compact" class="tt__label">{{ item.label }}</span>
     </button>
   </div>
 </template>
@@ -23,7 +23,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getThemePreference, setThemePreference, watchSystemTheme, type ThemePreference } from '@/utils/theme-transition'
 
-withDefaults(defineProps<{ label?: string }>(), { label: 'Theme' })
+withDefaults(defineProps<{ label?: string; /** 紧凑形态：只留图标（顶栏内嵌用） */ compact?: boolean }>(), { label: 'Theme', compact: false })
 
 const preference = ref<ThemePreference>(getThemePreference())
 let stopWatch: (() => void) | null = null
@@ -75,6 +75,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--st-line);
   background: var(--st-bg-sink);
 }
+.tt--compact .tt__item { padding-inline: 7px; height: 24px; }
 .tt__item {
   display: inline-flex;
   align-items: center;

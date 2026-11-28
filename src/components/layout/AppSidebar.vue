@@ -152,6 +152,7 @@
       <!-- Theme Toggle -->
       <button
         @click="toggleTheme"
+        data-theme-control="sidebar"
         class="sidebar-link mb-2 w-full"
         :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
         :title="sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined"
@@ -198,7 +199,7 @@ import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
-import { toggleThemeFromElement } from '@/utils/theme-transition'
+import { toggleThemeFromEvent } from '@/utils/theme-transition'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 interface NavItem {
@@ -872,8 +873,7 @@ function toggleSidebar() {
 }
 
 function toggleTheme(event?: MouseEvent) {
-  const el = (event?.currentTarget as HTMLElement | null) ?? null
-  isDark.value = toggleThemeFromElement(el) === 'dark'
+  isDark.value = toggleThemeFromEvent(event) === 'dark'
 }
 
 function closeMobile() {
