@@ -81,7 +81,7 @@
             </button>
 
             <transition name="cc-pop">
-              <div v-if="menuOpen" ref="menuRef" class="cc__user-card" role="menu" @click.stop>
+              <div v-if="menuOpen" ref="menuRef" class="cc__user-card" role="menu" :style="cardStyle" @click.stop>
                 <div class="cc__card-head">
                   <span class="cc__card-avatar" aria-hidden="true">
                     <img v-if="avatarUrl" :src="avatarUrl" alt="" />
@@ -415,6 +415,44 @@ function closeDrawerOnOutside(e: MouseEvent) {
 watch(() => route.fullPath, () => { drawerOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 
+/* ---- 用户卡片智能定位：默认在入口下方右对齐；左右/上下放不下就翻转，最后夹取到屏内 ----
+   与原生下拉行为一致：不溢出视口永远优先。 */
+const cardStyle = ref<Record<string, string>>({})
+async function positionUserCard() {
+  if (!menuOpen.value) { cardStyle.value = {}; return }
+  await nextTick()
+  const card = menuRef.value
+  const pill = avatarRef.value
+  if (!card || !pill) return
+  // 尺寸用 offset*（布局尺寸，不受进出场 transform 影响）
+  const cw = card.offsetWidth
+  const ch = card.offsetHeight
+  const pr = pill.getBoundingClientRect()
+  const margin = 12
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const origin = card.offsetParent as HTMLElement | null
+  const o = origin ? origin.getBoundingClientRect() : { left: 0, top: 0, bottom: vh, right: vw }
+  const style: Record<string, string> = { right: 'auto', transform: 'none' }
+  // 横向：默认右对齐入口；右侧放不下且左侧放得下 → 翻到左侧；再夹取到屏内
+  let left = pr.right - cw - o.left
+  left = Math.max(margin - o.left, Math.min(left, vw - margin - cw - o.left))
+  style.left = left + 'px'
+  // 纵向：默认入口下方 12px；下方放不下且上方放得下 → 翻到上方
+  const belowTop = pr.bottom + 12 - o.top
+  const fitsBelow = belowTop + ch <= vh - margin
+  const fitsAbove = pr.top - 12 - ch >= margin
+  if (!fitsBelow && fitsAbove) {
+    style.top = 'auto'
+    style.bottom = o.bottom - pr.top + 12 + 'px'
+  } else {
+    style.top = belowTop + 'px'
+    style.bottom = 'auto'
+  }
+  cardStyle.value = style
+}
+watch(menuOpen, positionUserCard)
+
 async function signOut() {
   menuOpen.value = false
   await authStore.logout()
@@ -437,6 +475,7 @@ onMounted(() => {
   document.addEventListener('click', closeDrawerOnOutside)
   document.addEventListener('keydown', closeMenuOnEsc)
   window.addEventListener('resize', syncRailSlider)
+  window.addEventListener('resize', positionUserCard)
 })
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
@@ -450,6 +489,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', closeDrawerOnOutside)
   document.removeEventListener('keydown', closeMenuOnEsc)
   window.removeEventListener('resize', syncRailSlider)
+  window.removeEventListener('resize', positionUserCard)
 })
 </script>
 
@@ -947,7 +987,7 @@ onBeforeUnmount(() => {
   flex: none;
   width: 34px;
   height: 34px;
-  margin-right: 10px;
+  margin-right: 0;
   padding: 0;
   border: 1px solid var(--st-line);
   border-radius: 10px;
@@ -1051,8 +1091,8 @@ onBeforeUnmount(() => {
   .cc__user-trigger { padding: 4px; gap: 0; }
   .cc__user-copy { display: none; }
   .cc__user-chev { display: none; }
-  /* 用户卡片窄屏贴右缘，不溢出屏幕 */
-  .cc__user-card { right: auto; left: 50%; transform: translateX(-50%); }
+  /* 用户卡片：窄屏宽度自适应（位置由 JS 智能定位：放不下就翻转/夹取） */
+  .cc__user-card { width: min(280px, calc(100vw - 24px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
