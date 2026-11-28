@@ -1538,8 +1538,10 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
 
 const closeGroupSelector = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  // Check if click is inside the dropdown or the trigger button
-  if (!target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
+  // 触发按钮也必须算「里面」：否则点击按钮冒泡到 document 时会被当成点在外面，
+  // 浮层刚打开就被自己关掉（卡片上改分组点不动就是这个原因）。
+  const clickedTrigger = Array.from(groupButtonRefs.value.values()).some((el) => el.contains(target))
+  if (!clickedTrigger && !target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
     groupSelectorKeyId.value = null
     dropdownPosition.value = null
   }

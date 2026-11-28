@@ -332,23 +332,26 @@
                   :title="c('usage.detail.open')"
                   @click="openLogDetail(log)"
                 >
-                  <span class="log__time st-num">{{ logTime(log) }}</span>
+                  <span v-if="showField('created_at')" class="log__time st-num">{{ logTime(log) }}</span>
                   <span class="log__main">
-                    <span class="st-row__title">{{ log.model || '—' }}</span>
-                    <span class="st-row__meta log__meta">
-                      <span v-if="showField('api_key')">{{ log.api_key?.name || '—' }}</span>
-                      <span v-if="showField('endpoint') && log.inbound_endpoint"> · {{ log.inbound_endpoint }}</span>
-                      <span v-else-if="log.reasoning_effort"> · {{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                    <span v-if="showField('model')" class="st-row__title">{{ log.model || '—' }}</span>
+                    <span v-if="logMetaParts(log).length" class="st-row__meta log__meta">
+                      {{ logMetaParts(log).join(' · ') }}
                     </span>
                   </span>
-                  <span class="log__tokens st-num">
-                    <span class="log__tok">{{ fmtCompact(log.input_tokens) }}<i>{{ c('usage.logs.tokensIn') }}</i></span>
-                    <span class="log__tok">{{ fmtCompact(log.output_tokens) }}<i>{{ c('usage.logs.tokensOut') }}</i></span>
-                    <span v-if="showField('tokens') && (log.cache_read_tokens ?? 0) > 0" class="log__tok log__tok--cache">
-                      {{ fmtCompact(log.cache_read_tokens) }}<i>{{ c('usage.logs.tokensCache') }}</i>
+                  <span class="log__right">
+                    <span v-if="showField('tokens')" class="log__tokens st-num">
+                      <span class="log__tok">{{ fmtCompact(log.input_tokens) }}<i>{{ c('usage.logs.tokensIn') }}</i></span>
+                      <span class="log__tok">{{ fmtCompact(log.output_tokens) }}<i>{{ c('usage.logs.tokensOut') }}</i></span>
+                      <span v-if="(log.cache_read_tokens ?? 0) > 0" class="log__tok log__tok--cache">
+                        {{ fmtCompact(log.cache_read_tokens) }}<i>{{ c('usage.logs.tokensCache') }}</i>
+                      </span>
                     </span>
+                    <span v-if="showField('latency')" class="log__latency st-num">
+                      {{ log.duration_ms != null ? Math.round(log.duration_ms) + ' ms' : '—' }}
+                    </span>
+                    <span v-if="showField('cost')" class="log__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
                   </span>
-                  <span class="log__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
                 </button>
               </div>
             </article>
@@ -559,6 +562,22 @@ function logTime(log: UsageLog): string {
 
 function showField(key: string): boolean {
   return visibleColumns.value.some((column) => column.key === key)
+}
+
+/** 明细行副标题：按「显示字段」的开关逐项拼装，勾了什么就显示什么 */
+function logMetaParts(log: UsageLog): string[] {
+  const parts: string[] = []
+  if (showField('api_key') && log.api_key?.name) parts.push(log.api_key.name)
+  if (showField('group') && log.group?.name) parts.push(log.group.name)
+  if (showField('reasoning_effort') && log.reasoning_effort) {
+    parts.push(formatReasoningEffort(log.reasoning_effort))
+  }
+  if (showField('endpoint') && log.inbound_endpoint) parts.push(log.inbound_endpoint)
+  if (showField('stream')) parts.push(log.stream ? c('usage.detail.yes') + ' ' + c('usage.detail.stream') : c('usage.detail.no') + ' ' + c('usage.detail.stream'))
+  if (showField('billing_mode') && log.billing_mode) parts.push(log.billing_mode)
+  if (showField('ip_address') && log.ip_address) parts.push(log.ip_address)
+  if (showField('user_agent') && log.user_agent) parts.push(log.user_agent)
+  return parts
 }
 
 type DistributionMetric = 'tokens' | 'actual_cost'
@@ -1048,8 +1067,12 @@ const exportToCSV = async () => {
 }
 
 const ALWAYS_VISIBLE = ['created_at']
-const DEFAULT_HIDDEN_COLUMNS = ['user_agent']
-const HIDDEN_COLUMNS_KEY = 'user-usage-hidden-columns'
+/* 默认只显示一眼要看的：时间 / 模型 / Key / 端点 / Token / 延迟 / 费用。
+   分组、IP、流式、计费模式、User-Agent 属于排查时才关心的，默认收起，
+   在「显示字段」里按需打开——避免每行堆成一大串。 */
+const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'ip_address', 'stream', 'billing_mode', 'group']
+/* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
+const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v2'].join('-')
 
 const allColumns = computed<Column[]>(() => [
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
@@ -1355,7 +1378,11 @@ onUnmounted(() => {
 .day__sum-unit { font-size: 0.75rem; }
 .day__sum-cost { margin-left: 8px; color: var(--st-ink-2); }
 .day__list { border: 1px solid var(--st-line); border-radius: var(--st-r-lg); background: var(--st-bg); overflow: hidden; box-shadow: var(--st-shadow-1); }
-.log { grid-template-columns: 62px minmax(0, 1fr) auto 88px; gap: 14px; padding: 14px 16px; transition: background-color var(--st-t) var(--st-ease); }
+.log { grid-template-columns: 62px minmax(0, 1fr) max-content; gap: 14px; padding: 14px 16px; transition: background-color var(--st-t) var(--st-ease); }
+/* 副标题是可截断的块级文本：inline span 上的 ellipsis 不生效，长文本会把右侧挤出容器 */
+.log__meta { display: block; max-width: 100%; }
+.log__right { flex: none; display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 14px; white-space: nowrap; }
+.log__latency { font-size: 0.8rem; color: var(--st-ink-3); }
 .log:hover { background: var(--st-bg-soft); }
 .log__time { font-size: 0.8rem; color: var(--st-ink-3); }
 .log__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
