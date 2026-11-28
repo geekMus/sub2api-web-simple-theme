@@ -59,9 +59,11 @@
             <h1 class="cc__page-title">{{ pageTitle }}</h1>
           </div>
 
-          <AnnouncementPopover />
+          <!-- 右侧工具组：公告铃铛紧挨用户入口，自成一组 -->
+          <div class="cc__top-right">
+            <AnnouncementPopover />
 
-          <div class="cc__user">
+            <div class="cc__user">
             <button
               ref="avatarRef"
               class="cc__user-trigger"
@@ -136,7 +138,8 @@
                   </button>
                 </div>
               </div>
-            </transition>
+              </transition>
+            </div>
           </div>
         </div>
           <transition name="cc-drawer">
@@ -714,8 +717,13 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
 }
-/* 公告按钮紧贴用户入口，留 4px 呼吸避免两个圆形按钮黏在一起 */
-.cc__top-inner > .ann { margin-right: 4px; }
+/* 右侧工具组：铃铛与用户入口只隔 8px，不再跟着顶栏的 20px 大间距 */
+.cc__top-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
 .cc__user-trigger {
   display: flex;
   align-items: center;
@@ -965,7 +973,12 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 0;
   padding-top: 4px;
+  /* 功能页与页脚的统一间距：各页不再自己写 padding-bottom，
+     这里一份变量统一收口，页面最后一节的底部内边距同时清零。 */
+  padding-bottom: var(--st-page-bottom);
 }
+/* 页面是插槽内容，属于父组件作用域，需用 :deep 穿透才能命中 */
+.cc__main .cc__page > :deep(section:last-child) { padding-bottom: 0 !important; }
 /* 控制台内容列放宽：与顶栏同一量级（略窄一点即可），不再被 1200px 的阅读宽度卡住。
    公开页/营销页仍用 --st-max 的窄栏，保持长文可读性。 */
 .cc__main :deep(.st-shell) {

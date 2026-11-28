@@ -36,8 +36,8 @@
         </div>
 
         <ul v-else class="ann__list">
-          <li v-for="item in announcements" :key="item.id" class="ann__item">
-            <button type="button" class="ann__item-btn" @click="openItem(item)">
+          <li v-for="item in announcements" :key="item.id">
+            <button type="button" class="ann__item" @click="openDetail(item)">
               <span class="ann__row">
                 <span class="ann__dot" :class="{ 'ann__dot--on': !item.read_at }" aria-hidden="true"></span>
                 <span class="ann__item-title">{{ item.title }}</span>
@@ -45,11 +45,24 @@
               </span>
               <span class="ann__item-body">{{ excerpt(item.content) }}</span>
             </button>
-            <div v-if="expandedId === item.id" class="ann__full">{{ item.content }}</div>
           </li>
         </ul>
       </div>
     </transition>
+
+    <!-- 详情：点条目后开弹窗，正文长文在这里读 -->
+    <BaseDialog :show="detailOpen" :title="detailItem?.title || t('announcements.title')" width="wide" @close="closeDetail">
+      <div v-if="detailItem" class="ann-detail">
+        <div class="ann-detail__meta">
+          <span class="st-pill st-pill--dot">{{ t('announcements.title') }}</span>
+          <span class="ann-detail__date st-num">{{ formatFullDate(detailItem.created_at) }}</span>
+        </div>
+        <p class="ann-detail__body">{{ detailItem.content }}</p>
+      </div>
+      <template #footer>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="closeDetail">{{ t('common.close') }}</button>
+      </template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -57,6 +70,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { UserAnnouncement } from '@/types'
 
 const { t } = useI18n()
@@ -64,7 +78,8 @@ const store = useAnnouncementStore()
 
 const rootRef = ref<HTMLElement | null>(null)
 const open = ref(false)
-const expandedId = ref<number | null>(null)
+const detailOpen = ref(false)
+const detailItem = ref<UserAnnouncement | null>(null)
 
 const announcements = computed<UserAnnouncement[]>(() => store.announcements)
 const unreadCount = computed<number>(() => store.unreadCount)
@@ -72,26 +87,30 @@ const loading = computed<boolean>(() => store.loading)
 
 function toggle() {
   open.value = !open.value
-  if (open.value) {
-    expandedId.value = null
-    void store.fetchAnnouncements()
-  }
+  if (open.value) void store.fetchAnnouncements()
 }
 
 function close() {
   open.value = false
 }
 
-function openItem(item: UserAnnouncement) {
-  expandedId.value = expandedId.value === item.id ? null : item.id
+/** 点条目：开弹窗看全文，并顺手标记已读 */
+function openDetail(item: UserAnnouncement) {
+  detailItem.value = item
+  detailOpen.value = true
+  close()
   if (!item.read_at) void store.markAsRead(item.id)
+}
+
+function closeDetail() {
+  detailOpen.value = false
 }
 
 async function markAll() {
   try {
     await store.markAllAsRead()
   } catch {
-    /* store 已打印错误，这里静默 */
+    /* store 已打印错误 */
   }
 }
 
@@ -120,9 +139,16 @@ function formatDate(value: string | null | undefined): string {
   return d.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
 }
 
+function formatFullDate(value: string | null | undefined): string {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
 function excerpt(content: string): string {
   const text = String(content || '').replace(/\s+/g, ' ').trim()
-  return text.length > 72 ? text.slice(0, 72) + '…' : text
+  return text.length > 80 ? text.slice(0, 80) + '…' : text
 }
 </script>
 
@@ -137,30 +163,32 @@ function excerpt(content: string): string {
   transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
 .ann__btn:hover, .ann__btn--active { color: var(--st-ink); background: var(--st-bg-soft); border-color: var(--st-line); }
+.ann__btn:focus { outline: none; }
 .ann__btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .ann__badge {
-  position: absolute; top: 1px; right: 1px;
+  position: absolute; top: 0; right: 0;
   min-width: 15px; height: 15px; padding: 0 4px;
   display: grid; place-items: center;
   border-radius: 999px; background: var(--st-brand); color: var(--st-brand-ink);
   font-size: 0.58rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 
+/* 卡片比一版更大：宽 420、最高 560，列表可滚 */
 .ann__card {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 90;
-  width: min(360px, calc(100vw - 32px));
-  max-height: min(440px, 70dvh);
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(560px, 72dvh);
   display: flex; flex-direction: column;
   border: 1px solid var(--st-line); border-radius: 16px;
   background: var(--st-bg); box-shadow: var(--st-shadow-3);
   overflow: hidden;
 }
-.ann__head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--st-line); }
-.ann__title { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); }
-.ann__unread { font-size: 0.72rem; color: var(--st-ink-3); }
+.ann__head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--st-line); }
+.ann__title { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); }
+.ann__unread { font-size: 0.74rem; color: var(--st-ink-3); }
 .ann__markall {
-  margin-left: auto; padding: 3px 9px; border: 1px solid var(--st-line); border-radius: 999px;
-  background: none; font-family: inherit; font-size: 0.7rem; color: var(--st-ink-2); cursor: pointer;
+  margin-left: auto; padding: 4px 10px; border: 1px solid var(--st-line); border-radius: 999px;
+  background: none; font-family: inherit; font-size: 0.72rem; color: var(--st-ink-2); cursor: pointer;
   transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
 .ann__markall:hover:not(:disabled) { color: var(--st-ink); border-color: var(--st-line-2); }
@@ -168,25 +196,29 @@ function excerpt(content: string): string {
 
 .ann__state {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  padding: 34px 16px; color: var(--st-ink-3); font-size: 0.8rem;
+  padding: 44px 16px; color: var(--st-ink-3); font-size: 0.84rem;
 }
 
-.ann__list { display: flex; flex-direction: column; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
-.ann__item { display: flex; flex-direction: column; }
-.ann__item-btn {
-  display: flex; flex-direction: column; gap: 4px; width: 100%;
-  padding: 9px 10px; border: 0; border-radius: 10px; background: none;
+.ann__list { display: flex; flex-direction: column; margin: 0; padding: 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.ann__item {
+  display: flex; flex-direction: column; gap: 5px; width: 100%;
+  padding: 11px 12px; border: 0; border-radius: 10px; background: none;
   font-family: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease);
 }
-.ann__item-btn:hover { background: var(--st-bg-soft); }
-.ann__row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.ann__item:hover { background: var(--st-bg-soft); }
+.ann__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ann__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--st-line-2); }
 .ann__dot--on { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.ann__item-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 550; color: var(--st-ink); }
-.ann__item-date { flex: none; font-size: 0.68rem; color: var(--st-ink-3); }
-.ann__item-body { display: block; padding-left: 13px; font-size: 0.75rem; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ann__full { margin: 0 10px 8px 23px; padding: 8px 10px; border-radius: 8px; background: var(--st-bg-soft); font-size: 0.76rem; line-height: 1.6; color: var(--st-ink-2); white-space: pre-wrap; }
+.ann__item-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 550; color: var(--st-ink); }
+.ann__item-date { flex: none; font-size: 0.7rem; color: var(--st-ink-3); }
+.ann__item-body { display: block; padding-left: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 详情弹窗正文 */
+.ann-detail { display: flex; flex-direction: column; gap: 12px; }
+.ann-detail__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ann-detail__date { font-size: 0.74rem; color: var(--st-ink-3); }
+.ann-detail__body { margin: 0; font-size: 0.88rem; line-height: 1.75; color: var(--st-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .ann-pop-enter-active { transition: opacity 140ms var(--st-ease), transform 160ms var(--st-ease); }
 .ann-pop-leave-active { transition: opacity 100ms ease, transform 100ms ease; }
