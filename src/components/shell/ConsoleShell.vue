@@ -62,7 +62,6 @@
               </span>
               <span class="cc__user-copy">
                 <span class="cc__user-name">{{ displayName }}</span>
-                <span class="cc__user-mail">{{ user?.email }}</span>
               </span>
               <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
@@ -480,8 +479,9 @@ onBeforeUnmount(() => {
   top: 12px;
   z-index: 40;
   flex: 0 0 auto;
-  /* 顶栏跟内容列同宽，不再受 --st-max(1200px) 限制：宽屏下两侧不再留空，只保留一圈 gutter 内缩 */
+  /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
   width: calc(100% - 2 * var(--st-gutter));
+  max-width: 1560px;
   margin-inline: auto;
 }
 .cc__top-inner {
@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 20px;
   min-height: 46px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--st-line);
   border-radius: 16px;
   background: color-mix(in srgb, var(--st-bg) 66%, transparent);
@@ -537,11 +537,11 @@ onBeforeUnmount(() => {
 .cc__user-trigger {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   max-width: 280px;
-  padding: 4px 8px 4px 5px;
+  padding: 3px 10px 3px 4px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 999px;
   background: none;
   color: inherit;
   font-family: inherit;
@@ -561,14 +561,14 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   overflow: hidden;
   border: 1px solid var(--st-line-2);
   border-radius: 50%;
   background: var(--st-bg-soft);
   color: var(--st-ink);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
 }
 .cc__avatar img {
@@ -588,13 +588,6 @@ onBeforeUnmount(() => {
   color: var(--st-ink);
   font-size: 0.8rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cc__user-mail {
-  overflow: hidden;
-  color: var(--st-ink-3);
-  font-size: 0.7rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
