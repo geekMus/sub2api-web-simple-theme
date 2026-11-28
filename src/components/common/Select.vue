@@ -159,6 +159,8 @@ interface Props {
   remote?: boolean
   /** 远程搜索模式下的加载态：options 为空时下拉显示 loading 文案 */
   loading?: boolean
+  /** 下拉宽度严格等于触发器宽度（默认按内容自适应，仅短触发器需要更宽时使用） */
+  matchTriggerWidth?: boolean
 }
 
 interface Emits {
@@ -177,7 +179,8 @@ const props = withDefaults(defineProps<Props>(), {
   valueKey: 'value',
   labelKey: 'label',
   remote: false,
-  loading: false
+  loading: false,
+  matchTriggerWidth: false
 })
 
 const emit = defineEmits<Emits>()
@@ -242,14 +245,21 @@ const dropdownStyle = computed(() => {
   )
   const left = Math.min(Math.max(boundaryLeft, rect.left), Math.max(boundaryLeft, boundaryRight))
   const availableWidth = Math.max(0, boundaryRight - left)
-  const preferredMinWidth = Math.max(dropdownMinimumWidth, rect.width)
-  const minWidth = Math.min(preferredMinWidth, availableWidth)
   const style: Record<string, string> = {
     position: 'fixed',
     left: `${left}px`,
-    minWidth: `${minWidth}px`,
-    maxWidth: `${availableWidth}px`,
     zIndex: '100000020'
+  }
+  if (props.matchTriggerWidth) {
+    // 严格贴合触发器：避免长选项把弹层撑得比输入框宽
+    const width = Math.max(0, Math.min(rect.width, availableWidth))
+    style.width = `${width}px`
+    style.maxWidth = `${width}px`
+  } else {
+    const preferredMinWidth = Math.max(dropdownMinimumWidth, rect.width)
+    const minWidth = Math.min(preferredMinWidth, availableWidth)
+    style.minWidth = `${minWidth}px`
+    style.maxWidth = `${availableWidth}px`
   }
 
   if (dropdownPosition.value === 'top') {

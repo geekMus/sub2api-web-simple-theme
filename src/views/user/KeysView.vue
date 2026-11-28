@@ -455,6 +455,7 @@
             :empty-text="t('common.noGroupsAvailable')"
             :searchable="true"
             :search-placeholder="t('keys.searchGroup')"
+            match-trigger-width
             data-tour="key-form-group"
           >
             <template #selected="{ option }">
@@ -2428,8 +2429,10 @@ onUnmounted(() => {
 .keys__scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding-right: 2px;
-  margin-right: -2px;
+  /* 滚动条不压内容：容器右扩 8px、内容右缘不动，悬浮滚动条因此落在内容右侧 2px，
+     内容一行都不会左移——是滚动条自己做相对偏移 */
+  padding-right: 8px;
+  margin-right: -8px;
 }
 .keys__stats--single { grid-template-columns: minmax(0, 1fr); }
 
@@ -2483,10 +2486,10 @@ onUnmounted(() => {
 .keys__sk-copy--done { color: var(--st-brand-text); }
 
 /* 折叠态两项核心指标 */
-.keys__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.keys__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .keys__stat {
   display: flex; flex-direction: column; gap: 3px; min-width: 0;
-  padding: 8px 10px; border-radius: 10px;
+  padding: 10px 12px; border-radius: 10px;
   background: var(--st-bg-soft); border: 1px solid var(--st-line);
 }
 .keys__stat-k { font-size: 0.7rem; color: var(--st-ink-3); }
@@ -2494,7 +2497,7 @@ onUnmounted(() => {
 .keys__stat-v i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
 
 /* 展开区 */
-.keys__details { display: flex; flex-direction: column; gap: 10px; }
+.keys__details { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 .keys__expand-btn {
   flex: none; display: grid; place-items: center;
   width: 26px; height: 26px; margin-left: auto;
@@ -2722,14 +2725,14 @@ onUnmounted(() => {
 
 /* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
 .keys__grid { align-items: start; }
-.keys__card { gap: 16px; padding: clamp(18px, 1.6vw, 22px); }
+.keys__card { gap: 18px; padding: clamp(18px, 1.6vw, 22px); }
 .keys__card-head { gap: 9px; }
 .keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
 .keys__key { padding: 10px 12px; }
 .keys__facts {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px 24px;
+  gap: 14px 24px;
   margin: 0;
   padding: 0;
 }
@@ -2741,9 +2744,9 @@ onUnmounted(() => {
 .keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
 .keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.84rem !important; font-weight: 450; }
 .keys__fact-sub { margin-left: 3px; }
-.keys__quota, .keys__ratelimit { gap: 8px; padding-top: 12px; }
+.keys__quota, .keys__ratelimit { gap: 9px; padding-top: 14px; }
 .keys__rl-head { padding-bottom: 2px; }
-.keys__card-foot { gap: 12px; padding-top: 14px; }
+.keys__card-foot { gap: 12px; padding-top: 16px; }
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
 .keys__bulk-btn { gap: 5px; }
