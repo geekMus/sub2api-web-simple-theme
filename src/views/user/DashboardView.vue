@@ -2,12 +2,20 @@
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <!-- 首次加载：骨架 -->
-        <div v-if="loading && !stats" class="dash__skeleton">
+        <!-- 首次加载：只保留两块轻量骨架（指标卡 + 细节条），不堆满整页 -->
+        <div v-if="loading && !stats" class="dash__skeleton" aria-busy="true">
           <div class="dash__skeleton-grid">
-            <div v-for="i in 4" :key="i" class="st-card st-card--pad">
-              <span class="st-skeleton dash__sk-line dash__sk-line--sm"></span>
+            <div v-for="i in 4" :key="i" class="st-card st-card--pad dash__sk-tile">
+              <span class="st-skeleton dash__sk-line dash__sk-line--xs"></span>
               <span class="st-skeleton dash__sk-line dash__sk-line--hero"></span>
+            </div>
+          </div>
+          <div class="st-card st-card--pad dash__sk-strip">
+            <div class="dash__sk-strip-body">
+              <div v-for="i in 4" :key="i" class="dash__sk-cell">
+                <span class="st-skeleton dash__sk-line dash__sk-line--xs"></span>
+                <span class="st-skeleton dash__sk-line dash__sk-line--sm"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -154,10 +162,17 @@ onMounted(() => {
 <style scoped>
 .dash { padding-top: clamp(16px, 2vw, 24px); }
 .dash__inner { display: flex; flex-direction: column; gap: 16px; }
+/* 骨架与真实布局一一对应：公告卡 → 四指标 → 细节条 → 最近调用 + 常用入口 */
+.dash__skeleton { display: flex; flex-direction: column; gap: 12px; }
 .dash__skeleton-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .dash__sk-line { display: block; height: 12px; border-radius: 999px; }
+.dash__sk-line--xs { width: 34%; }
 .dash__sk-line--sm { width: 42%; }
-.dash__sk-line--hero { width: 62%; height: 26px; margin-top: 10px; }
+.dash__sk-line--hero { width: 54%; height: 24px; margin-block: 8px 6px; }
+.dash__sk-tile { display: flex; flex-direction: column; gap: 6px; min-height: 96px; }
+.dash__sk-strip { display: flex; flex-direction: column; gap: 10px; }
+.dash__sk-strip-body { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dash__sk-cell { display: flex; flex-direction: column; gap: 6px; }
 
 /* 最近调用为主，常用入口为辅；窄屏纵向堆叠 */
 .dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
