@@ -84,14 +84,82 @@
                 <p class="st-label">{{ t('affiliate.yourCode') }}</p>
                 <div class="aff__valuebox">
                   <code class="aff__code">{{ detail.aff_code }}</code>
-                  <button class="st-btn st-btn--quiet aff__copy" @click="copyCode">{{ t('affiliate.copyCode') }}</button>
+                  <button
+                    class="st-btn st-btn--quiet aff__copy"
+                    :class="{ 'aff__copy--done': copiedField === 'code' }"
+                    :aria-label="copiedField === 'code' ? t('affiliate.copied') : t('affiliate.copyCode')"
+                    @click="copyCode"
+                  >
+                    <svg
+                      v-if="copiedField === 'code'"
+                      class="aff__copy-ico"
+                      viewBox="0 0 16 16"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path d="M3.2 8.6l3 3 6.6-7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <svg
+                      v-else
+                      class="aff__copy-ico"
+                      viewBox="0 0 16 16"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      aria-hidden="true"
+                    >
+                      <rect x="5.6" y="5.6" width="8" height="8" rx="1.5" />
+                      <path d="M10.4 3.6v-.7c0-.72-.58-1.3-1.3-1.3H3.9c-.72 0-1.3.58-1.3 1.3v5.4c0 .72.58 1.3 1.3 1.3h.6" stroke-linecap="round" />
+                    </svg>
+                    <span>{{ copiedField === 'code' ? t('affiliate.copied') : t('affiliate.copyCode') }}</span>
+                  </button>
                 </div>
               </div>
               <div class="aff__field">
                 <p class="st-label">{{ t('affiliate.inviteLink') }}</p>
                 <div class="aff__valuebox">
                   <code class="aff__link">{{ inviteLink }}</code>
-                  <button class="st-btn st-btn--primary aff__copy" @click="copyInviteLink">{{ t('affiliate.copyLink') }}</button>
+                  <button
+                    class="st-btn st-btn--primary aff__copy"
+                    :class="{ 'aff__copy--done': copiedField === 'link' }"
+                    :aria-label="copiedField === 'link' ? t('affiliate.copied') : t('affiliate.copyLink')"
+                    @click="copyInviteLink"
+                  >
+                    <svg
+                      v-if="copiedField === 'link'"
+                      class="aff__copy-ico"
+                      viewBox="0 0 16 16"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path d="M3.2 8.6l3 3 6.6-7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <svg
+                      v-else
+                      class="aff__copy-ico"
+                      viewBox="0 0 16 16"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      aria-hidden="true"
+                    >
+                      <rect x="5.6" y="5.6" width="8" height="8" rx="1.5" />
+                      <path d="M10.4 3.6v-.7c0-.72-.58-1.3-1.3-1.3H3.9c-.72 0-1.3.58-1.3 1.3v5.4c0 .72.58 1.3 1.3 1.3h.6" stroke-linecap="round" />
+                    </svg>
+                    <span>{{ copiedField === 'link' ? t('affiliate.copied') : t('affiliate.copyLink') }}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -140,7 +208,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/components/shell/UserShell.vue'
 import userAPI from '@/api/user'
@@ -157,6 +225,20 @@ const { c } = useMiscCopy()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
+
+/** 复制成功态：只让按钮自身短暂显示「对号 + 已复制」，容器不参与任何视觉反馈 */
+type CopyField = 'code' | 'link'
+const copiedField = ref<CopyField | null>(null)
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+
+function flashCopied(field: CopyField): void {
+  copiedField.value = field
+  if (copiedTimer) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => {
+    copiedField.value = null
+    copiedTimer = null
+  }, 1800)
+}
 
 const loading = ref(true)
 const transferring = ref(false)
@@ -201,12 +283,14 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
 
 async function copyCode(): Promise<void> {
   if (!detail.value?.aff_code) return
-  await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
+  const ok = await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
+  if (ok) flashCopied('code')
 }
 
 async function copyInviteLink(): Promise<void> {
   if (!inviteLink.value) return
-  await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
+  const ok = await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
+  if (ok) flashCopied('link')
 }
 
 async function transferQuota(): Promise<void> {
@@ -228,6 +312,10 @@ async function transferQuota(): Promise<void> {
 
 onMounted(() => {
   void loadAffiliateDetail()
+})
+
+onBeforeUnmount(() => {
+  if (copiedTimer) clearTimeout(copiedTimer)
 })
 </script>
 
@@ -294,8 +382,7 @@ onMounted(() => {
   background: var(--st-bg-soft);
   transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
 }
-.aff__valuebox:hover { border-color: var(--st-ink-3); }
-.aff__valuebox:focus-within { border-color: var(--st-brand-text); box-shadow: 0 0 0 4px var(--st-brand-soft); }
+/* 容器本身不响应悬停/聚焦：点击反馈只发生在右侧按钮内部 */
 .aff__code {
   flex: 1;
   min-width: 0;
@@ -317,6 +404,18 @@ onMounted(() => {
   white-space: nowrap;
 }
 .aff__valuebox .st-btn { flex-shrink: 0; }
+.aff__copy {
+  justify-content: center;
+  min-width: 128px;
+}
+.aff__copy-ico { flex: none; }
+.aff__copy--done,
+.aff__copy--done:hover {
+  background: var(--st-ok-soft);
+  border-color: transparent;
+  color: var(--st-ok);
+  filter: none;
+}
 
 .aff__tips {
   display: flex;
