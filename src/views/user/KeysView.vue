@@ -174,7 +174,7 @@
 
             <!-- SK：折叠态也一直展示 -->
             <div v-if="isColumnVisible('key')" class="keys__sk">
-              <span class="keys__sk-tag" aria-hidden="true">SK</span>
+              <span class="keys__sk-tag">{{ lc('密钥', 'key') }}</span>
               <code class="keys__sk-code">{{ maskApiKey(row.key) }}</code>
               <button
                 type="button"
@@ -2403,8 +2403,9 @@ onUnmounted(() => {
 }
 .keys__sk-tag {
   flex: none;
-  padding: 1px 6px; border-radius: 5px;
-  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em;
+  padding: 1px 7px; border-radius: 5px;
+  /* 中文「密钥」和英文 key 混排：字号取中间值，字距不拉太开 */
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
   color: var(--st-brand-text); background: var(--st-brand-soft);
   border: 1px solid var(--st-brand-line);
 }
