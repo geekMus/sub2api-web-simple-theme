@@ -969,7 +969,7 @@ import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
-import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
+import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1297,12 +1297,12 @@ const createProvider = ref<KeyGroupProvider>('anthropic')
 const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => ({
   value,
   label: t(`keys.providers.${value}`),
-  count: groups.value.filter((group) => getKeyGroupProvider(group.platform) === value).length
+  count: groups.value.filter((group) => groupMatchesKeyProvider(group.platform, value)).length
 })))
 
 const formGroupOptions = computed(() => showEditModal.value
   ? groupOptions.value
-  : groupOptions.value.filter((group) => getKeyGroupProvider(group.platform) === createProvider.value)
+  : groupOptions.value.filter((group) => groupMatchesKeyProvider(group.platform, createProvider.value))
 )
 
 const selectCreateProvider = (provider: KeyGroupProvider) => {
@@ -2140,7 +2140,6 @@ onUnmounted(() => {
 .keys__selectall input { width: 15px; height: 15px; accent-color: var(--st-brand-text); cursor: pointer; }
 
 .keys__grid { align-items: stretch; }
-.keys__card { height: 100%; }
 /* 选中：只加深描边与底色，不额外插入任何元素 */
 .keys__card:has(.keys__select input:checked) {
   border-color: var(--st-brand-line);
