@@ -3,15 +3,8 @@
     <section class="st-section profile-page">
       <div class="st-shell">
         <div class="profile-sections" data-testid="profile-shell">
-          <!-- 01 身份 -->
+          <!-- 身份与绑定 -->
           <section class="profile-section st-reveal" style="--i: 3">
-            <header class="profile-section__head">
-              <span class="profile-section__index st-num" aria-hidden="true">01</span>
-              <div class="profile-section__intro">
-                <h2 class="st-display-3">{{ c('usercore.profile.identityTitle') }}</h2>
-                <p class="st-body">{{ c('usercore.profile.identityLede') }}</p>
-              </div>
-            </header>
             <ProfileInfoCard
               :user="user"
               :linuxdo-enabled="linuxdoOAuthEnabled"
@@ -24,15 +17,8 @@
             />
           </section>
 
-          <!-- 02 安全 -->
+          <!-- 安全 -->
           <section class="profile-section st-reveal" style="--i: 4">
-            <header class="profile-section__head">
-              <span class="profile-section__index st-num" aria-hidden="true">02</span>
-              <div class="profile-section__intro">
-                <h2 class="st-display-3">{{ c('usercore.profile.securityTitle') }}</h2>
-                <p class="st-body">{{ c('usercore.profile.securityLede') }}</p>
-              </div>
-            </header>
             <div class="profile-security">
               <ProfilePasswordForm class="profile-security__password" />
               <ProfileTotpCard />
@@ -40,15 +26,8 @@
             </div>
           </section>
 
-          <!-- 03 余额提醒 -->
+          <!-- 余额提醒 -->
           <section v-if="user && balanceLowNotifyEnabled" class="profile-section st-reveal" style="--i: 5">
-            <header class="profile-section__head">
-              <span class="profile-section__index st-num" aria-hidden="true">03</span>
-              <div class="profile-section__intro">
-                <h2 class="st-display-3">{{ c('usercore.profile.billingTitle') }}</h2>
-                <p class="st-body">{{ c('usercore.profile.billingLede') }}</p>
-              </div>
-            </header>
             <ProfileBalanceNotifyCard
               :enabled="user.balance_notify_enabled ?? true"
               :threshold="user.balance_notify_threshold"
@@ -77,7 +56,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@/components/icons'
 import UserShell from '@/components/shell/UserShell.vue'
-import { useUserCoreCopy } from '@/composables/copy/userCore'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
@@ -89,7 +67,6 @@ import { useAuthStore } from '@/stores/auth'
 
 
 const { t } = useI18n()
-const { c } = useUserCoreCopy()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const user = computed(() => authStore.user)
@@ -150,18 +127,6 @@ onMounted(async () => {
 .profile-sections { display: flex; flex-direction: column; gap: clamp(30px, 4vw, 52px); min-width: 0; }
 .profile-section { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; padding-top: clamp(22px, 2.6vw, 32px); border-top: 1px solid var(--st-line); }
 .profile-section:first-child { padding-top: 0; border-top: 0; }
-.profile-section__head { display: flex; align-items: baseline; gap: 14px; }
-.profile-section__index {
-  flex: none;
-  font-family: var(--st-font-display);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--st-brand-text);
-}
-.profile-section__intro { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.profile-section__intro .st-body { font-size: 0.86rem; max-width: 62ch; }
-
 /* ---- 安全：左右两列，密码表单纵向占两格，避免右下留空 ---- */
 .profile-security { display: grid; grid-template-columns: 1fr; gap: clamp(14px, 1.8vw, 20px); align-items: start; }
 @media (min-width: 960px) {
