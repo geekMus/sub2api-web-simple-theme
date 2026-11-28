@@ -10,7 +10,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `src/api/**` | 请求层：`client.ts`（axios 实例、拦截器、token 刷新、错误分类）+ 各资源接口 + `__tests__` |
+| `src/api/**` | 请求层：`client.ts`（axios 实例、拦截器、token 刷新、错误分类）+ 各资源接口 |
 | `src/types/**` | 后端契约的 TypeScript 映射（`index.ts`、`payment.ts`、`openaiReferrals.ts`、`global.d.ts`） |
 
 改这两个目录等于改接口契约，会连带影响后端与线上行为 —— **即使只是为了"让类型编译通过"也不行**。
@@ -33,15 +33,15 @@
 - `dist/` 与 `*.tsbuildinfo`、`vite.config.js`：构建产物，已忽略。
 - 后端仓库 `../sub2api/`：只作为本地联调的后端，**不改任何后端代码**。
 
-## 2. 提交前必须跑
+## 2. 写完代码必须跑
 
 ```bash
 pnpm lint:check     # eslint
 pnpm typecheck      # vue-tsc --noEmit
-pnpm test:run       # vitest（391 个文件 / 3200+ 用例，约 45s）
 ```
 
-只跑改动用例不够，这三条是合并闸门。
+本项目**不写单元测试**：不要新增、维护或运行单测；不要引入任何测试框架、测试文件或测试脚本；
+每次写完代码后也不需要补单测或跑单测。视觉改动按第 3 节用真实截图验收。
 
 ## 3. 视觉改动的验收
 
@@ -58,11 +58,26 @@ pnpm test:run       # vitest（391 个文件 / 3200+ 用例，约 45s）
 | 改侧边栏/导航 | `src/components/layout/AppSidebar.vue`、`src/router/meta.d.ts` |
 | 改表格/表单 | 优先复用 `src/components/common/`；不要新造一套 |
 | 改颜色/间距/圆角 | `tailwind.config.js` + `src/style.css` 的 CSS 变量（暗色主题靠变量切换，禁止写死 hex） |
-| 改文案 | `zh` 与 `en` 同步改，key 必须一一对应（有 `localeKeyCompleteness` 用例兜底） |
+| 改文案 | `zh` 与 `en` 同步改，key 必须一一对应（本项目不写单测，人工核对） |
 | 渠道监控大屏 | `src/features/channel-monitor-v2/` |
 | 提示词审计 | `src/features/prompt-audit/` |
 
-## 5. 构建与部署（只需了解，不需要在 UI 任务里执行）
+## 5. 提交规范：一个功能模块一个提交
+
+**每完成一个可独立验收的功能模块，就立刻提交，不要攒着。** 这是硬性要求：
+
+- 一个提交只做一件事（例如「侧栏重做」「主题过渡修复」「单测移除」各一个提交），不要把多个模块混在一起。
+- 按文件范围分组提交；如果一个文件同时服务多个模块，放进其主要功能对应的提交里。
+- 提交前先跑第 2 节的两条闸门（lint + typecheck），提交信息用 `type(scope): 中文描述`。
+- 不要提交构建产物、`.tmp-shots/` 截图、临时脚本、编辑器缓存（`.gitignore` 已覆盖的也不要强行 `-f` 加进去）。
+- 每个提交应保持可回滚、可单独 review；路由/组件/样式/文案属于同一模块时可以合在一个提交。
+
+```bash
+git add <该模块的文件...>
+git commit -m "feat(console): 控制台外壳改为侧栏 + 毛玻璃顶栏"
+```
+
+## 6. 构建与部署（只需了解，不需要在 UI 任务里执行）
 
 ```bash
 pnpm build    # 产物就是 dist/，交给静态服务器即可
