@@ -1086,10 +1086,12 @@ const pagination = ref({
 })
 /* ---- 无限滚动 ---- */
 const loadingMore = ref(false)
+/** 后端已返回空页（page 超过 pages）时置位，避免 total 不准导致无限请求 */
+const reachedEnd = ref(false)
 /** 哨兵：滚动到它就取下一页 */
 const loadMoreSentinel = ref<HTMLElement | null>(null)
 /** 是否还有下一页（按已加载条数判断，比 page/pages 更稳） */
-const hasMore = computed(() => apiKeys.value.length < pagination.value.total)
+const hasMore = computed(() => !reachedEnd.value && apiKeys.value.length < pagination.value.total)
 /** 只有确实超过一屏时才提示「没有更多了」，单页用户不必看到 */
 const showEndOfList = computed(
   () => !hasMore.value && pagination.value.total > pagination.value.page_size,
@@ -1312,6 +1314,7 @@ const loadApiKeys = async () => {
   const { signal } = controller
   loading.value = true
   usageLoading.value = false
+  reachedEnd.value = false
   try {
     const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, buildListFilters(), {
       signal
@@ -1400,6 +1403,7 @@ const loadMoreKeys = async () => {
     pagination.value.page = nextPage
     pagination.value.total = response.total
     pagination.value.pages = response.pages
+    if (response.items.length === 0) reachedEnd.value = true
     const seen = new Set(apiKeys.value.map((k) => k.id))
     apiKeys.value = [...apiKeys.value, ...response.items.filter((k) => !seen.has(k.id))]
     if (response.items.length > 0) {
@@ -1836,7 +1840,8 @@ function formatShortDate(iso: string | null): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
   const sameYear = date.getFullYear() === new Date().getFullYear()
-  return new Intl.DateTimeFormat(undefined, sameYear
+  const dateLocale = typeof locale.value === 'string' && locale.value ? locale.value : undefined
+  return new Intl.DateTimeFormat(dateLocale, sameYear
     ? { month: 'short', day: 'numeric' }
     : { year: 'numeric', month: 'short', day: 'numeric' }
   ).format(date)
@@ -2183,6 +2188,7 @@ onUnmounted(() => {
 }
 
 /* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
+.keys__grid { align-items: start; }
 .keys__card { gap: 16px; padding: clamp(18px, 1.6vw, 22px); }
 .keys__card-head { gap: 9px; }
 .keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
