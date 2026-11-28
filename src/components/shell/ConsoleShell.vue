@@ -26,14 +26,10 @@
 
       <div class="cc__rail-prefs">
         <span class="cc__rail-prefs-title">{{ c('console.preferences') }}</span>
-        <div class="cc__rail-pref-row">
-          <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
-          <ThemeToggle variant="tabs" class="cc__rail-theme" />
-        </div>
-        <div class="cc__rail-pref-row">
-          <span class="cc__rail-pref-label">{{ c('console.language') }}</span>
-          <LocaleSwitcher block class="cc__rail-lang" />
-        </div>
+        <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
+        <ThemeToggle variant="tabs" class="cc__rail-theme" />
+        <span class="cc__rail-pref-label">{{ c('console.language') }}</span>
+        <LocaleSwitcher block class="cc__rail-lang" />
       </div>
     </aside>
 
@@ -316,8 +312,8 @@ onBeforeUnmount(() => {
 .cc {
   flex-direction: row;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px 0 18px;
+  gap: 16px;
+  padding: 14px 16px 0 22px;
 }
 
 /* ---- 左侧功能胶囊 ---- */
@@ -330,7 +326,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   width: 236px;
-  height: calc(100dvh - 24px);
+  height: calc(100dvh - 28px);
   padding: 12px;
   border: 1px solid var(--st-line);
   border-radius: 28px;
@@ -350,11 +346,10 @@ onBeforeUnmount(() => {
 }
 .cc__rail-caption {
   flex: none;
-  padding: 0 12px;
+  padding: 0 10px;
   color: var(--st-ink-3);
   font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -363,33 +358,24 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 7px;
-  margin: 0 2px;
+  gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--st-line);
 }
 .cc__rail-prefs-title {
-  padding: 0 10px 1px;
+  padding: 0 2px 2px;
   color: var(--st-ink-3);
   font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.cc__rail-pref-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 .cc__rail-pref-label {
-  flex: none;
-  padding-left: 10px;
+  padding: 0 2px;
   color: var(--st-ink-3);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
 }
 .cc__rail-theme {
-  flex: none;
+  width: 100%;
 }
 .cc__rail-theme :deep(.ttg-tabs) {
   gap: 2px;
@@ -398,7 +384,7 @@ onBeforeUnmount(() => {
   background: var(--st-bg-sink);
 }
 .cc__rail-theme :deep(.ttg-tabs__seg) {
-  height: 28px;
+  height: 30px;
   padding: 0 4px;
   border-radius: 9px;
 }
@@ -415,14 +401,13 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 .cc__rail-lang {
-  width: auto;
-  max-width: 130px;
+  width: 100%;
 }
 .cc__rail-lang :deep(.ls__trigger) {
-  height: 30px;
-  padding-inline: 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  height: 32px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
 }
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
@@ -430,7 +415,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-height: 0;
   margin-right: -2px;
   padding: 2px 2px 2px 2px;
@@ -442,12 +427,11 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
-  padding: 0 11px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: 999px;
   color: var(--st-ink-2);
   font-size: 0.86rem;
-  letter-spacing: -0.01em;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -487,7 +471,7 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  min-height: calc(100dvh - 24px);
+  min-height: calc(100dvh - 14px);
 }
 
 .cc__top {
@@ -495,8 +479,8 @@ onBeforeUnmount(() => {
   top: 12px;
   z-index: 40;
   flex: 0 0 auto;
-  /* 顶栏在内容列内浮动：每侧比内容多探出 10px 缩小与侧栏的空隙；内容列仍保持 gutter 对齐；超宽屏封顶居中 */
-  width: calc(100% - 2 * var(--st-gutter) + 20px);
+  /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
+  width: calc(100% - 2 * var(--st-gutter));
   max-width: 1560px;
   margin-inline: auto;
 }
@@ -809,7 +793,7 @@ onBeforeUnmount(() => {
 .cc-page--from-left.cc-page-enter-from { transform: translateX(-26px); }
 
 @media (max-width: 1180px) {
-  .cc { gap: 10px; padding-inline: 12px; }
+  .cc { gap: 16px; padding-inline: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
