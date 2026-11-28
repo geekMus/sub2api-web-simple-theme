@@ -868,7 +868,8 @@
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
           bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px'
+          left: dropdownPosition.left + 'px',
+          width: openDropdownWidth + 'px'
         }"
       >
         <!-- Search box -->
@@ -2280,8 +2281,8 @@ onUnmounted(() => {
 /* 分组浮层 */
 .keys-groups {
   position: fixed; z-index: 100000020;
-  /* 固定宽度：max-content 会被最长描述撑到 660px+，比卡片宽一倍 */
-  width: min(420px, calc(100vw - 16px));
+  /* 宽度由触发按钮决定（见 openGroupSelector），这里只兜底夹到视口内 */
+  max-width: calc(100vw - 16px);
   overflow: hidden; border-radius: var(--st-r-md);
   border: 1px solid var(--st-line); background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
@@ -2292,10 +2293,17 @@ onUnmounted(() => {
 .keys-groups__search { padding-left: 32px; font-size: 0.84rem; }
 .keys-groups__list { max-height: 300px; overflow-y: auto; padding: 6px; }
 .keys-groups__item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   width: 100%; min-width: 0; padding: 9px 10px; border: 0; border-radius: 9px; background: none;
   font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease);
+}
+/* 组名允许换行：超长分组名不再溢出压到右侧倍率徽章 */
+.keys-groups__item :deep(.groupOptionItemBadge) { max-width: 100%; min-width: 0; }
+.keys-groups__item :deep(.truncate) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 .keys-groups__item + .keys-groups__item { border-top: 1px solid var(--st-line); }
 .keys-groups__item:hover { background: var(--st-bg-soft); }
@@ -2391,13 +2399,22 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
-/* 已停用的卡片：虚线边框 + 内容弱化，一眼能看出它不在工作状态 */
-.keys__card--off { border-style: dashed; border-color: var(--st-line-2); }
+/* 已停用的卡片：整套色阶下沉 —— 冷灰底、红色虚线边、彩色元素去饱和 */
+.keys__card--off {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--st-danger) 32%, var(--st-line));
+  background: color-mix(in srgb, var(--st-bg-sink) 94%, var(--st-danger) 6%);
+  box-shadow: var(--st-shadow-1);
+}
 .keys__card--off .keys__name { color: var(--st-ink-2); }
-.keys__card--off .keys__key { opacity: 0.7; }
+.keys__card--off .keys__key { opacity: 0.62; }
 .keys__card--off .keys__facts,
 .keys__card--off .keys__quota,
-.keys__card--off .keys__ratelimit { opacity: 0.8; }
+.keys__card--off .keys__ratelimit { opacity: 0.85; }
+/* 停用卡内的品牌色进度条/圆点统一改成中性灰，避免和启用卡混淆 */
+.keys__card--off .keys__bar-fill { background: var(--st-ink-3); }
+.keys__card--off .keys__group-dot { background: var(--st-ink-3); }
+.keys__card--off .keys__group-btn { background: color-mix(in srgb, var(--st-bg) 60%, transparent); }
 @media (max-width: 899px) {
   .keys__action { min-width: 44px; min-height: 44px; padding-inline: 0; }
   .keys__action-text { display: none; }
