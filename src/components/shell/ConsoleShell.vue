@@ -1,8 +1,21 @@
 <template>
-  <div class="st-root st-grain cc">
+  <div class="st-root st-grain cc" :class="{ 'cc--collapsed': railCollapsed }">
     <aside class="cc__rail">
       <div class="cc__rail-head">
         <BrandMark to="/dashboard" class="cc__brand" />
+        <!-- 收起/展开：收起后只留图标，宽度收到 76px -->
+        <button
+          class="cc__rail-toggle"
+          type="button"
+          :aria-label="railCollapsed ? c('console.expand') : c('console.collapse')"
+          :title="railCollapsed ? c('console.expand') : c('console.collapse')"
+          :aria-expanded="!railCollapsed"
+          @click="toggleRail"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M10 3.5L5.5 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </div>
 
       <span class="cc__rail-caption">{{ c('console.functions') }}</span>
@@ -14,6 +27,7 @@
           :to="item.to"
           class="cc__rail-item"
           :class="{ 'cc__rail-item--on': isActive(item.to) }"
+          :title="railCollapsed ? item.label : undefined"
         >
           <span class="cc__rail-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -24,7 +38,7 @@
         </router-link>
       </nav>
 
-      <div class="cc__rail-prefs">
+      <div v-show="!railCollapsed" class="cc__rail-prefs">
         <span class="cc__rail-prefs-title">{{ c('console.preferences') }}</span>
         <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
         <ThemeToggle variant="tabs" class="cc__rail-theme" />
@@ -144,6 +158,7 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { useNavLinks } from '@/composables/useNavLinks'
 import BrandMark from './BrandMark.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
@@ -230,11 +245,26 @@ const pageTitle = computed(() => {
   return typeof route.meta.title === 'string' ? route.meta.title : c('nav.overview')
 })
 
+const { accountMenu } = useNavLinks()
+/** 用户卡片里的入口：个人资料 / 订单 / 兑换 / 设置 等，来自统一的账户菜单 */
 const userMenu = computed(() => [
-  { key: 'profile', to: '/profile', label: c('nav.profile') },
-  { key: 'account', to: '/profile', label: c('account.profile') },
-  { key: 'orders', to: '/orders', label: c('account.orders') },
+  { key: 'profile-self', to: '/profile', label: c('nav.profile') },
+  ...accountMenu.value
+    .filter((item) => item.to !== '/profile')
+    .map((item) => ({ key: item.to, to: item.to, label: item.label })),
 ])
+
+/* ---- 侧栏收起：只留图标，宽度 76px，状态持久化 ---- */
+const RAIL_KEY = 'console_rail_collapsed'
+const railCollapsed = ref<boolean>(false)
+function toggleRail() {
+  railCollapsed.value = !railCollapsed.value
+  try {
+    localStorage.setItem(RAIL_KEY, railCollapsed.value ? '1' : '0')
+  } catch {
+    /* 隐私模式忽略 */
+  }
+}
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -275,6 +305,11 @@ watch(() => route.fullPath, () => {
 
 onMounted(() => {
   syncPageDirection()
+  try {
+    railCollapsed.value = localStorage.getItem(RAIL_KEY) === '1'
+  } catch {
+    /* 隐私模式忽略 */
+  }
   document.addEventListener('click', closeMenuOnOutside)
   document.addEventListener('keydown', closeMenuOnEsc)
 })
@@ -317,9 +352,54 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-height: 32px;
   padding: 0 6px;
 }
+/* 收起/展开按钮：小圆形，悬停才显形 */
+.cc__rail-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--st-ink-3);
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease),
+    border-color var(--st-t-fast) var(--st-ease), transform 260ms var(--st-ease);
+}
+.cc__rail-toggle:hover {
+  color: var(--st-ink);
+  background: var(--st-bg-soft);
+  border-color: var(--st-line);
+}
+.cc__rail-toggle:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.cc--collapsed .cc__rail-toggle { transform: rotate(180deg); }
+
+/* ---- 收起态：定宽 76px，只留图标 ---- */
+.cc--collapsed .cc__rail {
+  width: 76px;
+  min-width: 76px;
+  max-width: 76px;
+  padding-inline: 10px;
+  align-items: center;
+}
+.cc--collapsed .cc__rail-head { justify-content: center; padding: 0; }
+.cc--collapsed .cc__brand { display: none; }
+.cc--collapsed .cc__rail-caption { display: none; }
+.cc--collapsed .cc__rail-item {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+}
+.cc--collapsed .cc__rail-label { display: none; }
 .cc__rail-caption {
   flex: none;
   padding: 0 10px;
