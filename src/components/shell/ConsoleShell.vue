@@ -744,12 +744,11 @@ onBeforeUnmount(() => {
   font-size: 0.82rem;
   text-decoration: none;
   user-select: none;
-  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
 .cc__card-link:hover {
   color: var(--st-ink);
   background: var(--st-bg-soft);
-  transform: translateX(2px);
 }
 .cc__card-ico {
   display: grid;
@@ -765,6 +764,10 @@ onBeforeUnmount(() => {
 .cc__card-chev {
   flex: none;
   color: var(--st-ink-3);
+  transition: transform var(--st-t-fast) var(--st-ease);
+}
+.cc__card-link:hover .cc__card-chev {
+  transform: translateX(2px);
 }
 .cc__card-foot {
   padding-top: 4px;
