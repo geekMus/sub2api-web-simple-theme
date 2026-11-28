@@ -113,19 +113,59 @@ function freezeTransitions(): HTMLStyleElement {
 function baseViewTransitionStyle(): HTMLStyleElement {
   const style = document.createElement('style')
   style.textContent = [
-    // 关键：除了 old/new，还要关掉 UA 默认的 group / image-pair 动画。
-    // 不关的话浏览器会对整页快照做一次 250ms 的 width/height/backdropFilter 插值，
-    // 期间快照会被模糊/缩放，品牌色光晕被放大成一片「绿雾」再切到目标主题。
+    // 关掉 UA 默认的 group / image-pair 动画：不关的话浏览器会对整页快照做一次
+    // 250ms 的 width/height/backdropFilter 插值，期间快照被模糊/缩放，
+    // 品牌色光晕被放大成一片「绿雾」再切到目标主题。
     '::view-transition-group(root),',
-    '::view-transition-image-pair(root),',
+    '::view-transition-image-pair(root) {',
+    '  animation: none !important;',
+    '  backdrop-filter: none !important;',
+    '}',
+    // old/new 的 animation 与 z-index 交给 directionalViewTransitionStyle 按方向接管，
+    // 这里只压混色与背景采样，避免快照互相透色。
     '::view-transition-old(root),',
     '::view-transition-new(root) {',
-    '  animation: none !important;',
     '  mix-blend-mode: normal;',
     '  backdrop-filter: none !important;',
     '}',
     '::view-transition { background: transparent !important; }',
   ].join('\n')
+  document.head.appendChild(style)
+  return style
+}
+
+/**
+ * 方向性圆形裁剪样式 —— 必须在 startViewTransition() **之前**同步注入。
+ *
+ * 旧实现把 z-index 与 clip 动画放在 ready.then() 回调里注入：主线程繁忙时回调
+ * 会被推迟几十毫秒，期间深色快照按 UA 默认叠放直接盖满整页（暗色 body 是
+ * #020617 深蓝），表现为「先闪一片蓝色蒙版、再从点击点扩散」；暗→亮方向则
+ * 表现为旧快照晚一拍才开始收缩。改为纯 CSS（keyframes 按坐标动态生成）后，
+ * 伪元素树一创建就带着动画参与首帧渲染，首帧即 circle(0)，不再有 JS 调度间隙。
+ *
+ * toDark：本次切换是否为亮 → 暗。
+ * - 亮 → 暗：new（深色快照）在上，从点击点向外扩散；
+ * - 暗 → 亮：old（深色快照）在上，从全圆向内收缩，露出下面的亮色。
+ */
+function directionalViewTransitionStyle(toDark: boolean, x: number, y: number, radius: number): HTMLStyleElement {
+  const name = 'st-vt-' + (toDark ? 'expand' : 'shrink')
+  const keyframes = toDark
+    ? '@keyframes ' + name + ' { from { clip-path: circle(0px at ' + x + 'px ' + y + 'px); } to { clip-path: circle(' + radius + 'px at ' + x + 'px ' + y + 'px); } }'
+    : '@keyframes ' + name + ' { from { clip-path: circle(' + radius + 'px at ' + x + 'px ' + y + 'px); } to { clip-path: circle(0px at ' + x + 'px ' + y + 'px); } }'
+  // forwards 必须保留：暗 → 亮时 old(root) 收缩到 0，动画结束后若不复位到最终帧，
+  // 深色快照会有一帧回到未裁剪状态，表现为「切到亮色后又闪一下暗色」。
+  const animation = name + ' ' + DURATION + 'ms ' + EASING + ' forwards'
+  const rules = toDark
+    ? [
+        '::view-transition-old(root) { z-index: 1; animation: none; }',
+        '::view-transition-new(root) { z-index: 9999; animation: ' + animation + '; }',
+      ]
+    : [
+        '::view-transition-old(root) { z-index: 9999; animation: ' + animation + '; }',
+        '::view-transition-new(root) { z-index: 1; animation: none; }',
+      ]
+  const style = document.createElement('style')
+  style.textContent = [keyframes, ...rules].join('\n')
   document.head.appendChild(style)
   return style
 }
@@ -209,23 +249,19 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
 
   const freezeStyle = freezeTransitions()
   const vtStyle = baseViewTransitionStyle()
-  let zIndexStyle: HTMLStyleElement | null = null
-  // 本轮创建的 clip-path 动画引用：切换结束后必须 cancel()（原因见 cleanup 内注释）
-  let clipAnim: Animation | null = null
+  // 方向性圆形裁剪样式：在 startViewTransition() 之前同步注入，cleanup 时移除。
+  let dirStyle: HTMLStyleElement | null = null
   let cleaned = false
   const cleanup = () => {
     if (cleaned) return
     cleaned = true
-    zIndexStyle?.remove()
+    dirStyle?.remove()
+    dirStyle = null
     freezeStyle.remove()
     vtStyle.remove()
-    // cancel() 必须做：此刻伪元素树已随 View Transition 移除，cancel 不可见，
-    // 不存在旧注释担心的「闪一下暗色」（那是取消时机在动画播放中的问题）。
-    // 若不取消，fill: 'forwards' 的动画会永久钉在 <html> 上：快速连点时
-    // skipTransition() 让上一轮提前结束、动画却全部滞留，下一轮快照捕获阶段
-    // 被这些残留动画彻底卡死（整页冻结数秒，Edge 158 实测复现）。
-    clipAnim?.cancel()
-    clipAnim = null
+    // 裁剪动画已改为 CSS 注入（随伪元素树与样式表一起消失），不再持有 JS Animation。
+    // 这里保留兜底清扫：异常路径下清掉任何滞留在 <html> 上的 view-transition 伪元素
+    // 动画（如历史 fill:'forwards' 残留），避免下一轮快照捕获被残留动画卡死。
     // 兜底清扫：异常路径下任何仍挂在 <html> 上的 view-transition 伪元素动画。
     // 只动非 running 的：泄漏的 forwards 动画必然处于 finished 状态，
     // 正在播放的那条（可能是新一轮过渡的）绝不能碰，否则圆形扩散会被掐断跳变。
@@ -245,6 +281,12 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
   const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
   const token = ++transitionToken
 
+  // 先定方向、同步注入圆形裁剪动画，再 startViewTransition()：
+  // 伪元素树一创建就带着动画参与首帧渲染，首帧即 circle(0)/全圆，
+  // 根治「深色快照先盖满整屏（蓝色蒙版）、裁剪才从 0 开始」的调度竞态。
+  // 方向语义：亮→暗时新（深色）快照在上从点击点扩散；暗→亮时旧（深色）快照在上向内收缩。
+  dirStyle = directionalViewTransitionStyle(next === 'dark', x, y, endRadius)
+
   let transition: ViewTransitionLike
   try {
     transition = doc.startViewTransition(async () => {
@@ -261,38 +303,10 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
   activeTransition = { transition, token }
   const safetyTimer = window.setTimeout(cleanup, SAFETY_TIMEOUT)
 
-  transition.ready
-    .then(() => {
-      // 方向语义保持不变：
-      // - 亮 → 暗：新（深色）快照在上，从点击点向外扩散
-      // - 暗 → 亮：旧（深色）快照在上，从点击点向内收缩，露出下面的亮色
-      const isDarkNow = document.documentElement.classList.contains('dark')
-      const oldZ = isDarkNow ? 1 : 9999
-      const newZ = isDarkNow ? 9999 : 1
-      zIndexStyle = document.createElement('style')
-      zIndexStyle.textContent = [
-        '::view-transition-old(root) { z-index: ' + oldZ + '; }',
-        '::view-transition-new(root) { z-index: ' + newZ + '; }',
-      ].join('\n')
-      document.head.appendChild(zIndexStyle)
-
-      const clipPath = [
-        'circle(0px at ' + x + 'px ' + y + 'px)',
-        'circle(' + endRadius + 'px at ' + x + 'px ' + y + 'px)',
-      ]
-      // fill: 'forwards' 必须保留：暗 → 亮时 old(root) 收缩到 0，动画结束若不复位到
-      // 最终帧，深色快照会有一帧回到未裁剪状态，表现为「切到亮色后又闪一下暗色」。
-      clipAnim = document.documentElement.animate(
-        { clipPath: isDarkNow ? clipPath : [...clipPath].reverse() },
-        {
-          duration: DURATION,
-          easing: EASING,
-          fill: 'forwards',
-          pseudoElement: isDarkNow ? '::view-transition-new(root)' : '::view-transition-old(root)',
-        },
-      )
-    })
-    .catch(() => undefined)
+  // z-index 与 clip-path 已由 startViewTransition() 之前注入的 CSS 接管，
+  // ready 阶段无需再注入任何东西；收尾与兜底统一由 finished/cleanup 负责。
+  // ready 仍需吞掉 skipTransition 等路径的拒绝，避免控制台未处理拒绝告警。
+  transition.ready.catch(() => undefined)
 
   transition.finished
     .catch(() => undefined)
