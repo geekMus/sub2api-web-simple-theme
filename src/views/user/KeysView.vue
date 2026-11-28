@@ -127,12 +127,11 @@
             v-for="(row, index) in apiKeys"
             :key="row.id"
             class="st-card st-card--pad st-card--lift keys__card st-reveal"
-            :class="{ 'keys__card--collapsed': !isKeyExpanded(row) }"
+            :class="{ 'keys__card--off': row.status !== 'active' }"
             :style="{ '--i': index }"
             data-test="key-card"
             :data-key-id="row.id"
             @contextmenu.prevent="openKeyContextMenu($event, row)"
-            @click="onCardClick($event, row)"
           >
             <header class="keys__card-head">
               <label class="keys__select">
@@ -147,14 +146,14 @@
               <span class="keys__name" :title="row.name">{{ row.name }}</span>
               <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="sm" class="keys__shield" :title="t('keys.ipRestrictionEnabled')" />
               <span v-if="isColumnVisible('id')" class="keys__id st-num" data-test="key-id">#{{ row.id }}</span>
-              <span class="keys__status" :class="'keys__status--' + row.status">
+              <span v-if="isColumnVisible('status')" class="keys__status" :class="'keys__status--' + row.status">
                 <span class="keys__status-dot" aria-hidden="true"></span>
                 {{ t('keys.status.' + row.status) }}
               </span>
             </header>
 
             <!-- SK：折叠态也一直展示 -->
-            <div class="keys__sk">
+            <div v-if="isColumnVisible('key')" class="keys__sk">
               <span class="keys__sk-tag" aria-hidden="true">SK</span>
               <code class="keys__sk-code">{{ maskApiKey(row.key) }}</code>
               <button
@@ -168,9 +167,9 @@
               </button>
             </div>
 
-            <!-- 折叠态核心指标：今日消耗 / 限额 -->
-            <div class="keys__stats">
-              <div class="keys__stat">
+            <!-- 核心指标：今日消耗 / 限额 -->
+            <div class="keys__stats" :class="{ 'keys__stats--single': !isColumnVisible('usage') }">
+              <div v-if="isColumnVisible('usage')" class="keys__stat">
                 <span class="keys__stat-k">{{ c('usercore.keys.todaySpend') }}</span>
                 <span class="keys__stat-v st-num" data-test="usage">
                   <template v-if="usageLoading && !usageStats[row.id]">
@@ -195,16 +194,15 @@
               </div>
             </div>
 
-            <!-- 展开区：默认截断并向下渐隐，点击卡片任意空白处即可展开/收起 -->
-            <div class="keys__foldwrap">
-              <div class="keys__fold" :class="{ 'keys__fold--collapsed': !isKeyExpanded(row) }">
+            <!-- 详情区：高度固定，内容超出时在本区域内滚动 -->
+            <div class="keys__scroll">
             <div class="keys__details">
             <dl class="keys__facts">
-              <div class="keys__fact">
+              <div v-if="isColumnVisible('current_concurrency')" class="keys__fact">
                 <dt>{{ c('usercore.keys.concurrency') }}</dt>
                 <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
               </div>
-              <div class="keys__fact">
+              <div v-if="isColumnVisible('expires_at')" class="keys__fact">
                 <dt>{{ c('usercore.keys.expires') }}</dt>
                 <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
                   {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
@@ -271,33 +269,10 @@
               </template>
             </div>
             </div>
-              </div>
-              <button
-                v-if="!isKeyExpanded(row)"
-                type="button"
-                class="keys__fold-btn"
-                @click.stop="toggleKeyExpanded(row.id)"
-              >
-                {{ lc('展开全部', 'Show all') }}
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                  <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-              <button
-                v-else
-                type="button"
-                class="keys__fold-btn keys__fold-btn--collapse"
-                @click.stop="toggleKeyExpanded(row.id)"
-              >
-                {{ lc('收起', 'Show less') }}
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                  <path d="M6 15l6-6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
             </div>
 
             <footer class="keys__card-foot">
-              <button type="button" class="keys__group-btn" :ref="(el) => setGroupButtonRef(row.id, el)" :title="t('keys.clickToChangeGroup')" @click="openGroupSelector(row)">
+              <button v-if="isColumnVisible('group')" type="button" class="keys__group-btn" :ref="(el) => setGroupButtonRef(row.id, el)" :title="t('keys.clickToChangeGroup')" @click="openGroupSelector(row)">
                 <span v-if="row.group" class="keys__group-chip">
                   <span class="keys__group-dot" aria-hidden="true"></span>
                   <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
@@ -308,7 +283,13 @@
                 </svg>
               </button>
               <div class="keys__actions">
-                <button type="button" class="keys__action" :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')" @click="toggleKeyStatus(row)">
+                <button
+                  type="button"
+                  class="keys__action"
+                  :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
+                  :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                  @click="toggleKeyStatus(row)"
+                >
                   <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                   <Icon v-else name="checkCircle" size="sm" />
                   <span class="keys__action-text">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
@@ -1032,13 +1013,16 @@ const allColumns = computed<Column[]>(() => [
 ])
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
-const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_at', 'last_used_ip']
+/** 默认全部勾选：卡片上所有字段一开始都应可见 */
+const DEFAULT_HIDDEN_COLUMNS: string[] = []
 const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
 const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 3
+/** v4：把此前版本默认隐藏的 id / rate_limit / last_used_at / last_used_ip 恢复为可见 */
+const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['last_used_ip'],
-  3: ['id']
+  3: ['id'],
+  4: [],
 }
 
 const toggleableColumns = computed(() =>
@@ -1060,9 +1044,16 @@ const loadSavedColumns = () => {
   hiddenColumns.clear()
   try {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
+    const storedVersionRaw = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
       const validColumnKeys = new Set(allColumns.value.map((col) => col.key))
+      // v4：默认全选，老用户的隐藏偏好一次性清空，避免"默认隐藏"遗留
+      if (storedVersionRaw < 4) {
+        hiddenColumns.clear()
+        saveColumnsToStorage()
+        return
+      }
       parsed
         .filter((key) =>
           typeof key === 'string' &&
@@ -1124,27 +1115,7 @@ function toggleSelectAll(): void {
   selectedIds.value = allSelected.value ? [] : apiKeys.value.map((key) => key.id)
 }
 
-/* ---- 卡片展开/收起：默认只露 SK / 今日消耗 / 限额 ---- */
-const expandedKeyIds = ref<Set<number>>(new Set())
 
-function isKeyExpanded(row: ApiKey): boolean {
-  return expandedKeyIds.value.has(row.id)
-}
-
-function toggleKeyExpanded(id: number): void {
-  const next = new Set(expandedKeyIds.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  expandedKeyIds.value = next
-}
-
-/** 点卡片空白处即可展开/收起；按钮、输入框等交互元素不触发 */
-function onCardClick(event: MouseEvent, row: ApiKey): void {
-  const target = event.target as HTMLElement | null
-  if (!target) return
-  if (target.closest('button, a, input, label, select, textarea')) return
-  toggleKeyExpanded(row.id)
-}
 
 const handleSelectionChange = (ids: Array<string | number>) => {
   const visibleIds = new Set(apiKeys.value.map((key) => key.id))
@@ -2139,55 +2110,22 @@ onUnmounted(() => {
 
 
 /* ---- 卡片重构：折叠态只露 SK / 今日消耗 / 限额 ---- */
-/* ---- 折叠：内容截断 + 向下渐隐，点击卡片展开 ---- */
-.keys__foldwrap { position: relative; }
-.keys__fold { position: relative; }
-.keys__fold--collapsed {
-  max-height: 64px;
-  overflow: hidden;
+/* ---- 卡片固定高度，详情区内部滚动 ---- */
+.keys__card { height: 430px; }
+.keys__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-right: -4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--st-line-2) transparent;
+  overscroll-behavior: contain;
 }
-/* 底部渐隐：压一层从透明到卡片底色的渐变，让"还有内容"这件事一眼可见 */
-.keys__fold--collapsed::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 48px;
-  background: linear-gradient(to bottom, transparent 0%, var(--st-bg) 62%);
-  pointer-events: none;
-}
-.keys__fold-btn {
-  display: flex;
-  width: fit-content;
-  margin: 8px auto 0;
-  position: relative;
-  z-index: 1;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg);
-  color: var(--st-ink-2);
-  font-family: inherit;
-  font-size: 0.72rem;
-  line-height: 1.5;
-  cursor: pointer;
-  box-shadow: var(--st-shadow-1);
-  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
-}
-.keys__fold-btn:hover { color: var(--st-brand-text); border-color: var(--st-brand-line); }
-/* 收起态时按钮浮在渐隐区上，不额外占高度 */
-.keys__fold--collapsed ~ .keys__fold-btn {
-  position: absolute;
-  left: 50%;
-  bottom: 2px;
-  transform: translateX(-50%);
-  margin: 0;
-}
-.keys__fold-btn--collapse { color: var(--st-ink-3); }
-.keys__card--collapsed { cursor: pointer; }
+.keys__scroll::-webkit-scrollbar { width: 6px; }
+.keys__scroll::-webkit-scrollbar-thumb { background: var(--st-line-2); border-radius: 999px; }
+.keys__scroll::-webkit-scrollbar-track { background: transparent; }
+.keys__stats--single { grid-template-columns: minmax(0, 1fr); }
 
 .keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .keys__head-actions--bar { justify-content: space-between; }
@@ -2434,7 +2372,27 @@ onUnmounted(() => {
 .keys__action:active { transform: translateY(0); }
 .keys__action:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .keys__action--danger:hover { border-color: var(--st-danger); background: var(--st-danger-soft); color: var(--st-danger); }
+/* 禁用 / 启用：用两种明显不同的色调区分「当前是开启状态」还是「当前是停用状态」 */
+.keys__action--stop {
+  color: var(--st-warn);
+  border-color: color-mix(in srgb, var(--st-warn) 34%, var(--st-line-2));
+  background: color-mix(in srgb, var(--st-warn) 9%, var(--st-bg-soft));
+}
+.keys__action--stop:hover { color: var(--st-danger); border-color: var(--st-danger); background: var(--st-danger-soft); }
+.keys__action--start {
+  color: var(--st-brand-text);
+  border-color: var(--st-brand-line);
+  background: var(--st-brand-soft);
+}
+.keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
+/* 已停用的卡片：虚线边框 + 内容弱化，一眼能看出它不在工作状态 */
+.keys__card--off { border-style: dashed; border-color: var(--st-line-2); }
+.keys__card--off .keys__name { color: var(--st-ink-2); }
+.keys__card--off .keys__key { opacity: 0.7; }
+.keys__card--off .keys__facts,
+.keys__card--off .keys__quota,
+.keys__card--off .keys__ratelimit { opacity: 0.8; }
 @media (max-width: 899px) {
   .keys__action { min-width: 44px; min-height: 44px; padding-inline: 0; }
   .keys__action-text { display: none; }
