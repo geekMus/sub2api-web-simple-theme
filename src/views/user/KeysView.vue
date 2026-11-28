@@ -17,10 +17,30 @@
             </label>
             <template v-if="selectedIds.length">
               <span class="st-pill st-pill--accent">{{ c('usercore.keys.selected', { count: selectedIds.length }) }}</span>
-              <button type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
+              <button type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="loading || !!bulkBusy" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
                 {{ c('usercore.keys.bulkEdit') }}
               </button>
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="selectedIds = []">
+              <button
+                type="button"
+                class="st-btn st-btn--quiet st-btn--sm"
+                :disabled="loading || !!bulkBusy"
+                data-test="bulk-toggle-status"
+                @click="bulkSetStatus()"
+              >
+                <span v-if="bulkBusy === 'status'" class="keys__btn-spin" aria-hidden="true"></span>
+                {{ bulkToggleLabel }}
+              </button>
+              <button
+                type="button"
+                class="st-btn st-btn--danger st-btn--sm"
+                :disabled="loading || !!bulkBusy"
+                data-test="bulk-delete-keys"
+                @click="showBulkDeleteDialog = true"
+              >
+                <span v-if="bulkBusy === 'delete'" class="keys__btn-spin" aria-hidden="true"></span>
+                {{ lc('批量删除', 'Delete selected') }}
+              </button>
+              <button type="button" class="st-btn st-btn--ghost st-btn--sm" :disabled="!!bulkBusy" @click="selectedIds = []">
                 {{ c('usercore.keys.clearSelection') }}
               </button>
             </template>
@@ -272,7 +292,17 @@
             </OverlayScrollbars>
 
             <footer class="keys__card-foot">
-              <button v-if="isColumnVisible('group')" type="button" class="keys__group-btn" :ref="(el) => setGroupButtonRef(row.id, el)" :title="t('keys.clickToChangeGroup')" @click="openGroupSelector(row)">
+              <button
+                v-if="isColumnVisible('group')"
+                type="button"
+                class="keys__group-btn"
+                :ref="(el) => setGroupButtonRef(row.id, el)"
+                :title="t('keys.clickToChangeGroup')"
+                :disabled="isKeyPending(row.id, 'group')"
+                :aria-busy="isKeyPending(row.id, 'group')"
+                @click="openGroupSelector(row)"
+              >
+                <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
                 <span v-if="row.group" class="keys__group-chip">
                   <span class="keys__group-dot" aria-hidden="true"></span>
                   <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
@@ -288,19 +318,38 @@
                   class="keys__action"
                   :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
                   :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                  :disabled="isKeyPending(row.id, 'status')"
+                  :aria-busy="isKeyPending(row.id, 'status')"
                   @click="toggleKeyStatus(row)"
                 >
-                  <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                  <Icon v-else name="checkCircle" size="sm" />
-                  <span class="keys__action-text">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                  <span v-if="isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
+                  <template v-else>
+                    <Icon v-if="row.status === 'active'" name="ban" size="sm" />
+                    <Icon v-else name="checkCircle" size="sm" />
+                  </template>
+                  <span class="keys__action-text">
+                    {{ isKeyPending(row.id, 'status')
+                      ? (row.status === 'active' ? lc('禁用中…', 'Disabling…') : lc('启用中…', 'Enabling…'))
+                      : (row.status === 'active' ? t('keys.disable') : t('keys.enable')) }}
+                  </span>
                 </button>
                 <button type="button" class="keys__action" :title="t('common.edit')" @click="editKey(row)">
                   <Icon name="edit" size="sm" />
                   <span class="keys__action-text">{{ t('common.edit') }}</span>
                 </button>
-                <button type="button" class="keys__action keys__action--danger" :title="t('common.delete')" @click="confirmDelete(row)">
-                  <Icon name="trash" size="sm" />
-                  <span class="keys__action-text">{{ t('common.delete') }}</span>
+                <button
+                  type="button"
+                  class="keys__action keys__action--danger"
+                  :title="t('common.delete')"
+                  :disabled="isKeyPending(row.id, 'delete')"
+                  :aria-busy="isKeyPending(row.id, 'delete')"
+                  @click="confirmDelete(row)"
+                >
+                  <span v-if="isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
+                  <Icon v-else name="trash" size="sm" />
+                  <span class="keys__action-text">
+                    {{ isKeyPending(row.id, 'delete') ? lc('删除中…', 'Deleting…') : t('common.delete') }}
+                  </span>
                 </button>
               </div>
             </footer>
@@ -822,6 +871,18 @@
       @cancel="showDeleteDialog = false"
     />
 
+    <!-- Bulk Delete Confirmation Dialog -->
+    <ConfirmDialog
+      :show="showBulkDeleteDialog"
+      :title="lc('批量删除 API Key', 'Delete API keys')"
+      :message="lc(`将删除已选中的 ${selectedIds.length} 个密钥，此操作不可撤销。`, `This will permanently delete the ${selectedIds.length} selected keys.`)"
+      :confirm-text="t('common.delete')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="bulkDelete"
+      @cancel="showBulkDeleteDialog = false"
+    />
+
     <!-- Reset Quota Confirmation Dialog -->
     <ConfirmDialog
       :show="showResetQuotaDialog"
@@ -950,7 +1011,8 @@ const isZh = computed(() => {
 function lc(zh: string, en: string): string {
   return isZh.value ? zh : en
 }
-import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
+import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/api'
+import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/components/shell/UserShell.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -972,7 +1034,7 @@ import { maskApiKey } from '@/utils/maskApiKey'
 import { osScrollbarOptions } from '@/utils/osTheme'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
-import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
+import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -982,6 +1044,7 @@ const formatDateTimeLocal = (isoDate: string): string => {
 }
 
 interface GroupOption {
+  [key: string]: unknown
   value: number
   label: string
   description: string | null
@@ -1114,6 +1177,93 @@ const allSelected = computed(
 )
 const selectionIndeterminate = computed(() => selectedIds.value.length > 0 && !allSelected.value)
 
+/* ---- 单卡片动作的进行中状态：按钮转圈并禁用，避免"点了没反应" ---- */
+type KeyPendingOp = 'status' | 'delete' | 'group'
+const pendingKeyOps = ref<Record<number, KeyPendingOp>>({})
+
+function isKeyPending(id: number, op: KeyPendingOp): boolean {
+  return pendingKeyOps.value[id] === op
+}
+
+function setKeyPending(id: number, op: KeyPendingOp | null): void {
+  const next = { ...pendingKeyOps.value }
+  if (op) next[id] = op
+  else delete next[id]
+  pendingKeyOps.value = next
+}
+
+/* ---- 批量动作 ---- */
+const bulkBusy = ref<'' | 'status' | 'delete'>('')
+const showBulkDeleteDialog = ref(false)
+
+/** 选中项全都是启用态时给"批量禁用"，否则给"批量启用" */
+const bulkToggleLabel = computed(() => {
+  const selected = apiKeys.value.filter((key) => selectedIds.value.includes(key.id))
+  const allActive = selected.length > 0 && selected.every((key) => key.status === 'active')
+  return allActive ? lc('批量禁用', 'Disable selected') : lc('批量启用', 'Enable selected')
+})
+
+async function bulkSetStatus(): Promise<void> {
+  if (!selectedIds.value.length || bulkBusy.value) return
+  const selected = apiKeys.value.filter((key) => selectedIds.value.includes(key.id))
+  const allActive = selected.length > 0 && selected.every((key) => key.status === 'active')
+  const target: 'active' | 'inactive' = allActive ? 'inactive' : 'active'
+  bulkBusy.value = 'status'
+  try {
+    const result = await keysAPI.bulkUpdate(selectedIds.value, { status: target })
+    if (result.failures.length) {
+      appStore.showError(
+        lc(
+          `批量${target === 'active' ? '启用' : '禁用'}：成功 ${result.succeededIds.length} 个，失败 ${result.failures.length} 个`,
+          `Bulk update: ${result.succeededIds.length} succeeded, ${result.failures.length} failed`,
+        ),
+      )
+    } else {
+      appStore.showSuccess(
+        target === 'active'
+          ? lc(`已启用 ${result.succeededIds.length} 个密钥`, `Enabled ${result.succeededIds.length} keys`)
+          : lc(`已禁用 ${result.succeededIds.length} 个密钥`, `Disabled ${result.succeededIds.length} keys`),
+      )
+    }
+    selectedIds.value = []
+    await loadApiKeys()
+  } finally {
+    bulkBusy.value = ''
+  }
+}
+
+async function bulkDelete(): Promise<void> {
+  if (!selectedIds.value.length || bulkBusy.value) return
+  bulkBusy.value = 'delete'
+  const ids = [...selectedIds.value]
+  try {
+    // 与批量更新同一节奏：每批 5 个并发，避免一次性打爆后端
+    let ok = 0
+    const failed: number[] = []
+    for (let offset = 0; offset < ids.length; offset += 5) {
+      const batch = ids.slice(offset, offset + 5)
+      const settled = await Promise.allSettled(batch.map((id) => keysAPI.delete(id)))
+      settled.forEach((res, idx) => {
+        if (res.status === 'fulfilled') ok += 1
+        else failed.push(batch[idx])
+      })
+    }
+    if (failed.length) {
+      appStore.showError(
+        lc(`批量删除：成功 ${ok} 个，失败 ${failed.length} 个`, `Bulk delete: ${ok} succeeded, ${failed.length} failed`),
+      )
+      selectedIds.value = failed
+    } else {
+      appStore.showSuccess(lc(`已删除 ${ok} 个密钥`, `Deleted ${ok} keys`))
+      selectedIds.value = []
+    }
+    await loadApiKeys()
+  } finally {
+    bulkBusy.value = ''
+    showBulkDeleteDialog.value = false
+  }
+}
+
 function toggleSelectAll(): void {
   selectedIds.value = allSelected.value ? [] : apiKeys.value.map((key) => key.id)
 }
@@ -1132,6 +1282,8 @@ const handleBulkUpdated = (succeededIds: number[]) => {
 }
 
 const groups = ref<Group[]>([])
+/** 可用渠道：用于反推「哪些分组实际提供某厂商的模型」，分组接口的 platform 不总是准确 */
+const availableChannels = ref<UserAvailableChannel[]>([])
 const loading = ref(false)
 const submitting = ref(false)
 const now = ref(new Date())
@@ -1299,16 +1451,70 @@ const groupOptions = computed(() =>
   }))
 )
 
+/** 可用渠道里各平台 section 实际挂载的分组 id（按厂商归桶） */
+const channelProviderGroupIds = computed<Record<KeyGroupProvider, Set<number>>>(() => {
+  const map: Record<KeyGroupProvider, Set<number>> = {
+    anthropic: new Set(),
+    openai: new Set(),
+    domestic: new Set(),
+    other: new Set()
+  }
+  for (const channel of availableChannels.value) {
+    for (const section of channel.platforms ?? []) {
+      const provider = getKeyGroupProvider(section.platform as GroupPlatform)
+      for (const group of section.groups ?? []) map[provider].add(group.id)
+    }
+  }
+  return map
+})
+
+/**
+ * 分组下拉的全集：优先用 /groups/available；可用渠道里出现但分组接口没返回的分组，
+ * 用渠道数据补一条，保证「渠道里能看到的模型，创建密钥时也能选到对应分组」。
+ */
+const allGroupOptions = computed<GroupOption[]>(() => {
+  const options = groupOptions.value
+  const seen = new Set(options.map((opt) => opt.value))
+  const extra: GroupOption[] = []
+  for (const channel of availableChannels.value) {
+    for (const section of channel.platforms ?? []) {
+      for (const group of section.groups ?? []) {
+        if (seen.has(group.id)) continue
+        seen.add(group.id)
+        extra.push({
+          value: group.id,
+          label: group.name,
+          description: null,
+          rate: group.rate_multiplier,
+          userRate: userGroupRates.value[group.id] ?? null,
+          peakRateEnabled: group.peak_rate_enabled,
+          peakStart: group.peak_start,
+          peakEnd: group.peak_end,
+          peakRateMultiplier: group.peak_rate_multiplier,
+          subscriptionType: group.subscription_type as SubscriptionType,
+          platform: group.platform as GroupPlatform
+        })
+      }
+    }
+  }
+  return [...options, ...extra]
+})
+
+/** 分组是否可用于该厂商：分组 platform 映射命中，或可用渠道里该厂商的平台挂载了这个分组 */
+function groupOptionMatchesProvider(option: GroupOption, provider: KeyGroupProvider): boolean {
+  return groupMatchesKeyProvider(option.platform, provider) || channelProviderGroupIds.value[provider].has(option.value)
+}
+
 const createProvider = ref<KeyGroupProvider>('anthropic')
 const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => ({
   value,
   label: t(`keys.providers.${value}`),
-  count: groups.value.filter((group) => groupMatchesKeyProvider(group.platform, value)).length
+  count: allGroupOptions.value.filter((option) => groupOptionMatchesProvider(option, value)).length
 })))
 
 const formGroupOptions = computed(() => showEditModal.value
   ? groupOptions.value
-  : groupOptions.value.filter((group) => groupMatchesKeyProvider(group.platform, createProvider.value))
+  : allGroupOptions.value.filter((option) => groupOptionMatchesProvider(option, createProvider.value))
 )
 
 const selectCreateProvider = (provider: KeyGroupProvider) => {
@@ -1428,11 +1634,17 @@ const loadUsageStats = async (keyIds: number[], signal: AbortSignal, append = fa
 }
 
 const loadGroups = async () => {
-  try {
-    groups.value = await userGroupsAPI.getAvailable()
-  } catch (error) {
-    console.error('Failed to load groups:', error)
+  const [groupResult, channelResult] = await Promise.allSettled([
+    userGroupsAPI.getAvailable(),
+    userChannelsAPI.getAvailable()
+  ])
+  if (groupResult.status === 'fulfilled') {
+    groups.value = groupResult.value
+  } else {
+    console.error('Failed to load groups:', groupResult.reason)
   }
+  // 渠道接口失败不影响创建密钥主流程，只是少了一条「厂商可用性」的佐证
+  availableChannels.value = channelResult.status === 'fulfilled' ? (channelResult.value ?? []) : []
 }
 
 const loadUserGroupRates = async () => {
@@ -1535,7 +1747,9 @@ const editKey = (key: ApiKey) => {
 }
 
 const toggleKeyStatus = async (key: ApiKey) => {
+  if (isKeyPending(key.id, 'status')) return
   const newStatus = key.status === 'active' ? 'inactive' : 'active'
+  setKeyPending(key.id, 'status')
   try {
     await keysAPI.toggleStatus(key.id, newStatus)
     appStore.showSuccess(
@@ -1544,6 +1758,8 @@ const toggleKeyStatus = async (key: ApiKey) => {
     loadApiKeys()
   } catch (error) {
     appStore.showError(t('keys.failedToUpdateStatus'))
+  } finally {
+    setKeyPending(key.id, null)
   }
 }
 
@@ -1642,12 +1858,15 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   dropdownPosition.value = null
   if (key.group_id === newGroupId) return
 
+  setKeyPending(key.id, 'group')
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
     loadApiKeys()
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
+  } finally {
+    setKeyPending(key.id, null)
   }
 }
 
@@ -1779,9 +1998,12 @@ const handleSubmit = async () => {
  */
 const handleDelete = async () => {
   if (!selectedKey.value) return
+  const target = selectedKey.value
+  if (isKeyPending(target.id, 'delete')) return
+  setKeyPending(target.id, 'delete')
 
   try {
-    await keysAPI.delete(selectedKey.value.id)
+    await keysAPI.delete(target.id)
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
     loadApiKeys()
@@ -1789,6 +2011,8 @@ const handleDelete = async () => {
     // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
     const errorMsg = error?.message || t('keys.failedToDelete')
     appStore.showError(errorMsg)
+  } finally {
+    setKeyPending(target.id, null)
   }
 }
 
@@ -1979,6 +2203,27 @@ onUnmounted(() => {
 .keys__cols-item:hover { background: var(--st-brand-soft); color: var(--st-ink); }
 .keys__cols-check { color: var(--st-brand-text); }
 .keys__spin { animation: keys-spin 900ms linear infinite; }
+/* 按钮内的加载圈：与文字同色，尺寸跟图标一致 */
+.keys__btn-spin {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.6px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: keys-spin 900ms linear infinite;
+}
+.keys__action:disabled,
+.keys__group-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.keys__action:disabled:hover {
+  background: transparent;
+  color: inherit;
+  transform: none;
+}
+
 @keyframes keys-spin { to { transform: rotate(360deg); } }
 
 .keys__bulk {
