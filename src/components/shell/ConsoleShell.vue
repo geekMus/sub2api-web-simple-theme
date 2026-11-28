@@ -999,13 +999,14 @@ onBeforeUnmount(() => {
 
 /* ---- 窄屏（<1024）：侧栏退场，入口改挂顶栏菜单按钮 + 抽屉 ---- */
 @media (max-width: 1023px) {
-  .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 10px 12px 0; }
+  .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px 0; }
   /* 侧栏整体隐藏：功能入口由抽屉接管 */
   .cc__rail { display: none; }
-  /* 顶栏显示菜单按钮 */
+  /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
-  .cc__top { width: 100%; max-width: none; top: 10px; }
-  .cc__top-inner { min-height: 48px; padding: 0 10px 0 8px; gap: 12px; }
+  .cc__page-ico { display: none; }
+  .cc__top { width: 100%; max-width: none; top: 12px; }
+  .cc__top-inner { min-height: 48px; padding: 0 14px; gap: 12px; }
   /* 标题紧挨菜单按钮居左，用户入口贴右 */
   .cc__page-head { flex: 1 1 auto; min-width: 0; }
   .cc__body { min-height: calc(100dvh - 20px); }
