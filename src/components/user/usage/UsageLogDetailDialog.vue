@@ -3,7 +3,7 @@
     :show="show"
     :title="c('usage.detail.title')"
     :eyebrow="c('usage.detail.eyebrow')"
-    width="normal"
+    width="wide"
     @close="emit('close')"
   >
     <div v-if="log" class="ulog">

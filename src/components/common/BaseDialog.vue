@@ -106,12 +106,14 @@ const widthClasses = computed(() => {
   // Width guidance: narrow=confirm/short prompts, normal=standard forms,
   // wide=multi-section forms or rich content, extra-wide=analytics/tables,
   // full=full-screen or very dense layouts.
+  // 整体上探一档：PC 上弹窗内容（表格、长字段）常常横向放不下，
+  // 宁可可读性略降也要先把信息展示全。
   const widths: Record<DialogWidth, string> = {
-    narrow: 'max-w-md',
-    normal: 'max-w-lg',
-    wide: 'w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl',
-    'extra-wide': 'w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl',
-    full: 'w-full sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl'
+    narrow: 'max-w-lg',
+    normal: 'max-w-2xl',
+    wide: 'w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl',
+    'extra-wide': 'w-full sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl',
+    full: 'w-full sm:max-w-5xl md:max-w-6xl lg:max-w-7xl xl:max-w-[88rem]'
   }
   return widths[props.width]
 })
