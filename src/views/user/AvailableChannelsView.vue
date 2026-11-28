@@ -431,8 +431,6 @@ onMounted(loadChannels)
   flex-wrap: wrap;
   gap: clamp(18px, 3.4vw, 44px);
   margin: 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--st-line);
 }
 .ch__stat { min-width: 72px; }
 .ch__stat dt { margin: 0; }
