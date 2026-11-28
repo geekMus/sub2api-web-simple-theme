@@ -106,11 +106,11 @@
             <dt>{{ c('usage.detail.responseModel') }}</dt>
             <dd class="ulog__mono">{{ log.response_model }}</dd>
           </div>
-          <div v-if="log.api_key?.name" class="ulog__row">
+          <div v-if="log.api_key?.name" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.key') }}</dt>
             <dd>{{ log.api_key.name }}</dd>
           </div>
-          <div v-if="log.group?.name" class="ulog__row">
+          <div v-if="log.group?.name" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.group') }}</dt>
             <dd>{{ log.group.name }}</dd>
           </div>
@@ -122,11 +122,11 @@
             <dt>{{ c('usage.detail.serviceTier') }}</dt>
             <dd>{{ log.service_tier }}</dd>
           </div>
-          <div v-if="log.inbound_endpoint" class="ulog__row">
+          <div v-if="log.inbound_endpoint" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.endpoint') }}</dt>
             <dd class="ulog__mono">{{ log.inbound_endpoint }}</dd>
           </div>
-          <div v-if="log.upstream_endpoint" class="ulog__row">
+          <div v-if="log.upstream_endpoint" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.upstreamEndpoint') }}</dt>
             <dd class="ulog__mono">{{ log.upstream_endpoint }}</dd>
           </div>
@@ -138,11 +138,11 @@
             <dt>{{ c('usage.detail.ip') }}</dt>
             <dd class="ulog__mono">{{ log.ip_address }}</dd>
           </div>
-          <div v-if="log.user_agent" class="ulog__row">
+          <div v-if="log.user_agent" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.userAgent') }}</dt>
             <dd class="ulog__mono ulog__mono--wrap">{{ log.user_agent }}</dd>
           </div>
-          <div v-if="log.request_id" class="ulog__row">
+          <div v-if="log.request_id" class="ulog__row ulog__row--wide">
             <dt>{{ c('usage.detail.requestId') }}</dt>
             <dd class="ulog__mono ulog__mono--wrap">{{ log.request_id }}</dd>
           </div>
@@ -213,8 +213,10 @@ function formatTime(value: string | null | undefined): string {
 .ulog__grid { display: grid; grid-template-columns: 1fr; gap: 1px; margin: 0; }
 .ulog__row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 2px; }
 .ulog__row dt { flex: none; font-size: 0.8rem; color: var(--st-ink-3); }
-.ulog__row dd { margin: 0; min-width: 0; text-align: right; font-size: 0.84rem; color: var(--st-ink); white-space: nowrap; overflow-wrap: anywhere; }
-.ulog__row dd.ulog__mono--wrap { white-space: normal; }
+.ulog__row dd { margin: 0; min-width: 0; text-align: right; font-size: 0.84rem; color: var(--st-ink); white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+/* 长文本字段（分组 / 密钥名 / 端点 / UA / 请求 ID）独占整行，避免在双列网格里溢到邻列 */
+.ulog__row--wide { grid-column: 1 / -1; align-items: flex-start; }
+.ulog__row--wide dd { text-align: right; }
 .ulog__row--strong dd { font-size: 1rem; font-weight: 600; color: var(--st-brand-text); }
 .ulog__mono { font-family: var(--st-font-mono); font-size: 0.76rem !important; color: var(--st-ink-2) !important; }
 .ulog__mono--wrap { overflow-wrap: anywhere; word-break: break-all; }

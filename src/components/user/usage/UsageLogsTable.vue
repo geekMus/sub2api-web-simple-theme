@@ -33,18 +33,18 @@
 
               <!-- 模型 + 推理强度 -->
               <template v-else-if="col.key === 'model'">
-                <span class="ulog__model">{{ log.model || '—' }}</span>
+                <span class="ulog__model" :title="log.model || ''">{{ log.model || '—' }}</span>
                 <span v-if="log.reasoning_effort" class="ulog__tag ulog__tag--reason">
                   {{ formatReasoningEffort(log.reasoning_effort) }}
                 </span>
               </template>
 
               <template v-else-if="col.key === 'api_key'">
-                <span class="ulog__text">{{ log.api_key?.name || '—' }}</span>
+                <span class="ulog__text" :title="log.api_key?.name || ''">{{ log.api_key?.name || '—' }}</span>
               </template>
 
               <template v-else-if="col.key === 'group'">
-                <span class="ulog__text">{{ log.group?.name || '—' }}</span>
+                <span class="ulog__text" :title="log.group?.name || ''">{{ log.group?.name || '—' }}</span>
               </template>
 
               <template v-else-if="col.key === 'endpoint'">
@@ -255,8 +255,8 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__td--cost { text-align: right; white-space: nowrap; }
 
 .ulog__time { font-size: 0.78rem; color: var(--st-ink-3); }
-.ulog__model { font-weight: 550; }
-.ulog__text { color: var(--st-ink-2); }
+.ulog__model { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.ulog__text { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-ink-2); }
 .ulog__muted { color: var(--st-ink-3); }
 .ulog__mono {
   display: block;
