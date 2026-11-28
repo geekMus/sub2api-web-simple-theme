@@ -259,11 +259,11 @@ const railLinks = computed<RailItem[]>(() => {
   const items: RailItem[] = [
     { to: '/dashboard', label: c('nav.overview') },
     { to: '/keys', label: c('nav.passes') },
-    { to: '/purchase', label: c('nav.recharge') },
+    { to: '/topup', label: c('nav.recharge') },
+    { to: '/redeem', label: c('account.redeem') },
     { to: '/usage', label: c('nav.usageRecords') },
     { to: '/available-channels', label: c('nav.channels') },
     { to: '/monitor', label: t('nav.channelStatus') },
-    { to: '/redeem', label: c('account.redeem') },
     { to: '/affiliate', label: c('account.affiliate') },
     { to: '/profile', label: c('nav.profile') },
   ]

@@ -325,6 +325,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    // 充值：第三方卡密商城嵌入页（云猫 / 链动等，渠道来自后端 custom_menu_items）
+    path: '/topup',
+    name: 'TopUp',
+    component: () => import('@/views/user/TopUpView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Top Up',
+      titleKey: 'nav.recharge'
+    }
+  },
+  {
     path: '/purchase',
     name: 'PurchaseSubscription',
     component: () => import('@/views/user/PaymentView.vue'),
