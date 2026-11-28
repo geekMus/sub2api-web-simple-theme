@@ -180,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PricingRow from './PricingRow.vue'
 import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
@@ -196,6 +196,7 @@ import type { UserPricingInterval, UserSupportedModel, UserSupportedModelPricing
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import type { GroupPlatform } from '@/types'
 import { platformBadgeClass, platformBorderClass, platformBadgeLightClass } from '@/utils/platformColors'
+import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
 
 const props = withDefaults(
   defineProps<{
@@ -277,60 +278,31 @@ function formatInterval(iv: UserPricingInterval, pricing: UserSupportedModelPric
 }
 
 // ── Popover positioning ─────────────────────────────────────────────
-// Teleport-to-body + fixed positioning avoids being clipped by
-// overflow-hidden ancestors (the parent table card). We re-measure on
-// hover enter, scroll, and resize. Pinning to the trigger's top-center
-// with a flip when the viewport edge is near keeps it aligned without a
-// full-blown positioning lib.
+// Teleport-to-body + fixed positioning avoids being clipped by overflow-hidden
+// ancestors (the parent table card). 定位交给 floating-ui：靠近视口边缘时
+// 自动上下翻转、左右贴边，空间不足时限制高度，避免出现不可见的浮层。
 const show = ref(false)
 const triggerEl = ref<HTMLElement | null>(null)
-const popoverEl = ref<HTMLElement | null>(null)
-const popoverStyle = ref<Record<string, string>>({ top: '0px', left: '0px' })
 
-function updatePosition() {
-  const trigger = triggerEl.value
-  if (!trigger) return
-  const rect = trigger.getBoundingClientRect()
-  const margin = 8
-  const popover = popoverEl.value
-  const popWidth = popover?.offsetWidth ?? 320
-  const popHeight = popover?.offsetHeight ?? 240
-  const vw = window.innerWidth
-  const vh = window.innerHeight
+const { floatingRef: popoverEl, position: popoverPosition, maxHeight: popoverMaxHeight } = useBoundaryFloating(triggerEl, {
+  placement: 'bottom-start',
+  offsetPx: 8,
+  maxHeightRatio: 0.8,
+})
 
-  let top = rect.bottom + margin
-  // Flip upward if it would overflow below.
-  if (top + popHeight > vh - margin) {
-    top = Math.max(margin, rect.top - popHeight - margin)
-  }
-
-  let left = rect.left + rect.width / 2 - popWidth / 2
-  if (left < margin) left = margin
-  if (left + popWidth > vw - margin) left = vw - margin - popWidth
-
-  popoverStyle.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-  }
-}
+const popoverStyle = computed<Record<string, string>>(() => ({
+  position: 'fixed',
+  top: popoverPosition.value.y + 'px',
+  left: popoverPosition.value.x + 'px',
+  maxHeight: popoverMaxHeight.value ? popoverMaxHeight.value + 'px' : '',
+  overflowY: popoverMaxHeight.value ? 'auto' : '',
+}))
 
 function onEnter() {
   show.value = true
-  nextTick(() => {
-    updatePosition()
-    window.addEventListener('scroll', updatePosition, true)
-    window.addEventListener('resize', updatePosition)
-  })
 }
 
 function onLeave() {
   show.value = false
-  window.removeEventListener('scroll', updatePosition, true)
-  window.removeEventListener('resize', updatePosition)
 }
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', updatePosition, true)
-  window.removeEventListener('resize', updatePosition)
-})
 </script>

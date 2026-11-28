@@ -1,6 +1,7 @@
 <template>
   <div class="relative" ref="containerRef">
     <button
+      ref="triggerRef"
       type="button"
       @click="toggle"
       :disabled="disabled"
@@ -23,7 +24,7 @@
     </button>
 
     <Transition name="select-dropdown">
-      <div v-if="isOpen" class="select-dropdown">
+      <div v-if="isOpen" ref="dropdownRef" class="select-dropdown" :style="dropdownStyle">
         <!-- Search and Batch Test Header -->
         <div class="select-header">
           <div class="select-search">
@@ -172,6 +173,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import Icon from '@/components/icons/Icon.vue'
+import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
 import type { Proxy } from '@/types'
 
 const { t } = useI18n()
@@ -201,6 +203,23 @@ const emit = defineEmits<{
 }>()
 
 const isOpen = ref(false)
+const triggerRef = ref<HTMLElement | null>(null)
+
+/** 代理下拉做边界检测：底部空间不足时自动翻到上方，横向越界自动贴边 */
+const { floatingRef: dropdownRef, position: dropdownPosition, maxHeight: dropdownMaxHeight } = useBoundaryFloating(triggerRef, {
+  placement: 'bottom-start',
+  offsetPx: 8,
+  maxHeightRatio: 0.7,
+})
+
+const dropdownStyle = computed(() => ({
+  position: 'fixed' as const,
+  top: dropdownPosition.value.y + 'px',
+  left: dropdownPosition.value.x + 'px',
+  width: triggerRef.value ? triggerRef.value.offsetWidth + 'px' : undefined,
+  maxHeight: dropdownMaxHeight.value ? dropdownMaxHeight.value + 'px' : undefined,
+  overflowY: dropdownMaxHeight.value ? ('auto' as const) : undefined,
+}))
 const searchQuery = ref('')
 const containerRef = ref<HTMLElement | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
@@ -342,7 +361,7 @@ onUnmounted(() => {
 }
 
 .select-dropdown {
-  @apply absolute z-[100] mt-2 w-full;
+  @apply z-[100];
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
   @apply border border-gray-200 dark:border-dark-700;

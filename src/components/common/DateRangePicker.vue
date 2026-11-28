@@ -1,6 +1,7 @@
 <template>
   <div class="relative" ref="containerRef">
     <button
+      ref="triggerRef"
       type="button"
       @click="toggle"
       :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
@@ -21,7 +22,7 @@
     </button>
 
     <Transition name="date-picker-dropdown">
-      <div v-if="isOpen" class="date-picker-dropdown">
+      <div v-if="isOpen" ref="dropdownRef" class="date-picker-dropdown" :style="dropdownStyle">
         <!-- Quick presets -->
         <div class="date-picker-presets">
           <button
@@ -79,6 +80,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
 
 interface DatePreset {
   labelKey: string
@@ -104,6 +106,22 @@ const { t, locale } = useI18n()
 
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLElement | null>(null)
+
+/** 日期下拉做边界检测：底部空间不足时自动翻到上方，横向越界自动贴边 */
+const { floatingRef: dropdownRef, position: dropdownPosition, maxHeight: dropdownMaxHeight } = useBoundaryFloating(triggerRef, {
+  placement: 'bottom-start',
+  offsetPx: 8,
+  maxHeightRatio: 0.75,
+})
+
+const dropdownStyle = computed(() => ({
+  position: 'fixed' as const,
+  top: dropdownPosition.value.y + 'px',
+  left: dropdownPosition.value.x + 'px',
+  maxHeight: dropdownMaxHeight.value ? dropdownMaxHeight.value + 'px' : undefined,
+  overflowY: dropdownMaxHeight.value ? ('auto' as const) : undefined,
+}))
 const localStartDate = ref(props.startDate)
 const localEndDate = ref(props.endDate)
 const activePreset = ref<string | null>('last24Hours')
@@ -351,7 +369,7 @@ onUnmounted(() => {
 }
 
 .date-picker-dropdown {
-  @apply absolute left-0 z-[100] mt-2;
+  @apply z-[100];
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
   @apply border border-gray-200 dark:border-dark-700;
