@@ -11,8 +11,9 @@ coverage/
 .vscode/
 .idea/
 
-# 本地验证截图
+# 本地验证截图 / 浏览器临时 profile
 .tmp-shots/
+.tmp-edge-profile/
 
 # 构建/编译产物（vue-tsc -b 会生成 vite.config.js 等）
 *.tsbuildinfo

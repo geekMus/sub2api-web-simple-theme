@@ -172,7 +172,16 @@ export default defineConfig(({ mode }) => {
       port: devPort,
       allowedHosts,
       // 某些编辑工具会写原子替换临时目录，chokidar 监听它会 EBUSY 崩掉 dev server
-      watch: { ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/.git/**'] },
+      watch: {
+        ignored: [
+          '**/.*.tmpdir/**',
+          '**/*.tmp',
+          '**/.git/**',
+          // 无头浏览器临时用户目录：内部 Cookies 等文件被浏览器独占，监听会 EBUSY 崩掉 dev server
+          /\.tmp-edge-profile/,
+          /\.tmp-shots/,
+        ],
+      },
       proxy: {
         '/api': {
           target: backendUrl,
