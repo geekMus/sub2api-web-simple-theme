@@ -35,10 +35,10 @@
           <div class="topup__bar">
             <span class="topup__meta">
               <span v-if="!frameReady" class="topup__loading" role="status" aria-live="polite">
-                <span class="topup__spinner" aria-hidden="true"></span>
-                {{ lc('商城加载中…', 'Loading store…') }}
-              </span>
-              <span class="topup__hint">{{ c('topup.hint') }}</span>
+              <span class="topup__spinner" aria-hidden="true"></span>
+              {{ lc('商城加载中…', 'Loading store…') }}
+            </span>
+            <span class="topup__hint">{{ c('topup.hint') }}</span>
             </span>
             <a
               :href="activeShop?.url"
@@ -61,7 +61,7 @@
               :title="activeShop?.label"
               referrerpolicy="no-referrer-when-downgrade"
               allow="clipboard-write"
-              @load="onFrameLoad"
+              @load="frameReady = true"
             ></iframe>
           </div>
         </div>
@@ -83,16 +83,6 @@ const { c } = useSimpleCopy()
 const appStore = useAppStore()
 const route = useRoute()
 
-const { locale } = useI18n()
-
-/** 页内小文案：中英各写一句，与全站 lc 习惯一致。 */
-const isZh = computed(() => {
-  const raw = (locale as unknown as { value?: unknown })?.value ?? locale
-  return String(raw ?? '').toLowerCase().startsWith('zh')
-})
-function lc(zh: string, en: string): string {
-  return isZh.value ? zh : en
-}
 
 /**
  * 充值渠道不是我们内置的支付，而是后端 settings/public 里的 custom_menu_items：
@@ -117,45 +107,8 @@ const shops = computed<CustomMenuItem[]>(() => {
 })
 
 const activeId = ref<string>('')
-/** 第三方商城 iframe 是否已加载完首屏（用于隐藏占位） */
+/** 第三方商城 iframe 是否已加载完（用于收起「加载中」提示） */
 const frameReady = ref(false)
-/** iframe 挂载时刻：用于忽略 about:blank 抢先触发的那次 load */
-let frameMountedAt = 0
-
-/** 第三方 SPA 在 load 之后还要拉接口才绘制，提示至少保留这么久，避免一闪而过。 */
-const FRAME_MIN_LOADING_MS = 2500
-let frameReadyTimer: ReturnType<typeof setTimeout> | null = null
-
-function onFrameLoad(): void {
-  // 新建 iframe 先加载 about:blank 并立刻触发一次 load；真实页面不可能这么快，
-  // 因此挂载后 400ms 内的 load 一律忽略，否则状态会瞬间回落。
-  const elapsed = Date.now() - frameMountedAt
-  if (elapsed < 400) return
-  const remain = Math.max(0, FRAME_MIN_LOADING_MS - elapsed)
-  if (remain === 0) {
-    frameReady.value = true
-    return
-  }
-  if (frameReadyTimer) clearTimeout(frameReadyTimer)
-  frameReadyTimer = setTimeout(() => {
-    frameReady.value = true
-    frameReadyTimer = null
-  }, remain)
-}
-
-/** 兜底：第三方页面若因缓存等原因没触发可用的 load，超时后也要收起「加载中」。 */
-let frameFallbackTimer: ReturnType<typeof setTimeout> | null = null
-
-watch(activeId, () => {
-  frameReady.value = false
-  frameMountedAt = Date.now()
-  if (frameReadyTimer) { clearTimeout(frameReadyTimer); frameReadyTimer = null }
-  if (frameFallbackTimer) clearTimeout(frameFallbackTimer)
-  frameFallbackTimer = setTimeout(() => {
-    frameReady.value = true
-    frameFallbackTimer = null
-  }, 12000)
-})
 
 // 默认选中第一个；渠道列表变化时保证 activeId 仍然有效
 watch(
@@ -187,6 +140,7 @@ watch(
 
 function selectShop(id: string): void {
   if (id === activeId.value) return
+  frameReady.value = false
   activeId.value = id
 }
 </script>
@@ -204,26 +158,18 @@ function selectShop(id: string): void {
 
 /* 加载提示：只占工具栏一行，不遮挡 iframe 内容 */
 .topup__loading {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  color: var(--st-ink-2);
-  background: var(--st-bg-soft);
-  border: 1px solid var(--st-line);
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 0.72rem; color: var(--st-ink-2);
+  background: var(--st-bg-soft); border: 1px solid var(--st-line);
 }
 .topup__spinner {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 1.5px solid var(--st-line-2);
-  border-top-color: var(--st-brand-text);
+  width: 11px; height: 11px; border-radius: 50%;
+  border: 1.5px solid var(--st-line-2); border-top-color: var(--st-brand-text);
   animation: topup-spin 900ms linear infinite;
 }
 @keyframes topup-spin { to { transform: rotate(360deg); } }
+
 
 /* 外框沿用卡片的圆角与描边，iframe 内部是第三方页面，无法跟随主题。
    注意：外层高度来自 flex 撑开，iframe 的 height:100% 在「父级高度未定」时

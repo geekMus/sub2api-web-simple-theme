@@ -254,14 +254,6 @@
                 </svg>
               </button>
               <div class="keys__actions">
-                <button type="button" class="keys__action" :title="t('keys.useKey')" @click="openUseKeyModal(row)">
-                  <Icon name="terminal" size="sm" />
-                  <span class="keys__action-text">{{ c('usercore.keys.actUse') }}</span>
-                </button>
-                <button v-if="!publicSettings?.hide_ccs_import_button" type="button" class="keys__action" :title="t('keys.importToCcSwitch')" @click="importToCcswitch(row)">
-                  <Icon name="upload" size="sm" />
-                  <span class="keys__action-text">{{ c('usercore.keys.actImport') }}</span>
-                </button>
                 <button type="button" class="keys__action" :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')" @click="toggleKeyStatus(row)">
                   <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                   <Icon v-else name="checkCircle" size="sm" />
@@ -280,14 +272,13 @@
           </article>
         </div>
 
-        <div v-if="pagination.total > 0" class="keys__pager">
-          <Pagination
-            :page="pagination.page"
-            :total="pagination.total"
-            :page-size="pagination.page_size"
-            @update:page="handlePageChange"
-            @update:pageSize="handlePageSizeChange"
-          />
+        <!-- 无限滚动：哨兵滚进视口就自动取下一页 -->
+        <div v-if="apiKeys.length > 0" ref="loadMoreSentinel" class="keys__loadmore" aria-live="polite">
+          <span v-if="loadingMore" class="keys__loadmore-text">
+            <span class="keys__loadmore-spin" aria-hidden="true"></span>
+            {{ lc('加载更多…', 'Loading more…') }}
+          </span>
+          <span v-else-if="showEndOfList" class="keys__loadmore-text">{{ lc('没有更多了', 'No more items') }}</span>
         </div>
       </div>
     </section>
@@ -818,63 +809,7 @@
       @cancel="showResetRateLimitDialog = false"
     />
 
-    <!-- Use Key Modal -->
-    <UseKeyModal
-      :show="showUseKeyModal"
-      :api-key="selectedKey?.key || ''"
-      :base-url="publicSettings?.api_base_url || ''"
-      :platform="selectedKey?.group?.platform || null"
-      :claude-code-only="selectedKey?.group?.claude_code_only || false"
-      :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
-      @close="closeUseKeyModal"
-    />
 
-    <!-- CCS Client Selection Dialog for Antigravity -->
-    <BaseDialog
-      :show="showCcsClientSelect"
-      :title="t('keys.ccsClientSelect.title')"
-      width="narrow"
-      @close="closeCcsClientSelect"
-    >
-      <div class="keys-stack">
-        <p class="st-body">
-          {{ t('keys.ccsClientSelect.description') }}
-	        </p>
-	        <div class="keys-ccs-grid">
-	          <button
-	            @click="handleCcsClientSelect('claude')"
-	            class="keys-ccs"
-	          >
-	            <Icon name="terminal" size="xl" class="keys-ccs__icon" />
-	            <span class="keys-usage__now st-num">{{
-	              t('keys.ccsClientSelect.claudeCode')
-	            }}</span>
-	            <span class="keys-ccs__desc">{{
-	              t('keys.ccsClientSelect.claudeCodeDesc')
-	            }}</span>
-	          </button>
-	          <button
-	            @click="handleCcsClientSelect('gemini')"
-	            class="keys-ccs"
-	          >
-	            <Icon name="sparkles" size="xl" class="keys-ccs__icon" />
-	            <span class="keys-usage__now st-num">{{
-	              t('keys.ccsClientSelect.geminiCli')
-	            }}</span>
-	            <span class="keys-ccs__desc">{{
-	              t('keys.ccsClientSelect.geminiCliDesc')
-	            }}</span>
-	          </button>
-	        </div>
-	      </div>
-      <template #footer>
-        <div class="keys-form-actions">
-          <button @click="closeCcsClientSelect" class="st-btn st-btn--quiet">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
 
     <!-- 卡片右键快捷菜单（原生右键已禁用） -->
     <ContextMenu
@@ -967,11 +902,19 @@
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+/** 页内小文案：中英各写一句，与全站 lc 习惯一致。 */
+const isZh = computed(() => {
+  const raw = (locale as unknown as { value?: unknown })?.value ?? locale
+  return String(raw ?? '').toLowerCase().startsWith('zh')
+})
+function lc(zh: string, en: string): string {
+  return isZh.value ? zh : en
+}
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import UserShell from '@/components/shell/UserShell.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
-	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
 	import ContextMenu from '@/components/common/ContextMenu.vue'
 	import LoadingState from '@/components/common/LoadingState.vue'
@@ -979,7 +922,6 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
 	import Icon from '@/components/icons/Icon.vue'
-	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
@@ -991,11 +933,6 @@ import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
-import {
-  CC_SWITCH_USAGE_SCRIPT,
-  buildCcSwitchImportDeeplink,
-  type CcSwitchClientType
-} from '@/utils/ccswitchImport'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1147,6 +1084,16 @@ const pagination = ref({
   total: 0,
   pages: 0
 })
+/* ---- 无限滚动 ---- */
+const loadingMore = ref(false)
+/** 哨兵：滚动到它就取下一页 */
+const loadMoreSentinel = ref<HTMLElement | null>(null)
+/** 是否还有下一页（按已加载条数判断，比 page/pages 更稳） */
+const hasMore = computed(() => apiKeys.value.length < pagination.value.total)
+/** 只有确实超过一屏时才提示「没有更多了」，单页用户不必看到 */
+const showEndOfList = computed(
+  () => !hasMore.value && pagination.value.total > pagination.value.page_size,
+)
 const sortState = ref({
   sort_by: 'created_at',
   sort_order: 'desc' as 'asc' | 'desc'
@@ -1162,10 +1109,7 @@ const showEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const showResetQuotaDialog = ref(false)
 const showResetRateLimitDialog = ref(false)
-const showUseKeyModal = ref(false)
-const showCcsClientSelect = ref(false)
 const showColumnDropdown = ref(false)
-const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
@@ -1344,6 +1288,23 @@ const isAbortError = (error: unknown) => {
   return name === 'AbortError' || code === 'ERR_CANCELED'
 }
 
+/** 列表筛选条件：首屏与「加载更多」共用，避免两处逻辑漂移 */
+function buildListFilters() {
+  const filters: {
+    search?: string
+    status?: string
+    group_id?: number | string
+    sort_by?: string
+    sort_order?: 'asc' | 'desc'
+  } = {}
+  if (filterSearch.value) filters.search = filterSearch.value
+  if (filterStatus.value) filters.status = filterStatus.value
+  if (filterGroupId.value !== '') filters.group_id = filterGroupId.value
+  filters.sort_by = sortState.value.sort_by
+  filters.sort_order = sortState.value.sort_order
+  return filters
+}
+
 const loadApiKeys = async () => {
   abortController?.abort()
   const controller = new AbortController()
@@ -1352,21 +1313,7 @@ const loadApiKeys = async () => {
   loading.value = true
   usageLoading.value = false
   try {
-    // Build filters
-    const filters: {
-      search?: string
-      status?: string
-      group_id?: number | string
-      sort_by?: string
-      sort_order?: 'asc' | 'desc'
-    } = {}
-    if (filterSearch.value) filters.search = filterSearch.value
-    if (filterStatus.value) filters.status = filterStatus.value
-    if (filterGroupId.value !== '') filters.group_id = filterGroupId.value
-    filters.sort_by = sortState.value.sort_by
-    filters.sort_order = sortState.value.sort_order
-
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, filters, {
+    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, buildListFilters(), {
       signal
     })
     if (signal.aborted) return
@@ -1388,15 +1335,19 @@ const loadApiKeys = async () => {
   } finally {
     if (abortController === controller) {
       loading.value = false
+      requestAnimationFrame(() => maybeLoadMore())
     }
   }
 }
 
-const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
+const loadUsageStats = async (keyIds: number[], signal: AbortSignal, append = false) => {
   try {
     const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
     if (signal.aborted) return
-    usageStats.value = usageResponse.stats
+    // 首屏替换、加载更多时合并，否则后一批会把前一批的用量清空
+    usageStats.value = append
+      ? { ...usageStats.value, ...usageResponse.stats }
+      : usageResponse.stats
   } catch (e) {
     if (!isAbortError(e)) {
       console.error('Failed to load usage stats:', e)
@@ -1432,27 +1383,52 @@ const loadPublicSettings = async () => {
   }
 }
 
-const openUseKeyModal = (key: ApiKey) => {
-  selectedKey.value = key
-  showUseKeyModal.value = true
+/**
+ * 加载下一页并追加。
+ * 不再提供页码/每页条数控件——密钥列表通常只有个位数，翻页器纯属噪音。
+ */
+const loadMoreKeys = async () => {
+  if (loading.value || loadingMore.value || !hasMore.value) return
+  loadingMore.value = true
+  const nextPage = pagination.value.page + 1
+  try {
+    const response = await keysAPI.list(
+      nextPage,
+      pagination.value.page_size,
+      buildListFilters(),
+    )
+    pagination.value.page = nextPage
+    pagination.value.total = response.total
+    pagination.value.pages = response.pages
+    const seen = new Set(apiKeys.value.map((k) => k.id))
+    apiKeys.value = [...apiKeys.value, ...response.items.filter((k) => !seen.has(k.id))]
+    if (response.items.length > 0) {
+      void loadUsageStats(response.items.map((k) => k.id), new AbortController().signal, true)
+    }
+  } catch (error) {
+    if (!isAbortError(error)) appStore.showError(t('keys.failedToLoad'))
+  } finally {
+    loadingMore.value = false
+    // 追加完成后哨兵可能仍在视口内（首屏很高/内容不足一屏），再补一次
+    requestAnimationFrame(() => maybeLoadMore())
+  }
 }
 
-const closeUseKeyModal = () => {
-  showUseKeyModal.value = false
-  selectedKey.value = null
+/** 哨兵是否已进入视口下方 240px 的安全区 */
+function maybeLoadMore() {
+  const el = loadMoreSentinel.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.top <= window.innerHeight + 240) void loadMoreKeys()
 }
 
-const handlePageChange = (page: number) => {
-  selectedIds.value = []
-  pagination.value.page = page
-  loadApiKeys()
-}
-
-const handlePageSizeChange = (pageSize: number) => {
-  selectedIds.value = []
-  pagination.value.page_size = pageSize
-  pagination.value.page = 1
-  loadApiKeys()
+let scrollRaf = 0
+function onListScroll() {
+  if (scrollRaf) return
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0
+    maybeLoadMore()
+  })
 }
 
 const handleSort = (key: string, order: 'asc' | 'desc') => {
@@ -1519,7 +1495,6 @@ const ctxItems = computed<CtxItem[]>(() => {
   if (!key) return []
   return [
     { key: 'copy', label: t('keys.copyToClipboard') },
-    { key: 'use', label: c('usercore.keys.actUse') },
     { key: 'edit', label: t('common.edit') },
     {
       key: 'toggle',
@@ -1543,9 +1518,6 @@ function onCtxSelect(action: string) {
   switch (action) {
     case 'copy':
       void copyToClipboard(key.key, key.id)
-      break
-    case 'use':
-      openUseKeyModal(key)
       break
     case 'edit':
       editKey(key)
@@ -1838,62 +1810,6 @@ const resetRateLimitUsage = async () => {
   }
 }
 
-const importToCcswitch = (row: ApiKey) => {
-  const platform = row.group?.platform || 'anthropic'
-
-  // For antigravity platform, show client selection dialog
-  if (platform === 'antigravity') {
-    pendingCcsRow.value = row
-    showCcsClientSelect.value = true
-    return
-  }
-
-  // For other platforms, execute directly
-  executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
-}
-
-const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
-  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
-  const platform = row.group?.platform || 'anthropic'
-
-  const usageScript = CC_SWITCH_USAGE_SCRIPT
-  const providerName = (publicSettings.value?.site_name || 'sub2api').trim() || 'sub2api'
-  const deeplink = buildCcSwitchImportDeeplink({
-    baseUrl,
-    platform,
-    clientType,
-    providerName,
-    apiKey: row.key,
-    usageScript
-  })
-
-  try {
-    window.open(deeplink, '_self')
-
-    // Check if the protocol handler worked by detecting if we're still focused
-    setTimeout(() => {
-      if (document.hasFocus()) {
-        // Still focused means the protocol handler likely failed
-        appStore.showError(t('keys.ccSwitchNotInstalled'))
-      }
-    }, 100)
-  } catch (error) {
-    appStore.showError(t('keys.ccSwitchNotInstalled'))
-  }
-}
-
-const handleCcsClientSelect = (clientType: CcSwitchClientType) => {
-  if (pendingCcsRow.value) {
-    executeCcsImport(pendingCcsRow.value, clientType)
-  }
-  showCcsClientSelect.value = false
-  pendingCcsRow.value = null
-}
-
-const closeCcsClientSelect = () => {
-  showCcsClientSelect.value = false
-  pendingCcsRow.value = null
-}
 
 function formatResetTime(resetAt: string | null): string {
   if (!resetAt) return ''
@@ -1934,10 +1850,17 @@ onMounted(() => {
   loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
+  window.addEventListener('scroll', onListScroll, { passive: true })
+  window.addEventListener('resize', onListScroll, { passive: true })
+  // 首屏内容不足一屏时直接补齐
+  requestAnimationFrame(() => maybeLoadMore())
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeGroupSelector)
+  window.removeEventListener('scroll', onListScroll)
+  window.removeEventListener('resize', onListScroll)
+  if (scrollRaf) cancelAnimationFrame(scrollRaf)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>
@@ -2081,16 +2004,18 @@ onUnmounted(() => {
 .keys__empty-title { margin-top: 4px; }
 .keys__empty-body { font-size: 0.9rem; max-width: 44ch; }
 
-.keys__pager { display: flex; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
-/* 移动端分页按钮跟随 simple theme（桌面 nav 由全局 .st-pagination 接管） */
-.keys__pager :deep(.st-pagination > div:first-child button) {
-  border: 1px solid var(--st-line) !important;
-  border-radius: var(--st-r-sm) !important;
-  background: var(--st-bg-soft) !important;
-  color: var(--st-ink-2) !important;
-  min-height: 40px;
+/* 无限滚动的哨兵与状态提示 */
+.keys__loadmore { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-top: 6px; }
+.keys__loadmore-text {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.78rem; color: var(--st-ink-3);
 }
-.keys__pager :deep(.st-pagination > div:first-child span) { color: var(--st-ink-3) !important; }
+.keys__loadmore-spin {
+  width: 13px; height: 13px; border-radius: 50%;
+  border: 1.5px solid var(--st-line-2); border-top-color: var(--st-brand-text);
+  animation: keys-loadmore-spin 900ms linear infinite;
+}
+@keyframes keys-loadmore-spin { to { transform: rotate(360deg); } }
 
 /* 弹窗内表单 */
 .keys-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -2176,23 +2101,8 @@ onUnmounted(() => {
 .keys-groups__item--on { background: var(--st-brand-soft); color: var(--st-ink); }
 .keys-groups__empty { padding: 16px 8px; text-align: center; }
 
-/* CCS 客户端选择 */
-.keys-ccs-wrap { display: flex; flex-direction: column; gap: 14px; }
-.keys-ccs-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.keys-ccs {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 16px; border-radius: var(--st-r-md); cursor: pointer;
-  border: 1px solid var(--st-line); background: var(--st-bg);
-  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
-}
-.keys-ccs:hover { border-color: var(--st-brand-line); background: var(--st-bg-soft); }
-.keys-ccs__icon { color: var(--st-ink-2); }
-.keys-ccs__title { font-size: 0.9rem; font-weight: 550; color: var(--st-ink); }
-.keys-ccs__desc { font-size: 0.74rem; color: var(--st-ink-3); }
-
 @media (min-width: 480px) {
   .keys-providers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .keys-ccs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
@@ -2233,7 +2143,7 @@ onUnmounted(() => {
   .keys__head-actions .st-btn,
   .keys__group-btn,
   .keys__bulk .st-btn,
-  .keys__pager .st-btn { min-height: 44px; }
+
   .keys__card-head { flex-wrap: wrap; }
   .keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
   .keys__cols-item { min-height: 44px; }
@@ -2254,11 +2164,45 @@ onUnmounted(() => {
 .keys__action {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   width: auto; min-width: 36px; min-height: 34px; padding-inline: 10px;
-  border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--st-line-2);
+  border-radius: 10px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
 }
+.keys__action:hover { border-color: var(--st-ink-3); background: var(--st-bg); color: var(--st-ink); transform: translateY(-1px); }
+.keys__action:active { transform: translateY(0); }
+.keys__action:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.keys__action--danger:hover { border-color: var(--st-danger); background: var(--st-danger-soft); color: var(--st-danger); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
 @media (max-width: 899px) {
   .keys__action { min-width: 44px; min-height: 44px; padding-inline: 0; }
   .keys__action-text { display: none; }
 }
+
+/* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
+.keys__card { gap: 16px; padding: clamp(18px, 1.6vw, 22px); }
+.keys__card-head { gap: 9px; }
+.keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
+.keys__key { padding: 10px 12px; }
+.keys__facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 1100px) {
+  .keys__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.keys__fact { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; }
+.keys__fact dt { margin: 0; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
+.keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
+.keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.84rem !important; font-weight: 450; }
+.keys__fact-sub { margin-left: 3px; }
+.keys__quota, .keys__ratelimit { gap: 8px; padding-top: 12px; }
+.keys__rl-head { padding-bottom: 2px; }
+.keys__card-foot { gap: 12px; padding-top: 14px; }
 </style>
