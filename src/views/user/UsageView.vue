@@ -46,9 +46,16 @@
           </div>
         </div>
 
-        <!-- 四个等权统计卡：不再突出某一张，层级交给标签/数字/备注三层结构 -->
-        <div v-if="statsLoading && !usageStats" class="st-card st-card--pad usage__loading">
-          <LoadingState :text="t('common.loading')" min-height="120px" />
+        <!-- 四个等权统计卡：加载态用同尺寸骨架占位，避免高度跳变把下方内容顶来顶去 -->
+        <div v-if="statsLoading && !usageStats" class="stats stats--skeleton" aria-busy="true">
+          <article v-for="i in 4" :key="i" class="st-card st-card--pad stat">
+            <span class="stat__top">
+              <span class="st-skeleton stat__sk stat__sk--label"></span>
+              <span class="st-skeleton stat__sk stat__sk--tag"></span>
+            </span>
+            <span class="st-skeleton stat__sk stat__sk--value"></span>
+            <span class="st-skeleton stat__sk stat__sk--hint"></span>
+          </article>
         </div>
 
         <div v-else class="stats st-reveal" style="--i: 5">
@@ -1206,6 +1213,14 @@ onUnmounted(() => {
 .stat__top .st-stat__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat__tag { flex: none; font-size: 0.7rem; color: var(--st-ink-3); white-space: nowrap; }
 .stat__hint { font-size: 0.76rem; color: var(--st-ink-3); min-height: 1.2em; }
+
+/* 统计卡骨架：与真实卡片同结构同高度，加载完成时只替换内容、不改变布局 */
+.stats--skeleton .stat { pointer-events: none; }
+.stat__sk { display: block; border-radius: 6px; }
+.stat__sk--label { width: 62px; height: 12px; }
+.stat__sk--tag { width: 40px; height: 12px; }
+.stat__sk--value { width: 108px; height: 30px; margin-top: 6px; }
+.stat__sk--hint { width: 84px; height: 11px; margin-top: auto; }
 
 .usage__loading { display: flex; align-items: center; justify-content: center; }
 
