@@ -12,7 +12,7 @@ const zh: Dict = {
   'auth.tab.register': '注册',
   // 左侧品牌叙事
   'auth.aside.eyebrow': '统一入口',
-  'auth.aside.title1': '一个通行证，',
+  'auth.aside.title1': '一个 API Key，',
   'auth.aside.title2': '接入所有主流 AI 模型',
   'auth.aside.lede':
     '把 Claude、GPT、Gemini、Grok 放在同一个入口。拿到密钥后改一行代码就能换模型，账单和用量都在一个地方看。',
@@ -31,8 +31,8 @@ const zh: Dict = {
   'auth.login.passkeyBusy': '正在验证…',
 
   // 注册
-  'auth.register.eyebrow': '开通通行证',
-  'auth.register.title': '创建你的通行证',
+  'auth.register.eyebrow': '开通 API Key',
+  'auth.register.title': '创建你的 API Key',
   'auth.register.lede': '填好邮箱和密码，几十秒后就能拿到第一把密钥。',
   'auth.register.submit': '创建账号',
   'auth.register.submitting': '正在创建…',
@@ -42,7 +42,7 @@ const zh: Dict = {
   // 注册关闭
   'auth.closed.eyebrow': '暂时关闭注册',
   'auth.closed.title': '现在还不能开新账号',
-  'auth.closed.lede': '管理员暂时关闭了自助注册。已有的账号照常使用，额度与调用都不受影响。',
+  'auth.closed.lede': '自助注册暂时关闭，已有账号照常使用。',
   'auth.closed.point1': '已有账号直接登录，一切照旧',
   'auth.closed.point2': '需要新账号可以找站点管理员开通',
   'auth.closed.point3': '想先了解产品，回首页看看支持哪些模型',
@@ -50,7 +50,7 @@ const zh: Dict = {
   'auth.closed.contact': '联系管理员：',
 
   // 找回 / 重置密码
-  'auth.forgot.eyebrow': '找回通行证',
+  'auth.forgot.eyebrow': '找回账户',
   'auth.forgot.title': '把重置链接寄给你',
   'auth.forgot.lede': '填注册时用的邮箱，链接几分钟内就能收到。',
   'auth.reset.eyebrow': '重置密码',
@@ -108,7 +108,7 @@ const en: Dict = {
 
   'auth.closed.eyebrow': 'REGISTRATION CLOSED',
   'auth.closed.title': 'New sign-ups are paused',
-  'auth.closed.lede': 'Self-service registration is temporarily off. Existing accounts keep working exactly as before.',
+  'auth.closed.lede': 'Self-service sign-up is paused. Existing accounts keep working.',
   'auth.closed.point1': 'Sign in with your existing account as usual',
   'auth.closed.point2': 'Ask the site admin to create a new account for you',
   'auth.closed.point3': 'Curious first? The home page lists the supported models',

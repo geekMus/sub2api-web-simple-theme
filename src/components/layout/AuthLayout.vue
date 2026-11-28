@@ -1,5 +1,5 @@
 <template>
-  <UserShell :show-footer="false">
+  <UserShell>
     <section class="auth">
       <div class="auth__bg" aria-hidden="true">
         <span class="auth__glow"></span>
@@ -26,7 +26,6 @@
         <div v-if="$slots.footer" class="auth__footer">
           <slot name="footer" />
         </div>
-        <p class="auth__legal">&copy; {{ currentYear }} {{ siteName }}</p>
       </div>
     </section>
   </UserShell>
@@ -47,8 +46,6 @@ const route = useRoute()
 const { c } = useAuthCopy()
 const showTabs = computed(() => route.path === '/login' || route.path === '/register')
 const isLogin = computed(() => route.path === '/login')
-const siteName = computed(() => appStore.siteName || 'Sub2API')
-const currentYear = computed(() => new Date().getFullYear())
 
 onMounted(() => {
   appStore.fetchPublicSettings?.()
@@ -56,17 +53,25 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 页面结构固定为 header / content / footer；内容区撑满两者之间 */
 .auth {
   position: relative;
-  min-height: calc(100vh - 62px);
+  flex: 1 1 auto;
+  /* 扣掉 header(61) 与 footer(85)：整页刚好一屏，不出现滚动条 */
+  min-height: calc(100dvh - 146px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding-block: 24px;
-  overflow: hidden;
+  /* 允许背景层向上延伸盖住透明导航栏，避免顶部色带 */
+  overflow: visible;
+}
+@supports not (height: 1dvh) {
+  .auth { min-height: calc(100vh - 146px); }
 }
 
 /* 背景：柔光 + 网格（与首屏同一套语言） */
+/* 背景向上延伸覆盖导航栏高度：导航是透明的，光晕/网格要能透上去，否则顶部出现色带 */
 .auth__bg { position: absolute; inset: -60px 0 0 0; pointer-events: none; z-index: 0; }
 .auth__glow {
   position: absolute;
@@ -101,7 +106,7 @@ onMounted(() => {
 .auth__card {
   width: 100%;
   max-width: 420px;
-  /* 高度固定：登录/注册来回切不跳动 */
+  /* 桌面端保持固定高度：登录/注册来回切不跳动；手机端由媒体查询放开 */
   min-height: 452px;
   padding: clamp(22px, 3vw, 32px);
   box-shadow: var(--st-shadow-3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -111,6 +116,10 @@ onMounted(() => {
 }
 
 .auth__card--compact { min-height: 0; }
+
+@media (max-width: 480px) {
+  .auth__card { min-height: 0; }
+}
 
 .auth__body {
   flex: 1;
@@ -151,13 +160,12 @@ onMounted(() => {
 .auth__tab--on { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
 
 .auth__footer { margin-top: 14px; text-align: center; }
-.auth__legal { margin: 16px 0 0; font-size: 0.76rem; color: var(--st-ink-3); }
 
 @media (max-width: 480px) {
   .auth { padding-block: 16px; }
   .auth__wrap { padding-inline: 16px; }
-  .auth__card { padding: 20px; border-radius: var(--st-r-md); min-height: 430px; }
-  .auth__card--compact { min-height: 0; }
+  /* 手机上不再垫固定最小高度：内容多高卡片就多高，宁窄勿撑出滚动条 */
+  .auth__card { padding: 20px; border-radius: var(--st-r-md); min-height: 0; }
 }
 
 /* 认证子页面通用排版 */

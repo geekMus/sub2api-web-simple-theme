@@ -1,24 +1,38 @@
 <template>
-  <AuthLayout :compact="registrationClosed">
-    <div class="auth-form">
-      <header class="auth-form__head">
-        <p class="st-eyebrow">{{ registrationClosed ? c('auth.closed.eyebrow') : c('auth.register.eyebrow') }}</p>
-        <h2 class="st-display-3 auth-form__title">
-          {{ registrationClosed ? c('auth.closed.title') : c('auth.register.title') }}
-        </h2>
-        <p class="st-body auth-form__lede">
-          {{ registrationClosed ? c('auth.closed.lede') : c('auth.register.lede') }}
-        </p>
+  <AuthLayout :compact="registrationClosed || settingsPending">
+    <!-- 设置未就绪：先给骨架屏，等最终状态确定再渲染，避免展示后跳变 -->
+    <div v-if="settingsPending" class="auth-skeleton" aria-busy="true" aria-live="polite">
+      <div class="auth-skeleton__head">
+        <span class="st-skeleton auth-skeleton__line auth-skeleton__line--xs"></span>
+        <span class="st-skeleton auth-skeleton__line auth-skeleton__line--lg"></span>
+        <span class="st-skeleton auth-skeleton__line auth-skeleton__line--md"></span>
+      </div>
+      <div class="auth-skeleton__field">
+        <span class="st-skeleton auth-skeleton__line auth-skeleton__line--xs"></span>
+        <span class="st-skeleton auth-skeleton__input"></span>
+      </div>
+      <div class="auth-skeleton__field">
+        <span class="st-skeleton auth-skeleton__line auth-skeleton__line--xs"></span>
+        <span class="st-skeleton auth-skeleton__input"></span>
+      </div>
+      <span class="st-skeleton auth-skeleton__submit"></span>
+    </div>
+
+    <div v-else class="auth-form">
+      <header v-if="!registrationClosed" class="auth-form__head">
+        <p class="st-eyebrow">{{ c('auth.register.eyebrow') }}</p>
+        <h2 class="st-display-3 auth-form__title">{{ c('auth.register.title') }}</h2>
+        <p class="st-body auth-form__lede">{{ c('auth.register.lede') }}</p>
       </header>
 
-      <!-- 注册关闭：一屏把「为什么 + 还能做什么」说清楚，不留大片空白 -->
+      <!-- 注册关闭：一张图 + 一句话说明 + 出口，不再堆文字 -->
       <div v-if="registrationClosed" class="closed">
-        <ul class="closed__list">
-          <li v-for="item in closedPoints" :key="item" class="closed__item">
-            <span class="closed__dot" aria-hidden="true"></span>
-            <span>{{ item }}</span>
-          </li>
-        </ul>
+        <RegistrationClosedArt class="closed__art" />
+
+        <div class="closed__copy">
+          <h2 class="st-display-3 closed__title">{{ c('auth.closed.title') }}</h2>
+          <p class="st-body closed__lede">{{ c('auth.closed.lede') }}</p>
+        </div>
 
         <div class="closed__actions">
           <router-link to="/login" class="st-btn st-btn--primary st-btn--lg closed__btn">
@@ -256,6 +270,9 @@
                 : t('auth.createAccount')
           }}
         </button>
+
+        <!-- 提交失败的内联反馈：与登录页同一条 auth-alert 通道 -->
+        <p v-if="errorMessage" class="auth-alert" role="alert">{{ errorMessage }}</p>
       </form>
 
       <section v-if="!registrationClosed && showOAuthLogin" class="auth-alt">
@@ -297,7 +314,7 @@
       </section>
     </div>
 
-    <template #footer>
+    <template v-if="!settingsPending" #footer>
       <p v-if="!registrationClosed" class="auth-foot">
         {{ t('auth.alreadyHaveAccount') }}
         <router-link to="/login" class="auth-link">{{ t('auth.signIn') }}</router-link>
@@ -311,6 +328,7 @@ import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
+import RegistrationClosedArt from '@/components/auth/RegistrationClosedArt.vue'
 import { useAuthCopy } from '@/composables/copy/auth'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
@@ -364,7 +382,10 @@ const showConfirmPassword = ref<boolean>(false)
 const confirmPassword = ref('')
 
 // Public settings
-const registrationEnabled = ref<boolean>(true)
+// 首屏直接用注入的公开配置，避免「先显示表单、再跳成已关闭」的闪动
+const registrationEnabled = ref<boolean>(
+  appStore.cachedPublicSettings?.registration_enabled ?? true
+)
 const emailVerifyEnabled = ref<boolean>(false)
 // Public settings are injected into the app store before Vue mounts. Use that
 // value for the first render so a disabled promo-code field never flashes
@@ -471,13 +492,12 @@ const validationToastMessage = computed(() =>
 )
 
 /** 注册关闭：表单整块替换成说明 + 出口，避免一屏只剩一句灰字 */
-const registrationClosed = computed(() => !registrationEnabled.value && settingsLoaded.value)
-
-const closedPoints = computed(() => [
-  c('auth.closed.point1'),
-  c('auth.closed.point2'),
-  c('auth.closed.point3'),
-])
+/** 有注入配置时首屏即最终态；只有完全没有配置（注入缺失）时才需要骨架屏等待 */
+const hasInjectedSettings = appStore.cachedPublicSettings != null
+const settingsPending = computed(() => !settingsLoaded.value && !hasInjectedSettings)
+const registrationClosed = computed(
+  () => !registrationEnabled.value && (settingsLoaded.value || hasInjectedSettings),
+)
 
 const showOAuthLogin = computed(
   () =>
@@ -1075,20 +1095,23 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 </script>
 
 <style scoped>
-/* ---- 注册关闭：说明 + 出口 ---- */
-.closed { display: flex; flex-direction: column; gap: 18px; }
+/* ---- 设置加载中的骨架屏：与表单同尺寸，避免布局跳动 ---- */
+.auth-skeleton { display: flex; flex-direction: column; gap: 18px; }
+.auth-skeleton__head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+.auth-skeleton__field { display: flex; flex-direction: column; gap: 8px; }
+.auth-skeleton__line { display: block; height: 12px; border-radius: 6px; }
+.auth-skeleton__line--xs { width: 28%; height: 10px; }
+.auth-skeleton__line--md { width: 70%; }
+.auth-skeleton__line--lg { width: 58%; height: 22px; border-radius: 8px; }
+.auth-skeleton__input { display: block; height: 42px; border-radius: 10px; }
+.auth-skeleton__submit { display: block; height: 46px; border-radius: 999px; margin-top: 4px; }
 
-.closed__list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.closed__item {
-  display: flex; align-items: flex-start; gap: 10px;
-  font-size: 0.88rem; line-height: 1.6; color: var(--st-ink-2);
-}
-.closed__dot {
-  flex: none;
-  width: 5px; height: 5px; margin-top: 0.6em;
-  border-radius: 50%;
-  background: var(--st-brand-text);
-}
+/* ---- 注册关闭：说明 + 出口 ---- */
+.closed { display: flex; flex-direction: column; gap: 16px; }
+.closed__art { width: min(100%, 324px); margin: -4px auto 0; }
+.closed__copy { display: flex; flex-direction: column; gap: 5px; text-align: center; }
+.closed__title { margin: 0; font-size: 1.32rem; }
+.closed__lede { margin: 0; font-size: 0.9rem; color: var(--st-ink-2); }
 
 .closed__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
 .closed__btn { flex: 1 1 auto; min-width: 0; }

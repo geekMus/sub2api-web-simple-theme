@@ -1,12 +1,6 @@
 <template>
-  <AuthLayout>
+  <AuthLayout compact>
     <div class="auth-form">
-      <header class="auth-form__head">
-        <p class="st-eyebrow">{{ c('auth.login.eyebrow') }}</p>
-        <h2 class="st-display-3 auth-form__title">{{ c('auth.login.title') }}</h2>
-        <p class="st-body auth-form__lede">{{ c('auth.login.lede') }}</p>
-      </header>
-
       <form class="auth-form__body" @submit.prevent="handleLogin">
         <div class="auth-field st-reveal" style="--i: 1">
           <label for="email" class="st-label">{{ t('auth.emailLabel') }}</label>
@@ -93,6 +87,9 @@
           </svg>
           {{ isLoading ? c('auth.login.submitting') : c('auth.login.submit') }}
         </button>
+
+        <!-- 提交失败的内联反馈：错误现在只弹右上角 toast，手机上手指一扫就没了 -->
+        <p v-if="errorMessage" class="auth-alert" role="alert">{{ errorMessage }}</p>
 
         <LoginAgreementPrompt
           v-if="loginAgreementEnabled"
