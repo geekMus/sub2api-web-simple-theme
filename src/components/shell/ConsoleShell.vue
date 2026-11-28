@@ -1093,14 +1093,16 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 .cc__drawer-row-label { flex: none; color: var(--st-ink-3); font-size: 0.74rem; }
+/* 控件给一个「够用就好」的定宽：既不像之前那样缩成一小截，也不铺满整行 */
 .cc__drawer-theme,
 .cc__drawer-lang {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  width: 148px;
   min-width: 0;
 }
 .cc__drawer-theme :deep(.ttg-tabs__label) { display: none; }
 .cc__drawer-theme :deep(.ttg-tabs__seg) { height: 30px; }
-.cc__drawer-lang :deep(.ls__trigger) { height: 30px; width: 100%; border-radius: 999px; }
+.cc__drawer-lang :deep(.ls__trigger) { height: 30px; width: 100%; padding-inline: 10px; border-radius: 999px; font-size: 0.8rem; }
 /* 抽屉进出场：自上而下展开 */
 .cc-drawer-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .cc-drawer-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
