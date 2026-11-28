@@ -3,7 +3,7 @@
     <section class="st-section--tight board">
       <div class="st-shell">
         <header class="board__hero">
-          <div class="board__intro">
+          <div class="board__top">
             <div class="board__pills st-reveal" style="--i: 3">
               <span class="st-pill st-pill--dot" :class="overallStatus === 'operational' ? 'st-pill--accent' : 'board__pill--warn'">
                 {{ overallStatus === 'operational' ? c('status.overallOk') : c('status.overallDegraded') }}
@@ -13,48 +13,48 @@
               </span>
             </div>
 
-            <dl class="board__stats st-reveal" style="--i: 3">
-              <div class="board__stat st-stat">
-                <dt class="st-stat__label">{{ c('status.statChannels') }}</dt>
-                <dd class="st-stat__value st-num">{{ items.length }}</dd>
-              </div>
-              <div class="board__stat st-stat">
-                <dt class="st-stat__label">{{ c('status.statOk') }}</dt>
-                <dd class="st-stat__value st-num">{{ operationalCount }}</dd>
-              </div>
-              <div class="board__stat st-stat">
-                <dt class="st-stat__label">{{ c('status.statLatency') }}</dt>
-                <dd class="board__stat-inline">
-                  <span class="st-stat__value st-num">{{ avgLatencyMs ?? '-' }}</span>
-                  <span class="st-stat__unit">ms</span>
-                </dd>
-              </div>
-            </dl>
+            <div class="board__controls st-reveal" style="--i: 3">
+              <button
+                type="button"
+                class="st-btn st-btn--quiet st-btn--sm"
+                :title="autoRefresh.enabled.value ? c('status.pause') : c('status.resume')"
+                @click="toggleAutoRefresh"
+              >
+                <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefresh.enabled.value }" aria-hidden="true"></span>
+                {{ c('status.autoRefresh') }}
+              </button>
+
+              <button
+                type="button"
+                class="st-btn st-btn--sm"
+                :disabled="loading"
+                :title="t('common.refresh')"
+                @click="refresh()"
+              >
+                <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <div class="board__controls st-reveal" style="--i: 3">
-            <button
-              type="button"
-              class="st-btn st-btn--quiet st-btn--sm"
-              :title="autoRefresh.enabled.value ? c('status.pause') : c('status.resume')"
-              @click="toggleAutoRefresh"
-            >
-              <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefresh.enabled.value }" aria-hidden="true"></span>
-              {{ c('status.autoRefresh') }}
-            </button>
-
-            <button
-              type="button"
-              class="st-btn st-btn--sm"
-              :disabled="loading"
-              :title="t('common.refresh')"
-              @click="refresh()"
-            >
-              <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-          </div>
+          <dl class="board__stats st-reveal" style="--i: 3">
+            <div class="board__stat st-stat">
+              <dt class="st-stat__label">{{ c('status.statChannels') }}</dt>
+              <dd class="st-stat__value st-num">{{ items.length }}</dd>
+            </div>
+            <div class="board__stat st-stat">
+              <dt class="st-stat__label">{{ c('status.statOk') }}</dt>
+              <dd class="st-stat__value st-num">{{ operationalCount }}</dd>
+            </div>
+            <div class="board__stat st-stat">
+              <dt class="st-stat__label">{{ c('status.statLatency') }}</dt>
+              <dd class="board__stat-inline">
+                <span class="st-stat__value st-num">{{ avgLatencyMs ?? '-' }}</span>
+                <span class="st-stat__unit">ms</span>
+              </dd>
+            </div>
+          </dl>
         </header>
 
         <!-- 加载骨架 -->
@@ -366,16 +366,21 @@ onBeforeUnmount(() => {
 
 .board__hero {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: clamp(20px, 3vw, 36px);
+  flex-direction: column;
+  gap: clamp(16px, 2vw, 22px);
   margin-bottom: clamp(22px, 3vw, 34px);
 }
-.board__intro { flex: 1 1 480px; max-width: 60ch; min-width: 0; }
+/* 首行：状态胶囊 + 刷新控件，两端对齐；统计单独一行，不再用分隔线 */
+.board__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .board__title { margin-top: 12px; }
 .board__lede { margin-top: 14px; }
-.board__pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.board__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .board__pill--warn {
   color: var(--tone-warn);
   border-color: color-mix(in srgb, var(--tone-warn) 30%, transparent);
@@ -387,9 +392,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: clamp(18px, 3.4vw, 44px);
-  margin: 24px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--st-line);
+  margin: 0;
+  padding: 0;
 }
 .board__stat { min-width: 72px; }
 .board__stat dt { margin: 0; }
@@ -621,10 +625,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 720px) {
   .board__state { padding-block: 18px; gap: 8px; }
-  .board__stats { gap: 10px 14px; }
-  .board__hero { gap: 18px; }
   .board__stats { gap: 14px 18px; }
-  .board__intro { flex: 1 1 100%; }
+  .board__hero { gap: 18px; }
   .board__controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
   .board__stat { flex: 1 1 0; }
   .board__avail-k,
@@ -641,9 +643,6 @@ onBeforeUnmount(() => {
   .board__state { padding: 12px; }
   .board__legend { font-size: 0.74rem; gap: 10px; padding-top: 2px; }
   .board__hero { margin-bottom: 12px; }
-  .board__title { margin-top: 8px; }
-  .board__pills { margin-top: 12px; }
-  .board__stats { margin-top: 14px; padding-top: 12px; }
   .board { gap: 14px; }
   .board__controls .st-btn { min-height: 40px; }
   .board__title { font-size: 1.5rem; }
