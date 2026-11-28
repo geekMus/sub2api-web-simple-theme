@@ -113,7 +113,18 @@
               class="nv__sheet-item"
               @click="sheetOpen = false"
             >
-              {{ item.label }}
+              <span class="nv__sheet-item-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
+                  <path
+                    v-for="(d, i) in iconForAccount(item.to)"
+                    :key="i"
+                    :d="d"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <span>{{ item.label }}</span>
             </router-link>
           </div>
 
@@ -140,6 +151,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore, useAuthStore } from '@/stores'
 import BrandMark from './BrandMark.vue'
+import { iconForAccount } from './navIcons'
 import ThemeToggle from './ThemeToggle.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
@@ -489,7 +501,7 @@ onBeforeUnmount(() => {
   font-size: 0.88rem;
 }
 .nv__sheet-item {
-  display: flex; align-items: center;
+  display: flex; align-items: center; gap: 9px;
   width: 100%; min-height: 40px; text-align: left; user-select: none;
   padding: 9px 10px; border: 0; border-radius: 9px; background: none;
   font-family: inherit; font-size: 0.88rem; color: var(--st-ink-2);
@@ -497,6 +509,8 @@ onBeforeUnmount(() => {
   transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
 .nv__sheet-item:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.nv__sheet-item-ico { display: grid; place-items: center; flex: 0 0 auto; width: 18px; color: var(--st-ink-3); }
+.nv__sheet-item:hover .nv__sheet-item-ico { color: var(--st-ink-2); }
 .nv__sheet-item.router-link-active { color: var(--st-ink); background: var(--st-bg-soft); font-weight: 550; }
 
 
