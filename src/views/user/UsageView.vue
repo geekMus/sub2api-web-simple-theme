@@ -55,11 +55,8 @@
         </div>
 
         <!-- 四个等权统计卡：不再突出某一张，层级交给标签/数字/备注三层结构 -->
-        <div v-if="statsLoading && !usageStats" class="stats stats--skeleton">
-          <div v-for="i in 4" :key="i" class="st-card st-card--pad stat-skeleton">
-            <span class="st-skeleton sk-line sk-line--sm"></span>
-            <span class="st-skeleton sk-line sk-line--lg"></span>
-          </div>
+        <div v-if="statsLoading && !usageStats" class="st-card st-card--pad usage__loading">
+          <LoadingState :text="t('common.loading')" min-height="120px" />
         </div>
 
         <div v-else class="stats st-reveal" style="--i: 5">
@@ -272,12 +269,8 @@
         </details>
 
         <template v-if="activeTab === 'usage'">
-          <div v-if="loading && usageLogs.length === 0" class="logs-skeleton" aria-busy="true">
-            <div v-for="i in 4" :key="i" class="st-card st-card--pad logs-skeleton__row">
-              <span class="st-skeleton sk-line sk-line--sm"></span>
-              <span class="st-skeleton sk-line sk-line--md"></span>
-              <span class="st-skeleton sk-line sk-line--xs"></span>
-            </div>
+          <div v-if="loading && usageLogs.length === 0" class="st-card st-card--pad usage__loading">
+            <LoadingState :text="t('common.loading')" min-height="220px" />
           </div>
 
           <div v-else-if="loadError" class="st-card st-card--pad error-state">
@@ -358,6 +351,7 @@ import GroupDistributionChart from '@/components/charts/GroupDistributionChart.v
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
 import UsageLogDetailDialog from '@/components/user/usage/UsageLogDetailDialog.vue'
 import UsageLogsTable from '@/components/user/usage/UsageLogsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -1197,12 +1191,7 @@ onUnmounted(() => {
 .stat__tag { flex: none; font-size: 0.7rem; color: var(--st-ink-3); white-space: nowrap; }
 .stat__hint { font-size: 0.76rem; color: var(--st-ink-3); min-height: 1.2em; }
 
-.stats--skeleton { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stat-skeleton { display: flex; flex-direction: column; gap: 12px; min-height: 96px; }
-.sk-line { display: block; height: 12px; border-radius: 999px; }
-.sk-line--sm { width: 38%; }
-.sk-line--md { width: 66%; }
-.sk-line--lg { width: 56%; height: 22px; }
+.usage__loading { display: flex; align-items: center; justify-content: center; }
 
 .charts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .chart { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: hidden; }
@@ -1292,11 +1281,6 @@ onUnmounted(() => {
 .log__tok--cache { color: var(--st-ink-3); }
 .log__cost { text-align: right; font-size: 0.92rem; font-weight: 600; color: var(--st-ink); }
 
-.logs-skeleton { display: flex; flex-direction: column; gap: 10px; }
-.logs-skeleton__row { display: flex; align-items: center; gap: 16px; }
-.logs-skeleton__row .sk-line--sm { width: 88px; }
-.logs-skeleton__row .sk-line--md { flex: 1; }
-.logs-skeleton__row .sk-line--xs { width: 64px; }
 .logs__pager { margin-top: 14px; }
 /* 移动端分页按钮跟随 simple theme（桌面 nav 由全局 .st-pagination 接管） */
 .logs__pager :deep(.st-pagination > div:first-child button) {
@@ -1354,7 +1338,6 @@ onUnmounted(() => {
   .log__cost { grid-column: 3 / 4; grid-row: 1 / 2; }
   .log__time { grid-row: 1 / 2; }
   .log__main { grid-column: 2 / 3; }
-  .logs-skeleton__row .sk-line--sm { width: 60px; }
   .logs__head { align-items: flex-start; }
   .tabs__tools { width: 100%; margin-left: 0; justify-content: space-between; }
   .st-seg__item { min-height: 44px; }

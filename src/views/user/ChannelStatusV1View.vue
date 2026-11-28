@@ -72,13 +72,9 @@
           </button>
         </div>
 
-        <!-- 加载骨架 -->
-        <div v-else-if="loading && items.length === 0" class="board__list board__list--sk" aria-busy="true" aria-live="polite">
-          <div v-for="i in 4" :key="i" class="board__sk-row">
-            <span class="st-skeleton board__sk-dot"></span>
-            <span class="st-skeleton board__sk-line board__sk-line--title"></span>
-            <span class="st-skeleton board__sk-line board__sk-line--bar"></span>
-          </div>
+        <!-- 加载态 -->
+        <div v-else-if="loading && items.length === 0" class="st-card st-card--pad board__loading" aria-busy="true" aria-live="polite">
+          <LoadingState :text="t('common.loading')" min-height="280px" />
         </div>
 
         <!-- 渠道卡片网格 -->
@@ -187,6 +183,7 @@ import {
 } from '@/api/channelMonitor'
 import UserShell from '@/components/shell/UserShell.vue'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL, STATUS_DEGRADED } from '@/constants/channelMonitor'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
@@ -412,12 +409,7 @@ onBeforeUnmount(() => {
 .board__spin { animation: board-spin 900ms linear infinite; }
 @keyframes board-spin { to { transform: rotate(360deg); } }
 
-.board__list--sk { gap: 6px; padding: 12px; }
-.board__sk-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(0, 34%); align-items: center; gap: 14px; padding: 14px 10px; }
-.board__sk-dot { width: 10px; height: 10px; border-radius: 50%; }
-.board__sk-line { height: 12px; border-radius: 6px; }
-.board__sk-line--title { width: 62%; }
-.board__sk-line--bar { height: 8px; border-radius: 999px; }
+.board__loading { display: flex; align-items: center; justify-content: center; }
 
 /* ---- 渠道卡片网格（对齐上游站的信息密度，沿用我们的胶囊/卡片语言） ---- */
 .board__grid {
