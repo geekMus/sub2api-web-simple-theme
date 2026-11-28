@@ -27,3 +27,6 @@ vite.config.d.ts
 
 # 设计稿 / Logo 探索产物（不入库，仅本地留存）
 .brand-kit/
+
+# 临时文件
+.tmp-*/
