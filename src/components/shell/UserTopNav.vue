@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
   position: absolute;
   top: calc(100% + 10px);
   right: var(--st-gutter);
-  width: min(268px, calc(100vw - 24px));
+  width: min(288px, calc(100vw - 24px));
   /* 内容少时自然高度，不再出现内部滚动条 */
   max-height: none;
   display: flex;
@@ -466,6 +466,14 @@ onBeforeUnmount(() => {
 .nv__sheet-theme-name { font-size: 0.84rem; color: var(--st-ink-2); }
 .nv__sheet :deep(.ls) { display: flex; width: 100%; }
 .nv__sheet :deep(.ls__trigger) { flex: 1 1 auto; justify-content: space-between; height: 36px; }
+/* 账户面板偏窄：主题三档收紧图标间距与内边距，保证「跟随系统 / System」不被截断 */
+.nv__sheet :deep(.ttg-tabs__seg) {
+  gap: 5px;
+  padding: 0 5px;
+}
+.nv__sheet :deep(.ttg-tabs__label) {
+  overflow: visible;
+}
 .nv__sheet-section { display: flex; flex-direction: column; gap: 6px; }
 .nv__sheet-section--links { border-top: 1px solid var(--st-line); padding-top: 12px; }
 .nv__sheet-label { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); margin-bottom: 4px; }
