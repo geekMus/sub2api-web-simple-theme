@@ -14,6 +14,8 @@
           :ref="(el) => setRailItemRef(item.to, el)"
           class="cc__rail-item"
           :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+          @pointerenter="preloadRouteFromEvent(item.to)"
+          @pointerdown="preloadRouteFromEvent(item.to)"
         >
           <span class="cc__rail-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -144,6 +146,8 @@
                   :to="item.to"
                   class="cc__drawer-item"
                   :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+                  @pointerenter="preloadRouteFromEvent(item.to)"
+                  @pointerdown="preloadRouteFromEvent(item.to)"
                 >
                   <span class="cc__drawer-ico" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -415,6 +419,30 @@ function closeDrawerOnOutside(e: MouseEvent) {
 watch(() => route.fullPath, () => { drawerOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 
+/* ---- 视图预加载：路由组件是懒加载 chunk，慢网络下点击要等 chunk 下载完才会换页。
+   预热两条路径：① 外壳挂载后空闲时把侧栏全部视图 chunk 拉进内存；② 指标悬停/按下时
+   提前拉对应 chunk。这样点击后路由在微任务内确认，视图立即切换（数据由页面自己显示加载态）。 */
+const preloadedViews = new Set<string>()
+function preloadRouteView(to: string): void {
+  if (preloadedViews.has(to)) return
+  preloadedViews.add(to)
+  try {
+    router.resolve(to).matched.forEach((record) => {
+      Object.values(record.components ?? {}).forEach((comp) => {
+        if (typeof comp === 'function') void (comp as () => Promise<unknown>)()
+      })
+    })
+  } catch {
+    /* 预加载失败不影响导航，路由守卫自己会拉 chunk */
+  }
+}
+function preloadAllRailViews(): void {
+  railLinks.value.forEach((item) => preloadRouteView(item.to))
+}
+function preloadRouteFromEvent(to: string): void {
+  preloadRouteView(to)
+}
+
 /* ---- 用户卡片智能定位：默认在入口下方右对齐；左右/上下放不下就翻转，最后夹取到屏内 ----
    与原生下拉行为一致：不溢出视口永远优先。 */
 const cardStyle = ref<Record<string, string>>({})
@@ -476,6 +504,9 @@ onMounted(() => {
   document.addEventListener('keydown', closeMenuOnEsc)
   window.addEventListener('resize', syncRailSlider)
   window.addEventListener('resize', positionUserCard)
+  // 空闲时预热全部侧栏视图 chunk（慢网络下点击功能立即换页；数据由页面自己加载）
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => preloadAllRailViews(), { timeout: 2000 })
+  else window.setTimeout(preloadAllRailViews, 800)
 })
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
