@@ -200,46 +200,51 @@
               </div>
             </div>
 
-            <div v-if="isColumnVisible('rate_limit')" class="keys__ratelimit">
+            <div
+              v-if="isColumnVisible('rate_limit')"
+              class="keys__ratelimit"
+              :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
+              :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
+            >
               <div class="keys__rl-head">
                 <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                <span
-                  class="keys__rl-state"
-                  :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                >
-                  {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                <span class="keys__rl-side">
+                  <button
+                    v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
+                    type="button"
+                    class="keys__textbtn"
+                    :title="t('keys.resetRateLimitUsage')"
+                    @click.stop="confirmResetRateLimitFromTable(row)"
+                  >
+                    {{ t('keys.resetUsage') }}
+                  </button>
+                  <span
+                    class="keys__rl-state"
+                    :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
+                  >
+                    {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                  </span>
                 </span>
               </div>
 
               <template v-if="hasRateLimits(row)">
-                <div v-for="w in (['5h', '1d', '7d'] as const)" :key="w">
-                  <template v-if="(w === '5h' ? row.rate_limit_5h : w === '1d' ? row.rate_limit_1d : row.rate_limit_7d) > 0">
-                    <div class="keys__quota-line">
-                      <span>{{ w }}</span>
-                      <span class="st-num">
-                        ${{ (w === '5h' ? row.usage_5h : w === '1d' ? row.usage_1d : row.usage_7d)?.toFixed(2) || '0.00' }}/${{ (w === '5h' ? row.rate_limit_5h : w === '1d' ? row.rate_limit_1d : row.rate_limit_7d)?.toFixed(2) }}
-                      </span>
-                    </div>
-                    <div class="keys__bar">
+                <!-- 三个窗口并排成小格：比逐条堆叠省一半高度 -->
+                <div class="keys__rl-grid">
+                  <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
+                    <span class="keys__rl-w">{{ w.key }}</span>
+                    <span class="keys__rl-amt st-num">
+                      ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
+                    </span>
+                    <span class="keys__bar">
                       <span
                         class="keys__bar-fill"
-                        :style="{ width: Math.min(((w === '5h' ? row.usage_5h : w === '1d' ? row.usage_1d : row.usage_7d) / (w === '5h' ? row.rate_limit_5h : w === '1d' ? row.rate_limit_1d : row.rate_limit_7d)) * 100, 100) + '%' }"
+                        :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
                       ></span>
-                    </div>
-                    <p v-if="formatResetTime(w === '5h' ? row.reset_5h_at : w === '1d' ? row.reset_1d_at : row.reset_7d_at)" class="keys__rl-reset">⟳ {{ formatResetTime(w === '5h' ? row.reset_5h_at : w === '1d' ? row.reset_1d_at : row.reset_7d_at) }}</p>
-                  </template>
+                    </span>
+                    <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
+                  </div>
                 </div>
-                <button
-                  v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
-                  type="button"
-                  class="keys__textbtn"
-                  :title="t('keys.resetRateLimitUsage')"
-                  @click.stop="confirmResetRateLimitFromTable(row)"
-                >
-                  {{ t('keys.resetUsage') }}
-                </button>
               </template>
-              <p v-else class="keys__rl-empty">{{ t('keys.rateLimitOffHint') }}</p>
             </div>
 
             <footer class="keys__card-foot">
@@ -1832,6 +1837,15 @@ function hasRateLimits(row: ApiKey): boolean {
   return (row.rate_limit_5h ?? 0) > 0 || (row.rate_limit_1d ?? 0) > 0 || (row.rate_limit_7d ?? 0) > 0
 }
 
+/** 只返回真正配置了上限的时间窗，供卡片里的并排小格渲染 */
+function rateWindows(row: ApiKey) {
+  return [
+    { key: '5h', limit: row.rate_limit_5h, used: row.usage_5h, resetAt: row.reset_5h_at },
+    { key: '1d', limit: row.rate_limit_1d, used: row.usage_1d, resetAt: row.reset_1d_at },
+    { key: '7d', limit: row.rate_limit_7d, used: row.usage_7d, resetAt: row.reset_7d_at },
+  ].filter((w) => (w.limit ?? 0) > 0)
+}
+
 const { c } = useUserCoreCopy()
 
 // 卡片上的创建时间只保留“月+日”（跨年才带年份），避免长串时间戳挤爆卡片
@@ -1947,7 +1961,8 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-.keys__facts { display: flex; flex-direction: column; gap: 7px; margin: 0; }
+/* 事实区固定两列：列多的时候（到期/创建/最近使用/IP）不会把卡片拉很高 */
+.keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px; margin: 0; }
 .keys__fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
 .keys__fact dt { font-size: 0.74rem; color: var(--st-ink-3); flex: none; }
 .keys__fact dd { margin: 0; font-size: 0.84rem; color: var(--st-ink); display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
@@ -1959,13 +1974,31 @@ onUnmounted(() => {
 
 .keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
-.keys__rl-reset { font-size: 0.7rem; color: var(--st-ink-3); }
+.keys__rl-reset { font-size: 0.66rem; color: var(--st-ink-3); }
+/* 速率限制三格并排 */
+.keys__rl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.keys__rl-cell {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  padding: 7px 9px; border-radius: 9px;
+  background: var(--st-bg-soft); border: 1px solid var(--st-line);
+}
+.keys__rl-w { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
+.keys__rl-amt {
+  font-size: 0.78rem; font-weight: 600; color: var(--st-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.keys__rl-amt i { font-style: normal; font-weight: 400; color: var(--st-ink-3); }
 .keys__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .keys__rl-title { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .keys__rl-state { padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; border: 1px solid transparent; }
 .keys__rl-state--on { color: var(--st-brand-text); background: var(--st-brand-soft); border-color: var(--st-brand-line); }
 .keys__rl-state--off { color: var(--st-ink-3); background: var(--st-bg-sink); border-color: var(--st-line); }
 .keys__rl-empty { font-size: 0.72rem; line-height: 1.6; color: var(--st-ink-3); }
+/* 未启用时限成一行：标题 + 状态徽章，不再多占一行空提示 */
+.keys__ratelimit--off { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.keys__ratelimit--off .keys__rl-head { flex: 1 1 auto; }
+.keys__rl-side { display: inline-flex; align-items: center; gap: 8px; }
+.keys__rl-head .keys__textbtn { margin-top: 0; padding: 0 6px; }
 .keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
 .keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
 .keys__bar-fill--ok { background: var(--st-chart-1); }
@@ -2122,7 +2155,7 @@ onUnmounted(() => {
 
 /* ---- 第二轮：卡片层级 / 触控目标 ---- */
 .keys__grid { gap: 16px; }
-.keys__card { gap: 16px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
+.keys__card { gap: 12px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
 .keys__name { font-size: 1.06rem; letter-spacing: -0.02em; }
 .keys__status {
   height: 24px; padding-inline: 9px; border-radius: 999px;
@@ -2135,10 +2168,10 @@ onUnmounted(() => {
 .keys__status--expired, .keys__status--inactive { color: var(--st-danger); border-color: transparent; background: var(--st-danger-soft); }
 .keys__key { padding: 10px 12px; border-color: var(--st-line-2); }
 .keys__key-code { font-size: 0.8rem; }
-.keys__facts { gap: 9px; }
-.keys__fact { min-height: 24px; }
-.keys__card-foot { padding-top: 14px; gap: 12px; }
-.keys__quota, .keys__ratelimit { gap: 8px; padding-top: 14px; }
+.keys__facts { gap: 6px 18px; }
+.keys__fact { min-height: 0; }
+.keys__card-foot { padding-top: 10px; gap: 8px; }
+.keys__quota, .keys__ratelimit { gap: 7px; padding-top: 10px; }
 .keys__action { width: 34px; height: 34px; border-radius: 11px; }
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); }
 
