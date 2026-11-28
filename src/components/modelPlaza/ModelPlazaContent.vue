@@ -6,7 +6,8 @@
         <p class="st-eyebrow st-reveal">{{ c('plaza.eyebrow') }}</p>
         <h1 class="st-display-2 plaza__title st-reveal" style="--i: 1">{{ c('plaza.title') }}</h1>
         <p class="st-lede plaza__lede st-reveal" style="--i: 2">{{ c('plaza.lede') }}</p>
-        <div class="plaza__cta st-reveal" style="--i: 3">
+        <!-- 控制台里已有导航，整块 CTA 都不显示 -->
+        <div v-if="!consoleShellActive" class="plaza__cta st-reveal" style="--i: 3">
           <RouterLink v-if="isAuthenticated" :to="backTarget" class="st-btn st-btn--primary st-btn--lg">
             {{ c('plaza.backDashboard') }}
           </RouterLink>
@@ -116,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import PlazaFilterBar from './PlazaFilterBar.vue'
@@ -135,6 +136,8 @@ const props = defineProps<{
 
 const { c } = useMiscCopy()
 const authStore = useAuthStore()
+/** 控制台外壳已提供导航，嵌在控制台里时不再显示「返回控制台」 */
+const consoleShellActive = inject('consoleShellActive', false)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/dashboard'))
 

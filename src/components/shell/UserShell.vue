@@ -1,5 +1,7 @@
 <template>
-  <div class="st-root st-grain" :class="{ 'st-root--tabbar': showTabBar }">
+  <!-- PC 控制台外壳由 App 层提供，这里只出内容，避免切页时导航重挂载 -->
+  <slot v-if="consoleShellActive" />
+  <div v-else class="st-root st-grain" :class="{ 'st-root--tabbar': showTabBar }">
     <div class="st-atmos" aria-hidden="true">
       <span class="st-aurora st-aurora--a"></span>
       <span class="st-aurora st-aurora--b"></span>
@@ -15,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores'
@@ -34,6 +36,8 @@ try {
   // Unit tests may mount pages without a router/pinia; the shell still renders its default slot.
 }
 const showTabBar = computed(() => props.tabBar && !!authStore?.isAuthenticated && route?.meta?.requiresAuth === true)
+
+const consoleShellActive = inject('consoleShellActive', false)
 </script>
 
 <style scoped>

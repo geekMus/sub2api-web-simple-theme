@@ -26,6 +26,8 @@ export const SITE_BILLING_MODE_I18N_KEYS: Record<SiteBillingMode, string> = {
 export interface BillingModeSettings {
   subscription_enabled?: boolean
   payment_balance_disabled?: boolean
+  /** 后台「购买订阅入口」开关；缺省开，false 时用户端隐藏套餐入口与订阅 tab。 */
+  purchase_subscription_enabled?: boolean
 }
 
 export function resolveSiteBillingMode(settings: BillingModeSettings | null | undefined): SiteBillingMode {
@@ -33,7 +35,8 @@ export function resolveSiteBillingMode(settings: BillingModeSettings | null | un
     { subscription_enabled: settings?.subscription_enabled } as Partial<PublicSettings>,
     FeatureFlags.subscription,
   )
-  if (!subscriptionEnabled) return 'recharge_only'
+  // 「购买订阅入口」单独关掉时，用户端只剩余额充值：入口、tab、标题都按「仅充值」走。
+  if (!subscriptionEnabled || settings?.purchase_subscription_enabled === false) return 'recharge_only'
   if (settings?.payment_balance_disabled === true) return 'subscription_only'
   return 'recharge_and_subscription'
 }
@@ -41,10 +44,10 @@ export function resolveSiteBillingMode(settings: BillingModeSettings | null | un
 export function billingModeToSettings(mode: SiteBillingMode): Required<BillingModeSettings> {
   switch (mode) {
     case 'recharge_only':
-      return { subscription_enabled: false, payment_balance_disabled: false }
+      return { subscription_enabled: false, payment_balance_disabled: false, purchase_subscription_enabled: false }
     case 'subscription_only':
-      return { subscription_enabled: true, payment_balance_disabled: true }
+      return { subscription_enabled: true, payment_balance_disabled: true, purchase_subscription_enabled: true }
     default:
-      return { subscription_enabled: true, payment_balance_disabled: false }
+      return { subscription_enabled: true, payment_balance_disabled: false, purchase_subscription_enabled: true }
   }
 }

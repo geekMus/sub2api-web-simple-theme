@@ -17,7 +17,7 @@ const zh: Dict = {
   'plaza.filterCollapsed': '按条件挑一挑',
   'plaza.eyebrow': '模型与价格',
   'plaza.title': '挑一个顺手的模型',
-  'plaza.lede': '同一把通行证，按价格和上下文挑模型。看到合适的，复制名字就能用。',
+  'plaza.lede': '同一个 API Key，按价格和上下文挑模型。看到合适的，复制名字就能用。',
   'plaza.anonymousHint': '未登录也能看价格；登录后显示你的专属倍率。',
   'plaza.backDashboard': '回到控制台',
   'plaza.login': '登录',
@@ -81,7 +81,7 @@ const zh: Dict = {
   // ── MCP ─────────────────────────────────────────
   'mcp.eyebrow': '连接工具',
   'mcp.title': '让编辑器直连模型',
-  'mcp.lede': '把地址贴进支持 MCP 的客户端，它就能读你的用量、管你的通行证。',
+  'mcp.lede': '把地址贴进支持 MCP 的客户端，它就能读你的用量、管你的 API Key。',
 
   // ── 邀请返利 ─────────────────────────────────────
   'aff.eyebrow': '邀请返利',
@@ -162,8 +162,8 @@ const zh: Dict = {
   'guide.eyebrow': '批量生图',
   'guide.title': '一次排队，批量出图',
   'guide.lede': '建一个任务，把提示词和参考图一起传上去，后台排队出图，好了直接打包下载。',
-  'guide.step1Title': '准备一张通行证',
-  'guide.step1Body': '在「通行证」页创建一个 API Key，生图任务和普通调用共用同一份额度。',
+  'guide.step1Title': '准备一个 API Key',
+  'guide.step1Body': '在「API Key」页创建一个 Key，生图任务和普通调用共用同一份额度。',
   'guide.step2Title': '写任务参数',
   'guide.step2Body': '一句话描述画面，按需要加参考图；尺寸、张数、模型都在同一张表单里。',
   'guide.step3Title': '提交并等结果',

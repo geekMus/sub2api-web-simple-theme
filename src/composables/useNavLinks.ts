@@ -15,7 +15,13 @@ export function useNavLinks() {
       { to: '/keys', label: c('nav.passes') },
       { to: '/usage', label: c('nav.usage') },
     ]
-    if (settings?.subscription_enabled !== false) items.push({ to: '/subscriptions', label: c('nav.plans') })
+    // 套餐入口：订阅面开着且后台允许展示「购买订阅」入口时才出现
+    if (
+      settings?.subscription_enabled !== false &&
+      settings?.purchase_subscription_enabled !== false
+    ) {
+      items.push({ to: '/subscriptions', label: c('nav.plans') })
+    }
     if (settings?.payment_enabled !== false) items.push({ to: '/purchase', label: c('nav.recharge') })
     if (settings?.model_plaza_enabled) items.push({ to: '/model-plaza', label: c('nav.models') })
     if (settings?.available_channels_enabled) items.push({ to: '/available-channels', label: c('nav.channels') })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
@@ -11,11 +11,26 @@ import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import ConsoleShell from '@/components/shell/ConsoleShell.vue'
 
 const router = useRouter()
 const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+/** PC 控制台：登录 + 桌面 + 控制台路由（含公开的模型广场）时，由 App 提供常驻外壳 */
+const isDesktop = ref(true)
+let consoleMq: MediaQueryList | null = null
+function syncDesktop(e?: MediaQueryListEvent) {
+  isDesktop.value = e ? e.matches : !!consoleMq?.matches
+}
+const CONSOLE_ROUTE_NAMES = new Set(['ModelPlaza', 'UserAvailableChannels'])
+const consoleChrome = computed(
+  () =>
+    !!authStore?.isAuthenticated &&
+    isDesktop.value &&
+    (route.meta?.requiresAuth === true || CONSOLE_ROUTE_NAMES.has(String(route.name ?? ''))),
+)
+
 const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
@@ -51,6 +66,7 @@ watch(
     () => appStore.cachedPublicSettings?.custom_menu_items,
     () => appStore.cachedPublicSettings?.subscription_enabled,
     () => appStore.cachedPublicSettings?.payment_balance_disabled,
+    () => appStore.cachedPublicSettings?.purchase_subscription_enabled,
     () => authStore.isAdmin,
     () => adminSettingsStore.customMenuItems,
   ],
@@ -135,11 +151,21 @@ router.afterEach(() => {
 })
 
 onBeforeUnmount(() => {
+  if (typeof consoleMq?.removeEventListener === 'function') consoleMq.removeEventListener('change', syncDesktop)
+  else consoleMq?.removeListener?.(syncDesktop)
+  consoleMq = null
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
 })
 
 onMounted(async () => {
+  if (typeof window.matchMedia === 'function') {
+    consoleMq = window.matchMedia('(min-width: 1024px)')
+    syncDesktop()
+    if (typeof consoleMq.addEventListener === 'function') consoleMq.addEventListener('change', syncDesktop)
+    else consoleMq.addListener?.(syncDesktop)
+  }
+
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 
   // Check if setup is needed
@@ -163,7 +189,11 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView />
+  <!-- PC 控制台外壳放在路由之外：切页时导航不重挂载，滑块/过渡才能连续 -->
+  <ConsoleShell v-if="consoleChrome">
+    <RouterView />
+  </ConsoleShell>
+  <RouterView v-else />
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog />

@@ -279,6 +279,8 @@ export interface PublicSettings {
   available_channels_enabled: boolean
   /** When false, the whole user-facing subscription surface is hidden. Default true. */
   subscription_enabled: boolean
+  /** 后端「是否展示购买订阅入口」开关；缺省视为开启，false 时隐藏套餐入口与订阅购买 tab。 */
+  purchase_subscription_enabled?: boolean
   /** Mirrors payment config BALANCE_PAYMENT_DISABLED; true = balance top-up closed (subscription-only site). */
   payment_balance_disabled: boolean
   model_plaza_enabled: boolean

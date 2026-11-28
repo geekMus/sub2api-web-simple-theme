@@ -61,7 +61,6 @@
                 <p class="st-display-3 pay__empty-title">{{ t('payment.billingUnavailable') }}</p>
                 <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
                 <div class="pay__empty-actions">
-                  <button class="st-btn st-btn--primary pay__empty-btn" @click="reloadPage">{{ c('pay.reload') }}</button>
                   <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
                 </div>
               </div>
@@ -87,8 +86,7 @@
                       <p class="st-display-3 pay__empty-title">{{ t('payment.notAvailable') }}</p>
                       <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
                       <div class="pay__empty-actions">
-                        <button class="st-btn st-btn--primary pay__empty-btn" @click="reloadPage">{{ c('pay.reload') }}</button>
-                        <button v-if="tabs.some(tab => tab.key === 'subscription')" class="st-btn st-btn--quiet pay__empty-btn" @click="activeTab = 'subscription'">{{ c('plans.emptyCta') }}</button>
+                        <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
                       </div>
                     </div>
                   </div>
@@ -632,7 +630,12 @@ const renderedBonusNotice = computed(() => {
 
 // 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
 // 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
-const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
+// 后台的「购买订阅入口」开关（purchase_subscription_enabled，缺省开）关掉时同样只留充值。
+const subscriptionEnabled = computed(
+  () =>
+    resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription) &&
+    appStore.cachedPublicSettings?.purchase_subscription_enabled !== false,
+)
 
 const tabs = computed(() => {
   const result: { key: 'recharge' | 'subscription'; label: string }[] = []
@@ -916,10 +919,6 @@ async function handleSubmitRecharge() {
 async function confirmSubscribe() {
   if (!selectedPlan.value || submitting.value) return
   await createOrder(selectedPlan.value.price, 'subscription', selectedPlan.value.id)
-}
-
-function reloadPage() {
-  if (typeof window !== 'undefined') window.location.reload()
 }
 
 function retryPayment() {
