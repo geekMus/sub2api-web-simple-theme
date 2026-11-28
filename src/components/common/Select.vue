@@ -211,17 +211,37 @@ const isSearchable = computed(() => {
   return props.searchable
 })
 
+/**
+ * 用户端弹窗（.modal-content--simple）内打开时，下拉面板的收边范围应取弹窗内沿，
+ * 而不是浏览器视口——否则 w-max 的面板会横向溢出到弹窗外。
+ * 管理端弹窗没有该修饰类，行为保持不变。
+ */
+function resolveDialogBounds(): { left: number; right: number } | null {
+  const container = containerRef.value
+  if (!container) return null
+  const panel = container.closest('.modal-content--simple') as HTMLElement | null
+  if (!panel) return null
+  const rect = panel.getBoundingClientRect()
+  const inset = 14
+  return { left: rect.left + inset, right: rect.right - inset }
+}
+
 // Computed style for teleported dropdown
 const dropdownStyle = computed(() => {
   if (!triggerRect.value) return {}
 
   const rect = triggerRect.value
-  const viewportRight = Math.max(dropdownViewportPadding, window.innerWidth - dropdownViewportPadding)
-  const left = Math.min(
-    Math.max(dropdownViewportPadding, rect.left),
-    viewportRight
+  const dialogBounds = resolveDialogBounds()
+  const boundaryLeft = Math.max(
+    dropdownViewportPadding,
+    dialogBounds ? dialogBounds.left : dropdownViewportPadding
   )
-  const availableWidth = Math.max(0, viewportRight - left)
+  const boundaryRight = Math.min(
+    window.innerWidth - dropdownViewportPadding,
+    dialogBounds ? dialogBounds.right : window.innerWidth - dropdownViewportPadding
+  )
+  const left = Math.min(Math.max(boundaryLeft, rect.left), Math.max(boundaryLeft, boundaryRight))
+  const availableWidth = Math.max(0, boundaryRight - left)
   const preferredMinWidth = Math.max(dropdownMinimumWidth, rect.width)
   const minWidth = Math.min(preferredMinWidth, availableWidth)
   const style: Record<string, string> = {

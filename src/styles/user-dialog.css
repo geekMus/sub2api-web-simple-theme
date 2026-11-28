@@ -122,3 +122,13 @@ body:has(.st-root) .modal-content--simple .modal-footer .st-btn:hover {
   body:has(.st-root) .modal-content--simple .modal-body { padding: 2px 18px 18px; }
   body:has(.st-root) .modal-content--simple .modal-footer { padding: 12px 18px; }
 }
+/* ---- 用户端下拉：面板内文字可截断，避免长分组名把面板撑宽 ---- */
+body:has(.st-root) .select-dropdown-portal .select-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:has(.st-root) .select-dropdown-portal .select-option {
+  max-width: 100%;
+}
