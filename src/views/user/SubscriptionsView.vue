@@ -394,13 +394,14 @@ onMounted(() => {
 .sub__desc { font-size: 0.86rem; line-height: 1.6; color: var(--st-ink-3); }
 .sub__rate { align-items: flex-end; gap: 1px; }
 .sub__rate-label { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--st-ink-3); }
-.sub__rate-value { font-family: var(--st-font-display); font-size: clamp(2.8rem, 4.5vw, 4rem); line-height: 0.94; font-weight: 600; letter-spacing: -0.055em; color: var(--st-brand-text); }
+/* 套餐费率：与全站展示型数字同一层级（正文的 ~2.2 倍），不再单独用 4rem 巨字号 */
+.sub__rate-value { font-family: var(--st-font-display); font-size: clamp(1.6rem, 2.2vw, 2rem); line-height: 1.05; font-weight: 600; letter-spacing: -0.035em; color: var(--st-brand-text); }
 .sub__peak { max-width: 22ch; text-align: right; font-size: 0.75rem; }
 .sub__benefits { padding-top: 18px; border-top: 1px solid var(--st-line); }
 .sub__section { margin: 0 0 4px; }
 .sub__row { padding: 12px 0; }
 .sub__quota { padding: 13px 0; }
-.sub__unlimited-mark { font-size: 2.4rem; line-height: 0.9; }
+.sub__unlimited-mark { font-size: 1.8rem; line-height: 1; }
 .sub__unlimited-title { font-size: 0.94rem; }
 .sub__unlimited-body { font-size: 0.82rem; }
 .sub__foot { margin-top: auto; }
