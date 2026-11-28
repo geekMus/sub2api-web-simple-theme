@@ -389,7 +389,7 @@ let lastNavIndex: number | null = null
 function syncPageDirection() {
   const currentIndex = railLinks.value.findIndex((item) => isActive(item.to))
   if (lastNavIndex !== null && currentIndex >= 0 && currentIndex !== lastNavIndex) {
-    pageDirClass.value = currentIndex > lastNavIndex ? 'cc-page--from-right' : 'cc-page--from-left'
+    pageDirClass.value = currentIndex > lastNavIndex ? 'cc-page--from-below' : 'cc-page--from-above'
   }
   if (currentIndex >= 0) lastNavIndex = currentIndex
 }
@@ -541,7 +541,8 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  /* 只过渡文字颜色；背景色不过渡——激活切换瞬时完成，旧项不会渐隐闪烁 */
+  transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
 }
 .cc__rail-item:hover {
   color: var(--st-ink);
@@ -850,10 +851,6 @@ onBeforeUnmount(() => {
 .cc__card-chev {
   flex: none;
   color: var(--st-ink-3);
-  transition: transform var(--st-t-fast) var(--st-ease);
-}
-.cc__card-link:hover .cc__card-chev {
-  transform: translateX(2px);
 }
 .cc__card-foot {
   padding-top: 4px;
@@ -893,12 +890,16 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding-top: 4px;
 }
+/* 方向语义与纵向侧栏一致：点下方项 → 新页自下而上进场、旧页向上退；
+   点上方项 → 新页自上而下进场、旧页向下退 */
 .cc-page-enter-active { transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
 .cc-page-leave-active { transition: opacity 140ms ease-in, transform 160ms ease-in; }
 .cc-page-enter-from { opacity: 0; transform: translateY(10px); }
 .cc-page-leave-to { opacity: 0; transform: translateY(-6px); }
-.cc-page--from-right.cc-page-enter-from { transform: translateX(26px); }
-.cc-page--from-left.cc-page-enter-from { transform: translateX(-26px); }
+.cc-page--from-below.cc-page-enter-from { transform: translateY(24px); }
+.cc-page--from-below.cc-page-leave-to { transform: translateY(-12px); }
+.cc-page--from-above.cc-page-enter-from { transform: translateY(-24px); }
+.cc-page--from-above.cc-page-leave-to { transform: translateY(12px); }
 
 @media (max-width: 1180px) {
   .cc { gap: 16px; padding-inline: 14px; }
