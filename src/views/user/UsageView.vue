@@ -2,6 +2,48 @@
   <UserShell>
     <section class="st-section usage">
       <div class="st-shell usage__wrap">
+        <!-- 时间范围：整页共用的筛选条件，独立成卡放在最上面 -->
+        <div class="st-card st-card--pad usage-range st-reveal" style="--i: 3">
+          <div class="usage-range__head">
+            <span class="usage-range__label">{{ t('usage.timeRange') }}</span>
+            <span class="usage-range__value st-num">{{ startDate }} → {{ endDate }}</span>
+          </div>
+          <div class="usage-range__row">
+            <div class="st-seg" role="tablist">
+              <button
+                v-for="preset in usageRangePresets"
+                :key="preset.key"
+                type="button"
+                class="st-seg__item"
+                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
+                @click="applyUsageRangePreset(preset.key)"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+            <UserDateRangePicker
+              v-model:start-date="startDate"
+              v-model:end-date="endDate"
+              :active-preset="usageRangePreset"
+              @change="onDateRangeChange"
+            />
+            <div class="usage-range__granularity">
+              <div class="st-seg">
+                <button
+                  v-for="option in granularityOptions"
+                  :key="String(option.value)"
+                  type="button"
+                  class="st-seg__item"
+                  :class="{ 'st-seg__item--active': granularity === option.value }"
+                  @click="setGranularity(String(option.value))"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- 四个等权统计卡：不再突出某一张，层级交给标签/数字/备注三层结构 -->
         <div v-if="statsLoading && !usageStats" class="st-card st-card--pad usage__loading">
           <LoadingState :text="t('common.loading')" min-height="120px" />
@@ -94,59 +136,24 @@
             <h2 class="st-display-3">{{ c('usage.logs.title') }}</h2>
             <p class="st-body">{{ c('usage.logs.lede') }}</p>
           </div>
-        </header>
-
-        <!-- 区间 / 粒度 / 动作：跟随调用明细，改条件就是改这一块 -->
-        <div class="usage-controls st-reveal" style="--i: 4">
-          <div class="toolbar">
-            <div class="st-seg" role="tablist">
-              <button
-                v-for="preset in usageRangePresets"
-                :key="preset.key"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
-                @click="applyUsageRangePreset(preset.key)"
-              >
-                {{ preset.label }}
-              </button>
-            </div>
-            <div v-show="usageRangePreset === 'custom'" class="toolbar__range">
-              <DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
-            </div>
-            <div class="toolbar__granularity">
-              <div class="st-seg">
-                <button
-                  v-for="option in granularityOptions"
-                  :key="String(option.value)"
-                  type="button"
-                  class="st-seg__item"
-                  :class="{ 'st-seg__item--active': granularity === option.value }"
-                  @click="setGranularity(String(option.value))"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-            </div>
-            <div class="toolbar__actions">
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
-                {{ t('common.refresh') }}
-              </button>
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="resetFilters">
-                {{ t('common.reset') }}
-              </button>
-              <button
-                v-if="activeTab !== 'errors'"
-                type="button"
-                class="st-btn st-btn--primary st-btn--sm"
-                @click="exportToCSV"
-                :disabled="exporting"
-              >
-                {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
-              </button>
-            </div>
+          <div class="logs__actions">
+            <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
+              {{ t('common.refresh') }}
+            </button>
+            <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="resetFilters">
+              {{ t('common.reset') }}
+            </button>
+            <button
+              v-if="activeTab !== 'errors'"
+              type="button"
+              class="st-btn st-btn--primary st-btn--sm"
+              @click="exportToCSV"
+              :disabled="exporting"
+            >
+              {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
+            </button>
           </div>
-        </div>
+        </header>
 
         <div class="usage-tabs">
           <div class="st-seg">
@@ -345,7 +352,7 @@ import UserShell from '@/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import Pagination from '@/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
-import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import UserDateRangePicker from '@/components/user/usage/UserDateRangePicker.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
@@ -1177,6 +1184,15 @@ onUnmounted(() => {
 .usage-head__copy .st-lede { margin-top: 2px; }
 .usage-head__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
 
+/* ---- 时间范围卡片 ---- */
+.usage-range { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.usage-range__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.usage-range__label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--st-ink-3); }
+.usage-range__value { font-size: 0.78rem; color: var(--st-ink-2); }
+.usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.usage-range__granularity { margin-left: auto; }
+.logs__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
 .usage-controls { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 /* 页头已移除，工具条就是首屏第一行——不再需要顶部那条分隔线 */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1326,6 +1342,11 @@ onUnmounted(() => {
 }
 @media (max-width: 639px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .usage-range__row > .st-seg { width: 100%; }
+  .usage-range__row > .st-seg .st-seg__item { flex: 1 1 0; padding-inline: 5px; font-size: 0.75rem; white-space: nowrap; }
+  .usage-range__granularity { margin-left: 0; width: 100%; }
+  .usage-range__granularity .st-seg { width: 100%; }
+  .logs__actions { width: 100%; justify-content: flex-end; }
   .toolbar { align-items: stretch; }
   .toolbar > .st-seg { display: flex; width: 100%; }
   .toolbar > .st-seg .st-seg__item { flex: 1 1 0; padding-inline: 5px; font-size: 0.75rem; white-space: nowrap; }
