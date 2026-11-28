@@ -149,30 +149,6 @@
             />
           </article>
 
-          <article class="st-card st-card--pad chart chart--endpoint">
-            <header class="chart__head">
-              <span class="chart__idx">04</span>
-              <div class="chart__copy">
-                <h2 class="st-display-4">{{ c('usage.endpoints.title') }}</h2>
-                <p class="st-body">{{ c('usage.endpoints.lede') }}</p>
-              </div>
-            </header>
-            <EndpointDistributionChart
-              v-model:source="endpointDistributionSource"
-              v-model:metric="endpointDistributionMetric"
-              :endpoint-stats="inboundEndpointStats"
-              :upstream-endpoint-stats="upstreamEndpointStats"
-              :endpoint-path-stats="endpointPathStats"
-              :loading="endpointStatsLoading"
-              :show-source-toggle="false"
-              :show-metric-toggle="true"
-              :enable-breakdown="false"
-              :show-account-cost="false"
-              :title="t('usage.endpointDistribution')"
-              :start-date="startDate"
-              :end-date="endDate"
-            />
-          </article>
         </div>
       </div>
     </section>
@@ -348,7 +324,14 @@
                 </span>
               </header>
               <div class="st-list day__list">
-                <div v-for="log in group.rows" :key="log.id" class="st-row log">
+                <button
+                  v-for="log in group.rows"
+                  :key="log.id"
+                  type="button"
+                  class="st-row log log--btn"
+                  :title="c('usage.detail.open')"
+                  @click="openLogDetail(log)"
+                >
                   <span class="log__time st-num">{{ logTime(log) }}</span>
                   <span class="log__main">
                     <span class="st-row__title">{{ log.model || '—' }}</span>
@@ -366,10 +349,12 @@
                     </span>
                   </span>
                   <span class="log__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
-                </div>
+                </button>
               </div>
             </article>
           </div>
+
+          <UsageLogDetailDialog :show="detailOpen" :log="detailLog" @close="detailOpen = false" />
 
           <div v-if="pagination.total > 0" class="logs__pager">
             <Pagination
@@ -402,7 +387,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
@@ -414,10 +399,10 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
-import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
+import UsageLogDetailDialog from '@/components/user/usage/UsageLogDetailDialog.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
@@ -526,6 +511,14 @@ const summaryCards = computed(() => {
   ]
 })
 
+/* ---- 单笔调用详情：点任意一行展开全部字段（请求 / Token / 费用 / 性能） ---- */
+const detailOpen = ref(false)
+const detailLog = ref<UsageLog | null>(null)
+function openLogDetail(log: UsageLog) {
+  detailLog.value = log
+  detailOpen.value = true
+}
+
 function formatDayLabel(key: string): string {
   if (!key) return '—'
   const date = new Date(key + 'T00:00:00')
@@ -569,7 +562,6 @@ function showField(key: string): boolean {
 }
 
 type DistributionMetric = 'tokens' | 'actual_cost'
-type EndpointSource = 'inbound' | 'upstream' | 'path'
 
 const usageStats = ref<UsageStatsResponse | null>(null)
 const usageLogs = ref<UsageLog[]>([])
@@ -665,8 +657,6 @@ const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, 
 
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const groupDistributionMetric = ref<DistributionMetric>('tokens')
-const endpointDistributionMetric = ref<DistributionMetric>('tokens')
-const endpointDistributionSource = ref<EndpointSource>('inbound')
 const activeTab = ref<'usage' | 'errors'>('usage')
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
 
@@ -1257,10 +1247,6 @@ onUnmounted(() => {
   abortController?.abort()
   document.removeEventListener('click', handleColumnClickOutside)
 })
-
-watch(endpointDistributionSource, () => {
-  // Endpoint source switching is handled by the chart component using already loaded stats.
-})
 </script>
 
 <style scoped>
@@ -1358,6 +1344,10 @@ watch(endpointDistributionSource, () => {
 .filters__grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
 
 .logs { display: flex; flex-direction: column; gap: 26px; }
+/* 明细行是可点击按钮（打开详情），清掉按钮默认样式 */
+.log--btn { width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.log--btn:hover { background: var(--st-bg-soft); }
+.log--btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .day { display: flex; flex-direction: column; gap: 8px; }
 .day__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-inline: 4px; font-size: 0.78rem; color: var(--st-ink-3); }
 .day__date { font-family: var(--st-font-display); font-weight: 600; font-size: 0.9rem; letter-spacing: -0.01em; color: var(--st-ink); }

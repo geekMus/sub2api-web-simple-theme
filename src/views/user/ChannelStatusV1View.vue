@@ -98,51 +98,66 @@
           </div>
         </div>
 
-        <!-- 渠道行 -->
-        <div v-else-if="items.length > 0" class="board__list">
+        <!-- 渠道卡片网格 -->
+        <div v-else-if="items.length > 0" class="board__grid">
           <button
             v-for="(item, idx) in items"
             :key="item.id"
             type="button"
-            class="board__row st-reveal"
-            :class="`board__row--${toneOf(item.primary_status)}`"
+            class="board__card st-card st-reveal"
+            :class="`board__card--${toneOf(item.primary_status)}`"
             :style="{ '--i': Math.min(idx + 1, 8) }"
             @click="openDetail(item)"
           >
-            <span class="board__dot" aria-hidden="true"></span>
-
-            <span class="board__id">
-              <span class="board__name">{{ item.name }}</span>
-              <span class="board__meta">
-                {{ providerLabel(item.provider) }} · {{ formatMonitorModel(item.primary_model) }}
-                <template v-if="item.group_name"> · {{ item.group_name }}</template>
+            <!-- 头部：状态点 + 名称 + 状态徽章 -->
+            <span class="board__card-head">
+              <span class="board__dot" aria-hidden="true"></span>
+              <span class="board__card-id">
+                <span class="board__name">{{ item.name }}</span>
+                <span class="board__meta">
+                  {{ providerLabel(item.provider) }} · {{ formatMonitorModel(item.primary_model) }}
+                </span>
+              </span>
+              <span class="board__badge" :class="`board__badge--${toneOf(item.primary_status)}`">
+                {{ statusLabel(item.primary_status) }}
               </span>
             </span>
 
-            <span class="board__avail">
-              <span class="board__avail-k">{{ c('status.availability') }}</span>
-              <span class="board__avail-v st-num">{{ availabilityText(item) }}</span>
-            </span>
-
-            <span class="board__latency">
-              <span class="board__latency-head">
-                <span class="board__latency-k">{{ c('status.latency') }}</span>
-                <span class="board__latency-v st-num">{{ latencyText(item) }}</span>
+            <!-- 两格指标：延迟 / PING -->
+            <span class="board__card-metrics">
+              <span class="board__metric">
+                <span class="board__metric-k">{{ c('status.latency') }}</span>
+                <span class="board__metric-v st-num">{{ latencyText(item) }}</span>
               </span>
-              <span class="board__bar" aria-hidden="true">
-                <i :style="{ width: latencyWidth(item) }"></i>
+              <span class="board__metric">
+                <span class="board__metric-k">{{ c('status.ping') }}</span>
+                <span class="board__metric-v st-num">{{ pingText(item) }}</span>
               </span>
             </span>
 
-            <span class="board__checked">
-              <span class="board__checked-k">{{ c('status.checkedAt') }}</span>
+            <!-- 可用率：本卡主角 -->
+            <span class="board__card-avail">
+              <span class="board__avail-k">{{ c('status.availability') }} · {{ windowLabel }}</span>
+              <span class="board__avail-v st-num">{{ availabilityText(item) }}<i>%</i></span>
+            </span>
+
+            <!-- 最近检测记录条：一次一格，按状态着色 -->
+            <span class="board__card-spark" aria-hidden="true">
+              <i
+                v-for="(point, pi) in sparkPoints(item)"
+                :key="pi"
+                class="board__spark-cell"
+                :class="`board__spark-cell--${toneOf(point.status)}`"
+              ></i>
+            </span>
+
+            <span class="board__card-foot">
               <span class="board__checked-v st-num">{{ lastChecked(item) }}</span>
-            </span>
-
-            <span class="board__go" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-                <path d="M7.5 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <span class="board__go" aria-hidden="true">
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <path d="M7.5 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
             </span>
           </button>
         </div>
@@ -256,16 +271,6 @@ const detailTitle = computed(() => {
   return detailTarget.value?.name || t('channelStatus.detailTitle')
 })
 
-/** 延迟条按当前列表最大延迟归一，短延迟也给一点可见宽度。 */
-const maxLatency = computed(() => {
-  let max = 0
-  for (const it of items.value) {
-    const v = it.primary_latency_ms ?? 0
-    if (v > max) max = v
-  }
-  return max || 1
-})
-
 function toneOf(status: string): 'ok' | 'warn' | 'bad' {
   if (status === STATUS_OPERATIONAL) return 'ok'
   if (status === STATUS_DEGRADED) return 'warn'
@@ -283,7 +288,27 @@ function resolveAvailability(item: UserMonitorView): number | null {
 
 function availabilityText(item: UserMonitorView): string {
   const v = resolveAvailability(item)
-  return v == null ? '-' : `${(Math.round(v * 10) / 10).toFixed(1)}%`
+  // 卡片里 % 由模板单独渲染成小字，这里只给数字
+  return v == null ? '-' : (Math.round(v * 10) / 10).toFixed(1)
+}
+
+function pingText(item: UserMonitorView): string {
+  const v = item.primary_ping_latency_ms
+  return v == null ? '-' : `${Math.round(v)} ms`
+}
+
+function statusLabel(status: string): string {
+  const tone = toneOf(status)
+  if (tone === 'ok') return c('status.badgeOk')
+  if (tone === 'warn') return c('status.badgeWarn')
+  return c('status.badgeBad')
+}
+
+/** 最近检测记录条：取时间线最后 N 个点，按状态着色（与上游的 60 格记录条同构） */
+function sparkPoints(item: UserMonitorView): { status: string }[] {
+  const timeline = item.timeline ?? []
+  const slice = timeline.slice(-60)
+  return slice.map((p) => ({ status: p.status }))
 }
 
 function latencyText(item: UserMonitorView): string {
@@ -291,11 +316,12 @@ function latencyText(item: UserMonitorView): string {
   return v == null ? '-' : `${Math.round(v)} ms`
 }
 
-function latencyWidth(item: UserMonitorView): string {
-  const v = item.primary_latency_ms ?? item.primary_ping_latency_ms
-  if (v == null) return '4%'
-  return `${Math.max(6, Math.min(100, Math.round((v / maxLatency.value) * 100)))}%`
-}
+/** 当前时间窗的短标签（卡片可用率标题用） */
+const windowLabel = computed(() => {
+  if (currentWindow.value === '7d') return c('status.win7d')
+  if (currentWindow.value === '15d') return c('status.win15d')
+  return c('status.win30d')
+})
 
 function lastChecked(item: UserMonitorView): string {
   const last = item.timeline?.[item.timeline.length - 1]
@@ -448,15 +474,6 @@ onBeforeUnmount(() => {
 .board__spin { animation: board-spin 900ms linear infinite; }
 @keyframes board-spin { to { transform: rotate(360deg); } }
 
-.board__list {
-  display: flex;
-  flex-direction: column;
-  padding: 6px;
-  border-radius: var(--st-r-lg);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg);
-  box-shadow: var(--st-shadow-2);
-}
 .board__list--sk { gap: 6px; padding: 12px; }
 .board__sk-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(0, 34%); align-items: center; gap: 14px; padding: 14px 10px; }
 .board__sk-dot { width: 10px; height: 10px; border-radius: 50%; }
@@ -464,36 +481,102 @@ onBeforeUnmount(() => {
 .board__sk-line--title { width: 62%; }
 .board__sk-line--bar { height: 8px; border-radius: 999px; }
 
-.board__row {
-  --row-tone: var(--tone-ok);
+/* ---- 渠道卡片网格（对齐上游站的信息密度，沿用我们的胶囊/卡片语言） ---- */
+.board__grid {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1.4fr) 108px minmax(0, 1fr) 116px 24px;
-  align-items: center;
-  gap: clamp(10px, 1.6vw, 22px);
-  width: 100%;
-  min-height: 56px;
-  padding: 15px 14px;
-  border: 0;
-  border-radius: var(--st-r-md);
-  background: transparent;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 12px;
+}
+.board__card {
+  --row-tone: var(--tone-ok);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease),
+    transform var(--st-t-fast) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
 }
-.board__row + .board__row { box-shadow: inset 0 1px 0 var(--st-line); }
-.board__row:hover { background: var(--st-bg-soft); }
-.board__row:active { transform: scale(0.996); }
-.board__row:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
-.board__row--warn { --row-tone: var(--tone-warn); }
-.board__row--bad { --row-tone: var(--tone-bad); }
+.board__card:hover { background: var(--st-bg-soft); box-shadow: var(--st-shadow-2), var(--st-edge); }
+.board__card:active { transform: scale(0.996); }
+.board__card:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.board__card--warn { --row-tone: var(--tone-warn); }
+.board__card--bad { --row-tone: var(--tone-bad); }
+
+.board__card-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.board__card-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 
 .board__dot {
+  flex: none;
   width: 8px;
   height: 8px;
+  margin-top: 6px;
   border-radius: 50%;
   background: var(--row-tone);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--row-tone) 18%, transparent);
 }
+
+/* 状态徽章：与状态点同色，弱底 */
+.board__badge {
+  flex: none;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--row-tone);
+  background: color-mix(in srgb, var(--row-tone) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--row-tone) 28%, transparent);
+}
+
+/* 两格指标：延迟 / PING */
+.board__card-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.board__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--st-r-sm, 10px);
+  background: var(--st-bg-sink);
+}
+.board__metric-k { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
+.board__metric-v { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); font-variant-numeric: tabular-nums; }
+
+/* 可用率：本卡主角，但仍控制在正文 2 倍以内 */
+.board__card-avail { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 2px; }
+.board__card-avail .board__avail-v {
+  font-family: var(--st-font-display);
+  font-size: 1.42rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--row-tone);
+}
+.board__card-avail .board__avail-v i { margin-left: 1px; font-style: normal; font-size: 0.72rem; font-weight: 500; opacity: 0.75; }
+
+/* 最近检测记录条：一格一个采样点 */
+.board__card-spark {
+  display: flex;
+  gap: 1px;
+  height: 16px;
+  align-items: stretch;
+}
+.board__spark-cell { flex: 1 1 0; min-width: 1px; border-radius: 1px; background: var(--st-line); }
+.board__spark-cell--ok { background: var(--tone-ok); opacity: 0.85; }
+.board__spark-cell--warn { background: var(--tone-warn); }
+.board__spark-cell--bad { background: var(--tone-bad); }
+
+.board__card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+}
+.board__card-foot .board__checked-v { font-size: 0.72rem; color: var(--st-ink-3); }
+.board__card:hover .board__go { color: var(--st-brand-text); }
 
 .board__id { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .board__name {
