@@ -675,8 +675,11 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
 }
+/* 标题区吃掉所有富余宽度，公告铃铛与用户入口因此被稳定推到最右侧，
+   不依赖 space-between 的三等分（那样中间项会落在正中）。 */
 .cc__page-head {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -711,9 +714,8 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
 }
-/* 公告按钮贴着用户入口：flex 的 space-between 会把中间项推到正中，
-   用 margin-left: auto 把它拉回右侧，再留 4px 呼吸避免两个圆形按钮黏在一起 */
-.cc__top-inner > .ann { margin-left: auto; margin-right: 4px; }
+/* 公告按钮紧贴用户入口，留 4px 呼吸避免两个圆形按钮黏在一起 */
+.cc__top-inner > .ann { margin-right: 4px; }
 .cc__user-trigger {
   display: flex;
   align-items: center;
