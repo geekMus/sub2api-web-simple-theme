@@ -42,6 +42,8 @@ const zh: Dict = {
   'nav.pages': '页面',
   // 账户菜单
   'nav.profile': '个人资料',
+  'nav.tutorial': '新手教程',
+  'nav.usageRecords': '使用记录',
   'account.profile': '账户设置',
   'account.orders': '我的订单',
   'account.redeem': '兑换额度',
@@ -219,6 +221,8 @@ const en: Dict = {
   'nav.account': 'Account',
   'nav.pages': 'Pages',
   'nav.profile': 'Profile',
+  'nav.tutorial': 'Tutorial',
+  'nav.usageRecords': 'Usage records',
   'account.profile': 'Account',
   'account.orders': 'My orders',
   'account.redeem': 'Redeem',
