@@ -4,7 +4,28 @@
       <div class="st-shell keys__inner">
         <!-- 直接进内容：只保留数量与创建入口 -->
         <div class="keys__head-actions keys__head-actions--bar st-reveal">
-          <span class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
+          <div class="keys__head-left">
+            <label v-if="apiKeys.length" class="keys__selectall">
+              <input
+                type="checkbox"
+                :checked="allSelected"
+                :indeterminate.prop="selectionIndeterminate"
+                :aria-label="lc('全选当前列表', 'Select all')"
+                @change="toggleSelectAll()"
+              />
+              <span>{{ lc('全选', 'Select all') }}</span>
+            </label>
+            <template v-if="selectedIds.length">
+              <span class="st-pill st-pill--accent">{{ c('usercore.keys.selected', { count: selectedIds.length }) }}</span>
+              <button type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
+                {{ c('usercore.keys.bulkEdit') }}
+              </button>
+              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="selectedIds = []">
+                {{ c('usercore.keys.clearSelection') }}
+              </button>
+            </template>
+            <span v-else class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
+          </div>
           <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
               <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
@@ -60,14 +81,6 @@
               </svg>
             </button>
           </div>
-        </div>
-
-        <div v-if="selectedIds.length" class="keys__bulk">
-          <span class="keys__bulk-count">{{ c('usercore.keys.selected', { count: selectedIds.length }) }}</span>
-          <button type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
-            {{ c('usercore.keys.bulkEdit') }}
-          </button>
-          <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="selectedIds = []">{{ c('usercore.keys.clearSelection') }}</button>
         </div>
 
         <!-- 加载态 -->
@@ -136,30 +149,64 @@
                 <span class="keys__status-dot" aria-hidden="true"></span>
                 {{ t('keys.status.' + row.status) }}
               </span>
+              <button
+                type="button"
+                class="keys__expand-btn"
+                :aria-expanded="isKeyExpanded(row)"
+                :title="isKeyExpanded(row) ? lc('收起详情', 'Show less') : lc('展开详情', 'More details')"
+                @click="toggleKeyExpanded(row.id)"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" :class="{ 'keys__expand-btn--open': isKeyExpanded(row) }">
+                  <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
             </header>
 
-            <button type="button" class="keys__key" :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')" @click="copyToClipboard(row.key, row.id)">
-              <code class="st-code keys__key-code">{{ maskApiKey(row.key) }}</code>
-              <span class="keys__copy" :class="{ 'keys__copy--done': copiedKeyId === row.id }">
-                <Icon v-if="copiedKeyId === row.id" name="check" size="sm" :stroke-width="2" />
-                <Icon v-else name="clipboard" size="sm" />
-                <span class="keys__copy-label">{{ copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard') }}</span>
-              </span>
-            </button>
+            <!-- SK：折叠态也一直展示 -->
+            <div class="keys__sk">
+              <span class="keys__sk-tag" aria-hidden="true">SK</span>
+              <code class="keys__sk-code">{{ maskApiKey(row.key) }}</code>
+              <button
+                type="button"
+                class="keys__sk-copy"
+                :class="{ 'keys__sk-copy--done': copiedKeyId === row.id }"
+                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
+                @click="copyToClipboard(row.key, row.id)"
+              >
+                <Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="sm" :stroke-width="2" />
+              </button>
+            </div>
 
-            <dl class="keys__facts">
-              <div class="keys__fact">
-                <dt>{{ c('usercore.keys.todaySpend') }}</dt>
-                <dd data-test="usage">
+            <!-- 折叠态核心指标：今日消耗 / 限额 -->
+            <div class="keys__stats">
+              <div class="keys__stat">
+                <span class="keys__stat-k">{{ c('usercore.keys.todaySpend') }}</span>
+                <span class="keys__stat-v st-num" data-test="usage">
                   <template v-if="usageLoading && !usageStats[row.id]">
                     <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
                   </template>
                   <template v-else>
-                    <span class="st-num">${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
-                    <span class="keys__fact-sub st-num">/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                    ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
                   </template>
-                </dd>
+                </span>
               </div>
+              <div class="keys__stat">
+                <span class="keys__stat-k">{{ lc('限额', 'Limit') }}</span>
+                <span
+                  class="keys__stat-v st-num"
+                  :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }"
+                >
+                  <template v-if="row.quota > 0">
+                    ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
+                  </template>
+                  <template v-else>{{ lc('不限', 'Unlimited') }}</template>
+                </span>
+              </div>
+            </div>
+
+            <!-- 展开区：并发 / 到期 / 时间 / 速率限制等次要信息 -->
+            <div v-if="isKeyExpanded(row)" class="keys__details">
+            <dl class="keys__facts">
               <div class="keys__fact">
                 <dt>{{ c('usercore.keys.concurrency') }}</dt>
                 <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
@@ -183,22 +230,6 @@
                 <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '-' }}</dd>
               </div>
             </dl>
-
-            <div v-if="row.quota > 0" class="keys__quota">
-              <div class="keys__quota-line">
-                <span>{{ c('usercore.keys.quota') }}</span>
-                <span class="st-num" :class="{ 'keys__fact-danger': row.quota_used >= row.quota }">
-                  ${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}
-                </span>
-              </div>
-              <div class="keys__bar">
-                <span
-                  class="keys__bar-fill"
-                  :class="{ 'keys__bar-fill--off': row.quota_used >= row.quota, 'keys__bar-fill--warn': row.quota_used < row.quota && row.quota_used >= row.quota * 0.8 }"
-                  :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
-                ></span>
-              </div>
-            </div>
 
             <div
               v-if="isColumnVisible('rate_limit')"
@@ -245,6 +276,7 @@
                   </div>
                 </div>
               </template>
+            </div>
             </div>
 
             <footer class="keys__card-foot">
@@ -1062,6 +1094,30 @@ const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
 const showBulkEditModal = ref(false)
 const selectedApiKeys = computed(() => apiKeys.value.filter((key) => selectedIds.value.includes(key.id)))
+
+/* ---- 全选 ---- */
+const allSelected = computed(
+  () => apiKeys.value.length > 0 && apiKeys.value.every((key) => selectedIds.value.includes(key.id)),
+)
+const selectionIndeterminate = computed(() => selectedIds.value.length > 0 && !allSelected.value)
+
+function toggleSelectAll(): void {
+  selectedIds.value = allSelected.value ? [] : apiKeys.value.map((key) => key.id)
+}
+
+/* ---- 卡片展开/收起：默认只露 SK / 今日消耗 / 限额 ---- */
+const expandedKeyIds = ref<Set<number>>(new Set())
+
+function isKeyExpanded(row: ApiKey): boolean {
+  return expandedKeyIds.value.has(row.id)
+}
+
+function toggleKeyExpanded(id: number): void {
+  const next = new Set(expandedKeyIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedKeyIds.value = next
+}
 
 const handleSelectionChange = (ids: Array<string | number>) => {
   const visibleIds = new Set(apiKeys.value.map((key) => key.id))
@@ -2053,6 +2109,91 @@ onUnmounted(() => {
   border: 1.5px solid var(--st-line-2); border-top-color: var(--st-brand-text);
   animation: keys-loadmore-spin 900ms linear infinite;
 }
+
+
+/* ---- 卡片重构：折叠态只露 SK / 今日消耗 / 限额 ---- */
+.keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.keys__head-actions--bar { justify-content: space-between; }
+.keys__selectall {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 10px 4px 8px; border-radius: 999px;
+  border: 1px solid var(--st-line); background: var(--st-bg-soft);
+  font-size: 0.78rem; color: var(--st-ink-2); cursor: pointer;
+  transition: border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+}
+.keys__selectall:hover { border-color: var(--st-line-2); }
+.keys__selectall input { width: 15px; height: 15px; accent-color: var(--st-brand-text); cursor: pointer; }
+
+.keys__grid { align-items: stretch; }
+.keys__card { height: 100%; }
+/* 选中：只加深描边与底色，不额外插入任何元素 */
+.keys__card:has(.keys__select input:checked) {
+  border-color: var(--st-brand-line);
+  box-shadow: var(--st-shadow-2), inset 0 0 0 1px var(--st-brand-line);
+}
+
+/* SK 行 */
+.keys__sk {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 7px 8px 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg-sink);
+}
+.keys__sk-tag {
+  flex: none;
+  padding: 1px 6px; border-radius: 5px;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--st-brand-text); background: var(--st-brand-soft);
+  border: 1px solid var(--st-brand-line);
+}
+.keys__sk-code {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--st-font-mono); font-size: 0.78rem; color: var(--st-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.keys__sk-copy {
+  flex: none; display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 7px;
+  border: 0; background: transparent; color: var(--st-ink-3); cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+}
+.keys__sk-copy:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.keys__sk-copy--done { color: var(--st-brand-text); }
+
+/* 折叠态两项核心指标 */
+.keys__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.keys__stat {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 8px 10px; border-radius: 10px;
+  background: var(--st-bg-soft); border: 1px solid var(--st-line);
+}
+.keys__stat-k { font-size: 0.7rem; color: var(--st-ink-3); }
+.keys__stat-v { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keys__stat-v i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
+
+/* 展开区 */
+.keys__details { display: flex; flex-direction: column; gap: 10px; }
+.keys__expand-btn {
+  flex: none; display: grid; place-items: center;
+  width: 26px; height: 26px; margin-left: auto;
+  border: 1px solid var(--st-line); border-radius: 8px;
+  background: var(--st-bg-soft); color: var(--st-ink-3); cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+}
+.keys__expand-btn:hover { color: var(--st-ink); border-color: var(--st-line-2); }
+.keys__expand-btn svg { transition: transform var(--st-t) var(--st-ease); }
+.keys__expand-btn--open svg { transform: rotate(180deg); }
+
+/* ID：改成小号等宽徽章，不再和标题挤在一起 */
+.keys__id {
+  flex: none;
+  padding: 1px 6px; border-radius: 5px;
+  font-family: var(--st-font-mono); font-size: 0.68rem;
+  color: var(--st-ink-3); background: var(--st-bg-sink);
+  border: 1px solid var(--st-line);
+}
+
 @keyframes keys-loadmore-spin { to { transform: rotate(360deg); } }
 
 /* 弹窗内表单 */
