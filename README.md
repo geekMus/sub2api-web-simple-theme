@@ -72,17 +72,14 @@ pnpm build
 3. 法务文档 `docs/legal/admin-compliance.{zh,en}.md` 从仓库根目录搬到本项目的 `docs/legal/`，
    两个引用它的组件（`AdminComplianceDialog.vue`、`LegalDocumentView.vue`）的相对路径由
    `../../../../docs/legal/` 改成 `../../../docs/legal/`。
-4. `src/components/admin/settings/__tests__/AdminAccessKeysSettings.i18n.spec.ts` 原本从
-   `../backend/internal/pkg/adminaccess/catalog.go` 读后端权限目录做契约校验。现在后端仓库路径可用
-   `BACKEND_REPO` 指定（默认 `../sub2api`）；找不到后端仓库时该用例自动跳过，
-   不再让独立项目跑不动测试。
-
-## 测试
+## 验证
 
 ```bash
-pnpm test:run                                  # 全部单测（无后端仓库时自动跳过 1 个契约用例）
-BACKEND_REPO=../sub2api pnpm test:run  # 指定后端仓库，跑完整契约校验
+pnpm lint:check
+pnpm typecheck
 ```
+
+本项目不维护单元测试；界面改动按 `AGENTS.md` 第 3 节用真实渲染截图验收。
 
 ## 从上游同步更新
 

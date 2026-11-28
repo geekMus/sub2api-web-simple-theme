@@ -3,7 +3,7 @@
 ## 技术栈
 
 Vue 3.5（`<script setup>` + TypeScript）、Vite 5、Pinia、vue-router 4（`createWebHistory`）、
-vue-i18n 11（runtime-only，无 `unsafe-eval`）、Tailwind 3 + 少量全局 CSS 变量、Vitest 2 + @vue/test-utils。
+vue-i18n 11（runtime-only，无 `unsafe-eval`）、Tailwind 3 + 少量全局 CSS 变量。
 
 ## 启动链路
 
@@ -53,7 +53,7 @@ index.html
 ## i18n
 
 - `src/i18n/index.ts` 组装 `locales/zh`、`locales/en`；每个领域一个文件（`adminAccessKeys.ts` 等）。
-- 有 `src/i18n/__tests__/localeKeyCompleteness.spec.ts` 兜底：zh/en key 必须完全一致。
+- zh/en key 必须人工保持一致；本项目不写单测。
 - 新增文案：两个语言文件同时改，key 命名沿用该领域已有风格。
 
 ## 样式系统
@@ -62,13 +62,10 @@ index.html
 - `tailwind.config.js` 定义色板与内容扫描范围。
 - 禁止在组件里写死十六进制颜色，否则亮/暗切换会破。
 
-## 测试
+## 测试策略
 
-- 单测与源码同目录的 `__tests__/`，Vitest + jsdom。
-- 有若干「结构化契约」用例会读源码/路由/文案做断言（例如 Stripe 懒加载、i18n 完整性、设计系统结构）。
-  改 UI 时如果这类用例失败，说明改动碰到了它们守护的约定，先判断哪一方该让步，不要直接改断言。
-- `src/components/admin/settings/__tests__/AdminAccessKeysSettings.i18n.spec.ts` 需要后端仓库
-  （`BACKEND_REPO`，默认 `../sub2api`）；找不到时自动跳过。
+- 本项目不写单元测试，不引入测试框架或测试文件。
+- 界面改动通过真实渲染截图验收（见 `AGENTS.md` 第 3 节）；类型检查与构建仍由 `pnpm typecheck` / `pnpm build` 覆盖。
 
 ## 构建产物与部署形态
 

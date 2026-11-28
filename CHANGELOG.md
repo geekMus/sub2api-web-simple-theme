@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 移除项目全部单元测试与测试工具链；`AGENTS.md` 明确约定不写单测，验证只保留 lint / typecheck / build。
+
 ## 0.1.0 — 2026-11-26
 
 从 `sub2api`（fork: sub2api）剥离为独立前端项目，业务代码未改，仅做结构解耦：

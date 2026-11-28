@@ -36,10 +36,9 @@ chore/xxx       工具链、依赖（依赖变更需先说明）
 ```bash
 pnpm lint:check
 pnpm typecheck
-pnpm test:run
 ```
 
-三条都过才提交。只跑改动的用例不算。
+两条都过才提交。本项目不写单测，不需要补写或运行测试。
 
 ## 视觉改动
 
@@ -51,6 +50,6 @@ pnpm test:run
 
 - [ ] 没有改 `src/api/**`、`src/types/**`
 - [ ] 新增文案 zh/en 都补齐，key 结构一致
-- [ ] `pnpm lint:check` / `pnpm typecheck` / `pnpm test:run` 全绿
+- [ ] `pnpm lint:check` / `pnpm typecheck` 全绿
 - [ ] 附截图（含暗色 + 一种语言之外的对照）
 - [ ] 没有提交 `dist/`、`*.tsbuildinfo`、`vite.config.js`

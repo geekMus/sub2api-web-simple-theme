@@ -71,7 +71,7 @@
 
 - `pnpm typecheck`：0 error
 - `pnpm lint:check`：0 error
-- `pnpm test:run`：391 files / 3212 tests passed
+- 单元测试：按项目约定不维护
 - `pnpm build`：通过
 - 截图：`.tmp-shots/final/`（27 路由 × 1440/390 × dark/light），另有 320/768 与弹窗/空态/错误态抽查。
 

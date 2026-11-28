@@ -400,37 +400,6 @@ To enhance further:
 
 ---
 
-## Testing
-
-### Unit Testing Layout Components
-
-```typescript
-// AppHeader.test.ts
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import AppHeader from '@/components/layout/AppHeader.vue'
-
-describe('AppHeader', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-  })
-
-  it('renders user info when authenticated', () => {
-    const wrapper = mount(AppHeader)
-    // Add assertions
-  })
-
-  it('shows dropdown when clicked', async () => {
-    const wrapper = mount(AppHeader)
-    await wrapper.find('button').trigger('click')
-    expect(wrapper.find('.dropdown').exists()).toBe(true)
-  })
-})
-```
-
----
-
 ## Performance Optimization
 
 ### Lazy Loading
