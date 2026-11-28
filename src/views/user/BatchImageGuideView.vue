@@ -2712,10 +2712,6 @@ onBeforeUnmount(() => {
   user-select: text;
 }
 
-.batch-prompt-popover p {
-  scrollbar-width: thin;
-}
-
 .batch-output-count-select {
   height: 36px;
   min-height: 36px;
@@ -2805,7 +2801,7 @@ onBeforeUnmount(() => {
 }
 .bi-empty__hint { margin: 0 0 12px; font-size: 0.86rem; color: var(--st-ink-3); }
 
-.bi :deep(.table-wrapper) { overflow-x: auto; scrollbar-width: thin; }
+.bi :deep(.table-wrapper) { overflow-x: auto; }
 .bi :deep(table) { min-width: 1020px; }
 .bi :deep(th),
 .bi :deep(td) { padding-left: 14px !important; padding-right: 14px !important; }
