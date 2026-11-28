@@ -17,32 +17,46 @@
             </label>
             <template v-if="selectedIds.length">
               <span class="st-pill st-pill--accent">{{ c('usercore.keys.selected', { count: selectedIds.length }) }}</span>
-              <button type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="loading || !!bulkBusy" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
-                {{ c('usercore.keys.bulkEdit') }}
-              </button>
-              <button
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm"
-                :disabled="loading || !!bulkBusy"
-                data-test="bulk-toggle-status"
-                @click="bulkSetStatus()"
-              >
-                <span v-if="bulkBusy === 'status'" class="keys__btn-spin" aria-hidden="true"></span>
-                {{ bulkToggleLabel }}
-              </button>
-              <button
-                type="button"
-                class="st-btn st-btn--danger st-btn--sm"
-                :disabled="loading || !!bulkBusy"
-                data-test="bulk-delete-keys"
-                @click="showBulkDeleteDialog = true"
-              >
-                <span v-if="bulkBusy === 'delete'" class="keys__btn-spin" aria-hidden="true"></span>
-                {{ lc('批量删除', 'Delete selected') }}
-              </button>
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" :disabled="!!bulkBusy" @click="selectedIds = []">
-                {{ c('usercore.keys.clearSelection') }}
-              </button>
+              <div class="keys__bulk-actions">
+                <button
+                  ref="bulkMenuBtnRef"
+                  type="button"
+                  class="st-btn st-btn--primary st-btn--sm keys__bulk-btn"
+                  :disabled="loading || !!bulkBusy"
+                  :aria-expanded="bulkMenuOpen"
+                  aria-haspopup="menu"
+                  data-test="bulk-actions"
+                  @click="toggleBulkMenu"
+                >
+                  <span v-if="bulkBusy" class="keys__btn-spin" aria-hidden="true"></span>
+                  {{ bulkBusy ? lc('处理中…', 'Working…') : lc('操作', 'Actions') }}
+                  <svg
+                    class="keys__bulk-caret"
+                    :class="{ 'keys__bulk-caret--open': bulkMenuOpen }"
+                    viewBox="0 0 16 16"
+                    width="11"
+                    height="11"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="st-icon-btn keys__bulk-clear"
+                  :disabled="!!bulkBusy"
+                  :title="c('usercore.keys.clearSelection')"
+                  :aria-label="c('usercore.keys.clearSelection')"
+                  @click="selectedIds = []"
+                >
+                  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+                  </svg>
+                </button>
+              </div>
             </template>
             <span v-else class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
           </div>
@@ -911,6 +925,14 @@
 
     <!-- 卡片右键快捷菜单（原生右键已禁用） -->
     <ContextMenu
+      :open="bulkMenuOpen"
+      :x="bulkMenuX"
+      :y="bulkMenuY"
+      :items="bulkMenuItems"
+      @select="onBulkMenuSelect"
+      @close="bulkMenuOpen = false"
+    />
+    <ContextMenu
       :open="ctxOpen"
       :x="ctxX"
       :y="ctxY"
@@ -1194,6 +1216,43 @@ function setKeyPending(id: number, op: KeyPendingOp | null): void {
 
 /* ---- 批量动作 ---- */
 const bulkBusy = ref<'' | 'status' | 'delete'>('')
+/* 批量操作收进一个「操作」下拉，避免一行摆满按钮 */
+const bulkMenuOpen = ref(false)
+const bulkMenuX = ref(0)
+const bulkMenuY = ref(0)
+const bulkMenuBtnRef = ref<HTMLElement | null>(null)
+const bulkMenuItems = computed<CtxItem[]>(() => [
+  { key: 'edit', label: lc('编辑', 'Edit'), disabled: !!bulkBusy.value },
+  { key: 'status', label: bulkToggleLabel.value, disabled: !!bulkBusy.value },
+  { key: 'delete', label: lc('删除', 'Delete'), danger: true, disabled: !!bulkBusy.value }
+])
+function toggleBulkMenu(): void {
+  if (bulkMenuOpen.value) {
+    bulkMenuOpen.value = false
+    return
+  }
+  const rect = bulkMenuBtnRef.value?.getBoundingClientRect()
+  if (!rect) return
+  bulkMenuX.value = Math.round(rect.left)
+  bulkMenuY.value = Math.round(rect.bottom + 6)
+  bulkMenuOpen.value = true
+}
+function onBulkMenuSelect(action: string): void {
+  bulkMenuOpen.value = false
+  if (action === 'edit') {
+    showBulkEditModal.value = true
+  } else if (action === 'status') {
+    void bulkSetStatus()
+  } else if (action === 'delete') {
+    showBulkDeleteDialog.value = true
+  }
+}
+watch(
+  () => selectedIds.value.length,
+  (count) => {
+    if (count === 0) bulkMenuOpen.value = false
+  }
+)
 const showBulkDeleteDialog = ref(false)
 
 /** 选中项全都是启用态时给"批量禁用"，否则给"批量启用" */
@@ -2685,4 +2744,11 @@ onUnmounted(() => {
 .keys__quota, .keys__ratelimit { gap: 8px; padding-top: 12px; }
 .keys__rl-head { padding-bottom: 2px; }
 .keys__card-foot { gap: 12px; padding-top: 14px; }
+/* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
+.keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
+.keys__bulk-btn { gap: 5px; }
+.keys__bulk-caret { transition: transform var(--st-t-fast) var(--st-ease); }
+.keys__bulk-caret--open { transform: rotate(180deg); }
+.keys__bulk-clear { width: 30px; height: 30px; color: var(--st-ink-3); }
+.keys__bulk-clear:hover { color: var(--st-ink); background: var(--st-bg-soft); }
 </style>
