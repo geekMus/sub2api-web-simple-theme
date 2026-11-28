@@ -66,47 +66,30 @@
           </div>
         </div>
 
-        <!-- 三个关键数字 + 次级指标 -->
+        <!-- 四个等权统计卡：不再突出某一张，层级交给标签/数字/备注三层结构 -->
         <div v-if="statsLoading && !usageStats" class="stats stats--skeleton">
-          <div class="st-card st-card--pad stat-skeleton stat-skeleton--lead">
-            <span class="st-skeleton sk-line sk-line--sm"></span>
-            <span class="st-skeleton sk-line sk-line--xl"></span>
-          </div>
-          <div v-for="i in 2" :key="i" class="st-card st-card--pad stat-skeleton">
+          <div v-for="i in 4" :key="i" class="st-card st-card--pad stat-skeleton">
             <span class="st-skeleton sk-line sk-line--sm"></span>
             <span class="st-skeleton sk-line sk-line--lg"></span>
           </div>
         </div>
 
-        <template v-else>
-          <div class="stats st-reveal" style="--i: 5">
-            <article
-              v-for="(card, index) in summaryCards.slice(0, 3)"
-              :key="card.label"
-              class="st-card st-card--pad st-card--lift stat"
-              :class="{ 'stat--lead': index === 0 }"
-            >
-              <span class="stat__top">
-                <span class="st-stat__label">{{ card.label }}</span>
-                <span v-if="index === 0" class="stat__tag">{{ c('usage.range.' + usageRangePreset) }}</span>
-              </span>
-              <span class="st-stat__value st-num">
-                {{ card.value }}<span v-if="card.unit" class="st-stat__unit">{{ card.unit }}</span>
-              </span>
-              <span v-if="card.hint" class="stat__hint">{{ card.hint }}</span>
-            </article>
-          </div>
-
-          <div class="stats-meta st-reveal" style="--i: 6">
-            <div v-for="card in summaryCards.slice(3)" :key="card.label" class="stats-meta__item">
+        <div v-else class="stats st-reveal" style="--i: 5">
+          <article
+            v-for="card in summaryCards"
+            :key="card.label"
+            class="st-card st-card--pad st-card--lift stat"
+          >
+            <span class="stat__top">
               <span class="st-stat__label">{{ card.label }}</span>
-              <span class="stats-meta__value st-num">
-                {{ card.value }}<span v-if="card.unit" class="st-stat__unit">{{ card.unit }}</span>
-              </span>
-              <span v-if="card.hint" class="stats-meta__hint">{{ card.hint }}</span>
-            </div>
-          </div>
-        </template>
+              <span v-if="card.tag" class="stat__tag">{{ card.tag }}</span>
+            </span>
+            <span class="st-stat__value st-num">
+              {{ card.value }}<span v-if="card.unit" class="st-stat__unit">{{ card.unit }}</span>
+            </span>
+            <span class="stat__hint">{{ card.hint || '\u00a0' }}</span>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -509,25 +492,35 @@ const summaryCards = computed(() => {
   const tokens = stats?.total_tokens ?? 0
   const avgCost = requests > 0 ? spend / requests : 0
   const latency = stats?.average_duration_ms ?? 0
+  const rangeLabel = c('usage.range.' + usageRangePreset.value)
+  // 四张等权统计卡：花费 / 请求数 / Token / 平均耗时（平均单价并入花费卡备注）
   return [
     {
       label: c('usage.sum.spend'),
       value: fmtMoney(spend),
       unit: '',
+      tag: rangeLabel,
       hint: standard > spend ? c('usage.sum.standard') + ' ' + fmtMoney(standard) : '',
     },
-    { label: c('usage.sum.requests'), value: fmtCompact(requests), unit: '', hint: '' },
-    { label: c('usage.sum.tokens'), value: fmtCompact(tokens), unit: '', hint: '' },
     {
-      label: c('usage.sum.avgCost'),
-      value: fmtMoney(avgCost, 4),
+      label: c('usage.sum.requests'),
+      value: fmtCompact(requests),
       unit: '',
-      hint: requests > 0 ? '/ ' + requests + ' ' + c('usage.sum.perCall') : '',
+      tag: '',
+      hint: requests > 0 ? c('usage.sum.avgCost') + ' ' + fmtMoney(avgCost, 4) + ' / ' + c('usage.sum.perCall') : '',
+    },
+    {
+      label: c('usage.sum.tokens'),
+      value: fmtCompact(tokens),
+      unit: '',
+      tag: '',
+      hint: '',
     },
     {
       label: c('usage.sum.avgLatency'),
       value: String(Math.max(0, Math.round(latency))),
       unit: 'ms',
+      tag: '',
       hint: '',
     },
   ]
@@ -1287,26 +1280,20 @@ watch(endpointDistributionSource, () => {
 .toolbar__range { min-width: 0; }
 .toolbar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.stat { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow: hidden; }
-.stat--lead { grid-column: 1 / -1; border-color: var(--st-brand-line); background: linear-gradient(150deg, var(--st-brand-soft), transparent 62%), var(--st-bg); }
-.stat--lead .st-stat__value { color: var(--st-brand-text); font-size: clamp(2.8rem, 5vw, 4.4rem); letter-spacing: -0.055em; }
-.stat__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.stat__tag { font-size: 0.75rem; color: var(--st-brand-text); white-space: nowrap; }
-.stat__hint { font-size: 0.78rem; color: var(--st-ink-3); }
-.stats-meta { display: flex; flex-wrap: wrap; gap: 10px 30px; padding-top: 14px; border-top: 1px solid var(--st-line); }
-.stats-meta__item { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.stats-meta__value { font-family: var(--st-font-display); font-size: 1.25rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.02em; }
-.stats-meta__hint { font-size: 0.76rem; color: var(--st-ink-3); }
+/* 四张等权统计卡：桌面一行四列，平板两列，手机一列两行 */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; }
+.stat__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
+.stat__top .st-stat__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat__tag { flex: none; font-size: 0.7rem; color: var(--st-ink-3); white-space: nowrap; }
+.stat__hint { font-size: 0.76rem; color: var(--st-ink-3); min-height: 1.2em; }
 
-.stats--skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stat-skeleton { display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
-.stat-skeleton--lead { grid-column: 1 / -1; min-height: 168px; }
+.stats--skeleton { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat-skeleton { display: flex; flex-direction: column; gap: 12px; min-height: 96px; }
 .sk-line { display: block; height: 12px; border-radius: 999px; }
 .sk-line--sm { width: 38%; }
 .sk-line--md { width: 66%; }
-.sk-line--lg { width: 56%; height: 30px; }
-.sk-line--xl { width: 44%; height: 48px; }
+.sk-line--lg { width: 56%; height: 22px; }
 
 .charts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .chart { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: hidden; }
@@ -1419,10 +1406,12 @@ watch(endpointDistributionSource, () => {
 .st-pill { font-size: 0.75rem; }
 
 @media (min-width: 720px) {
-  .stats { grid-template-columns: 1.35fr 1fr 1fr; }
-  .stat--lead { grid-column: auto; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-colset__label { display: inline; }
+}
+@media (min-width: 1024px) {
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
   .chart--trend { grid-column: span 6; }
@@ -1435,6 +1424,7 @@ watch(endpointDistributionSource, () => {
   .filters__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 18px; }
 }
 @media (max-width: 639px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .toolbar { align-items: stretch; }
   .toolbar > .st-seg { display: flex; width: 100%; }
   .toolbar > .st-seg .st-seg__item { flex: 1 1 0; padding-inline: 5px; font-size: 0.75rem; white-space: nowrap; }

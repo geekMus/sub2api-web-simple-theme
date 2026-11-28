@@ -358,7 +358,8 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
   gap: 4px 8px;
   margin: clamp(10px, 1.6vw, 20px) 0 0;
   font-family: var(--st-font-display);
-  font-size: clamp(2.6rem, 10vw, 5.8rem);
+  /* 余额仍是本屏主角，但不再用 5.8rem 的巨字号：约为正文的 2.2~2.6 倍 */
+  font-size: clamp(1.9rem, 5.4vw, 3.1rem);
   line-height: 0.94;
   font-weight: 600;
   letter-spacing: -0.05em;
@@ -379,7 +380,7 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 
 .dash-stats__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .dash-stats__tile { display: flex; flex-direction: column; gap: 8px; justify-content: flex-start; min-width: 0; box-shadow: var(--st-shadow-1); }
-.dash-stats__tile .st-stat__value { font-size: clamp(1.5rem, 2.4vw, 2.1rem); }
+.dash-stats__tile .st-stat__value { font-size: clamp(1.18rem, 1.5vw, 1.42rem); }
 .dash-stats__tile .st-stat__label, .dash-stats__tile-meta { overflow-wrap: anywhere; }
 .dash-stats__tile-meta { font-size: 0.78rem; color: var(--st-ink-2); margin-top: auto; }
 .dash-stats__tile--wide { grid-column: 1 / -1; }
@@ -395,7 +396,7 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 .dash-stats__cell dt { font-size: 0.76rem; color: var(--st-ink-3); letter-spacing: 0.02em; }
 .dash-stats__cell dd {
   font-family: var(--st-font-display);
-  font-size: 1.18rem;
+  font-size: 1.06rem;
   font-weight: 600;
   color: var(--st-ink);
   letter-spacing: -0.02em;
