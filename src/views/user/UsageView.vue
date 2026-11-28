@@ -2,58 +2,6 @@
   <UserShell>
     <section class="st-section usage">
       <div class="st-shell usage__wrap">
-        <!-- 区间 / 粒度 / 动作（直接进内容，无页头） -->
-        <div class="usage-controls st-reveal" style="--i: 4">
-          <div class="toolbar">
-            <div class="st-seg" role="tablist">
-              <button
-                v-for="preset in usageRangePresets"
-                :key="preset.key"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
-                @click="applyUsageRangePreset(preset.key)"
-              >
-                {{ preset.label }}
-              </button>
-            </div>
-            <div v-show="usageRangePreset === 'custom'" class="toolbar__range">
-              <DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
-            </div>
-            <div class="toolbar__granularity">
-              <div class="st-seg">
-                <button
-                  v-for="option in granularityOptions"
-                  :key="String(option.value)"
-                  type="button"
-                  class="st-seg__item"
-                  :class="{ 'st-seg__item--active': granularity === option.value }"
-                  @click="setGranularity(String(option.value))"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-            </div>
-            <div class="toolbar__actions">
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
-                {{ t('common.refresh') }}
-              </button>
-              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="resetFilters">
-                {{ t('common.reset') }}
-              </button>
-              <button
-                v-if="activeTab !== 'errors'"
-                type="button"
-                class="st-btn st-btn--primary st-btn--sm"
-                @click="exportToCSV"
-                :disabled="exporting"
-              >
-                {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
-              </button>
-            </div>
-          </div>
-        </div>
-
         <!-- 四个等权统计卡：不再突出某一张，层级交给标签/数字/备注三层结构 -->
         <div v-if="statsLoading && !usageStats" class="st-card st-card--pad usage__loading">
           <LoadingState :text="t('common.loading')" min-height="120px" />
@@ -147,6 +95,58 @@
             <p class="st-body">{{ c('usage.logs.lede') }}</p>
           </div>
         </header>
+
+        <!-- 区间 / 粒度 / 动作：跟随调用明细，改条件就是改这一块 -->
+        <div class="usage-controls st-reveal" style="--i: 4">
+          <div class="toolbar">
+            <div class="st-seg" role="tablist">
+              <button
+                v-for="preset in usageRangePresets"
+                :key="preset.key"
+                type="button"
+                class="st-seg__item"
+                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
+                @click="applyUsageRangePreset(preset.key)"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+            <div v-show="usageRangePreset === 'custom'" class="toolbar__range">
+              <DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
+            </div>
+            <div class="toolbar__granularity">
+              <div class="st-seg">
+                <button
+                  v-for="option in granularityOptions"
+                  :key="String(option.value)"
+                  type="button"
+                  class="st-seg__item"
+                  :class="{ 'st-seg__item--active': granularity === option.value }"
+                  @click="setGranularity(String(option.value))"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+            </div>
+            <div class="toolbar__actions">
+              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
+                {{ t('common.refresh') }}
+              </button>
+              <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="resetFilters">
+                {{ t('common.reset') }}
+              </button>
+              <button
+                v-if="activeTab !== 'errors'"
+                type="button"
+                class="st-btn st-btn--primary st-btn--sm"
+                @click="exportToCSV"
+                :disabled="exporting"
+              >
+                {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div class="usage-tabs">
           <div class="st-seg">
@@ -1166,17 +1166,18 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.usage { padding-top: clamp(16px, 2vw, 24px); }
-/* 摘要与图表属于同一屏内容，收紧两个 section 之间的空档 */
-.usage-charts { padding-top: clamp(20px, 2.6vw, 32px); }
-.usage__wrap { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 56px); }
+.usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); }
+/* 摘要与图表属于同一屏内容，收紧三个 section 之间的空档 */
+.usage-charts { padding-block: clamp(8px, 1vw, 14px); }
+.logs-sec { padding-top: clamp(12px, 1.4vw, 20px); }
+.usage__wrap { display: flex; flex-direction: column; gap: clamp(16px, 1.8vw, 26px); }
 .usage-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
 .usage-head__copy { display: flex; flex-direction: column; gap: 10px; max-width: 62ch; }
 .usage-head__copy .st-display-2 { margin-top: 2px; }
 .usage-head__copy .st-lede { margin-top: 2px; }
 .usage-head__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
 
-.usage-controls { display: flex; flex-direction: column; gap: 12px; }
+.usage-controls { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 /* 页头已移除，工具条就是首屏第一行——不再需要顶部那条分隔线 */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .toolbar__granularity { margin-left: auto; }
@@ -1315,7 +1316,7 @@ onUnmounted(() => {
 }
 @media (min-width: 1024px) {
   .chart--trend { grid-column: span 6; }
-  .chart--model { grid-column: span 6; }
+  .chart--model { grid-column: span 3; }
   .chart--group, .chart--endpoint { grid-column: span 3; }
   .logs { gap: 30px; }
   .filters__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
