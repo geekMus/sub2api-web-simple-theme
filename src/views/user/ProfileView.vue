@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section profile-page">
       <div class="st-shell">
-        <header class="profile-head">
-          <p class="st-eyebrow st-reveal">{{ c('usercore.profile.eyebrow') }}</p>
-          <h1 class="st-display-2 st-reveal" style="--i: 1">{{ c('usercore.profile.title') }}</h1>
-          <p class="st-lede st-reveal" style="--i: 2">{{ c('usercore.profile.lede') }}</p>
-        </header>
-
         <div class="profile-sections" data-testid="profile-shell">
           <!-- 01 身份 -->
           <section class="profile-section st-reveal" style="--i: 3">
@@ -147,7 +141,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.profile-page { padding-top: clamp(32px, 4vw, 56px); }
+.profile-page { padding-top: clamp(16px, 2vw, 24px); }
 .profile-head { margin-bottom: clamp(26px, 3.4vw, 40px); }
 .profile-head .st-display-2 { margin-top: 14px; }
 .profile-head .st-lede { margin-top: 14px; }

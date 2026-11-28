@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section--tight pay">
       <div class="st-shell pay__wrap">
-        <header class="pay__hero">
-          <p class="st-eyebrow st-reveal">{{ c('pay.eyebrow') }}</p>
-          <h1 class="st-display-2 pay__title st-reveal" style="--i: 1">{{ pageTitle }}</h1>
-          <p class="st-lede pay__lede st-reveal" style="--i: 2">{{ pageLede }}</p>
-        </header>
-
         <div v-if="loading" class="pay__loading" aria-busy="true">
           <div class="pay__grid">
             <div class="pay__col">
@@ -855,18 +849,6 @@ watch(() => [payBaseAmount.value, selectedMethod.value] as const, ([amt, method]
   if (amt <= 0 || amountFitsMethod(amt, method)) return
   const available = enabledMethods.value.find((m) => amountFitsMethod(amt, m))
   if (available) selectedMethod.value = available
-})
-
-const pageTitle = computed(() => {
-  if (selectedPlan.value) return c('pay.titleSubscribe')
-  if (activeTab.value === 'subscription') return c('plans.title')
-  return c('pay.title')
-})
-
-const pageLede = computed(() => {
-  if (selectedPlan.value) return c('pay.lede')
-  if (activeTab.value === 'subscription') return c('plans.lede')
-  return c('pay.ledeShort')
 })
 
 // Subscription confirm: platform accent colors (clean card, no gradient)

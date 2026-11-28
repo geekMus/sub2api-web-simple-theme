@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section redeem">
       <div class="st-shell redeem__wrap">
-        <header class="redeem__head">
-          <p class="st-eyebrow st-reveal">{{ c('redeem.eyebrow') }}</p>
-          <h1 class="st-display-2 st-reveal" style="--i: 1">{{ c('redeem.title') }}</h1>
-          <p class="st-lede st-reveal" style="--i: 2">{{ c('redeem.lede') }}</p>
-        </header>
-
         <div class="redeem__stage">
           <div class="st-card st-card--halo st-card--lift redeem__card st-reveal" style="--i: 2">
             <div class="redeem__balance">
@@ -358,7 +352,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.redeem { padding-top: clamp(32px, 5vw, 56px); }
+.redeem { padding-top: clamp(16px, 2vw, 24px); }
 .redeem__wrap { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 56px); max-width: 860px; margin-inline: auto; }
 .redeem__head { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 58ch; margin-inline: auto; text-align: center; }
 .redeem__head .st-display-2 { margin-top: 2px; }

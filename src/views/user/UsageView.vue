@@ -2,19 +2,7 @@
   <UserShell>
     <section class="st-section usage">
       <div class="st-shell usage__wrap">
-        <header class="usage-head">
-          <div class="usage-head__copy">
-            <p class="st-eyebrow st-reveal">{{ c('usage.eyebrow') }}</p>
-            <h1 class="st-display-2 st-reveal" style="--i: 1">{{ c('usage.title') }}</h1>
-            <p class="st-lede st-reveal" style="--i: 2">{{ c('usage.lede') }}</p>
-          </div>
-          <div class="usage-head__pills st-reveal" style="--i: 3">
-            <span class="st-pill st-pill--accent st-pill--dot">{{ c('usage.range.' + usageRangePreset) }}</span>
-            <span class="st-pill">{{ cf('usage.logs.count', { n: pagination.total }) }}</span>
-          </div>
-        </header>
-
-        <!-- 区间 / 粒度 / 动作 -->
+        <!-- 区间 / 粒度 / 动作（直接进内容，无页头） -->
         <div class="usage-controls st-reveal" style="--i: 4">
           <div class="toolbar">
             <div class="st-seg" role="tablist">
@@ -428,7 +416,7 @@ import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const { c, cf } = useBillingCopy()
+const { c } = useBillingCopy()
 
 // ── 展示层：账单摘要 / 区间预设 / 行式明细（只影响渲染，不改变任何请求参数） ──
 type UsageRangePreset = 'today' | '24h' | '7d' | '30d' | 'custom'
@@ -1273,7 +1261,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.usage { padding-top: clamp(32px, 5vw, 56px); padding-bottom: 0; }
+.usage { padding-top: clamp(16px, 2vw, 24px); padding-bottom: 0; }
 /* 摘要与图表属于同一屏内容，收紧两个 section 之间的空档 */
 .usage-charts { padding-top: clamp(20px, 2.6vw, 32px); }
 .usage__wrap { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 56px); }
@@ -1284,7 +1272,8 @@ onUnmounted(() => {
 .usage-head__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
 
 .usage-controls { display: flex; flex-direction: column; gap: 12px; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 18px; border-top: 1px solid var(--st-line); }
+/* 页头已移除，工具条就是首屏第一行——不再需要顶部那条分隔线 */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .toolbar__granularity { margin-left: auto; }
 .toolbar__range { min-width: 0; }
 .toolbar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

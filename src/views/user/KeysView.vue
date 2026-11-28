@@ -2,22 +2,16 @@
   <UserShell>
     <section class="st-section keys">
       <div class="st-shell keys__inner">
-        <header class="keys__head">
-          <div class="keys__head-copy">
-            <p class="st-eyebrow st-reveal">{{ c('usercore.keys.eyebrow') }}</p>
-            <h1 class="st-display-2 keys__title st-reveal" style="--i: 1">{{ c('usercore.keys.title') }}</h1>
-            <p class="st-lede keys__lede st-reveal" style="--i: 2">{{ c('usercore.keys.lede') }}</p>
-          </div>
-          <div class="keys__head-actions st-reveal" style="--i: 3">
-            <span class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
-            <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
-              </svg>
-              {{ c('usercore.keys.create') }}
-            </button>
-          </div>
-        </header>
+        <!-- 直接进内容：只保留数量与创建入口 -->
+        <div class="keys__head-actions keys__head-actions--bar st-reveal">
+          <span class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
+          <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
+            </svg>
+            {{ c('usercore.keys.create') }}
+          </button>
+        </div>
 
         <div class="keys__toolbar st-reveal" style="--i: 4">
           <div class="keys__search">
@@ -1866,7 +1860,8 @@ onUnmounted(() => {
 })
 </script>
 <style scoped>
-.keys { padding-bottom: clamp(48px, 6vw, 84px); }
+.keys { padding-top: clamp(16px, 2vw, 24px); padding-bottom: clamp(48px, 6vw, 84px); }
+.keys__head-actions--bar { justify-content: flex-end; margin-bottom: 4px; }
 .keys__inner { display: flex; flex-direction: column; gap: clamp(18px, 2.4vw, 28px); min-width: 0; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

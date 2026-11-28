@@ -4,10 +4,6 @@
       <div class="st-shell">
         <header class="ch__hero">
           <div class="ch__intro">
-            <p class="st-eyebrow st-reveal">{{ c('ch.eyebrow') }}</p>
-            <h1 class="st-display-2 ch__title st-reveal" style="--i: 1">{{ c('ch.title') }}</h1>
-            <p class="st-lede ch__lede st-reveal" style="--i: 2">{{ c('ch.lede') }}</p>
-
             <dl v-if="channels.length > 0" class="ch__stats st-reveal" style="--i: 3">
               <div class="ch__stat st-stat">
                 <dt class="st-stat__label">{{ c('ch.statChannels') }}</dt>

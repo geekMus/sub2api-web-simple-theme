@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section--tight aff">
       <div class="st-shell">
-        <header class="aff__hero">
-          <p class="st-eyebrow st-reveal">{{ c('aff.eyebrow') }}</p>
-          <h1 class="st-display-2 aff__title st-reveal" style="--i: 1">{{ c('aff.title') }}</h1>
-          <p class="st-lede aff__lede st-reveal" style="--i: 2">{{ c('aff.ledeShort') }}</p>
-        </header>
-
         <!-- 加载 -->
         <div v-if="loading" class="aff__loading" aria-busy="true">
           <div class="st-card aff__panel">

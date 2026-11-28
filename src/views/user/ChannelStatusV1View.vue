@@ -4,10 +4,6 @@
       <div class="st-shell">
         <header class="board__hero">
           <div class="board__intro">
-            <p class="st-eyebrow st-reveal">{{ c('status.eyebrow') }}</p>
-            <h1 class="st-display-2 board__title st-reveal" style="--i: 1">{{ c('status.title') }}</h1>
-            <p class="st-lede board__lede st-reveal" style="--i: 2">{{ c('status.lede') }}</p>
-
             <div class="board__pills st-reveal" style="--i: 3">
               <span class="st-pill st-pill--dot" :class="overallStatus === 'operational' ? 'st-pill--accent' : 'board__pill--warn'">
                 {{ overallStatus === 'operational' ? c('status.overallOk') : c('status.overallDegraded') }}
