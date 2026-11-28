@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   flex-direction: column;
   gap: 8px;
-  width: 214px;
+  width: 220px;
   height: calc(100dvh - 24px);
   padding: 10px;
   border: 1px solid var(--st-line);
@@ -542,8 +542,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 52px;
-  padding: 0 16px;
+  min-height: 46px;
+  padding: 0 14px;
   border: 1px solid var(--st-line);
   border-radius: 16px;
   background: color-mix(in srgb, var(--st-bg) 66%, transparent);
