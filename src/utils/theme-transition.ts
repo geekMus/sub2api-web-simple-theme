@@ -210,16 +210,36 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
   const freezeStyle = freezeTransitions()
   const vtStyle = baseViewTransitionStyle()
   let zIndexStyle: HTMLStyleElement | null = null
+  // 本轮创建的 clip-path 动画引用：切换结束后必须 cancel()（原因见 cleanup 内注释）
+  let clipAnim: Animation | null = null
   let cleaned = false
   const cleanup = () => {
     if (cleaned) return
     cleaned = true
-    // 不要 cancel() 这里的 clip-path 动画：暗→亮是让 old(root) 收缩，
-    // 一旦 cancel，伪元素会瞬间回到「未裁剪」状态，深色快照盖满整屏闪一下，
-    // 之后伪元素才被移除。让它随 View Transition 一起自然消失即可。
     zIndexStyle?.remove()
     freezeStyle.remove()
     vtStyle.remove()
+    // cancel() 必须做：此刻伪元素树已随 View Transition 移除，cancel 不可见，
+    // 不存在旧注释担心的「闪一下暗色」（那是取消时机在动画播放中的问题）。
+    // 若不取消，fill: 'forwards' 的动画会永久钉在 <html> 上：快速连点时
+    // skipTransition() 让上一轮提前结束、动画却全部滞留，下一轮快照捕获阶段
+    // 被这些残留动画彻底卡死（整页冻结数秒，Edge 158 实测复现）。
+    clipAnim?.cancel()
+    clipAnim = null
+    // 兜底清扫：异常路径下任何仍挂在 <html> 上的 view-transition 伪元素动画。
+    // 只动非 running 的：泄漏的 forwards 动画必然处于 finished 状态，
+    // 正在播放的那条（可能是新一轮过渡的）绝不能碰，否则圆形扩散会被掐断跳变。
+    for (const anim of document.getAnimations()) {
+      if (anim.playState === 'running') continue
+      const effect = anim.effect as KeyframeEffect | null
+      if (!effect || !effect.pseudoElement?.startsWith('::view-transition')) continue
+      if (effect.target !== document.documentElement) continue
+      try {
+        anim.cancel()
+      } catch {
+        /* 伪元素已随过渡移除时忽略 */
+      }
+    }
   }
 
   const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
@@ -262,7 +282,7 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
       ]
       // fill: 'forwards' 必须保留：暗 → 亮时 old(root) 收缩到 0，动画结束若不复位到
       // 最终帧，深色快照会有一帧回到未裁剪状态，表现为「切到亮色后又闪一下暗色」。
-      document.documentElement.animate(
+      clipAnim = document.documentElement.animate(
         { clipPath: isDarkNow ? clipPath : [...clipPath].reverse() },
         {
           duration: DURATION,
