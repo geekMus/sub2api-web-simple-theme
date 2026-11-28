@@ -121,6 +121,7 @@
             :style="{ '--i': index }"
             data-test="key-card"
             :data-key-id="row.id"
+            @contextmenu.prevent="openKeyContextMenu($event, row)"
           >
             <header class="keys__card-head">
               <label class="keys__select">
@@ -868,6 +869,16 @@
       </template>
     </BaseDialog>
 
+    <!-- 卡片右键快捷菜单（原生右键已禁用） -->
+    <ContextMenu
+      :open="ctxOpen"
+      :x="ctxX"
+      :y="ctxY"
+      :items="ctxItems"
+      @select="onCtxSelect"
+      @close="ctxOpen = false"
+    />
+
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
       <div
@@ -955,6 +966,7 @@ import UserShell from '@/components/shell/UserShell.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
+	import ContextMenu from '@/components/common/ContextMenu.vue'
 	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
@@ -1482,6 +1494,63 @@ const toggleKeyStatus = async (key: ApiKey) => {
   }
 }
 
+/* ---- 卡片右键快捷菜单：原生右键在卡片上被拦截，换成我们自己的操作面板 ---- */
+interface CtxItem {
+  key: string
+  label: string
+  danger?: boolean
+  disabled?: boolean
+}
+const ctxOpen = ref(false)
+const ctxX = ref(0)
+const ctxY = ref(0)
+const ctxTarget = ref<ApiKey | null>(null)
+
+const ctxItems = computed<CtxItem[]>(() => {
+  const key = ctxTarget.value
+  if (!key) return []
+  return [
+    { key: 'copy', label: t('keys.copyToClipboard') },
+    { key: 'use', label: c('usercore.keys.actUse') },
+    { key: 'edit', label: t('common.edit') },
+    {
+      key: 'toggle',
+      label: key.status === 'active' ? t('keys.disable') : t('keys.enable'),
+    },
+    { key: 'delete', label: t('common.delete'), danger: true },
+  ]
+})
+
+function openKeyContextMenu(event: MouseEvent, key: ApiKey) {
+  ctxTarget.value = key
+  ctxX.value = event.clientX
+  ctxY.value = event.clientY
+  ctxOpen.value = true
+}
+
+function onCtxSelect(action: string) {
+  const key = ctxTarget.value
+  ctxOpen.value = false
+  if (!key) return
+  switch (action) {
+    case 'copy':
+      void copyToClipboard(key.key, key.id)
+      break
+    case 'use':
+      openUseKeyModal(key)
+      break
+    case 'edit':
+      editKey(key)
+      break
+    case 'toggle':
+      void toggleKeyStatus(key)
+      break
+    case 'delete':
+      confirmDelete(key)
+      break
+  }
+}
+
 const openGroupSelector = (key: ApiKey) => {
   if (groupSelectorKeyId.value === key.id) {
     groupSelectorKeyId.value = null
@@ -1901,7 +1970,14 @@ onUnmounted(() => {
 }
 .keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
 
-.keys__grid { display: grid; grid-template-columns: 1fr; gap: 14px; min-width: 0; }
+/* 网格自动填充：每列 300~420px，卡片自身再限最大宽度，避免一张卡横向铺满 */
+.keys__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 420px));
+  justify-content: start;
+  gap: 14px;
+  min-width: 0;
+}
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
@@ -2100,12 +2176,10 @@ onUnmounted(() => {
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .keys__head-actions { padding-bottom: 6px; }
-  .keys__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(320px, 420px)); }
 }
-/* 偶数张两列刚好铺满；奇数时最后一张整行，避免桌面右半边空一块 */
-.keys__grid > .keys__card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 1100px) {
-  .keys__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(340px, 420px)); gap: 18px; }
   .keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; }
   .keys__card { min-height: 0; }
 }

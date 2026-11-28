@@ -189,6 +189,7 @@ import { useI18n } from 'vue-i18n'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
 import BrandMark from './BrandMark.vue'
+import { iconForNav, iconForAccount } from './navIcons'
 import ThemeToggle from './ThemeToggle.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
@@ -212,37 +213,8 @@ const displayName = computed(() => user.value?.username || user.value?.email?.sp
 const initial = computed(() => String(user.value?.username || user.value?.email || '?').trim().charAt(0).toUpperCase())
 const avatarUrl = computed(() => sanitizeUrl(user.value?.avatar_url || '', { allowRelative: true, allowDataUrl: true }))
 
-const ICONS: Record<string, string[]> = {
-  '/dashboard': ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
-  '/keys': ['M14.5 4.5l5 5-3 3-1.5-1.5', 'M7.5 9.5l-3 3 2 2 3-3', 'M9.5 3.5l3 3', 'M3.5 12.5l3 3'],
-  '/usage': ['M4 19V5', 'M4 19h16', 'M8 15l3.5-4 3 2.5L20 8'],
-  '/purchase': ['M3 7.5h18v9H3z', 'M3 10.5h18', 'M8.5 14.5h3'],
-  '/subscriptions': ['M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z'],
-  '/model-plaza': ['M12 3l7 4v10l-7 4-7-4V7z', 'M12 12v9', 'M5 7l7 5 7-5'],
-  '/available-channels': ['M4 6h16', 'M4 12h16', 'M4 18h16'],
-  '/batch-image': ['M4 5h16v14H4z', 'M8 13l2.2-2.6L12 12.8l2.3-3.3L18 14', 'M8 9h.01'],
-  '/orders': ['M5 4h14v16H5z', 'M8 4v2h8V4', 'M8 10h8', 'M8 14h5'],
-  '/redeem': ['M4 9h16v10H4z', 'M3 6h18v3H3z', 'M12 6v13', 'M12 6c-1.8 0-3.5-.9-3.5-2.4S10.2 2 12 4.5c1.8-2.5 3.5-1.4 3.5.1S13.8 6 12 6z'],
-  '/affiliate': ['M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M2.5 19c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5', 'M16 11a3 3 0 100-6 3 3 0 000 6z', 'M15.5 14c2.8 0 5 1.6 5 4.5'],
-  '/settings/mcp': ['M4 7h16v10H4z', 'M8 7V5h8v2', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
-  '/profile': ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M4.5 20c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5'],
-}
-
-const ACCOUNT_ICONS: Record<string, string[]> = {
-  '/profile': ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M4.5 20c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5'],
-  '/orders': ['M5 4h14v16H5z', 'M8 4v2h8V4', 'M8 10h8', 'M8 14h5'],
-  '/redeem': ['M4 9h16v10H4z', 'M3 6h18v3H3z', 'M12 6v13', 'M12 6c-1.8 0-3.5-.9-3.5-2.4S10.2 2 12 4.5c1.8-2.5 3.5-1.4 3.5.1S13.8 6 12 6z'],
-  '/affiliate': ['M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M2.5 19c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5', 'M16 11a3 3 0 100-6 3 3 0 000 6z', 'M15.5 14c2.8 0 5 1.6 5 4.5'],
-  '/settings/mcp': ['M4 7h16v10H4z', 'M8 7V5h8v2', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
-  '/admin/dashboard': ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
-}
-
-function iconFor(to: string): string[] {
-  return ICONS[to] ?? ['M4 4h16v16H4z']
-}
-function accountIconFor(to: string): string[] {
-  return ACCOUNT_ICONS[to] ?? ['M4 4h16v16H4z']
-}
+const iconFor = iconForNav
+const accountIconFor = iconForAccount
 function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + '/')
 }
@@ -463,8 +435,17 @@ watch(() => route.fullPath, () => {
   menuOpen.value = false
 })
 
+/* ---- 自定义右键：控制台内屏蔽浏览器原生菜单（输入框/可编辑区域保留，便于复制粘贴） ---- */
+function suppressNativeContextMenu(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return
+  e.preventDefault()
+}
+
 onMounted(() => {
   syncRailSlider()
+  document.addEventListener('contextmenu', suppressNativeContextMenu)
   if (typeof window.matchMedia === 'function') {
     railMq = window.matchMedia('(min-width: 1024px)')
     syncRailDesktop()
@@ -484,6 +465,7 @@ function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
+  document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
   else railMq?.removeListener?.(syncRailDesktop)
