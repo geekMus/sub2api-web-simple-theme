@@ -122,8 +122,9 @@
   background: var(--st-canvas);
   color: var(--st-ink);
   font-family: var(--st-font-body);
-  font-size: 15px;
-  line-height: 1.62;
+  /* 14px 是密集数据后台的舒适基线：信息量够、字仍清晰 */
+  font-size: 14px;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -162,8 +163,8 @@
   padding-inline: var(--st-gutter);
 }
 
-.st-section { position: relative; padding-block: clamp(44px, 5vw, 76px); }
-.st-section--tight { padding-block: clamp(30px, 3.6vw, 52px); }
+.st-section { position: relative; padding-block: clamp(28px, 3vw, 44px); }
+.st-section--tight { padding-block: clamp(20px, 2.2vw, 32px); }
 /* 主体撑满剩余高度：内容短时把页脚顶到底部，避免出现本不该有的滚动条 */
 .st-main { position: relative; z-index: 1; flex: 1 0 auto; min-height: 0; }
 .st-hr { height: 1px; border: 0; background: var(--st-line); }
@@ -214,21 +215,21 @@
   margin: 0;
 }
 
-.st-display-1 { font-size: clamp(2.5rem, 5.2vw, 4.3rem); line-height: 0.96; letter-spacing: -0.045em; }
-.st-display-2 { font-size: clamp(2rem, 3.6vw, 3.1rem); line-height: 1.02; letter-spacing: -0.04em; }
-.st-display-3 { font-size: clamp(1.3rem, 1.8vw, 1.6rem); line-height: 1.2; letter-spacing: -0.03em; }
-.st-display-4 { font-size: 1.05rem; line-height: 1.35; letter-spacing: -0.02em; font-weight: 600; }
+.st-display-1 { font-size: clamp(2.3rem, 4.6vw, 3.8rem); line-height: 0.98; letter-spacing: -0.045em; }
+.st-display-2 { font-size: clamp(1.6rem, 2.4vw, 2.1rem); line-height: 1.12; letter-spacing: -0.035em; }
+.st-display-3 { font-size: clamp(1.1rem, 1.3vw, 1.3rem); line-height: 1.3; letter-spacing: -0.025em; }
+.st-display-4 { font-size: 1rem; line-height: 1.4; letter-spacing: -0.02em; font-weight: 600; }
 
 .st-lede {
-  font-size: clamp(0.98rem, 1.15vw, 1.08rem);
-  line-height: 1.68;
+  font-size: clamp(0.9rem, 0.95vw, 0.96rem);
+  line-height: 1.6;
   color: var(--st-ink-2);
   max-width: 56ch;
   text-wrap: pretty;
   margin: 0;
 }
 
-.st-body { font-size: 0.925rem; line-height: 1.66; color: var(--st-ink-2); margin: 0; }
+.st-body { font-size: 0.88rem; line-height: 1.6; color: var(--st-ink-2); margin: 0; }
 .st-muted { color: var(--st-ink-3); }
 .st-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .st-accent { color: var(--st-brand-text); }
@@ -243,14 +244,14 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 42px;
-  padding-inline: 20px;
+  height: 38px;
+  padding-inline: 18px;
   border-radius: 999px;
   border: 1px solid var(--_bd);
   background: var(--_bg);
   color: var(--_fg);
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   cursor: pointer;
@@ -291,8 +292,8 @@
 .st-btn--danger { --_bd: transparent; --_fg: var(--st-danger); }
 .st-btn--danger:hover { --_bg: var(--st-danger-soft); --_bd: transparent; }
 
-.st-btn--sm { height: 34px; padding-inline: 14px; font-size: 0.82rem; }
-.st-btn--lg { height: 50px; padding-inline: 26px; font-size: 0.95rem; }
+.st-btn--sm { height: 32px; padding-inline: 13px; font-size: 0.8rem; }
+.st-btn--lg { height: 44px; padding-inline: 22px; font-size: 0.9rem; }
 
 .st-icon-btn {
   display: inline-grid;
@@ -310,6 +311,24 @@
 
 /* ------------------------------------------------------------------ 卡片 */
 
+/* 分节标题：一行小标题 + 右侧延展细线（认证页 / 仪表盘通用） */
+.st-rule-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--st-ink-3);
+}
+.st-rule-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--st-line);
+}
+
 .st-card {
   position: relative;
   border-radius: var(--st-r-md);
@@ -319,7 +338,7 @@
   transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease),
     transform var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
 }
-.st-card--pad { padding: clamp(20px, 2.4vw, 28px); }
+.st-card--pad { padding: clamp(16px, 1.8vw, 22px); }
 .st-card--lift:hover {
   border-color: var(--st-line-2);
   background: var(--st-bg-soft);
@@ -334,7 +353,7 @@
 .st-stat__label { font-size: 0.78rem; font-weight: 400; color: var(--st-ink-3); }
 .st-stat__value {
   font-family: var(--st-font-display);
-  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
   line-height: 1.05;
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -364,7 +383,7 @@
 .st-pill--dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
 .st-list { display: flex; flex-direction: column; }
-.st-row { display: grid; align-items: center; gap: 14px; padding: 13px 0; }
+.st-row { display: grid; align-items: center; gap: 12px; padding: 10px 0; }
 .st-row + .st-row { border-top: 1px solid var(--st-line); }
 .st-row__title { font-size: 0.9rem; font-weight: 500; color: var(--st-ink); }
 .st-row__meta { font-size: 0.78rem; color: var(--st-ink-3); }
@@ -377,8 +396,8 @@
   background: var(--st-bg);
   color: var(--st-ink);
   font-family: inherit;
-  font-size: 0.92rem;
-  padding: 11px 13px;
+  font-size: 0.88rem;
+  padding: 9px 12px;
   transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
 }
 .st-input::placeholder, .st-textarea::placeholder { color: var(--st-ink-3); }
@@ -432,7 +451,70 @@
   * { transition-duration: 1ms !important; }
 }
 
-/* ------------------------------------------------------------------ 变量别名（兼容旧命名） */
+/* ------------------------------------------------------------------ 认证页共享（AuthLayout :deep 依赖这些全局类） */
+
+/* 提交按钮里的加载圈：SVG 无宽高默认会撑到 300×150，把按钮挤爆 */
+.auth-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  animation: st-spin 0.8s linear infinite;
+}
+@keyframes st-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* OAuth/Passkey 备选区 */
+.auth-alt { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.auth-alt__rule { width: 100%; }
+.auth-alt__list { display: flex; flex-direction: column; gap: 10px; }
+.auth-alt__btn { width: 100%; height: 44px; }
+
+/* 卡片下方的「去注册 / 去登录」链接 */
+.auth-foot { margin: 0; font-size: 0.84rem; color: var(--st-ink-2); text-align: center; }
+
+/* 内联错误提示（提交失败时显示在按钮下方） */
+.auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--st-r-sm);
+  border: 1px solid color-mix(in srgb, var(--st-danger) 35%, transparent);
+  background: var(--st-danger-soft);
+  color: var(--st-danger);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 注册页输入框辅助元素 */
+.auth-field__hint { margin: 0; font-size: 0.76rem; line-height: 1.5; color: var(--st-ink-3); }
+.auth-field__opt { margin-left: 4px; font-size: 0.76rem; color: var(--st-ink-3); }
+.auth-field__badge {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--st-ink-3);
+}
+.auth-field__badge--ok { color: var(--st-ok); }
+.auth-field__badge--bad { color: var(--st-danger); }
+.auth-field__ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--st-ok);
+}
+
+/* 变量别名（兼容旧命名） */
 :root {
   --st-bg-elev: var(--st-bg);
   --st-bg-sunk: var(--st-bg-sink);

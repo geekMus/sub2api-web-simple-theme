@@ -21,60 +21,11 @@
     @apply min-h-screen;
   }
 
-  /* 滚动条：始终可见、可拖动；悬停加深 */
-  /* Firefox：亮色偏绿，暗色用品牌绿 */
-  html {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(108, 140, 40, 0.5) transparent;
-  }
-  html.dark {
-    scrollbar-color: rgba(170, 205, 90, 0.42) transparent;
-  }
-
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    /* 用透明边框做出内缩：视觉更细，点击区域更宽好抓 */
-    border: 2px solid transparent;
-    background-clip: padding-box;
-    background-color: rgba(108, 140, 40, 0.48);
-    transition: background-color 0.16s ease;
-  }
-
-  /* 悬停 */
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(108, 140, 40, 0.72);
-  }
-
-  /* 按下 / 拖动中：加深到实色，去掉一切灰色默认态 */
-  ::-webkit-scrollbar-thumb:active {
-    background-color: rgba(84, 112, 28, 0.92);
-  }
-
-  html.dark ::-webkit-scrollbar-thumb {
-    background-color: rgba(170, 205, 90, 0.4);
-  }
-  html.dark ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(190, 225, 110, 0.68);
-  }
-  html.dark ::-webkit-scrollbar-thumb:active {
-    background-color: rgba(201, 242, 74, 0.95);
-  }
-
-  /* 窗口失焦时略淡，但仍可辨认 */
-  ::-webkit-scrollbar-thumb:window-inactive {
-    background-color: rgba(108, 140, 40, 0.32);
-  }
-  html.dark ::-webkit-scrollbar-thumb:window-inactive {
-    background-color: rgba(170, 205, 90, 0.26);
+  /* 滚动条：使用浏览器原生样式，仅去掉两端箭头按钮 */
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   /* 选中文本样式 */
@@ -334,14 +285,14 @@
   }
 
   .table th {
-    @apply px-4 py-3 text-left font-medium;
+    @apply px-3 py-2 text-left font-medium;
     @apply text-gray-600 dark:text-dark-300;
     @apply bg-gray-50 dark:bg-dark-800/50;
     @apply border-b border-gray-200 dark:border-dark-700;
   }
 
   .table td {
-    @apply px-4 py-3;
+    @apply px-3 py-2.5;
     @apply text-gray-700 dark:text-gray-300;
     @apply border-b border-gray-100 dark:border-dark-800;
   }
@@ -394,6 +345,8 @@
     @apply shadow-lg;
     @apply py-1;
     @apply origin-top-right animate-scale-in;
+    /* 菜单项是操作入口不是正文，禁止双击/拖选误选中（原生声明，不走 @apply：工具类未在模板出现时 @apply 不会展开） */
+    user-select: none;
   }
 
   .dropdown-item {
@@ -402,6 +355,7 @@
     @apply hover:bg-gray-100 dark:hover:bg-dark-700;
     @apply cursor-pointer transition-colors;
     @apply flex items-center gap-2;
+    user-select: none;
   }
 
   /* ============ 模态框 ============ */
@@ -561,6 +515,8 @@
     @apply flex flex-col;
     @apply transition-transform duration-300;
     transition-property: width, transform;
+    /* 整个侧栏（品牌区/菜单/底部工具）都是导航，不是正文 */
+    user-select: none;
   }
 
   .sidebar-header {
