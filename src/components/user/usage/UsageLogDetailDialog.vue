@@ -1,5 +1,11 @@
 <template>
-  <BaseDialog :show="show" :title="c('usage.detail.title')" width="normal" @close="emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="c('usage.detail.title')"
+    :eyebrow="c('usage.detail.eyebrow')"
+    width="normal"
+    @close="emit('close')"
+  >
     <div v-if="log" class="ulog">
       <header class="ulog__head">
         <span class="ulog__model">{{ log.model || '—' }}</span>

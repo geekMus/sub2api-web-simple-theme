@@ -53,6 +53,7 @@ const zh: Dict = {
   'usage.filters.title': '筛选',
   // ── 单笔调用详情 ─────────────────────────────
   'usage.detail.title': '这一笔调用',
+  'usage.detail.eyebrow': '调用明细',
   'usage.detail.lede': '从请求到计费，全部摊开看。',
   'usage.detail.open': '查看详情',
   'usage.detail.secRequest': '请求',
@@ -296,6 +297,7 @@ const en: Dict = {
   'usage.logs.less': 'Fewer filters',
   'usage.filters.title': 'Filters',
   'usage.detail.title': 'This call',
+  'usage.detail.eyebrow': 'Usage log',
   'usage.detail.lede': 'Everything from request to charge.',
   'usage.detail.open': 'View details',
   'usage.detail.secRequest': 'Request',

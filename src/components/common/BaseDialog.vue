@@ -11,16 +11,23 @@
         @click.self="handleClose"
       >
         <!-- Modal panel -->
-        <div ref="dialogRef" :class="['modal-content', widthClasses]" @click.stop>
+        <div
+          ref="dialogRef"
+          :class="['modal-content', widthClasses, { 'modal-content--simple': isUserShell }]"
+          @click.stop
+        >
           <!-- Header -->
           <div class="modal-header">
-            <h3 :id="dialogId" class="modal-title">
-              {{ title }}
-            </h3>
+            <div class="modal-heading">
+              <p v-if="eyebrow" class="modal-eyebrow">{{ eyebrow }}</p>
+              <h3 :id="dialogId" class="modal-title">
+                {{ title }}
+              </h3>
+            </div>
             <button
               v-if="showCloseButton"
               @click="emit('close')"
-              class="-mr-2 rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:text-dark-500 dark:hover:bg-dark-700 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900"
+              class="modal-close -mr-2 rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:text-dark-500 dark:hover:bg-dark-700 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900"
               aria-label="Close modal"
             >
               <Icon name="x" size="md" />
@@ -57,6 +64,8 @@ const dialogId = `modal-title-${++dialogIdCounter}`
 // 焦点管理
 const dialogRef = ref<HTMLElement | null>(null)
 const modalBodyRef = ref<HTMLElement | null>(null)
+/** 当前页面是否为用户端外壳（.st-root）；决定是否套用 simple-theme 弹窗外观 */
+const isUserShell = ref(false)
 let previousActiveElement: HTMLElement | null = null
 
 type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
@@ -69,6 +78,8 @@ interface Props {
   closeOnClickOutside?: boolean
   showCloseButton?: boolean
   zIndex?: number
+  /** 用户端弹窗顶部的极小号说明行（仅 simple 外壳渲染） */
+  eyebrow?: string
 }
 
 interface Emits {
@@ -80,7 +91,8 @@ const props = withDefaults(defineProps<Props>(), {
   closeOnEscape: true,
   closeOnClickOutside: false,
   showCloseButton: true,
-  zIndex: 50
+  zIndex: 50,
+  eyebrow: ''
 })
 
 const emit = defineEmits<Emits>()
@@ -127,6 +139,8 @@ watch(
   () => props.show,
   async (isOpen) => {
     if (isOpen) {
+      // 用户端页面（存在 .st-root 外壳）时切换为项目自有弹窗外观，管理端保持原样
+      isUserShell.value = typeof document !== 'undefined' && !!document.querySelector('.st-root')
       // 保存当前焦点元素
       previousActiveElement = document.activeElement as HTMLElement
       // 使用CSS类而不是直接操作style,更易于管理多个对话框

@@ -1,0 +1,124 @@
+/* ==========================================================================
+   用户端弹窗（simple-theme）
+   ----------------------------------------------------------------------------
+   BaseDialog 会被 Teleport 到 body，无法用 .st-root 祖先选择器命中；
+   这里用 body:has(.st-root) 限定「当前页面是用户端外壳」，
+   再叠加 BaseDialog 打开的 .modal-content--simple 类，管理端完全不参与。
+   结构：overlay > panel(.modal-content--simple)
+        > header(.modal-heading > title) + body + footer
+   ========================================================================== */
+
+body:has(.st-root) .modal-content--simple {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+  overflow: hidden;
+}
+
+/* 顶部一道极细的品牌渐变，作为「这是本项目弹窗」的识别线 */
+body:has(.st-root) .modal-content--simple::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--st-brand) 0%, color-mix(in srgb, var(--st-brand) 25%, transparent) 45%, transparent 75%);
+  pointer-events: none;
+}
+
+/* ---- 头部：标题与说明分层，去掉管理端那条分隔线 ---- */
+body:has(.st-root) .modal-content--simple .modal-header {
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 26px 14px;
+  border-bottom: 0;
+}
+
+body:has(.st-root) .modal-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+body:has(.st-root) .modal-content--simple .modal-title {
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: 1.28rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--st-ink);
+}
+
+body:has(.st-root) .modal-content--simple .modal-eyebrow {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--st-brand-text);
+}
+
+/* ---- 关闭按钮：独立圆形按钮，不再是「一个淡灰叉」 ---- */
+body:has(.st-root) .modal-content--simple .modal-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--st-line);
+  border-radius: 11px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+  transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease),
+    background-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+}
+body:has(.st-root) .modal-content--simple .modal-close:hover {
+  background: var(--st-bg-sink);
+  border-color: var(--st-line-2);
+  color: var(--st-ink);
+}
+body:has(.st-root) .modal-content--simple .modal-close:active { transform: scale(0.94); }
+
+/* ---- 主体：滚动区与留白，滚到底时内容不再贴边 ---- */
+body:has(.st-root) .modal-content--simple .modal-body {
+  padding: 2px 26px 24px;
+  color: var(--st-ink-2);
+}
+
+/* ---- 底部：与内容分离的浅底操作区 ---- */
+body:has(.st-root) .modal-content--simple .modal-footer {
+  padding: 14px 26px;
+  border-top: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-bg-soft) 70%, transparent);
+  gap: 10px;
+}
+
+/* 底部按钮统一成项目次级按钮的体量，避免出现「一小撮灰字」 */
+body:has(.st-root) .modal-content--simple .modal-footer .st-btn {
+  min-width: 92px;
+  height: 36px;
+  padding-inline: 16px;
+  border-radius: var(--st-r-sm);
+  border: 1px solid var(--st-line-2);
+  background: var(--st-bg);
+  color: var(--st-ink);
+  font-size: 0.86rem;
+  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
+}
+body:has(.st-root) .modal-content--simple .modal-footer .st-btn:hover {
+  background: var(--st-bg-soft);
+  border-color: var(--st-ink-3);
+}
+
+@media (max-width: 639px) {
+  body:has(.st-root) .modal-content--simple { border-radius: 18px; }
+  body:has(.st-root) .modal-content--simple .modal-header { padding: 18px 18px 12px; }
+  body:has(.st-root) .modal-content--simple .modal-title { font-size: 1.12rem; }
+  body:has(.st-root) .modal-content--simple .modal-body { padding: 2px 18px 18px; }
+  body:has(.st-root) .modal-content--simple .modal-footer { padding: 12px 18px; }
+}
