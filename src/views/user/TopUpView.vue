@@ -34,11 +34,7 @@
         <div v-else class="topup__stage st-reveal">
           <div class="topup__bar">
             <span class="topup__meta">
-              <span v-if="!frameReady" class="topup__loading" role="status" aria-live="polite">
-              <span class="topup__spinner" aria-hidden="true"></span>
-              {{ lc('商城加载中…', 'Loading store…') }}
-            </span>
-            <span class="topup__hint">{{ c('topup.hint') }}</span>
+              <span class="topup__hint">{{ c('topup.hint') }}</span>
             </span>
             <a
               :href="activeShop?.url"
@@ -61,7 +57,6 @@
               :title="activeShop?.label"
               referrerpolicy="no-referrer-when-downgrade"
               allow="clipboard-write"
-              @load="frameReady = true"
             ></iframe>
           </div>
         </div>
@@ -72,7 +67,6 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import UserShell from '@/components/shell/UserShell.vue'
 import { useAppStore } from '@/stores'
@@ -107,8 +101,6 @@ const shops = computed<CustomMenuItem[]>(() => {
 })
 
 const activeId = ref<string>('')
-/** 第三方商城 iframe 是否已加载完（用于收起「加载中」提示） */
-const frameReady = ref(false)
 
 // 默认选中第一个；渠道列表变化时保证 activeId 仍然有效
 watch(
@@ -140,7 +132,6 @@ watch(
 
 function selectShop(id: string): void {
   if (id === activeId.value) return
-  frameReady.value = false
   activeId.value = id
 }
 </script>
@@ -155,20 +146,6 @@ function selectShop(id: string): void {
 .topup__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .topup__meta { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .topup__hint { font-size: 0.76rem; color: var(--st-ink-3); }
-
-/* 加载提示：只占工具栏一行，不遮挡 iframe 内容 */
-.topup__loading {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
-  padding: 3px 9px; border-radius: 999px;
-  font-size: 0.72rem; color: var(--st-ink-2);
-  background: var(--st-bg-soft); border: 1px solid var(--st-line);
-}
-.topup__spinner {
-  width: 11px; height: 11px; border-radius: 50%;
-  border: 1.5px solid var(--st-line-2); border-top-color: var(--st-brand-text);
-  animation: topup-spin 900ms linear infinite;
-}
-@keyframes topup-spin { to { transform: rotate(360deg); } }
 
 
 /* 外框沿用卡片的圆角与描边，iframe 内部是第三方页面，无法跟随主题。
