@@ -35,7 +35,7 @@
     </aside>
 
     <div class="cc__body">
-      <header class="cc__top">
+      <header ref="topRef" class="cc__top">
         <div class="cc__top-inner">
           <button
             ref="burgerRef"
@@ -449,8 +449,29 @@ function suppressNativeContextMenu(e: MouseEvent) {
   e.preventDefault()
 }
 
+const topRef = ref<HTMLElement | null>(null)
+let toastAlignObserver: ResizeObserver | null = null
+
+/**
+ * 全局 Toast 被 Teleport 到 body，默认贴视口右缘；
+ * 而控制台顶栏有 gutter 内缩 + 1560px 封顶居中，超宽屏下两者会错位。
+ * 这里把顶栏右缘到视口右侧的距离写进 CSS 变量，供 Toast 对齐使用。
+ */
+function syncToastAlign() {
+  const el = topRef.value
+  if (!el) return
+  const gap = Math.max(8, Math.round(window.innerWidth - el.getBoundingClientRect().right))
+  document.documentElement.style.setProperty('--cc-top-right', gap + 'px')
+}
+
 onMounted(() => {
   syncRailSlider()
+  syncToastAlign()
+  if (typeof ResizeObserver !== 'undefined' && topRef.value) {
+    toastAlignObserver = new ResizeObserver(syncToastAlign)
+    toastAlignObserver.observe(topRef.value)
+  }
+  window.addEventListener('resize', syncToastAlign)
   document.addEventListener('contextmenu', suppressNativeContextMenu)
   if (typeof window.matchMedia === 'function') {
     railMq = window.matchMedia('(min-width: 1024px)')
@@ -471,6 +492,10 @@ function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
+  toastAlignObserver?.disconnect()
+  toastAlignObserver = null
+  window.removeEventListener('resize', syncToastAlign)
+  document.documentElement.style.removeProperty('--cc-top-right')
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)

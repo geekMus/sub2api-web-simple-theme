@@ -276,7 +276,8 @@ body:has(.st-root) .navigation-progress-bar {
   background: linear-gradient(90deg, transparent 0%, var(--st-brand) 20%, var(--st-brand) 50%, var(--st-brand) 80%, transparent 100%) !important;
 }
 
-body:has(.st-root) .st-toast { top: 72px !important; right: 16px !important; }
+/* 右侧对齐控制台顶栏（变量由 ConsoleShell 量测写入）；非控制台页面回落到 16px */
+body:has(.st-root) .st-toast { top: 72px !important; right: var(--cc-top-right, 16px) !important; }
 body:has(.st-root) .st-toast__item {
   background: var(--st-bg) !important;
   border: 1px solid var(--st-line) !important;
