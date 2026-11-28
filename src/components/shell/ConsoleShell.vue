@@ -148,6 +148,8 @@ import UserFooter from './UserFooter.vue'
 import { useAuthStore } from '@/stores'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
+import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
+import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 withDefaults(defineProps<{ showFooter?: boolean }>(), { showFooter: true })
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
@@ -200,22 +202,54 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + '/')
 }
 
-const railLinks = computed(() => [
-  { to: '/dashboard', label: c('nav.overview') },
-  { to: '/keys', label: c('nav.passes') },
-  { to: '/batch-image', label: t('nav.batchImage') },
-  { to: '/usage', label: c('nav.usage') },
-  { to: '/subscriptions', label: c('nav.plans') },
-  { to: '/purchase', label: c('nav.recharge') },
-  { to: '/model-plaza', label: c('nav.models') },
-  { to: '/available-channels', label: c('nav.channels') },
-  { to: '/orders', label: c('account.orders') },
-  { to: '/redeem', label: c('account.redeem') },
-  { to: '/affiliate', label: c('account.affiliate') },
-  { to: '/settings/mcp', label: c('account.mcp') },
-  { to: '/profile', label: c('nav.profile') },
-  ...(authStore.isAdmin ? [{ to: '/admin/dashboard', label: c('account.admin') }] : []),
-])
+/* ---- 侧栏导航：与原版 buildSelfNavItems 对齐（顺序 + featureFlag + simple 模式过滤） ----
+   之前为了验证滚动条临时塞满了全部入口，现在恢复与后端 feature flags 联动的真实菜单。 */
+const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
+const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
+const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
+const flagPayment = makeSidebarFlag(FeatureFlags.payment)
+const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
+const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
+const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
+const { canUseBatchImage } = useBatchImageAccess()
+
+const railLinks = computed(() => {
+  const flagBatchImage = () => canUseBatchImage.value
+  const items: { to: string; label: string; hideInSimpleMode?: boolean }[] = [
+    { to: '/dashboard', label: c('nav.overview') },
+    { to: '/keys', label: c('nav.passes') },
+    { to: '/batch-image', label: t('nav.batchImage'), hideInSimpleMode: true },
+    { to: '/usage', label: c('nav.usage'), hideInSimpleMode: true },
+    { to: '/available-channels', label: c('nav.channels'), hideInSimpleMode: true },
+    { to: '/monitor', label: t('nav.channelStatus') },
+    { to: '/subscriptions', label: c('nav.plans'), hideInSimpleMode: true },
+    { to: '/purchase', label: c('nav.recharge'), hideInSimpleMode: true },
+    { to: '/orders', label: c('account.orders'), hideInSimpleMode: true },
+    { to: '/redeem', label: c('account.redeem'), hideInSimpleMode: true },
+    { to: '/affiliate', label: c('account.affiliate'), hideInSimpleMode: true },
+    { to: '/profile', label: c('nav.profile') },
+    { to: '/settings/mcp', label: c('account.mcp') },
+    { to: '/model-plaza', label: c('nav.models') },
+  ]
+  const flags: Record<string, () => boolean> = {
+    '/batch-image': flagBatchImage,
+    '/available-channels': flagAvailableChannels,
+    '/monitor': flagChannelMonitor,
+    '/subscriptions': flagSubscription,
+    '/purchase': flagPayment,
+    '/orders': flagPayment,
+    '/affiliate': flagAffiliate,
+    '/settings/mcp': flagMCP,
+    '/model-plaza': flagModelPlaza,
+  }
+  const filtered = items.filter((item) => {
+    const flag = flags[item.to]
+    if (flag && !flag()) return false
+    if (item.hideInSimpleMode && authStore.isSimpleMode) return false
+    return true
+  })
+  return filtered
+})
 
 const activeItem = computed(() => railLinks.value.find((item) => isActive(item.to)))
 const pageIcon = computed(() => iconFor(activeItem.value?.to ?? route.path))
