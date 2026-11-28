@@ -108,21 +108,26 @@
                   <span class="ch__meta">{{ countLabel(section.groups.length, 'ch.groups') }} · {{ countLabel(section.supported_models.length, 'ch.models') }}</span>
                 </div>
 
-                <div v-if="section.groups.length" class="ch__groups">
-                  <span
-                    v-for="g in section.groups"
-                    :key="g.id"
-                    class="ch__group"
-                    :class="{ 'ch__group--exclusive': g.is_exclusive, 'ch__group--sub': g.subscription_type === 'subscription' }"
-                    :title="g.name"
-                  >
-                    <i class="ch__group-dot" aria-hidden="true"></i>
-                    <span class="ch__group-name">{{ g.name }}</span>
-                    <b class="ch__group-rate st-num">{{ formatRate(rateOf(g.id, g.rate_multiplier)) }}x</b>
-                  </span>
+                <div v-if="section.groups.length" class="ch__row">
+                  <span class="ch__row-label">{{ lc('分组', 'Groups') }}</span>
+                  <div class="ch__groups">
+                    <span
+                      v-for="g in section.groups"
+                      :key="g.id"
+                      class="ch__group"
+                      :class="{ 'ch__group--exclusive': g.is_exclusive, 'ch__group--sub': g.subscription_type === 'subscription' }"
+                      :title="g.name"
+                    >
+                      <i class="ch__group-dot" aria-hidden="true"></i>
+                      <span class="ch__group-name">{{ g.name }}</span>
+                      <b class="ch__group-rate st-num">{{ formatRate(rateOf(g.id, g.rate_multiplier)) }}x</b>
+                    </span>
+                  </div>
                 </div>
 
-                <div v-if="section.supported_models.length" class="ch__models">
+                <div v-if="section.supported_models.length" class="ch__row">
+                  <span class="ch__row-label">{{ lc('模型', 'Models') }}</span>
+                  <div class="ch__models">
                   <button
                     v-for="m in visibleModels(channel, section)"
                     :key="m.name"
@@ -131,6 +136,10 @@
                     :class="{ 'ch__model--copied': isCopied(section.platform, m.name) }"
                     :title="copyHint(m.name)"
                     @click="copyModel(section.platform, m.name)"
+                    @mouseenter="onModelEnter($event, m, section.platform)"
+                    @mouseleave="onModelLeave"
+                    @focus="onModelEnter($event, m, section.platform)"
+                    @blur="onModelLeave"
                   >
                     <span class="ch__model-name">{{ m.name }}</span>
                     <svg class="ch__model-act ch__model-act--copy" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -151,6 +160,7 @@
                       ? lc('收起', 'Show less')
                       : lc('+' + (section.supported_models.length - MODEL_FOLD_LIMIT) + ' 个', '+' + (section.supported_models.length - MODEL_FOLD_LIMIT) + ' more') }}
                   </button>
+                  </div>
                 </div>
                 <p v-else class="ch__empty-line">{{ t('availableChannels.noModels') }}</p>
               </section>
@@ -212,6 +222,56 @@
         </div>
       </div>
     </section>
+
+    <!-- 模型费率：hover/focus 时展示，Teleport 避免被卡片裁切 -->
+    <Teleport to="body">
+      <div
+        v-show="pricingModel"
+        ref="pricingEl"
+        class="ch__pricing"
+        :style="pricingStyle"
+        role="tooltip"
+      >
+        <template v-if="pricingModel">
+          <div class="ch__pricing-head">
+            <span class="ch__pricing-name">{{ pricingModel.model.name }}</span>
+            <span class="ch__pricing-platform">{{ pricingModel.platform }}</span>
+          </div>
+          <div class="ch__pricing-body">
+            <template v-if="pricingModel.model.pricing">
+              <div class="ch__pricing-row">
+                <span>{{ t('availableChannels.pricing.billingMode') }}</span>
+                <b>{{ billingModeText(pricingModel.model.pricing.billing_mode) }}</b>
+              </div>
+              <template v-if="pricingModel.model.pricing.billing_mode === 'token'">
+                <div class="ch__pricing-row">
+                  <span>{{ t('availableChannels.pricing.inputPrice') }}</span>
+                  <b class="st-num">{{ formatPrice(pricingModel.model.pricing.input_price) }}<i>{{ t('availableChannels.pricing.unitPerMillion') }}</i></b>
+                </div>
+                <div class="ch__pricing-row">
+                  <span>{{ t('availableChannels.pricing.outputPrice') }}</span>
+                  <b class="st-num">{{ formatPrice(pricingModel.model.pricing.output_price) }}<i>{{ t('availableChannels.pricing.unitPerMillion') }}</i></b>
+                </div>
+                <div v-if="pricingModel.model.pricing.cache_write_price != null" class="ch__pricing-row">
+                  <span>{{ t('availableChannels.pricing.cacheWrite5mPrice') }}</span>
+                  <b class="st-num">{{ formatPrice(pricingModel.model.pricing.cache_write_price) }}<i>{{ t('availableChannels.pricing.unitPerMillion') }}</i></b>
+                </div>
+                <div v-if="pricingModel.model.pricing.cache_read_price != null" class="ch__pricing-row">
+                  <span>{{ t('availableChannels.pricing.cacheReadPrice') }}</span>
+                  <b class="st-num">{{ formatPrice(pricingModel.model.pricing.cache_read_price) }}<i>{{ t('availableChannels.pricing.unitPerMillion') }}</i></b>
+                </div>
+              </template>
+              <div v-else-if="pricingModel.model.pricing.per_request_price != null" class="ch__pricing-row">
+                <span>{{ t('availableChannels.pricing.perRequestPrice') }}</span>
+                <b class="st-num">{{ formatPrice(pricingModel.model.pricing.per_request_price, 1) }}<i>{{ t('availableChannels.pricing.unitPerRequest') }}</i></b>
+              </div>
+              <p class="ch__pricing-hint">{{ lc('价格为原价，实际按你的分组倍率结算', 'List price; your group multiplier applies') }}</p>
+            </template>
+            <p v-else class="ch__pricing-empty">{{ lc('暂无定价信息', 'No pricing info') }}</p>
+          </div>
+        </template>
+      </div>
+    </Teleport>
   </UserShell>
 </template>
 
@@ -220,7 +280,12 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/components/shell/UserShell.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import userChannelsAPI, { type UserAvailableChannel, type UserChannelPlatformSection } from '@/api/channels'
+import userChannelsAPI, {
+  type UserAvailableChannel,
+  type UserChannelPlatformSection,
+  type UserSupportedModel,
+} from '@/api/channels'
+import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
 import userGroupsAPI from '@/api/groups'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -233,6 +298,63 @@ const { t, locale } = useI18n()
 const { c } = useMiscCopy()
 const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
+
+/* ---- 模型费率：hover / focus 时用浮层展示详细单价 ---- */
+const pricingModel = ref<{ model: UserSupportedModel; platform: string } | null>(null)
+const pricingTrigger = ref<HTMLElement | null>(null)
+const {
+  floatingRef: pricingEl,
+  position: pricingPosition,
+  maxHeight: pricingMaxHeight,
+} = useBoundaryFloating(pricingTrigger, {
+  placement: 'bottom-start',
+  offsetPx: 8,
+  maxHeightRatio: 0.8,
+})
+
+const pricingStyle = computed<Record<string, string>>(() => ({
+  position: 'fixed',
+  top: pricingPosition.value.y + 'px',
+  left: pricingPosition.value.x + 'px',
+  maxHeight: pricingMaxHeight.value ? pricingMaxHeight.value + 'px' : '',
+  overflowY: pricingMaxHeight.value ? 'auto' : '',
+}))
+
+function onModelEnter(event: Event, model: UserSupportedModel, platform: string) {
+  pricingTrigger.value = event.currentTarget as HTMLElement | null
+  pricingModel.value = { model, platform }
+}
+
+function onModelLeave() {
+  pricingModel.value = null
+  pricingTrigger.value = null
+}
+
+/** 后端单价是「每 token」金额，展示时统一换算成每百万 token。 */
+const PRICE_SCALE = 1_000_000
+
+function formatPrice(value: number | null | undefined, digits = 4): string {
+  if (value == null) return '—'
+  const scaled = Number(value) * PRICE_SCALE
+  if (!Number.isFinite(scaled)) return '—'
+  if (scaled === 0) return '$0'
+  const fixed = scaled >= 1 ? scaled.toFixed(2) : scaled.toFixed(digits)
+  return '$' + fixed.replace(/0+$/, '').replace(/\.$/, '')
+}
+
+/** 计费模式文案：复用模型广场/可用渠道已有 i18n key。 */
+function billingModeText(mode: string | null | undefined): string {
+  switch (mode) {
+    case 'per_request':
+      return t('availableChannels.pricing.billingModePerRequest')
+    case 'image':
+      return t('availableChannels.pricing.billingModeImage')
+    case 'video':
+      return t('availableChannels.pricing.billingModeVideo')
+    default:
+      return t('availableChannels.pricing.billingModeToken')
+  }
+}
 
 /** 页面内小文案：中英各写一句，保持空态像人话。 */
 const isZh = computed(() => {
@@ -557,6 +679,22 @@ onMounted(loadChannels)
 .ch__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--st-line-2); }
 .ch__meta { font-size: 0.72rem; color: var(--st-ink-3); font-variant-numeric: tabular-nums; }
 
+/* ---- 分组 / 模型分行：左侧竖排小标签，一眼分清这一行是什么 ---- */
+.ch__row { display: flex; align-items: flex-start; gap: 10px; }
+.ch__row-label {
+  flex: none;
+  width: 30px;
+  padding-top: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  color: var(--st-ink-3);
+  text-align: left;
+}
+.ch__row > .ch__groups,
+.ch__row > .ch__models { flex: 1; min-width: 0; }
+
 /* ---- 分组标签：比模型标签更有分量——平台色点 + 名称 + 倍率徽章 ---- */
 .ch__groups { display: flex; flex-wrap: wrap; gap: 6px; }
 .ch__group {
@@ -615,8 +753,9 @@ onMounted(loadChannels)
   max-width: 100%;
   padding: 3px 8px;
   border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--st-line));
-  background: color-mix(in srgb, var(--accent) 7%, var(--st-bg-soft));
+  /* 模型用中性描边，和左侧带色的分组标签拉开层级 */
+  border: 1px solid var(--st-line);
+  background: var(--st-bg);
   color: var(--st-ink-2);
   font-family: var(--st-font-mono);
   font-size: 0.71rem;
@@ -762,5 +901,57 @@ onMounted(loadChannels)
   .ch__desc { font-size: 0.78rem; }
   .ch__rate { font-size: 11px; }
   .ch__search input { font-size: 0.92rem; }
+}
+
+/* ---- 模型费率浮层（hover/focus） ---- */
+.ch__pricing {
+  z-index: 100000030;
+  width: 268px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ch__pricing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--st-line);
+  background: var(--st-bg-soft);
+}
+.ch__pricing-name {
+  font-family: var(--st-font-display);
+  font-size: 0.86rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--st-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch__pricing-platform {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--st-bg-sink);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--st-ink-3);
+}
+.ch__pricing-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; }
+.ch__pricing-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.78rem; color: var(--st-ink-2); }
+.ch__pricing-row b { font-weight: 600; color: var(--st-ink); white-space: nowrap; }
+.ch__pricing-row b i { margin-left: 4px; font-style: normal; font-size: 0.68rem; font-weight: 500; color: var(--st-ink-3); }
+.ch__pricing-hint { margin: 2px 0 0; font-size: 0.68rem; color: var(--st-ink-3); }
+.ch__pricing-empty { margin: 0; font-size: 0.78rem; color: var(--st-ink-3); }
+
+@media (max-width: 560px) {
+  .ch__row { gap: 8px; }
+  .ch__row-label { width: 26px; font-size: 0.62rem; }
 }
 </style>
