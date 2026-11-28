@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>控制台布局方案</title>
+<style>
+:root{
+  --canvas:#020617; --bg:#0b1220; --soft:#111a2c; --sink:#0d1526;
+  --ink:#f4f6fb; --ink2:#a7b0c0; --ink3:#6b7688;
+  --line:#1e293b; --line2:#2a3750;
+  --brand:#c9f24a; --brand-ink:#0a0a0a; --brand-soft:rgba(201,242,74,.14); --brand-line:rgba(160,200,40,.45);
+  --shadow2:0 2px 6px rgba(0,0,0,.45),0 16px 40px -22px rgba(0,0,0,.8);
+  --shadow3:0 8px 24px rgba(0,0,0,.55),0 48px 96px -48px rgba(0,0,0,.95);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#05080f;color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC",system-ui,sans-serif;padding:40px 32px 64px}
+.page{max-width:1180px;margin:0 auto}
+h1{font-size:26px;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--ink3);font-size:14px;margin:0 0 34px}
+.scheme{margin-bottom:52px}
+.scheme__head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.scheme__no{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--brand)}
+.scheme__name{font-size:19px;font-weight:650;letter-spacing:-.02em}
+.scheme__tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--ink3)}
+.scheme__desc{color:var(--ink2);font-size:13px;line-height:1.65;margin:0 0 14px;max-width:78ch}
+.pros{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink3);margin-bottom:16px}
+.pros b{color:var(--ink2);font-weight:600}
+.frame{position:relative;height:430px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:
+  radial-gradient(900px 420px at 76% -12%,var(--brand-soft),transparent 62%),
+  radial-gradient(700px 380px at 4% 2%,rgba(120,128,255,.08),transparent 66%),var(--canvas)}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 78% 62% at 50% 0%,#000 12%,transparent 72%);opacity:.5;pointer-events:none}
+.content{padding:34px 40px;position:relative}
+.h-eyebrow{font-size:11px;color:var(--ink3);display:flex;align-items:center;gap:7px}
+.h-eyebrow::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.h-title{font-size:30px;font-weight:650;letter-spacing:-.03em;margin:10px 0 8px}
+.h-lede{color:var(--ink2);font-size:13px;margin:0 0 22px}
+.balance-card{border:1px solid var(--brand-line);border-radius:14px;padding:20px 22px;background:linear-gradient(180deg,rgba(201,242,74,.06),transparent 60%),var(--bg)}
+.balance-label{font-size:11px;color:var(--ink3)}
+.balance-num{font-size:38px;font-weight:700;letter-spacing:-.03em;margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px 16px}
+.card .k{font-size:11px;color:var(--ink3)}
+.card .v{font-size:22px;font-weight:650;margin-top:6px}
+/* ===== A: 胶囊图标栏 ===== */
+.a-rail{position:absolute;left:16px;top:16px;bottom:16px;width:68px;border-radius:999px;border:1px solid var(--line);background:rgba(11,18,32,.72);backdrop-filter:blur(18px);box-shadow:var(--shadow2);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px;z-index:3}
+.a-logo{width:34px;height:34px;border-radius:11px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font-weight:800;font-size:15px;margin-bottom:10px}
+.a-item{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--ink3);transition:.2s}
+.a-item.on{background:var(--brand);color:var(--brand-ink);box-shadow:0 4px 14px -4px rgba(201,242,74,.6)}
+.a-item svg{width:19px;height:19px}
+.a-spacer{flex:1}
+.a-avatar{width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);background:var(--soft);display:grid;place-items:center;font-size:11px;color:var(--ink2)}
+.a-body{margin-left:100px}
+/* ===== B: 宽侧栏 + 顶栏 ===== */
+.b-side{position:absolute;left:0;top:0;bottom:0;width:210px;border-right:1px solid var(--line);background:rgba(11,18,32,.6);padding:16px 12px;z-index:3}
+.b-brand{display:flex;align-items:center;gap:9px;padding:6px 8px 16px;font-weight:650;font-size:14px}
+.b-brand i{width:26px;height:26px;border-radius:8px;background:var(--brand);display:block}
+.b-group{font-size:10px;letter-spacing:.1em;color:var(--ink3);padding:12px 10px 6px}
+.b-link{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;color:var(--ink2);font-size:13px;margin-bottom:2px}
+.b-link svg{width:16px;height:16px;opacity:.8}
+.b-link.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.b-top{position:absolute;left:210px;right:0;top:0;height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 22px;background:rgba(2,6,23,.7);backdrop-filter:blur(14px);z-index:2}
+.b-pill{margin-left:auto;display:flex;align-items:center;gap:8px}
+.b-balance{padding:5px 11px;border-radius:999px;border:1px solid var(--line);font-size:12px}
+.b-body{margin-left:210px;padding-top:52px}
+/* ===== C: 顶部胶囊 + 悬浮 dock ===== */
+.c-top{position:absolute;left:24px;right:24px;top:14px;height:50px;border-radius:999px;border:1px solid var(--line);background:rgba(11,18,32,.8);backdrop-filter:blur(18px);display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;box-shadow:var(--shadow2);z-index:3}
+.c-brand{font-weight:700;font-size:14px;margin-right:8px}
+.c-dock{position:absolute;left:24px;bottom:18px;display:flex;gap:6px;padding:7px;border-radius:999px;border:1px solid var(--line);background:rgba(11,18,32,.85);backdrop-filter:blur(18px);box-shadow:var(--shadow3);z-index:3}
+.c-dock .d{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;color:var(--ink2);font-size:12.5px}
+.c-dock .d.on{background:var(--brand);color:var(--brand-ink);font-weight:650}
+.c-dock .d svg{width:15px;height:15px}
+.c-body{padding-top:76px;padding-bottom:86px}
+/* ===== D: 图标轨道 + 二级面板 ===== */
+.d-rail{position:absolute;left:0;top:0;bottom:0;width:58px;border-right:1px solid var(--line);background:var(--sink);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px;z-index:3}
+.d-rail .r{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--ink3)}
+.d-rail .r.on{background:var(--brand-soft);color:var(--brand)}
+.d-panel{position:absolute;left:58px;top:0;bottom:0;width:186px;border-right:1px solid var(--line);background:rgba(11,18,32,.55);padding:16px 12px;z-index:2}
+.d-panel .p-title{font-size:13px;font-weight:650;padding:0 8px 12px}
+.d-panel .p-link{display:block;padding:7px 9px;border-radius:8px;color:var(--ink2);font-size:12.5px;margin-bottom:2px}
+.d-panel .p-link.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.d-body{margin-left:244px}
+svg{display:block}
+</style></head><body>
+<div class="page">
+  <h1>控制台布局方案 · 四选一</h1>
+  <p class="sub">均基于现有设计令牌（暗底 + 荧光绿 + 胶囊语言），只换「功能菜单位置与容器形态」。下面每一版都是可实现的真实布局，选定后我按它落地。</p>
+
+  <!-- A -->
+  <section class="scheme">
+    <div class="scheme__head"><span class="scheme__no">方案 A</span><span class="scheme__name">悬浮胶囊图标栏</span><span class="scheme__tag">最轻 / 最沉浸</span></div>
+    <p class="scheme__desc">左侧一条 68px 的悬浮胶囊，只放图标（hover 出名称气泡），激活项是荧光绿圆角块。账户、主题、语言收到胶囊底部。内容区几乎全宽。这是 Linear / shadcn「inset sidebar」当前最流行的做法，也最贴合你要的「胶囊」。</p>
+    <div class="pros"><span><b>优点</b>：最省横向空间、视觉最安静、和现有胶囊语言最一致</span><span><b>代价</b>：图标需要记忆，标签靠 hover 提示</span></div>
+    <div class="frame"><div class="grid-bg"></div>
+      <div class="a-rail">
+        <div class="a-logo">S</div>
+        <div class="a-item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></div>
+        <div class="a-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 4.5l5 5-3 3-1.5-1.5M7.5 9.5l-3 3 2 2 3-3M9.5 3.5l3 3M3.5 12.5l3 3"/></svg></div>
+        <div class="a-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 8"/></svg></div>
+        <div class="a-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5h18v9H3zM3 10.5h18M8.5 14.5h3"/></svg></div>
+        <div class="a-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 4v10l-7 4-7-4V7zM12 12v9M5 7l7 5 7-5"/></svg></div>
+        <div class="a-spacer"></div>
+        <div class="a-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16.2 12.4A6.6 6.6 0 017.6 3.8 6.8 6.8 0 1016.2 12.4z"/></svg></div>
+        <div class="a-avatar">U</div>
+      </div>
+      <div class="content a-body">
+        <div class="h-eyebrow">今日概览</div>
+        <div class="h-title">晚上好，UI Dev</div>
+        <p class="h-lede">余额、今日用量和近几天的趋势，都在这一屏里。</p>
+        <div class="balance-card"><div class="balance-label">可用余额</div><div class="balance-num">$20.00 <span style="font-size:14px;color:var(--ink3);font-weight:500">USD</span></div></div>
+        <div class="cards"><div class="card"><div class="k">今日调用</div><div class="v">0</div></div><div class="card"><div class="k">今日 Token</div><div class="v">0</div></div><div class="card"><div class="k">累计消耗</div><div class="v">$11.77</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="scheme">
+    <div class="scheme__head"><span class="scheme__no">方案 B</span><span class="scheme__name">宽侧栏 + 顶部细栏（混合）</span><span class="scheme__tag">最稳 / 最像成熟 SaaS</span></div>
+    <p class="scheme__desc">左侧 210px 常驻侧栏，图标+文字分组（主导航 / 账户），顶部一条细栏放余额、主题、语言、头像。Vercel、Stripe、Linear 的主力形态，可读性最好，功能多了也不挤。</p>
+    <div class="pros"><span><b>优点</b>：所有入口都看得见、层级清楚、扩展性最好</span><span><b>代价</b>：占 210px 横向空间，视觉比 A 重</span></div>
+    <div class="frame"><div class="grid-bg"></div>
+      <div class="b-side">
+        <div class="b-brand"><i></i> Sub2API</div>
+        <div class="b-link on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>仪表盘</div>
+        <div class="b-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 4.5l5 5-3 3-1.5-1.5M7.5 9.5l-3 3 2 2 3-3"/></svg>API Key</div>
+        <div class="b-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 8"/></svg>用量</div>
+        <div class="b-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5h18v9H3zM3 10.5h18"/></svg>充值</div>
+        <div class="b-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>模型</div>
+        <div class="b-group">账户</div>
+        <div class="b-link">账户设置</div>
+        <div class="b-link">我的订单</div>
+        <div class="b-link">兑换额度</div>
+      </div>
+      <div class="b-top">
+        <span style="font-size:13px;color:var(--ink3)">仪表盘</span>
+        <div class="b-pill"><span class="b-balance">$20.00</span><span class="b-balance">EN</span><div class="a-avatar">U</div></div>
+      </div>
+      <div class="content b-body">
+        <div class="h-eyebrow">今日概览</div>
+        <div class="h-title">晚上好，UI Dev</div>
+        <p class="h-lede">余额、今日用量和近几天的趋势，都在这一屏里。</p>
+        <div class="balance-card"><div class="balance-label">可用余额</div><div class="balance-num">$20.00 <span style="font-size:14px;color:var(--ink3);font-weight:500">USD</span></div></div>
+        <div class="cards"><div class="card"><div class="k">今日调用</div><div class="v">0</div></div><div class="card"><div class="k">今日 Token</div><div class="v">0</div></div><div class="card"><div class="k">累计消耗</div><div class="v">$11.77</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="scheme">
+    <div class="scheme__head"><span class="scheme__no">方案 C</span><span class="scheme__name">顶部胶囊 + 悬浮 Dock</span><span class="scheme__tag">最像 C 端 App</span></div>
+    <p class="scheme__desc">顶部保留现在的悬浮胶囊（品牌 + 余额 + 主题 + 语言 + 头像），功能收进左下角一条悬浮 Dock（图标+文字胶囊）。内容区上下都留白，最接近消费级 App 的观感，也和移动端底部 Tab 同源。</p>
+    <div class="pros"><span><b>优点</b>：C 端感最强、内容区最大、与移动端一致</span><span><b>代价</b>：Dock 占一条底部空间，功能多时需要横向滚</span></div>
+    <div class="frame"><div class="grid-bg"></div>
+      <div class="c-top"><span class="c-brand">Sub2API</span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="b-balance">$20.00</span><span class="b-balance">EN</span><div class="a-avatar">U</div></span></div>
+      <div class="content c-body">
+        <div class="h-eyebrow">今日概览</div>
+        <div class="h-title">晚上好，UI Dev</div>
+        <p class="h-lede">余额、今日用量和近几天的趋势，都在这一屏里。</p>
+        <div class="balance-card"><div class="balance-label">可用余额</div><div class="balance-num">$20.00 <span style="font-size:14px;color:var(--ink3);font-weight:500">USD</span></div></div>
+        <div class="cards"><div class="card"><div class="k">今日调用</div><div class="v">0</div></div><div class="card"><div class="k">今日 Token</div><div class="v">0</div></div><div class="card"><div class="k">累计消耗</div><div class="v">$11.77</div></div></div>
+      </div>
+      <div class="c-dock">
+        <div class="d on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>仪表盘</div>
+        <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 4.5l5 5-3 3-1.5-1.5M7.5 9.5l-3 3 2 2 3-3"/></svg>API Key</div>
+        <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 8"/></svg>用量</div>
+        <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5h18v9H3z"/></svg>充值</div>
+        <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>模型</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="scheme">
+    <div class="scheme__head"><span class="scheme__no">方案 D</span><span class="scheme__name">图标轨道 + 二级面板</span><span class="scheme__tag">最能扩展</span></div>
+    <p class="scheme__desc">最左 58px 图标轨道（功能大类），右侧滑出 186px 二级面板列出该类的子页面。VS Code / Linear 的双栏做法，功能继续增长也不会乱，同时保留了窄轨道的省空间优势。</p>
+    <div class="pros"><span><b>优点</b>：分组清晰、可无限扩展、轨道省空间</span><span><b>代价</b>：两级结构对当前只有 5 个功能来说偏重</span></div>
+    <div class="frame"><div class="grid-bg"></div>
+      <div class="d-rail">
+        <div class="r on"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></div>
+        <div class="r"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 4.5l5 5-3 3"/></svg></div>
+        <div class="r"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5M4 19h16"/></svg></div>
+        <div class="r"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5h18v9H3z"/></svg></div>
+        <div class="r"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 4v10l-7 4-7-4V7z"/></svg></div>
+      </div>
+      <div class="d-panel">
+        <div class="p-title">仪表盘</div>
+        <a class="p-link on">今日概览</a>
+        <a class="p-link">最近调用</a>
+        <a class="p-link">快速开始</a>
+      </div>
+      <div class="content d-body">
+        <div class="h-eyebrow">今日概览</div>
+        <div class="h-title">晚上好，UI Dev</div>
+        <p class="h-lede">余额、今日用量和近几天的趋势，都在这一屏里。</p>
+        <div class="balance-card"><div class="balance-label">可用余额</div><div class="balance-num">$20.00 <span style="font-size:14px;color:var(--ink3);font-weight:500">USD</span></div></div>
+        <div class="cards"><div class="card"><div class="k">今日调用</div><div class="v">0</div></div><div class="card"><div class="k">今日 Token</div><div class="v">0</div></div><div class="card"><div class="k">累计消耗</div><div class="v">$11.77</div></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+</body></html>
