@@ -46,32 +46,25 @@
           </div>
         </div>
 
-        <!-- 四个等权统计卡：加载态用同尺寸骨架占位，避免高度跳变把下方内容顶来顶去 -->
-        <div v-if="statsLoading && !usageStats" class="stats stats--skeleton" aria-busy="true">
-          <article v-for="i in 4" :key="i" class="st-card st-card--pad stat">
+        <!-- 四个等权统计卡：卡片始终在位，加载时内部换成骨架，数据到了原地替换（无整块渐入） -->
+        <div class="stats" :class="{ 'stats--skeleton': showStatsSkeleton }" :aria-busy="showStatsSkeleton">
+          <article v-for="card in summaryCards" :key="card.label" class="st-card st-card--pad stat">
             <span class="stat__top">
-              <span class="st-skeleton stat__sk stat__sk--label"></span>
-              <span class="st-skeleton stat__sk stat__sk--tag"></span>
+              <template v-if="showStatsSkeleton">
+                <span class="st-skeleton stat__sk stat__sk--label"></span>
+                <span class="st-skeleton stat__sk stat__sk--tag"></span>
+              </template>
+              <template v-else>
+                <span class="st-stat__label">{{ card.label }}</span>
+                <span v-if="card.tag" class="stat__tag">{{ card.tag }}</span>
+              </template>
             </span>
-            <span class="st-skeleton stat__sk stat__sk--value"></span>
-            <span class="st-skeleton stat__sk stat__sk--hint"></span>
-          </article>
-        </div>
-
-        <div v-else class="stats st-reveal" style="--i: 5">
-          <article
-            v-for="card in summaryCards"
-            :key="card.label"
-            class="st-card st-card--pad st-card--lift stat"
-          >
-            <span class="stat__top">
-              <span class="st-stat__label">{{ card.label }}</span>
-              <span v-if="card.tag" class="stat__tag">{{ card.tag }}</span>
-            </span>
-            <span class="st-stat__value st-num">
+            <span v-if="showStatsSkeleton" class="st-skeleton stat__sk stat__sk--value"></span>
+            <span v-else class="st-stat__value st-num">
               {{ card.value }}<span v-if="card.unit" class="st-stat__unit">{{ card.unit }}</span>
             </span>
-            <span class="stat__hint">{{ card.hint || '\u00a0' }}</span>
+            <span v-if="showStatsSkeleton" class="st-skeleton stat__sk stat__sk--hint"></span>
+            <span v-else class="stat__hint">{{ card.hint || '\u00a0' }}</span>
           </article>
         </div>
       </div>
@@ -431,6 +424,9 @@ function fmtCompact(value: number | null | undefined): string {
   if (amount >= 1_000) return (amount / 1_000).toFixed(1).replace(/\.0$/, '') + 'K'
   return String(Math.round(amount))
 }
+
+/** 首次加载（还没有任何统计数据）时才显示骨架；刷新时保留旧数据不闪 */
+const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value)
 
 const summaryCards = computed(() => {
   const stats = usageStats.value
@@ -1215,7 +1211,7 @@ onUnmounted(() => {
 .stat__hint { font-size: 0.76rem; color: var(--st-ink-3); min-height: 1.2em; }
 
 /* 统计卡骨架：与真实卡片同结构同高度，加载完成时只替换内容、不改变布局 */
-.stats--skeleton .stat { pointer-events: none; }
+.stats--skeleton .stat { pointer-events: none; box-shadow: var(--st-shadow-1); }
 .stat__sk { display: block; border-radius: 6px; }
 .stat__sk--label { width: 62px; height: 12px; }
 .stat__sk--tag { width: 40px; height: 12px; }
