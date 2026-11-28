@@ -59,6 +59,8 @@
             <h1 class="cc__page-title">{{ pageTitle }}</h1>
           </div>
 
+          <AnnouncementPopover />
+
           <div class="cc__user">
             <button
               ref="avatarRef"
@@ -191,6 +193,7 @@ import { useNavLinks } from '@/composables/useNavLinks'
 import BrandMark from './BrandMark.vue'
 import { iconForNav, iconForAccount } from './navIcons'
 import ThemeToggle from './ThemeToggle.vue'
+import AnnouncementPopover from './AnnouncementPopover.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
 import { useAuthStore } from '@/stores'
@@ -708,6 +711,9 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
 }
+/* 公告按钮贴着用户入口：flex 的 space-between 会把中间项推到正中，
+   用 margin-left: auto 把它拉回右侧，再留 4px 呼吸避免两个圆形按钮黏在一起 */
+.cc__top-inner > .ann { margin-left: auto; margin-right: 4px; }
 .cc__user-trigger {
   display: flex;
   align-items: center;

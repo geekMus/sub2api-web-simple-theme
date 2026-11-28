@@ -31,7 +31,18 @@
             :is-simple="authStore.isSimpleMode"
           />
 
-          <div class="dash__bottom st-reveal" style="--i: 2">
+          <!-- 最新公告：只展示一条，完整列表在顶栏铃铛里 -->
+          <article v-if="latestAnnouncement" class="st-card st-card--pad dash__ann st-reveal" style="--i: 2">
+            <header class="dash__ann-head">
+              <span class="dash__ann-dot" aria-hidden="true"></span>
+              <span class="dash__ann-label">{{ t('announcements.title') }}</span>
+              <span class="dash__ann-date st-num">{{ announcementDate }}</span>
+            </header>
+            <h3 class="dash__ann-title">{{ latestAnnouncement.title }}</h3>
+            <p class="dash__ann-body">{{ announcementExcerpt }}</p>
+          </article>
+
+          <div class="dash__bottom st-reveal" style="--i: 3">
             <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" />
             <UserDashboardQuickActions />
           </div>
@@ -49,12 +60,30 @@ import UserShell from '@/components/shell/UserShell.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
+import { useAnnouncementStore } from '@/stores/announcements'
 import type { UsageLog } from '@/types'
+import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 
 const authStore = useAuthStore()
+const announcementStore = useAnnouncementStore()
 const { c } = useUserCoreCopy()
+const { t } = useI18n()
 const user = computed(() => authStore.user)
+
+/* ---- 最新公告：仪表盘只放一条摘要 ---- */
+const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
+const announcementDate = computed(() => {
+  const value = latestAnnouncement.value?.created_at
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
+})
+const announcementExcerpt = computed(() => {
+  const text = String(latestAnnouncement.value?.content || '').replace(/\s+/g, ' ').trim()
+  return text.length > 160 ? text.slice(0, 160) + '…' : text
+})
 
 const stats = ref<UserStatsType | null>(null)
 const loading = ref(false)
@@ -94,6 +123,7 @@ const refreshAll = async () => {
 
 onMounted(() => {
   void refreshAll()
+  void announcementStore.fetchAnnouncements()
 })
 </script>
 
@@ -107,6 +137,15 @@ onMounted(() => {
 
 /* 最近调用为主，常用入口为辅；窄屏纵向堆叠 */
 .dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+
+/* 最新公告：一条摘要卡，不抢指标卡的视觉重量 */
+.dash__ann { display: flex; flex-direction: column; gap: 6px; border-color: var(--st-brand-line); }
+.dash__ann-head { display: flex; align-items: center; gap: 7px; }
+.dash__ann-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
+.dash__ann-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
+.dash__ann-date { margin-left: auto; font-size: 0.7rem; color: var(--st-ink-3); }
+.dash__ann-title { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
+.dash__ann-body { margin: 0; font-size: 0.8rem; line-height: 1.6; color: var(--st-ink-3); }
 
 .dash__error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .dash__error-icon { color: var(--st-danger); }
