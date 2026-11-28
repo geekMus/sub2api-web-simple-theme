@@ -1,5 +1,6 @@
 <template>
   <div class="ulog">
+    <!-- 批量获取 IP 归属地 -->
     <div v-if="pendingGeoCount > 0" class="ulog__geo">
       <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
       <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
@@ -7,62 +8,117 @@
       </button>
     </div>
 
-    <!-- 按天分组的卡片流：组间靠留白分隔，卡片内不画横线 -->
-    <div class="ulog__groups">
-      <section v-for="group in groups" :key="group.key" class="ulog__group">
-        <header class="ulog__group-head">
-          <span class="ulog__group-date">{{ group.label }}</span>
-          <span class="ulog__group-meta">
-            <span class="st-num">{{ group.logs.length }}</span> {{ c('usage.sum.requests') }}
-            <span class="ulog__group-sep" aria-hidden="true">·</span>
-            <span class="st-num">{{ fmtMoney(group.spend, 4) }}</span>
-          </span>
-        </header>
-
-        <div class="ulog__cards">
-          <button
-            v-for="log in group.logs"
+    <div class="ulog__scroll">
+      <table class="ulog__table">
+        <thead>
+          <tr>
+            <th v-for="col in orderedColumns" :key="col.key" :class="'ulog__th ulog__th--' + col.key">
+              {{ col.label }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="log in logs"
             :key="log.id"
-            type="button"
-            class="ulog__card"
+            class="ulog__row"
             :title="t('usage.detail.open')"
             @click="emit('open', log)"
           >
-            <span class="ulog__card-main">
-              <span class="ulog__card-title">
-                <span v-if="has('model')" class="ulog__model">{{ log.model || '—' }}</span>
+            <td v-for="col in orderedColumns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+              <template v-if="col.key === 'created_at'">
+                <span class="ulog__time">
+                  <b class="st-num">{{ fmtDate(log.created_at) }}</b>
+                  <span class="st-num">{{ fmtClock(log.created_at) }}</span>
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'api_key'">
+                <span v-if="log.api_key?.name" class="ulog__key" :title="log.api_key.name">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <circle cx="10.5" cy="5.5" r="3" />
+                    <path d="M8.4 7.6L3 13v1.5h1.5l1-1h1.5v-1.5h1.5l1.6-1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span>{{ log.api_key.name }}</span>
+                </span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'model'">
+                <span class="ulog__model-wrap">
+                  <i class="ulog__model-dot" aria-hidden="true"></i>
+                  <span class="ulog__model" :title="log.model || ''">{{ log.model || '—' }}</span>
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'reasoning_effort'">
                 <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
-                <span v-if="has('stream')" class="ulog__tag">{{ log.stream ? t('usage.stream') : t('usage.sync') }}</span>
-                <span v-if="has('billing_mode') && log.billing_mode" class="ulog__tag">{{ log.billing_mode }}</span>
-              </span>
-              <span class="ulog__card-meta">
-                <span v-if="has('created_at')" class="ulog__item st-num">{{ fmtTime(log.created_at) }}</span>
-                <span v-if="has('api_key') && log.api_key?.name" class="ulog__item">{{ log.api_key.name }}</span>
-                <span v-if="has('group') && log.group?.name" class="ulog__item">{{ log.group.name }}</span>
-                <span v-if="has('endpoint') && log.inbound_endpoint" class="ulog__item ulog__item--mono">{{ log.inbound_endpoint }}</span>
-                <span v-if="has('ip_address') && log.ip_address" class="ulog__item ulog__item--mono">
-                  {{ log.ip_address }}
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'ip_address'">
+                <template v-if="log.ip_address">
+                  <span class="ulog__mono">{{ log.ip_address }}</span>
                   <IpGeoCell :ip="log.ip_address" />
+                </template>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'group'">
+                <span v-if="log.group?.name" class="ulog__group" :title="log.group.name">{{ log.group.name }}</span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'stream'">
+                <span class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
+                  <svg v-if="log.stream" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+                  </svg>
+                  <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  {{ log.stream ? t('usage.stream') : t('usage.sync') }}
                 </span>
-                <span v-if="has('user_agent') && log.user_agent" class="ulog__item ulog__item--ua">{{ log.user_agent }}</span>
-              </span>
-            </span>
-            <span class="ulog__card-side">
-              <span v-if="has('cost')" class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
-              <span v-if="has('tokens')" class="ulog__tokens st-num">
-                <span class="ulog__tok">{{ fmtCompact(log.input_tokens) }}<i>{{ c('usage.logs.tokensIn') }}</i></span>
-                <span class="ulog__tok">{{ fmtCompact(log.output_tokens) }}<i>{{ c('usage.logs.tokensOut') }}</i></span>
-                <span v-if="(log.cache_read_tokens ?? 0) > 0" class="ulog__tok ulog__tok--cache">
-                  {{ fmtCompact(log.cache_read_tokens) }}<i>{{ c('usage.logs.tokensCache') }}</i>
+              </template>
+
+              <template v-else-if="col.key === 'billing_mode'">
+                <span v-if="log.billing_mode" class="ulog__badge ulog__badge--billing">{{ billingText(log.billing_mode) }}</span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'tokens'">
+                <span class="ulog__tokens">
+                  <span class="ulog__tok ulog__tok--in st-num" :title="c('usage.logs.tokensIn')"><i aria-hidden="true">↓</i>{{ fmtCompact(log.input_tokens) }}</span>
+                  <span class="ulog__tok ulog__tok--out st-num" :title="c('usage.logs.tokensOut')"><i aria-hidden="true">↑</i>{{ fmtCompact(log.output_tokens) }}</span>
+                  <span v-if="(log.cache_read_tokens ?? 0) > 0" class="ulog__tok ulog__tok--cache st-num" :title="c('usage.logs.tokensCache')"><i aria-hidden="true">⚡</i>{{ fmtCompact(log.cache_read_tokens) }}</span>
                 </span>
-              </span>
-              <span v-if="has('latency')" class="ulog__latency st-num">
-                {{ log.duration_ms != null ? Math.round(log.duration_ms) + ' ms' : '—' }}
-              </span>
-            </span>
-          </button>
-        </div>
-      </section>
+              </template>
+
+              <template v-else-if="col.key === 'cost'">
+                <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+              </template>
+
+              <template v-else-if="col.key === 'latency'">
+                <span class="ulog__latency st-num">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" />
+                    <path d="M8 4.6V8l2.2 1.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  {{ fmtLatency(log.duration_ms) }}
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'endpoint'">
+                <span class="ulog__mono" :title="log.inbound_endpoint || ''">{{ log.inbound_endpoint || '—' }}</span>
+              </template>
+
+              <template v-else-if="col.key === 'user_agent'">
+                <span class="ulog__ua" :title="log.user_agent || ''">{{ log.user_agent || '—' }}</span>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </template>
@@ -81,6 +137,7 @@ interface Column { key: string; label: string }
 const props = defineProps<{
   logs: UsageLog[]
   columns: Column[]
+  /** 移动端隐藏次要列，只保留核心信息 */
   compact?: boolean
 }>()
 
@@ -92,33 +149,17 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { c } = useBillingCopy()
 
-function has(key: string): boolean {
-  return props.columns.some((col) => col.key === key)
-}
+/** 表格列顺序：时间在最前，UA 最后；其余按「看数据的视线」排 */
+const COLUMN_ORDER = [
+  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
+  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
+]
 
-interface DayGroup { key: string; label: string; logs: UsageLog[]; spend: number }
-
-const groups = computed<DayGroup[]>(() => {
-  const map = new Map<string, DayGroup>()
-  for (const log of props.logs) {
-    const key = String(log.created_at || '').slice(0, 10) || '__unknown'
-    let group = map.get(key)
-    if (!group) {
-      group = { key, label: fmtDayLabel(key), logs: [], spend: 0 }
-      map.set(key, group)
-    }
-    group.logs.push(log)
-    group.spend += Number(log.actual_cost ?? 0)
-  }
-  return Array.from(map.values())
-})
-
-function fmtDayLabel(key: string): string {
-  if (!key || key === '__unknown') return '—'
-  const date = new Date(key + 'T00:00:00')
-  if (Number.isNaN(date.getTime())) return key
-  return date.toLocaleDateString(undefined, { month: 'long', day: 'numeric', weekday: 'short' })
-}
+const orderedColumns = computed(() =>
+  props.columns
+    .filter((col) => COLUMN_ORDER.includes(col.key))
+    .sort((a, b) => COLUMN_ORDER.indexOf(a.key) - COLUMN_ORDER.indexOf(b.key)),
+)
 
 const geoIps = computed(() =>
   Array.from(new Set(props.logs.map((log) => log.ip_address).filter((ip): ip is string => Boolean(ip)))),
@@ -139,13 +180,39 @@ async function runGeoBatch() {
   }
 }
 
-function fmtTime(raw: string | null | undefined): string {
-  if (!raw) return '—'
+function toDate(raw: string | null | undefined): Date | null {
+  if (!raw) return null
   const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return String(raw).slice(5, 16).replace('T', ' ')
-  return date.toLocaleString(undefined, {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-  })
+  return Number.isNaN(date.getTime()) ? null : date
+}
+function fmtDate(raw: string | null | undefined): string {
+  const date = toDate(raw)
+  if (!date) return String(raw ?? '—').slice(5, 10)
+  return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
+}
+function fmtClock(raw: string | null | undefined): string {
+  const date = toDate(raw)
+  if (!date) return String(raw ?? '').slice(11, 16)
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+function fmtLatency(ms: number | null | undefined): string {
+  if (ms == null) return '—'
+  const value = Number(ms)
+  if (!Number.isFinite(value)) return '—'
+  if (value < 1000) return Math.round(value) + ' ms'
+  return (value / 1000).toFixed(2) + ' s'
+}
+function billingText(mode: string | null | undefined): string {
+  switch (mode) {
+    case 'per_request':
+      return t('availableChannels.pricing.billingModePerRequest')
+    case 'image':
+      return t('availableChannels.pricing.billingModeImage')
+    case 'video':
+      return t('availableChannels.pricing.billingModeVideo')
+    default:
+      return t('availableChannels.pricing.billingModeToken')
+  }
 }
 
 function fmtMoney(value: number | null | undefined, digits = 2): string {
@@ -154,80 +221,159 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 
 function fmtCompact(value: number | null | undefined): string {
   const n = Number(value ?? 0)
-  if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M'
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M'
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K'
   return String(n)
 }
 </script>
 
 <style scoped>
-.ulog { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ulog { display: flex; flex-direction: column; min-width: 0; }
 
+/* 批量归属地工具条 */
 .ulog__geo {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   padding: 8px 14px;
   border: 1px solid var(--st-line);
-  border-radius: var(--st-r-lg);
+  border-bottom: 0;
+  border-radius: var(--st-r-lg) var(--st-r-lg) 0 0;
   background: var(--st-bg-soft);
 }
 .ulog__geo-hint { font-size: 0.76rem; color: var(--st-ink-3); }
 
-/* 天分组：组头 + 卡片流 */
-.ulog__groups { display: flex; flex-direction: column; gap: 18px; }
-.ulog__group { display: flex; flex-direction: column; gap: 8px; }
-.ulog__group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; }
-.ulog__group-date { font-size: 0.82rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
-.ulog__group-meta { font-size: 0.76rem; color: var(--st-ink-3); }
-.ulog__group-sep { margin-inline: 5px; }
-
-.ulog__cards { display: flex; flex-direction: column; gap: 6px; }
-
-/* 单条：一张轻卡片，不画横线；内容可换行 */
-.ulog__card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px 16px;
-  width: 100%;
-  padding: 11px 14px;
+/* 表格容器 */
+.ulog__scroll {
+  overflow-x: auto;
   border: 1px solid var(--st-line);
-  border-radius: var(--st-r-md);
+  border-radius: var(--st-r-lg);
   background: var(--st-bg);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+  box-shadow: var(--st-shadow-1);
 }
-.ulog__card:hover { background: var(--st-bg-soft); border-color: var(--st-line-2); }
-.ulog__card:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.ulog__geo + .ulog__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
 
-.ulog__card-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.ulog__card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.ulog__model { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); overflow-wrap: anywhere; }
-.ulog__card-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.ulog__item { font-size: 0.76rem; color: var(--st-ink-3); overflow-wrap: anywhere; min-width: 0; }
-.ulog__item--mono { font-family: var(--st-font-mono); font-size: 0.72rem; }
-.ulog__item--ua { flex-basis: 100%; }
+.ulog__table {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+}
 
-.ulog__card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
-.ulog__cost { font-size: 0.88rem; font-weight: 600; color: var(--st-ink); }
-.ulog__tokens { display: inline-flex; align-items: baseline; gap: 8px; }
-.ulog__tok { font-size: 0.74rem; color: var(--st-ink-3); }
-.ulog__tok i { margin-left: 2px; font-style: normal; font-size: 0.66rem; color: var(--st-ink-3); opacity: 0.8; }
-.ulog__tok--cache { opacity: 0.75; }
-.ulog__latency { font-size: 0.74rem; color: var(--st-ink-3); }
-
-.ulog__tag {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--st-bg-sink);
-  font-size: 0.66rem;
+/* 表头：吸顶 + 极小号大写，弱化成结构而非内容 */
+.ulog__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--st-ink-3);
+  background: var(--st-bg-soft);
+  border-bottom: 1px solid var(--st-line);
+}
+.ulog__th--tokens,
+.ulog__th--latency,
+.ulog__th--cost { text-align: right; }
+
+/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
+.ulog__row {
+  cursor: pointer;
+  transition: background-color var(--st-t) var(--st-ease);
+}
+.ulog__row:hover { background: var(--st-bg-soft); }
+.ulog__row:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
+
+.ulog__td {
+  padding: 11px 14px;
+  vertical-align: top;
+  border-top: 1px solid var(--st-line);
+  color: var(--st-ink);
+}
+.ulog__row:first-child .ulog__td { border-top: 0; }
+
+.ulog__td--created_at { white-space: nowrap; }
+.ulog__th--created_at, .ulog__td--created_at { min-width: 78px; }
+.ulog__th--api_key, .ulog__td--api_key { min-width: 118px; }
+.ulog__th--model, .ulog__td--model { min-width: 160px; }
+.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 84px; }
+.ulog__th--ip_address, .ulog__td--ip_address { min-width: 146px; }
+.ulog__th--group, .ulog__td--group { min-width: 170px; }
+.ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
+.ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
+.ulog__th--tokens, .ulog__td--tokens { min-width: 128px; }
+.ulog__th--cost, .ulog__td--cost { min-width: 96px; }
+.ulog__th--latency, .ulog__td--latency { min-width: 86px; }
+.ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
+.ulog__td--tokens,
+.ulog__td--latency,
+.ulog__td--cost { text-align: right; white-space: nowrap; }
+
+.ulog__time { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.ulog__time b { font-size: 0.8rem; font-weight: 600; color: var(--st-ink); }
+.ulog__time span { font-size: 0.7rem; color: var(--st-ink-3); }
+.ulog__key { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; font-size: 0.8rem; color: var(--st-ink-2); }
+.ulog__key svg { flex: none; color: var(--st-ink-3); }
+.ulog__key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulog__model-wrap { display: inline-flex; align-items: center; gap: 7px; max-width: 230px; }
+.ulog__model-dot { flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
+.ulog__model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--st-ink); }
+.ulog__group { display: inline-block; max-width: 240px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); font-size: 0.74rem; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulog__badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 7px; border: 1px solid var(--st-line); background: var(--st-bg-soft); color: var(--st-ink-2); font-size: 0.72rem; line-height: 1.4; white-space: nowrap; }
+.ulog__badge--stream { border-color: var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); }
+.ulog__badge--sync { color: var(--st-ink-3); }
+.ulog__badge--billing { background: var(--st-bg-sink); }
+.ulog__latency { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--st-ink-2); }
+.ulog__latency svg { color: var(--st-ink-3); }
+.ulog__text { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-ink-2); }
+.ulog__muted { color: var(--st-ink-3); }
+.ulog__mono {
+  display: block;
+  font-family: var(--st-font-mono);
+  font-size: 0.76rem;
+  color: var(--st-ink-2);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ulog__ua {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  color: var(--st-ink-3);
+}
 
-@media (max-width: 639px) {
-  .ulog__card { grid-template-columns: minmax(0, 1fr); }
-  .ulog__card-side { flex-direction: row; align-items: baseline; gap: 10px; }
+.ulog__tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--st-bg-sink);
+  font-size: 0.68rem;
+  color: var(--st-ink-3);
+  vertical-align: middle;
+}
+.ulog__tag--reason { margin-left: 6px; }
+
+.ulog__tokens { display: inline-flex; align-items: baseline; gap: 10px; justify-content: flex-end; }
+.ulog__tok { display: inline-flex; align-items: baseline; gap: 2px; font-size: 0.8rem; }
+.ulog__tok i { font-style: normal; font-size: 0.72rem; }
+.ulog__tok--in { color: var(--st-ok); }
+.ulog__tok--out { color: var(--st-warn); }
+.ulog__tok--cache { color: var(--st-ink-3); }
+
+.ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
+.ulog__cost { font-weight: 600; }
+
+@media (max-width: 719px) {
+  .ulog__table { min-width: 760px; }
+  .ulog__th, .ulog__td { padding-left: 10px; padding-right: 10px; }
 }
 </style>

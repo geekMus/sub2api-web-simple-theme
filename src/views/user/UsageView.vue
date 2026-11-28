@@ -963,9 +963,9 @@ const ALWAYS_VISIBLE = ['created_at']
    分组、IP、流式、计费模式、User-Agent 属于排查时才关心的，默认收起，
    在「显示字段」里按需打开——避免每行堆成一大串。 */
 /* IP 与归属地是排查的核心信息，默认展示；只有真正冗长的字段才默认收起。 */
-const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'billing_mode', 'reasoning_effort']
+const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'endpoint']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
-const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v3'].join('-')
+const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v4'].join('-')
 
 const allColumns = computed<Column[]>(() => [
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
