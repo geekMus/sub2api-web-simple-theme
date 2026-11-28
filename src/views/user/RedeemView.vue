@@ -2,170 +2,173 @@
   <UserShell>
     <section class="st-section redeem">
       <div class="st-shell redeem__wrap">
-        <div class="redeem__stage">
-          <div class="st-card st-card--halo st-card--lift redeem__card st-reveal" style="--i: 2">
-            <div class="redeem__balance">
-              <span class="st-stat__label">{{ t('redeem.currentBalance') }}</span>
-              <span class="st-stat__value st-num">${{ user?.balance?.toFixed(2) || '0.00' }}</span>
-              <span class="redeem__balance-meta">
-                {{ t('redeem.concurrency') }} · {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
+        <!-- 左栏：主操作 + 兑换记录 -->
+        <div class="redeem__main">
+          <div class="st-card st-card--halo redeem__card st-reveal" style="--i: 2">
+            <div class="redeem__summary">
+              <div class="redeem__balance">
+                <span class="st-stat__label">{{ t('redeem.currentBalance') }}</span>
+                <span class="redeem__amount st-num">${{ user?.balance?.toFixed(2) || '0.00' }}</span>
+              </div>
+              <span class="redeem__chip">
+                {{ t('redeem.concurrency') }} · <b class="st-num">{{ user?.concurrency || 0 }}</b> {{ t('redeem.requests') }}
               </span>
             </div>
 
             <form class="redeem__form" @submit.prevent="handleRedeem">
-              <div class="redeem__field">
-                <Icon name="gift" size="md" class="redeem__icon" />
-                <input
-                  id="code"
-                  ref="redeemInputRef"
-                  v-model="redeemCode"
-                  type="text"
-                  required
-                  :placeholder="t('redeem.redeemCodePlaceholder')"
-                  :aria-label="t('redeem.redeemCodeLabel')"
-                  :disabled="submitting"
-                  class="st-input redeem__input"
-                />
+              <div class="redeem__row">
+                <div class="redeem__field">
+                  <Icon name="gift" size="md" class="redeem__icon" />
+                  <input
+                    id="code"
+                    ref="redeemInputRef"
+                    v-model="redeemCode"
+                    type="text"
+                    required
+                    :placeholder="t('redeem.redeemCodePlaceholder')"
+                    :aria-label="t('redeem.redeemCodeLabel')"
+                    :disabled="submitting"
+                    class="st-input redeem__input"
+                  />
+                </div>
+                <button type="submit" :disabled="!redeemCode || submitting" class="st-btn st-btn--primary redeem__submit">
+                  <span v-if="submitting" class="spin-row">
+                    <span class="spin"></span>{{ t('redeem.redeeming') }}
+                  </span>
+                  <span v-else class="spin-row">
+                    <Icon name="checkCircle" size="md" />
+                    {{ t('redeem.redeemButton') }}
+                  </span>
+                </button>
               </div>
               <p class="redeem__hint">{{ t('redeem.redeemCodeHint') }}</p>
-
-              <button type="submit" :disabled="!redeemCode || submitting" class="st-btn st-btn--primary st-btn--lg redeem__submit">
-                <span v-if="submitting" class="spin-row">
-                  <span class="spin"></span>{{ t('redeem.redeeming') }}
-                </span>
-                <span v-else class="spin-row">
-                  <Icon name="checkCircle" size="md" />
-                  {{ t('redeem.redeemButton') }}
-                </span>
-              </button>
             </form>
 
-            <div v-if="history.length > 0" class="redeem__latest">
-              <span class="st-eyebrow">{{ c('redeem.latest') }}</span>
-              <span class="redeem__latest-line">
-                <span>{{ getHistoryItemTitle(history[0]) }}</span>
-                <span class="st-num">{{ formatHistoryValue(history[0]) }}</span>
-              </span>
-            </div>
-          </div>
-
-          <transition name="fade">
-            <div v-if="redeemResult" class="st-card st-card--pad notice notice--ok">
-              <span class="notice__mark"><Icon name="checkCircle" size="lg" /></span>
-              <div class="notice__body">
-                <h2 class="st-display-3">{{ t('redeem.redeemSuccess') }}</h2>
-                <p class="st-body">{{ redeemResult.message }}</p>
-                <div class="st-list notice__list">
-                  <div v-if="redeemResult.type === 'balance'" class="st-row notice__row">
-                    <span class="st-row__title">{{ t('redeem.added') }}</span>
-                    <span class="notice__val st-num">${{ redeemResult.value.toFixed(2) }}</span>
-                  </div>
-                  <div v-else-if="redeemResult.type === 'concurrency'" class="st-row notice__row">
-                    <span class="st-row__title">{{ t('redeem.added') }}</span>
-                    <span class="notice__val st-num">{{ redeemResult.value }} {{ t('redeem.concurrentRequests') }}</span>
-                  </div>
-                  <div v-else-if="redeemResult.type === 'subscription'" class="st-row notice__row">
-                    <span class="st-row__title">{{ t('redeem.subscriptionAssigned') }}</span>
-                    <span class="notice__val">
-                      <template v-if="redeemResult.group_name">{{ redeemResult.group_name }}</template>
-                      <template v-if="redeemResult.validity_days"> · {{ t('redeem.subscriptionDays', { days: redeemResult.validity_days }) }}</template>
-                    </span>
-                  </div>
-                  <div v-if="redeemResult.new_balance !== undefined" class="st-row notice__row">
-                    <span class="st-row__title">{{ t('redeem.newBalance') }}</span>
-                    <span class="notice__val st-num">${{ redeemResult.new_balance.toFixed(2) }}</span>
-                  </div>
-                  <div v-if="redeemResult.new_concurrency !== undefined" class="st-row notice__row">
-                    <span class="st-row__title">{{ t('redeem.newConcurrency') }}</span>
-                    <span class="notice__val st-num">{{ redeemResult.new_concurrency }} {{ t('redeem.requests') }}</span>
+            <transition name="fade">
+              <div v-if="redeemResult" class="notice notice--ok">
+                <span class="notice__mark"><Icon name="checkCircle" size="lg" /></span>
+                <div class="notice__body">
+                  <h2 class="notice__title">{{ t('redeem.redeemSuccess') }}</h2>
+                  <p class="st-body">{{ redeemResult.message }}</p>
+                  <div class="notice__list">
+                    <div v-if="redeemResult.type === 'balance'" class="notice__row">
+                      <span class="notice__label">{{ t('redeem.added') }}</span>
+                      <span class="notice__val st-num">${{ redeemResult.value.toFixed(2) }}</span>
+                    </div>
+                    <div v-else-if="redeemResult.type === 'concurrency'" class="notice__row">
+                      <span class="notice__label">{{ t('redeem.added') }}</span>
+                      <span class="notice__val st-num">{{ redeemResult.value }} {{ t('redeem.concurrentRequests') }}</span>
+                    </div>
+                    <div v-else-if="redeemResult.type === 'subscription'" class="notice__row">
+                      <span class="notice__label">{{ t('redeem.subscriptionAssigned') }}</span>
+                      <span class="notice__val">
+                        <template v-if="redeemResult.group_name">{{ redeemResult.group_name }}</template>
+                        <template v-if="redeemResult.validity_days"> · {{ t('redeem.subscriptionDays', { days: redeemResult.validity_days }) }}</template>
+                      </span>
+                    </div>
+                    <div v-if="redeemResult.new_balance !== undefined" class="notice__row">
+                      <span class="notice__label">{{ t('redeem.newBalance') }}</span>
+                      <span class="notice__val st-num">${{ redeemResult.new_balance.toFixed(2) }}</span>
+                    </div>
+                    <div v-if="redeemResult.new_concurrency !== undefined" class="notice__row">
+                      <span class="notice__label">{{ t('redeem.newConcurrency') }}</span>
+                      <span class="notice__val st-num">{{ redeemResult.new_concurrency }} {{ t('redeem.requests') }}</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </transition>
+            </transition>
 
-          <transition name="fade">
-            <div v-if="errorMessage" class="st-card st-card--pad notice notice--bad">
-              <span class="notice__mark"><Icon name="exclamationCircle" size="lg" /></span>
-              <div class="notice__body">
-                <h2 class="st-display-3">{{ t('redeem.redeemFailed') }}</h2>
-                <p class="st-body">{{ errorMessage }}</p>
-                <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.errorRetry') }}</button>
+            <transition name="fade">
+              <div v-if="errorMessage" class="notice notice--bad">
+                <span class="notice__mark"><Icon name="exclamationCircle" size="lg" /></span>
+                <div class="notice__body">
+                  <h2 class="notice__title">{{ t('redeem.redeemFailed') }}</h2>
+                  <p class="st-body">{{ errorMessage }}</p>
+                  <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.errorRetry') }}</button>
+                </div>
+              </div>
+            </transition>
+          </div>
+
+          <section class="hist st-reveal" :class="{ 'hist--open': historyOpen }" style="--i: 4">
+            <div class="hist__head">
+              <button type="button" class="hist__title-btn" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">
+                <span class="hist__title-wrap">
+                  <h2 class="st-display-3">{{ c('redeem.history') }}</h2>
+                  <span v-if="historyTotal > 0" class="hist__count st-num">{{ historyTotal }}</span>
+                </span>
+                <span class="hist__chev" :class="{ 'hist__chev--open': historyOpen }" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="m5.5 8 4.5 4.5L14.5 8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </button>
+              <div class="hist__tools">
+                <label class="hist__size">
+                  {{ t('pagination.perPage') }}
+                  <select v-model="historyPageSize" class="st-select hist__select" :disabled="loadingHistory || submitting" @change="fetchHistory(1)">
+                    <option v-for="size in [20, 50, 100]" :key="size" :value="size">{{ size }}</option>
+                  </select>
+                </label>
+                <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage <= 1" @click="fetchHistory(historyPage - 1)">
+                  {{ t('pagination.previous') }}
+                </button>
+                <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal" @click="fetchHistory(historyPage + 1)">
+                  {{ t('pagination.next') }}
+                </button>
               </div>
             </div>
-          </transition>
+
+            <div class="hist__body" :class="{ 'hist__body--open': historyOpen }">
+              <div v-if="historyError" class="hist__error">
+                <Icon name="exclamationCircle" size="md" />
+                <span>{{ c('redeem.historyErrorBody') }}</span>
+                <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="fetchHistory(historyPage)">{{ c('redeem.retry') }}</button>
+              </div>
+
+              <div v-if="loadingHistory" class="hist__loading">
+                <div v-for="i in 4" :key="i" class="st-skeleton hist__sk"></div>
+              </div>
+
+              <div v-else-if="history.length === 0 && !historyError" class="hist__empty">
+                <p class="st-body">{{ c('redeem.historyEmpty') }}</p>
+                <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.historyEmptyCta') }}</button>
+              </div>
+
+              <div v-else-if="history.length > 0" class="hist__list">
+                <div
+                  v-for="item in history"
+                  :key="(item as any).id ?? (getHistoryItemTitle(item) + String(item.created_at))"
+                  class="hist__item"
+                  :class="'hist__item--' + historyKind(item.type)"
+                >
+                  <span class="hist__dot" aria-hidden="true"></span>
+                  <span class="hist__text">
+                    <span class="hist__item-title">{{ getHistoryItemTitle(item) }}</span>
+                    <span class="hist__item-time">{{ formatDateTime(item.created_at) }}</span>
+                  </span>
+                  <span v-if="isAdminAdjustment(item.type)" class="hist__tag">admin</span>
+                  <span class="hist__val st-num">{{ formatHistoryValue(item) }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <div class="redeem__notes st-reveal" style="--i: 3">
-          <p class="redeem__notes-title">{{ t('redeem.aboutCodes') }}</p>
-          <ul class="redeem__notes-list">
-            <li>{{ t('redeem.codeRule1') }}</li>
-            <li>{{ t('redeem.codeRule2') }}</li>
-          </ul>
-          <p v-if="contactInfo" class="redeem__notes-contact">
-            {{ t('common.contactSupport') }} · <span>{{ contactInfo }}</span>
-          </p>
-        </div>
-
-        <section class="hist st-reveal" :class="{ 'hist--open': historyOpen }" style="--i: 4">
-          <div class="hist__head">
-            <button type="button" class="hist__title-btn" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">
-              <span>
-                <h2 class="st-display-3">{{ c('redeem.history') }}</h2>
-                <p class="st-body">{{ c('redeem.historyLede') }}</p>
-              </span>
-              <span class="hist__chev" :class="{ 'hist__chev--open': historyOpen }" aria-hidden="true">
-                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="m5.5 8 4.5 4.5L14.5 8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </span>
-            </button>
-            <div class="hist__tools">
-              <label class="hist__size">
-                {{ t('pagination.perPage') }}
-                <select v-model="historyPageSize" class="st-select hist__select" :disabled="loadingHistory || submitting" @change="fetchHistory(1)">
-                  <option v-for="size in [20, 50, 100]" :key="size" :value="size">{{ size }}</option>
-                </select>
-              </label>
-              <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage <= 1" @click="fetchHistory(historyPage - 1)">
-                {{ t('pagination.previous') }}
-              </button>
-              <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal" @click="fetchHistory(historyPage + 1)">
-                {{ t('pagination.next') }}
-              </button>
-            </div>
+        <aside class="redeem__side st-reveal" style="--i: 3">
+          <div class="st-card st-card--pad redeem__notes">
+            <p class="redeem__notes-title">{{ t('redeem.aboutCodes') }}</p>
+            <ul class="redeem__notes-list">
+              <li>{{ t('redeem.codeRule1') }}</li>
+              <li>{{ t('redeem.codeRule2') }}</li>
+            </ul>
+            <p v-if="contactInfo" class="redeem__notes-contact">
+              {{ t('common.contactSupport') }}
+              <span>{{ contactInfo }}</span>
+            </p>
           </div>
-
-          <div class="hist__body" :class="{ 'hist__body--open': historyOpen }">
-          <div v-if="historyError" class="hist__error st-card st-card--pad">
-            <Icon name="exclamationCircle" size="md" />
-            <span>{{ c('redeem.historyErrorBody') }}</span>
-            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="fetchHistory(historyPage)">{{ c('redeem.retry') }}</button>
-          </div>
-
-          <div v-if="loadingHistory" class="hist__loading">
-            <div v-for="i in 4" :key="i" class="st-skeleton sk-row"></div>
-          </div>
-
-          <div v-else-if="history.length === 0 && !historyError" class="st-card st-card--pad hist__empty">
-            <p class="st-body">{{ c('redeem.historyEmpty') }}</p>
-            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.historyEmptyCta') }}</button>
-          </div>
-
-          <div v-else-if="history.length > 0" class="st-list hist__list">
-            <div v-for="item in history" :key="(item as any).id ?? (getHistoryItemTitle(item) + String(item.created_at))" class="st-row hist__row">
-              <span class="hist__title">
-                <span class="st-row__title">{{ getHistoryItemTitle(item) }}</span>
-                <span class="st-row__meta">{{ formatDateTime(item.created_at) }}</span>
-              </span>
-              <span v-if="isAdminAdjustment(item.type)" class="st-pill hist__tag">admin</span>
-              <span class="hist__val st-num" :class="{ 'hist__val--sub': isSubscriptionType(item.type) }">
-                {{ formatHistoryValue(item) }}
-              </span>
-            </div>
-          </div>
-          </div>
-        </section>
+        </aside>
       </div>
     </section>
   </UserShell>
@@ -209,8 +212,8 @@ const historyError = ref(false)
 // History data
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
-/** 手机端默认收起兑换记录，把主操作留在首屏 */
-const historyOpen = ref(false)
+/** 桌面端默认展开记录；窄屏默认收起，把主操作留在首屏 */
+const historyOpen = ref(typeof window === 'undefined' ? true : window.innerWidth >= 900)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
 const historyTotal = ref(0)
@@ -229,6 +232,14 @@ const isSubscriptionType = (type: string) => {
 
 const isAdminAdjustment = (type: string) => {
   return type === 'admin_balance' || type === 'admin_concurrency'
+}
+
+/** 记录类型 → 颜色语义（余额/并发/订阅/管理员调整） */
+const historyKind = (type: string) => {
+  if (type === 'admin_balance' || type === 'admin_concurrency') return 'admin'
+  if (type === 'subscription') return 'sub'
+  if (type === 'concurrency') return 'concurrency'
+  return 'balance'
 }
 
 const getHistoryItemTitle = (item: RedeemHistoryItem) => {
@@ -353,81 +364,166 @@ onMounted(async () => {
 
 <style scoped>
 .redeem { padding-top: clamp(16px, 2vw, 24px); }
-.redeem__wrap { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 56px); max-width: 860px; margin-inline: auto; }
-.redeem__head { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 58ch; margin-inline: auto; text-align: center; }
-.redeem__head .st-display-2 { margin-top: 2px; }
-.redeem__head .st-lede { margin-top: 2px; }
-.redeem__stage { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 640px; margin-inline: auto; }
-.redeem__card { display: flex; flex-direction: column; gap: 20px; padding: clamp(24px, 3.2vw, 40px); box-shadow: var(--st-shadow-2); }
-.redeem__balance { display: flex; flex-direction: column; gap: 5px; padding-bottom: 18px; border-bottom: 1px solid var(--st-line); }
-.redeem__balance-meta { font-size: 0.78rem; color: var(--st-ink-3); }
-.redeem__form { display: flex; flex-direction: column; gap: 10px; }
-.redeem__field { position: relative; display: flex; align-items: center; }
-.redeem__icon { position: absolute; left: 17px; color: var(--st-ink-3); pointer-events: none; }
-.redeem__input { height: 62px; padding-left: 50px; font-family: var(--st-font-mono); font-size: 1.04rem; letter-spacing: 0.04em; }
-.redeem__hint { font-size: 0.78rem; color: var(--st-ink-3); }
-.redeem__submit { width: 100%; height: 54px; margin-top: 6px; }
-.redeem__latest { display: flex; flex-direction: column; gap: 4px; padding-top: 16px; border-top: 1px solid var(--st-line); }
-.redeem__latest-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.86rem; color: var(--st-ink); }
+
+/* ---- 统一栅格：主栏 + 侧栏，所有区块同宽 ---- */
+.redeem__wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(20px, 2.4vw, 28px);
+  max-width: 1080px;
+  margin-inline: auto;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .redeem__wrap { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+.redeem__main { display: flex; flex-direction: column; gap: clamp(18px, 2.2vw, 26px); min-width: 0; }
+
+/* ---- 主卡 ---- */
+.redeem__card { display: flex; flex-direction: column; gap: 18px; padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--st-shadow-2); }
+
+.redeem__summary {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--st-line);
+}
+.redeem__balance { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.redeem__amount {
+  font-family: var(--st-font-display);
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--st-ink);
+}
+.redeem__chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--st-bg-sink);
+  font-size: 0.76rem; color: var(--st-ink-2);
+}
+.redeem__chip b { color: var(--st-ink); font-weight: 600; }
+
+/* ---- 表单：输入框与按钮同行 ---- */
+.redeem__form { display: flex; flex-direction: column; gap: 8px; }
+.redeem__row { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 640px) {
+  .redeem__row { flex-direction: row; align-items: stretch; }
+}
+.redeem__field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+.redeem__icon { position: absolute; left: 16px; color: var(--st-ink-3); pointer-events: none; }
+.redeem__input {
+  height: 52px;
+  padding-left: 46px;
+  font-family: var(--st-font-mono);
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  width: 100%;
+}
+.redeem__submit { height: 52px; min-width: 132px; flex: none; }
+.redeem__hint { font-size: 0.76rem; color: var(--st-ink-3); }
 .spin-row { display: inline-flex; align-items: center; gap: 8px; }
 .spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.redeem__notes { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 640px; margin-inline: auto; padding-top: 4px; }
-.redeem__notes-title { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
-.redeem__notes-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.redeem__notes-list li { position: relative; padding-left: 14px; font-size: 0.82rem; line-height: 1.65; color: var(--st-ink-2); }
-.redeem__notes-list li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 4px; height: 4px; border-radius: 50%; background: var(--st-line-2); }
-.redeem__notes-contact { font-size: 0.78rem; color: var(--st-ink-3); overflow-wrap: anywhere; }
-.redeem__notes-contact span { color: var(--st-ink-2); }
-.notice { display: flex; gap: 16px; align-items: flex-start; }
-.notice__mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
-.notice--ok .notice__mark { background: var(--st-brand-soft); color: var(--st-brand-text); }
-.notice--bad .notice__mark { background: var(--st-danger-soft); color: var(--st-danger); }
-.notice__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
-.notice__list { width: 100%; }
-.notice__row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
-.notice__val { font-size: 0.88rem; color: var(--st-ink); text-align: right; overflow-wrap: anywhere; }
-.hist { display: flex; flex-direction: column; gap: 14px; width: 100%; }
-.hist__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
-.hist__title-btn {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: default;
-  font-family: inherit; color: inherit;
+
+/* ---- 结果提示（不再是独立卡片，内嵌主卡） ---- */
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--st-r-md);
+  border: 1px solid var(--st-line);
+  background: var(--st-bg-soft);
 }
-.hist__title-btn > span { display: block; }
+.notice--ok { border-color: var(--st-brand-line); background: var(--st-brand-soft); }
+.notice--bad { border-color: var(--st-danger-soft); background: var(--st-danger-soft); }
+.notice__mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; }
+.notice--ok .notice__mark { background: var(--st-brand); color: var(--st-brand-ink); }
+.notice--bad .notice__mark { background: var(--st-danger); color: #fff; }
+.notice__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
+.notice__title { margin: 0; font-family: var(--st-font-display); font-size: 1rem; font-weight: 650; color: var(--st-ink); }
+.notice__list { display: flex; flex-direction: column; width: 100%; margin-top: 2px; }
+.notice__row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 6px 0; font-size: 0.84rem;
+}
+.notice__row + .notice__row { border-top: 1px solid var(--st-line); }
+.notice__label { color: var(--st-ink-2); }
+.notice__val { color: var(--st-ink); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+/* ---- 兑换记录 ---- */
+.hist { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hist__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.hist__title-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font-family: inherit; color: inherit; text-align: left;
+}
+.hist__title-wrap { display: flex; align-items: baseline; gap: 8px; }
+.hist__title-wrap h2 { margin: 0; }
+.hist__count {
+  padding: 1px 7px; border-radius: 999px;
+  background: var(--st-bg-sink); color: var(--st-ink-3);
+  font-size: 0.72rem; font-weight: 600;
+}
 .hist__chev { display: none; color: var(--st-ink-3); transition: transform var(--st-t) var(--st-ease); }
 .hist__chev--open { transform: rotate(180deg); }
-.hist__body { display: block; margin-top: 12px; }
-.hist__head h2 { margin: 0 0 2px; }
-.hist__head .st-body { font-size: 0.82rem; }
 .hist__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hist__size { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--st-ink-3); }
-.hist__select { width: auto; padding: 7px 10px; font-size: 0.8rem; }
-.hist__error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--st-danger); }
-.hist__error span { flex: 1; min-width: 180px; font-size: 0.84rem; color: var(--st-ink-2); }
+.hist__size { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--st-ink-3); }
+.hist__select { width: auto; padding: 6px 9px; font-size: 0.78rem; }
+
+.hist__body { display: block; }
+.hist__error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--st-danger); font-size: 0.84rem; }
+.hist__error span { flex: 1; min-width: 180px; color: var(--st-ink-2); }
 .hist__loading { display: flex; flex-direction: column; gap: 8px; }
-.sk-row { height: 58px; }
-.hist__list { border: 1px solid var(--st-line); border-radius: var(--st-r-lg); background: var(--st-bg); box-shadow: var(--st-shadow-1); overflow: hidden; }
-.hist__row { grid-template-columns: minmax(0, 1fr) auto auto; padding: 14px 18px; transition: background-color var(--st-t) var(--st-ease); }
-.hist__row:hover { background: var(--st-bg-soft); }
-.hist__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.hist__tag { font-size: 0.75rem; color: var(--st-ink-3); }
-.hist__val { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); text-align: right; overflow-wrap: anywhere; }
-.hist__val--sub { font-weight: 550; font-size: 0.86rem; color: var(--st-ink-2); }
-.hist__empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.hist__sk { height: 52px; border-radius: var(--st-r-md); }
+.hist__empty {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 28px 20px; text-align: center;
+  border: 1px dashed var(--st-line-2); border-radius: var(--st-r-lg);
+  color: var(--st-ink-3);
+}
+
+/* 真正的卡片列表：行间留白 + 圆角 + 描边 */
+.hist__list { display: flex; flex-direction: column; gap: 8px; }
+.hist__item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
+}
+.hist__item:hover { border-color: var(--st-brand-line); background: var(--st-bg-soft); }
+.hist__dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--st-chart-1); }
+.hist__item--concurrency .hist__dot { background: #3b82f6; }
+.hist__item--sub .hist__dot { background: #8b5cf6; }
+.hist__item--admin .hist__dot { background: var(--st-ink-3); }
+.hist__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.hist__item-title { font-size: 0.88rem; font-weight: 500; color: var(--st-ink); }
+.hist__item-time { font-size: 0.74rem; color: var(--st-ink-3); }
+.hist__tag {
+  padding: 1px 6px; border-radius: 999px;
+  background: var(--st-bg-sink); color: var(--st-ink-3);
+  font-size: 0.68rem; letter-spacing: 0.02em;
+}
+.hist__val { font-size: 0.92rem; font-weight: 650; color: var(--st-ink); text-align: right; flex: none; }
+.hist__item--admin .hist__val { color: var(--st-ink-2); }
+.hist__item--sub .hist__val { font-weight: 550; font-size: 0.84rem; color: var(--st-ink-2); }
+
+/* ---- 侧栏说明 ---- */
+.redeem__side { min-width: 0; }
+.redeem__notes { display: flex; flex-direction: column; gap: 10px; }
+.redeem__notes-title { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
+.redeem__notes-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.redeem__notes-list li { position: relative; padding-left: 15px; font-size: 0.82rem; line-height: 1.6; color: var(--st-ink-2); }
+.redeem__notes-list li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand-line); }
+.redeem__notes-contact { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--st-line); font-size: 0.76rem; color: var(--st-ink-3); overflow-wrap: anywhere; }
+.redeem__notes-contact span { display: block; margin-top: 2px; color: var(--st-ink-2); font-family: var(--st-font-mono); }
+
 .fade-enter-active, .fade-leave-active { transition: opacity var(--st-t) var(--st-ease), transform var(--st-t) var(--st-ease); }
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-6px); }
-@media (max-width: 640px) {
+
+@media (max-width: 959px) {
   .redeem__wrap { gap: 20px; }
-  .redeem__head { gap: 8px; }
-  .redeem__head .st-display-2 { font-size: clamp(1.7rem, 7vw, 2.1rem); }
-  .redeem__stage { gap: 12px; }
-  .redeem__card { padding: 18px; gap: 14px; }
-  .redeem__notes-list li { font-size: 0.79rem; line-height: 1.55; }
-  .redeem__notes { display: none; }
-  .hist__head { gap: 8px 12px; }
-  .hist__empty { padding: 18px; }
-  /* 兑换记录是次要信息：手机端默认收起，展开后再看列表 */
   .hist__chev { display: inline-flex; }
   .hist__body { display: none; }
   .hist__body--open { display: block; }
@@ -436,20 +532,14 @@ onMounted(async () => {
   .hist__size { display: none; }
   .hist__tools { justify-content: flex-end; }
   .hist__tools .st-btn { min-height: 40px; }
-  .redeem__input { height: 58px; }
-  .notice { flex-direction: column; gap: 10px; }
-  .notice__mark { width: 36px; height: 36px; }
-  .hist__row { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-  .hist__val { text-align: left; }
-  .hist__tag { display: none; }
-  .hist__head { align-items: flex-start; }
-  .hist__tools { width: 100%; }
-  .hist__tools .st-btn { min-height: 44px; }
-  .st-btn { min-height: 44px; }
-  .redeem__notes { padding-inline: 4px; }
 }
-</style>
-
-<style scoped>
-.st-pill { font-size: 0.75rem; }
+@media (max-width: 640px) {
+  .redeem__card { padding: 18px; gap: 14px; }
+  .redeem__input { height: 50px; }
+  .redeem__submit { height: 50px; }
+  .notice { flex-direction: column; gap: 10px; }
+  .notice__mark { width: 30px; height: 30px; }
+  .hist__val { font-size: 0.86rem; }
+  .st-btn { min-height: 44px; }
+}
 </style>
