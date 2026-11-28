@@ -5,8 +5,6 @@
         <BrandMark to="/dashboard" class="cc__brand" />
       </div>
 
-      <span class="cc__rail-caption">{{ c('console.functions') }}</span>
-
       <nav class="cc__rail-nav" aria-label="console">
         <router-link
           v-for="item in railLinks"
@@ -25,7 +23,6 @@
       </nav>
 
       <div class="cc__rail-prefs">
-        <span class="cc__rail-prefs-title">{{ c('console.preferences') }}</span>
         <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
         <ThemeToggle variant="tabs" class="cc__rail-theme" />
         <span class="cc__rail-pref-label">{{ c('console.language') }}</span>
@@ -345,30 +342,14 @@ onBeforeUnmount(() => {
   min-height: 34px;
   padding: 0 6px;
 }
-.cc__rail-caption {
-  flex: none;
-  padding: 0 10px;
-  color: var(--st-ink-3);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 /* ---- 侧栏底部偏好区：和顶部首页工具组区分开 ---- */
 .cc__rail-prefs {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--st-line);
-}
-.cc__rail-prefs-title {
-  padding: 0 2px 2px;
-  color: var(--st-ink-3);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .cc__rail-pref-label {
   padding: 0 2px;
