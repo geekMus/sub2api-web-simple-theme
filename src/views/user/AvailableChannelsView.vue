@@ -58,9 +58,12 @@
         </div>
 
         <!-- 加载骨架 -->
-        <div v-else-if="loading && channels.length === 0" class="ch__list" aria-busy="true" aria-live="polite">
-          <div v-for="i in 3" :key="i" class="st-card ch__skeleton">
-            <span class="st-skeleton ch__sk-line ch__sk-line--title"></span>
+        <div v-else-if="loading && channels.length === 0" class="ch__grid" aria-busy="true" aria-live="polite">
+          <div v-for="i in 6" :key="i" class="st-card ch__skeleton">
+            <div class="ch__sk-head">
+              <span class="st-skeleton ch__sk-tile"></span>
+              <span class="st-skeleton ch__sk-line ch__sk-line--title"></span>
+            </div>
             <span class="st-skeleton ch__sk-line ch__sk-line--wide"></span>
             <div class="ch__sk-pills">
               <span v-for="j in 4" :key="j" class="st-skeleton ch__sk-pill"></span>
@@ -68,39 +71,49 @@
           </div>
         </div>
 
-        <!-- 列表 -->
-        <div v-else-if="filteredChannels.length > 0" class="ch__list">
+        <!-- 渠道卡片网格 -->
+        <div v-else-if="filteredChannels.length > 0" class="ch__grid">
           <article
             v-for="(channel, idx) in filteredChannels"
             :key="channel.name"
-            class="st-card ch__item st-reveal"
-            :style="{ '--i': Math.min(idx + 1, 6) }"
+            class="ch__card st-reveal"
+            :style="{ '--i': Math.min(idx + 1, 8), '--accent': accentOfChannel(channel) }"
           >
-            <header class="ch__item-head">
-              <div class="ch__item-title">
+            <span class="ch__card-glow" aria-hidden="true"></span>
+
+            <header class="ch__card-head">
+              <span class="ch__card-icon" aria-hidden="true">
+                <PlatformIcon :platform="primaryPlatform(channel)" size="md" />
+              </span>
+              <div class="ch__card-id">
                 <h2 class="ch__name">{{ channel.name }}</h2>
                 <p v-if="channel.description" class="ch__desc">{{ channel.description }}</p>
               </div>
-              <span class="st-pill st-pill--dot st-pill--accent ch__badge">
-                {{ channel.platforms.length }} {{ c('ch.platforms') }}
-              </span>
+              <span class="ch__count">{{ countLabel(channel.platforms.length, 'ch.platforms') }}</span>
             </header>
 
             <div class="ch__sections">
-              <div v-for="section in channel.platforms" :key="section.platform" class="ch__section">
+              <section
+                v-for="section in channel.platforms"
+                :key="section.platform"
+                class="ch__section"
+                :style="{ '--accent': accentOfPlatform(section.platform) }"
+              >
                 <div class="ch__section-head">
-                  <PlatformIcon :platform="section.platform as GroupPlatform" size="sm" />
+                  <span class="ch__platform-icon" aria-hidden="true">
+                    <PlatformIcon :platform="section.platform as GroupPlatform" size="sm" />
+                  </span>
                   <span class="ch__platform">{{ platformLabel(section.platform) }}</span>
                   <span class="ch__dot" aria-hidden="true"></span>
-                  <span class="ch__meta">{{ section.groups.length }} {{ c('ch.groups') }} · {{ section.supported_models.length }} {{ c('ch.models') }}</span>
+                  <span class="ch__meta">{{ countLabel(section.groups.length, 'ch.groups') }} · {{ countLabel(section.supported_models.length, 'ch.models') }}</span>
                 </div>
 
                 <div v-if="section.groups.length" class="ch__pills">
                   <span
                     v-for="g in section.groups"
                     :key="g.id"
-                    class="st-pill"
-                    :class="{ 'st-pill--accent': g.is_exclusive, 'ch__pill--sub': g.subscription_type === 'subscription' }"
+                    class="st-pill ch__pill"
+                    :class="{ 'ch__pill--exclusive': g.is_exclusive, 'ch__pill--sub': g.subscription_type === 'subscription' }"
                     :title="g.name"
                   >
                     {{ g.name }}
@@ -109,10 +122,27 @@
                 </div>
 
                 <div v-if="section.supported_models.length" class="ch__models">
-                  <span v-for="m in section.supported_models" :key="m.name" class="ch__model">{{ m.name }}</span>
+                  <button
+                    v-for="m in section.supported_models"
+                    :key="m.name"
+                    type="button"
+                    class="ch__model"
+                    :class="{ 'ch__model--copied': isCopied(section.platform, m.name) }"
+                    :title="copyHint(m.name)"
+                    @click="copyModel(section.platform, m.name)"
+                  >
+                    <span class="ch__model-name">{{ m.name }}</span>
+                    <svg class="ch__model-act ch__model-act--copy" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
+                      <path d="M10.5 5.5V3.6A1.1 1.1 0 0 0 9.4 2.5H3.6A1.1 1.1 0 0 0 2.5 3.6v5.8a1.1 1.1 0 0 0 1.1 1.1h1.9" stroke-linecap="round" />
+                    </svg>
+                    <svg class="ch__model-act ch__model-act--ok" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <path d="M3.5 8.5l3 3 6-6.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
                 </div>
                 <p v-else class="ch__empty-line">{{ t('availableChannels.noModels') }}</p>
-              </div>
+              </section>
             </div>
           </article>
         </div>
@@ -171,12 +201,14 @@ import userChannelsAPI, { type UserAvailableChannel } from '@/api/channels'
 import userGroupsAPI from '@/api/groups'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
-import { platformLabel } from '@/utils/platformColors'
+import { platformLabel, platformAccentColor } from '@/utils/platformColors'
 import { useMiscCopy } from '@/composables/copy/misc'
+import { useClipboard } from '@/composables/useClipboard'
 import type { GroupPlatform } from '@/types'
 
 const { t, locale } = useI18n()
 const { c } = useMiscCopy()
+const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 
 /** 页面内小文案：中英各写一句，保持空态像人话。 */
@@ -232,6 +264,62 @@ const filteredChannels = computed(() => {
     .filter((ch): ch is UserAvailableChannel => ch !== null)
 })
 
+/* ---- 卡片配色：按平台主色给图标、徽标、模型标签上色 ---- */
+function accentOfPlatform(platform: string): string {
+  return platformAccentColor(platform)
+}
+
+function primaryPlatform(channel: UserAvailableChannel): GroupPlatform {
+  const first = channel.platforms[0]?.platform
+  return (first ?? 'openai') as GroupPlatform
+}
+
+function accentOfChannel(channel: UserAvailableChannel): string {
+  return accentOfPlatform(channel.platforms[0]?.platform ?? '')
+}
+
+/* ---- 模型标签：单击复制模型名 ---- */
+const copiedKey = ref('')
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+
+function modelKey(platform: string, name: string): string {
+  return platform + '::' + name
+}
+
+function isCopied(platform: string, name: string): boolean {
+  return copiedKey.value === modelKey(platform, name)
+}
+
+function copyHint(name: string): string {
+  return lc('点击复制 ' + name, 'Click to copy ' + name)
+}
+
+async function copyModel(platform: string, name: string) {
+  const ok = await copyToClipboard(name)
+  if (!ok) return
+  copiedKey.value = modelKey(platform, name)
+  if (copiedTimer) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => {
+    copiedKey.value = ''
+    copiedTimer = null
+  }, 1600)
+}
+
+/**
+ * 计数文案：中文量词天然不带单复数（1 个平台 / 3 个平台），
+ * 英文需要区分 platform / platforms，避免出现「1 platforms」。
+ */
+const EN_SINGULAR: Record<string, string> = {
+  'ch.platforms': 'platform',
+  'ch.groups': 'group',
+  'ch.models': 'model',
+}
+
+function countLabel(n: number, key: string): string {
+  const word = !isZh.value && n === 1 ? (EN_SINGULAR[key] ?? c(key)) : c(key)
+  return n + ' ' + word
+}
+
 /** 用户专属倍率优先，否则分组默认倍率。 */
 function rateOf(groupId: number, fallback: number): number {
   const rate = userGroupRates.value[groupId]
@@ -277,18 +365,16 @@ onMounted(loadChannels)
   align-items: flex-end;
   justify-content: space-between;
   gap: clamp(20px, 3vw, 36px);
-  margin-bottom: clamp(24px, 3vw, 36px);
+  margin-bottom: clamp(20px, 2.6vw, 30px);
 }
 .ch__intro { flex: 1 1 480px; min-width: 0; max-width: 62ch; }
-.ch__title { margin-top: 12px; }
-.ch__lede { margin-top: 14px; max-width: 54ch; }
 
 .ch__stats {
   display: flex;
   flex-wrap: wrap;
   gap: clamp(18px, 3.4vw, 44px);
-  margin: 24px 0 0;
-  padding-top: 18px;
+  margin: 0;
+  padding-top: 16px;
   border-top: 1px solid var(--st-line);
 }
 .ch__stat { min-width: 72px; }
@@ -315,67 +401,176 @@ onMounted(loadChannels)
 .ch__spin { animation: ch-spin 900ms linear infinite; }
 @keyframes ch-spin { to { transform: rotate(360deg); } }
 
-.ch__list { display: flex; flex-direction: column; gap: 14px; }
+/* ---- 卡片网格：每张卡一个渠道，按平台主色着色 ---- */
+.ch__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
 
+.ch__card {
+  --accent: var(--st-brand);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(16px, 1.8vw, 20px);
+  border-radius: var(--st-r-lg, 20px);
+  border: 1px solid var(--st-line);
+  background: var(--st-bg);
+  overflow: hidden;
+  box-shadow: var(--st-shadow-1);
+  transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease),
+    transform var(--st-t-fast) var(--st-ease);
+}
+.ch__card:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--st-line));
+  box-shadow: var(--st-shadow-2);
+  transform: translateY(-1px);
+}
+.ch__card-glow {
+  position: absolute;
+  inset: -40% 40% auto -10%;
+  height: 150px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+  pointer-events: none;
+}
+
+.ch__card-head { position: relative; display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.ch__card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.ch__card-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ch__name {
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--st-ink);
+  overflow-wrap: anywhere;
+}
+.ch__desc { margin: 0; font-size: 0.78rem; line-height: 1.6; color: var(--st-ink-3); overflow-wrap: anywhere; }
+.ch__count {
+  flex: none;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* ---- 平台段：图标 + 名称 + 计数，分组与模型在其下 ---- */
+.ch__sections { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.ch__section {
+  --accent: var(--st-brand);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--st-line);
+}
+.ch__section:first-child { padding-top: 0; border-top: 0; }
+.ch__section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--st-ink-2); }
+.ch__platform-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ch__platform { font-size: 0.8rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
+.ch__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--st-line-2); }
+.ch__meta { font-size: 0.72rem; color: var(--st-ink-3); font-variant-numeric: tabular-nums; }
+
+.ch__pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch__pill {
+  max-width: 100%;
+  font-size: 0.74rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch__pill--exclusive { border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.ch__pill--sub { border-style: dashed; }
+.ch__rate { font-size: 10px; font-weight: 600; color: var(--accent); margin-left: 3px; }
+
+/* ---- 模型标签：单独可点，点击即复制 ---- */
+.ch__models { display: flex; flex-wrap: wrap; gap: 5px; }
+.ch__model {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--st-line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--st-bg-soft));
+  color: var(--st-ink-2);
+  font-family: var(--st-font-mono);
+  font-size: 0.71rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease),
+    background-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+}
+.ch__model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch__model-act { flex: none; opacity: 0; transition: opacity var(--st-t) var(--st-ease); }
+.ch__model-act--ok { display: none; }
+.ch__model:hover,
+.ch__model:focus-visible {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--st-bg-soft));
+  outline: none;
+}
+.ch__model:hover .ch__model-act--copy,
+.ch__model:focus-visible .ch__model-act--copy { opacity: 0.85; }
+.ch__model:active { transform: scale(0.97); }
+.ch__model--copied,
+.ch__model--copied:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--st-bg-soft));
+}
+.ch__model--copied .ch__model-act--copy { display: none; }
+.ch__model--copied .ch__model-act--ok { display: inline; opacity: 1; }
+
+.ch__empty-line { margin: 0; font-size: 0.74rem; color: var(--st-ink-3); }
+
+/* ---- 骨架 ---- */
 .ch__skeleton {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: clamp(18px, 2.2vw, 26px);
+  padding: clamp(16px, 1.8vw, 20px);
+  min-height: 148px;
 }
+.ch__sk-head { display: flex; align-items: center; gap: 11px; }
+.ch__sk-tile { width: 38px; height: 38px; border-radius: 12px; display: block; flex: none; }
 .ch__sk-line { height: 12px; border-radius: 6px; display: block; }
-.ch__sk-line--title { width: 34%; height: 18px; }
-.ch__sk-line--wide { width: 72%; }
-.ch__sk-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.ch__sk-pill { height: 24px; width: 88px; border-radius: 999px; }
-
-.ch__item {
-  padding: clamp(18px, 2.2vw, 26px);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: var(--st-shadow-2);
-  transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
-}
-.ch__item:hover { border-color: var(--st-line-2); box-shadow: var(--st-shadow-3); }
-.ch__item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.ch__item-title { min-width: 0; }
-.ch__name {
-  margin: 0;
-  font-family: var(--st-font-display);
-  font-size: 1.12rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--st-ink);
-  overflow-wrap: anywhere;
-}
-.ch__desc { margin: 5px 0 0; font-size: 0.84rem; line-height: 1.65; color: var(--st-ink-2); max-width: 72ch; }
-.ch__badge { flex-shrink: 0; }
-
-.ch__sections { display: flex; flex-direction: column; gap: 14px; }
-.ch__section { display: flex; flex-direction: column; gap: 9px; padding-top: 14px; border-top: 1px solid var(--st-line); }
-.ch__section:first-child { padding-top: 0; border-top: 0; }
-.ch__section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--st-ink-2); }
-.ch__platform { font-size: 0.82rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
-.ch__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--st-line-2); }
-.ch__meta { font-size: 0.74rem; color: var(--st-ink-3); font-variant-numeric: tabular-nums; }
-
-.ch__pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ch__rate { font-size: 11px; font-weight: 600; color: var(--st-brand-text); margin-left: 2px; }
-.ch__pill--sub { border-style: dashed; }
-
-.ch__models { display: flex; flex-wrap: wrap; gap: 6px; }
-.ch__model {
-  font-family: var(--st-font-mono);
-  font-size: 0.72rem;
-  padding: 3px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-  color: var(--st-ink-2);
-  overflow-wrap: anywhere;
-}
-.ch__empty-line { margin: 0; font-size: 0.76rem; color: var(--st-ink-3); }
+.ch__sk-line--title { width: 46%; height: 15px; }
+.ch__sk-line--wide { width: 76%; }
+.ch__sk-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch__sk-pill { height: 22px; width: 84px; border-radius: 7px; }
 
 .ch__state {
   display: flex;
@@ -431,15 +626,16 @@ onMounted(loadChannels)
   .ch__refresh { min-height: 46px; }
   .ch__stats { gap: 20px; }
   .ch__stat { flex: 1 1 0; }
-  .ch__name { font-size: 1.04rem; }
+  .ch__grid { grid-template-columns: minmax(0, 1fr); }
+  .ch__name { font-size: 0.98rem; }
 }
 
 @media (max-width: 560px) {
   .ch__meta,
   .ch__model,
   .ch__empty-line,
-  .ch__desc { font-size: 0.8rem; }
-  .ch__rate { font-size: 12px; }
+  .ch__desc { font-size: 0.78rem; }
+  .ch__rate { font-size: 11px; }
   .ch__search input { font-size: 0.92rem; }
 }
 </style>

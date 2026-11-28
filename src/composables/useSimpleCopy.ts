@@ -202,7 +202,7 @@ const en: Dict = {
   'nav.usage': 'Usage',
   'nav.plans': 'Plans',
   'nav.models': 'Models',
-  'nav.channels': 'Channels',
+  'nav.channels': 'Available Channels',
   'nav.docs': 'Docs',
   'nav.login': 'Sign in',
   'nav.signup': 'Start free',
