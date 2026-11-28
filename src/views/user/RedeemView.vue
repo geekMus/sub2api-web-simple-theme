@@ -91,19 +91,14 @@
             </transition>
           </div>
 
-          <section class="hist st-reveal" :class="{ 'hist--open': historyOpen }" style="--i: 4">
+          <section class="hist st-reveal" style="--i: 4">
             <div class="hist__head">
-              <button type="button" class="hist__title-btn" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">
+              <div class="hist__title-btn">
                 <span class="hist__title-wrap">
                   <h2 class="st-display-3">{{ c('redeem.history') }}</h2>
                   <span v-if="historyTotal > 0" class="hist__count st-num">{{ historyTotal }}</span>
                 </span>
-                <span class="hist__chev" :class="{ 'hist__chev--open': historyOpen }" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-                    <path d="m5.5 8 4.5 4.5L14.5 8" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </span>
-              </button>
+              </div>
               <div class="hist__tools">
                 <label class="hist__size">
                   {{ t('pagination.perPage') }}
@@ -120,7 +115,7 @@
               </div>
             </div>
 
-            <div class="hist__body" :class="{ 'hist__body--open': historyOpen }">
+            <div class="hist__body">
               <div v-if="historyError" class="hist__error">
                 <Icon name="exclamationCircle" size="md" />
                 <span>{{ c('redeem.historyErrorBody') }}</span>
@@ -212,8 +207,6 @@ const historyError = ref(false)
 // History data
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
-/** 桌面端默认展开记录；窄屏默认收起，把主操作留在首屏 */
-const historyOpen = ref(typeof window === 'undefined' ? true : window.innerWidth >= 900)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
 const historyTotal = ref(0)
@@ -454,7 +447,7 @@ onMounted(async () => {
 .hist__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .hist__title-btn {
   display: flex; align-items: center; gap: 10px;
-  padding: 0; border: 0; background: none; cursor: pointer;
+  padding: 0; border: 0; background: none;
   font-family: inherit; color: inherit; text-align: left;
 }
 .hist__title-wrap { display: flex; align-items: baseline; gap: 8px; }
@@ -464,8 +457,6 @@ onMounted(async () => {
   background: var(--st-bg-sink); color: var(--st-ink-3);
   font-size: 0.72rem; font-weight: 600;
 }
-.hist__chev { display: none; color: var(--st-ink-3); transition: transform var(--st-t) var(--st-ease); }
-.hist__chev--open { transform: rotate(180deg); }
 .hist__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hist__size { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--st-ink-3); }
 .hist__select { width: auto; padding: 6px 9px; font-size: 0.78rem; }
@@ -524,11 +515,6 @@ onMounted(async () => {
 
 @media (max-width: 959px) {
   .redeem__wrap { gap: 20px; }
-  .hist__chev { display: inline-flex; }
-  .hist__body { display: none; }
-  .hist__body--open { display: block; }
-  .hist__tools { display: none; }
-  .hist--open .hist__tools { display: flex; }
   .hist__size { display: none; }
   .hist__tools { justify-content: flex-end; }
   .hist__tools .st-btn { min-height: 40px; }
