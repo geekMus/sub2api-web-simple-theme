@@ -123,6 +123,8 @@ export default {
       domestic: '国产模型',
       other: '其他'
     },
+    providerNoGroups: '暂无可用分组',
+    providerNoGroupsHint: '当前账号在该厂商下没有可用分组，请联系管理员开通。',
     providerHints: {
       anthropic: '选择 Anthropic / Claude 的可用分组',
       openai: '选择 OpenAI / GPT 的可用分组',

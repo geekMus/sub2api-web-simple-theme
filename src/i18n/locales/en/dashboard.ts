@@ -123,6 +123,8 @@ export default {
       domestic: 'Chinese AI',
       other: 'Other'
     },
+    providerNoGroups: 'No groups',
+    providerNoGroupsHint: 'Your account has no groups for this provider yet. Ask an administrator to enable one.',
     providerHints: {
       anthropic: 'Choose an available Anthropic / Claude group',
       openai: 'Choose an available OpenAI / GPT group',
