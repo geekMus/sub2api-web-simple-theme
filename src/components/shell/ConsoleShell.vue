@@ -293,6 +293,8 @@ onBeforeUnmount(() => {
 }
 
 /* ---- 左侧功能胶囊 ---- */
+/* 宽度随视口生长：笔记本宽度（≤1440）保持 214px 不抢内容；屏幕更宽时内容列两侧本来就有富余，
+   胶囊按比例吃掉一部分，直到 280px 封顶。移动端走下方抽屉，不受这条影响 */
 .cc__rail {
   position: sticky;
   top: 12px;
@@ -301,7 +303,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   flex-direction: column;
   gap: 8px;
-  width: 214px;
+  width: clamp(214px, calc(214px + (100vw - 1440px) * 0.12), 280px);
   height: calc(100dvh - 24px);
   padding: 10px;
   border: 1px solid var(--st-line);
