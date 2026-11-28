@@ -208,9 +208,15 @@
   background: transparent !important;
   color: var(--st-ink-2) !important;
   border-radius: 8px !important;
-  min-width: 30px;
-  height: 30px;
-  padding: 0 8px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  /* 页码与箭头图标都要在方块正中：flex 双向居中 + 等宽数字 */
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums;
 }
 .st-root .st-pagination nav button:hover { background: var(--st-bg-soft) !important; color: var(--st-ink) !important; }
 .st-root .st-pagination nav button[aria-current="page"] {

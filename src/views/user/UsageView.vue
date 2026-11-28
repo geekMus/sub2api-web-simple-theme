@@ -305,12 +305,9 @@
             <UsageLogsTable
               :logs="usageLogs"
               :columns="visibleColumns"
-              @open="openLogDetail"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
             />
           </div>
-
-          <UsageLogDetailDialog :show="detailOpen" :log="detailLog" @close="detailOpen = false" />
 
           <div v-if="pagination.total > 0" class="logs__pager">
             <Pagination
@@ -359,7 +356,6 @@ import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
-import UsageLogDetailDialog from '@/components/user/usage/UsageLogDetailDialog.vue'
 import UsageLogsTable from '@/components/user/usage/UsageLogsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
@@ -470,12 +466,6 @@ const summaryCards = computed(() => {
 })
 
 /* ---- 单笔调用详情：点任意一行展开全部字段（请求 / Token / 费用 / 性能） ---- */
-const detailOpen = ref(false)
-const detailLog = ref<UsageLog | null>(null)
-function openLogDetail(log: UsageLog) {
-  detailLog.value = log
-  detailOpen.value = true
-}
 
 
 

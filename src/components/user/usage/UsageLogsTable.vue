@@ -18,13 +18,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="log in logs"
-            :key="log.id"
-            class="ulog__row"
-            :title="t('usage.detail.open')"
-            @click="emit('open', log)"
-          >
+          <tr v-for="log in logs" :key="log.id" class="ulog__row">
             <td v-for="col in orderedColumns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
@@ -142,7 +136,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'open', log: UsageLog): void
   (e: 'ipGeoBatchFailed'): void
 }>()
 
@@ -280,12 +273,8 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__th--cost { text-align: right; }
 
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
-.ulog__row {
-  cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease);
-}
+.ulog__row { transition: background-color var(--st-t) var(--st-ease); }
 .ulog__row:hover { background: var(--st-bg-soft); }
-.ulog__row:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
 
 .ulog__td {
   padding: 11px 14px;
