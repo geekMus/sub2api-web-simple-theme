@@ -13,7 +13,7 @@
           :key="item.to"
           :to="item.to"
           class="cc__rail-item"
-          :class="{ 'cc__rail-item--on': isActive(item.to) }"
+          :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
         >
           <span class="cc__rail-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -231,6 +231,26 @@ const pageTitle = computed(() => {
   return typeof route.meta.title === 'string' ? route.meta.title : c('nav.overview')
 })
 
+/* ---- 乐观高亮：懒加载路由落地前先点亮目标项，避免快速切换时旧菜单残留闪烁 ----
+   router.beforeEach 覆盖点击 / 前进后退 / 程序化跳转；落地后交还 route 驱动。 */
+const pendingTo = ref<string | null>(null)
+const removePendingGuards = [
+  router.beforeEach((to) => {
+    const next = railLinks.value.find((item) => to.path === item.to || to.path.startsWith(item.to + '/'))
+    pendingTo.value = next && !isActive(next.to) ? next.to : null
+  }),
+  // 导航失败（如 chunk 加载出错）时回退高亮，避免错误项常亮；
+  // 仅当失败的仍是当前 pending 项才回退，防止快速连点时误清新导航的高亮
+  router.afterEach((to, _from, failure) => {
+    if (!failure) return
+    const failed = railLinks.value.find((item) => to.path === item.to || to.path.startsWith(item.to + '/'))
+    if (failed && pendingTo.value === failed.to) pendingTo.value = null
+  }),
+]
+watch(() => route.path, () => {
+  pendingTo.value = null
+})
+
 const { accountMenu } = useNavLinks()
 /** 用户卡片里的入口：个人资料 / 订单 / 兑换 / 设置 等，来自统一的账户菜单 */
 const userMenu = computed(() => [
@@ -283,6 +303,7 @@ onMounted(() => {
   document.addEventListener('keydown', closeMenuOnEsc)
 })
 onBeforeUnmount(() => {
+  removePendingGuards.forEach((remove) => remove())
   document.removeEventListener('click', closeMenuOnOutside)
   document.removeEventListener('keydown', closeMenuOnEsc)
 })
