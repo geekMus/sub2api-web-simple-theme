@@ -70,13 +70,9 @@
           <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="selectedIds = []">{{ c('usercore.keys.clearSelection') }}</button>
         </div>
 
-        <!-- 加载骨架 -->
-        <div v-if="loading && apiKeys.length === 0" class="keys__grid">
-          <div v-for="i in 6" :key="i" class="st-card st-card--pad keys__skeleton">
-            <span class="st-skeleton keys__sk-line keys__sk-line--lg"></span>
-            <span class="st-skeleton keys__sk-line"></span>
-            <span class="st-skeleton keys__sk-line keys__sk-line--sm"></span>
-          </div>
+        <!-- 加载态 -->
+        <div v-if="loading && apiKeys.length === 0" class="st-card st-card--pad keys__loading">
+          <LoadingState :text="t('common.loading')" min-height="280px" />
         </div>
 
         <!-- 空状态 -->
@@ -205,7 +201,17 @@
             </div>
 
             <div v-if="isColumnVisible('rate_limit')" class="keys__ratelimit">
-              <template v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0">
+              <div class="keys__rl-head">
+                <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
+                <span
+                  class="keys__rl-state"
+                  :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
+                >
+                  {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                </span>
+              </div>
+
+              <template v-if="hasRateLimits(row)">
                 <div v-for="w in (['5h', '1d', '7d'] as const)" :key="w">
                   <template v-if="(w === '5h' ? row.rate_limit_5h : w === '1d' ? row.rate_limit_1d : row.rate_limit_7d) > 0">
                     <div class="keys__quota-line">
@@ -233,6 +239,7 @@
                   {{ t('keys.resetUsage') }}
                 </button>
               </template>
+              <p v-else class="keys__rl-empty">{{ t('keys.rateLimitOffHint') }}</p>
             </div>
 
             <footer class="keys__card-foot">
@@ -967,6 +974,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
 	import ContextMenu from '@/components/common/ContextMenu.vue'
+	import LoadingState from '@/components/common/LoadingState.vue'
 	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
@@ -1560,7 +1568,7 @@ const openGroupSelector = (key: ApiKey) => {
     if (buttonEl) {
       const rect = buttonEl.getBoundingClientRect()
       const dropdownEstHeight = 400 // estimated max dropdown height
-      const dropdownEstWidth = Math.min(380, window.innerWidth - 16)
+      const dropdownEstWidth = Math.min(420, window.innerWidth - 16)
       const spaceBelow = window.innerHeight - rect.bottom
       const spaceAbove = rect.top
       // 夹取 left，避免窄屏下浮层超出视口右缘
@@ -1899,6 +1907,11 @@ function formatResetTime(resetAt: string | null): string {
   return `${mins}m`
 }
 
+/** 该密钥是否设置了任意时间窗口的速率限制（卡片展示状态用） */
+function hasRateLimits(row: ApiKey): boolean {
+  return (row.rate_limit_5h ?? 0) > 0 || (row.rate_limit_1d ?? 0) > 0 || (row.rate_limit_7d ?? 0) > 0
+}
+
 const { c } = useUserCoreCopy()
 
 // 卡片上的创建时间只保留“月+日”（跨年才带年份），避免长串时间戳挤爆卡片
@@ -2019,6 +2032,12 @@ onUnmounted(() => {
 .keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
 .keys__rl-reset { font-size: 0.7rem; color: var(--st-ink-3); }
+.keys__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.keys__rl-title { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
+.keys__rl-state { padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; border: 1px solid transparent; }
+.keys__rl-state--on { color: var(--st-brand-text); background: var(--st-brand-soft); border-color: var(--st-brand-line); }
+.keys__rl-state--off { color: var(--st-ink-3); background: var(--st-bg-sink); border-color: var(--st-line); }
+.keys__rl-empty { font-size: 0.72rem; line-height: 1.6; color: var(--st-ink-3); }
 .keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
 .keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
 .keys__bar-fill--ok { background: var(--st-chart-1); }
@@ -2027,16 +2046,20 @@ onUnmounted(() => {
 .keys__textbtn { align-self: flex-start; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; font-family: inherit; font-size: 0.72rem; color: var(--st-ink-3); cursor: pointer; }
 .keys__textbtn:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
 
-.keys__card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--st-line); }
+/* 卡片页脚：分组切换独占一行（下拉框形态），动作按钮在其下右对齐 */
+.keys__card-foot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--st-line); }
 .keys__group-btn {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
-  padding: 4px 8px; margin-left: -8px;
-  border: 0; border-radius: 9px; background: none; cursor: pointer; color: var(--st-ink-2);
-  transition: background-color var(--st-t-fast) var(--st-ease);
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--st-line); border-radius: 10px;
+  background: var(--st-bg-soft); cursor: pointer; color: var(--st-ink-2);
+  font-family: inherit; text-align: left;
+  transition: border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
-.keys__group-btn:hover { background: var(--st-brand-soft); }
-.keys__group-empty { font-size: 0.78rem; color: var(--st-ink-3); }
-.keys__group-caret { color: var(--st-ink-3); flex: none; }
+.keys__group-btn:hover { border-color: var(--st-line-2); background: var(--st-bg); }
+.keys__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
+.keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; }
 .keys__actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; flex: none; }
 .keys__action {
   display: inline-grid; place-items: center; width: 32px; height: 32px;
@@ -2046,10 +2069,7 @@ onUnmounted(() => {
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
 .keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-.keys__skeleton { display: flex; flex-direction: column; gap: 12px; min-height: 200px; }
-.keys__sk-line { display: block; height: 12px; }
-.keys__sk-line--lg { height: 18px; width: 56%; }
-.keys__sk-line--sm { width: 40%; }
+.keys__loading { display: flex; align-items: center; justify-content: center; }
 
 .keys__empty {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -2134,7 +2154,8 @@ onUnmounted(() => {
 /* 分组浮层 */
 .keys-groups {
   position: fixed; z-index: 100000020;
-  width: max-content; max-width: calc(100vw - 16px);
+  /* 固定宽度：max-content 会被最长描述撑到 660px+，比卡片宽一倍 */
+  width: min(420px, calc(100vw - 16px));
   overflow: hidden; border-radius: var(--st-r-md);
   border: 1px solid var(--st-line); background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
@@ -2146,7 +2167,7 @@ onUnmounted(() => {
 .keys-groups__list { max-height: 300px; overflow-y: auto; padding: 6px; }
 .keys-groups__item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none;
+  width: 100%; min-width: 0; padding: 9px 10px; border: 0; border-radius: 9px; background: none;
   font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease);
 }
@@ -2222,10 +2243,11 @@ onUnmounted(() => {
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
 .keys__search :deep(input) { padding-left: 38px; }
-.keys__group-chip { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.keys__group-chip { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
 .keys__group-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-brand); flex: none; }
+/* 名称按容器宽度自适应：中文字宽约 2ch，写死 ch 会让长分组名过早截断 */
 .keys__group-name {
-  max-width: 18ch; min-width: 0; font-size: 0.78rem; color: var(--st-ink-2);
+  flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--st-ink-2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .keys__actions { flex-wrap: wrap; justify-content: flex-end; }
