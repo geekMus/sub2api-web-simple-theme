@@ -45,6 +45,8 @@
   /* 结构 */
   --st-max: 1200px;
   --st-gutter: clamp(20px, 4vw, 44px);
+  /* 功能页内容区与页脚之间的统一间距：各页不再自己写底部内边距 */
+  --st-page-bottom: clamp(40px, 4vw, 64px);
   --st-r-xs: 6px;
   --st-r-sm: 10px;
   --st-r-md: 14px;

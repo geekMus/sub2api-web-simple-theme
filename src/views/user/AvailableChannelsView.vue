@@ -414,7 +414,7 @@ onMounted(loadChannels)
 </script>
 
 <style scoped>
-.ch { padding-bottom: clamp(56px, 8vw, 96px); }
+.ch { padding-top: clamp(8px, 1vw, 12px); }
 
 .ch__hero {
   display: flex;

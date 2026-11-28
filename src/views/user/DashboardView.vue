@@ -24,15 +24,8 @@
         </div>
 
         <template v-else-if="stats">
-          <UserDashboardStats
-            class="st-reveal"
-            :stats="stats"
-            :balance="user?.balance || 0"
-            :is-simple="authStore.isSimpleMode"
-          />
-
-          <!-- 最新公告：只展示一条，完整列表在顶栏铃铛里 -->
-          <article v-if="latestAnnouncement" class="st-card st-card--pad dash__ann st-reveal" style="--i: 2">
+          <!-- 最新公告放第一块：进页面先看到站点在说什么，完整列表在顶栏铃铛里 -->
+          <article v-if="latestAnnouncement" class="st-card st-card--pad dash__ann st-reveal" style="--i: 1">
             <header class="dash__ann-head">
               <span class="dash__ann-dot" aria-hidden="true"></span>
               <span class="dash__ann-label">{{ t('announcements.title') }}</span>
@@ -41,6 +34,14 @@
             <h3 class="dash__ann-title">{{ latestAnnouncement.title }}</h3>
             <p class="dash__ann-body">{{ announcementExcerpt }}</p>
           </article>
+
+          <UserDashboardStats
+            class="st-reveal"
+            style="--i: 2"
+            :stats="stats"
+            :balance="user?.balance || 0"
+            :is-simple="authStore.isSimpleMode"
+          />
 
           <div class="dash__bottom st-reveal" style="--i: 3">
             <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" />

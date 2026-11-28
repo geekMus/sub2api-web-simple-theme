@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.aff { padding-bottom: clamp(56px, 8vw, 96px); }
+.aff { padding-top: clamp(8px, 1vw, 12px); }
 .aff__hero { max-width: 58ch; margin-bottom: clamp(24px, 3.4vw, 40px); }
 .aff__title { margin-top: 14px; }
 .aff__lede { margin-top: 14px; }

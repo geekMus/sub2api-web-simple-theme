@@ -289,7 +289,7 @@ async function loadRefundEligibility() {
 onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
 <style scoped>
-.orders { padding-bottom: clamp(56px, 8vw, 96px); }
+.orders { padding-top: clamp(8px, 1vw, 12px); }
 .orders__wrap { max-width: 1040px; }
 .orders__hero { max-width: 56ch; margin-bottom: clamp(22px, 3vw, 34px); }
 .orders__title { margin-top: 14px; }

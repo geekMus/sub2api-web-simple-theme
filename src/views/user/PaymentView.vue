@@ -1418,7 +1418,6 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.pay { padding-bottom: 0; }
 .pay__wrap { max-width: 980px; }
 .pay__hero { max-width: 60ch; margin-bottom: clamp(22px, 3vw, 36px); }
 .pay__title { margin-top: 14px; }

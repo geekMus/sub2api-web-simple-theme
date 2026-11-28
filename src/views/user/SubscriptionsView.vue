@@ -302,7 +302,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.plans-sec { padding-bottom: clamp(64px, 8vw, 120px); }
+.plans-sec { padding-top: clamp(8px, 1vw, 12px); }
 .plans-head { max-width: 62ch; margin-bottom: clamp(28px, 4vw, 48px); }
 @media (max-width: 719px) and (max-height: 740px) {
   .plans-head .st-lede { display: none; }

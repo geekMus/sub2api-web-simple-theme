@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.result { padding-bottom: clamp(56px, 8vw, 96px); }
+.result { padding-top: clamp(8px, 1vw, 12px); }
 .result__wrap { max-width: 640px; }
 .result__loading { display: flex; flex-direction: column; gap: 12px; }
 .result__sk { height: 280px; border-radius: var(--st-r-md); }

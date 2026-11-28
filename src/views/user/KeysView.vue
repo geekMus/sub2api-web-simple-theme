@@ -1929,7 +1929,7 @@ onUnmounted(() => {
 })
 </script>
 <style scoped>
-.keys { padding-top: clamp(16px, 2vw, 24px); padding-bottom: clamp(48px, 6vw, 84px); }
+.keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__head-actions--bar { justify-content: flex-end; margin-bottom: 4px; }
 .keys__inner { display: flex; flex-direction: column; gap: clamp(18px, 2.4vw, 28px); min-width: 0; }
 

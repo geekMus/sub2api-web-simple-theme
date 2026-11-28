@@ -272,7 +272,7 @@ onUnmounted(() => cleanup())
 </style>
 
 <style scoped>
-.qrpay { padding-bottom: clamp(56px, 8vw, 96px); }
+.qrpay { padding-top: clamp(8px, 1vw, 12px); }
 .qrpay__wrap { max-width: 460px; }
 .qrpay__hero { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 .qrpay__title { margin-top: 6px; }

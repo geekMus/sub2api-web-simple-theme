@@ -1172,7 +1172,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.usage { padding-top: clamp(16px, 2vw, 24px); padding-bottom: 0; }
+.usage { padding-top: clamp(16px, 2vw, 24px); }
 /* 摘要与图表属于同一屏内容，收紧两个 section 之间的空档 */
 .usage-charts { padding-top: clamp(20px, 2.6vw, 32px); }
 .usage__wrap { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 56px); }
@@ -1217,7 +1217,6 @@ onUnmounted(() => {
 .chart :deep(.chart-line) { height: 244px; }
 .chart :deep(.chart-doughnut) { width: 168px; height: 168px; max-width: 168px; }
 
-.logs-sec { padding-bottom: clamp(64px, 8vw, 120px); }
 .logs__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
 .logs__head h2 { margin: 0 0 4px; }
 .logs__head .st-body { max-width: 52ch; }

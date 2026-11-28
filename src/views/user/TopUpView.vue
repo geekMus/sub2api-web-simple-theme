@@ -133,7 +133,7 @@ function selectShop(id: string): void {
 </script>
 
 <style scoped>
-.topup { padding-top: clamp(16px, 2vw, 24px); padding-bottom: 0; }
+.topup { padding-top: clamp(16px, 2vw, 24px); }
 .topup__wrap { display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - 140px); }
 .topup__tabs { display: flex; }
 .topup__tabs .st-seg { flex-wrap: wrap; }

@@ -275,7 +275,7 @@ onBeforeUnmount(() => { unmounted = true })
 </script>
 
 <style scoped>
-.mcp { padding-bottom: clamp(56px, 8vw, 96px); }
+.mcp { padding-top: clamp(8px, 1vw, 12px); }
 .mcp__hero { max-width: 58ch; margin-bottom: clamp(24px, 3.4vw, 40px); }
 .mcp__title { margin-top: 14px; }
 .mcp__lede { margin-top: 14px; }

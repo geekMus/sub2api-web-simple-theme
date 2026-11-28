@@ -157,7 +157,7 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.awx { padding-bottom: clamp(56px, 8vw, 96px); }
+.awx { padding-top: clamp(8px, 1vw, 12px); }
 .awx__wrap { max-width: 460px; }
 .awx__card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-width: 0; }
 .awx__mark {

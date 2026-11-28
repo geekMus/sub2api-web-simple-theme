@@ -332,7 +332,7 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
-.stripe-pay__section { padding-bottom: clamp(56px, 8vw, 96px); }
+.stripe-pay__section { padding-top: clamp(8px, 1vw, 12px); }
 .stripe-pay--popup .stripe-pay__section { min-height: 100vh; display: flex; align-items: center; }
 .stripe-pay__wrap { display: flex; flex-direction: column; gap: 12px; max-width: 480px; }
 .stripe-pay--popup .stripe-pay__wrap { padding-block: 24px; }
