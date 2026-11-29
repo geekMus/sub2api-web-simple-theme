@@ -2358,11 +2358,17 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 事实区固定两列：列多的时候（到期/创建/最近使用/IP）不会把卡片拉很高 */
-.keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px; margin: 0; }
+/* 事实区：与上方统计框共用同一条左侧基线（统计框内边距 12px），避免两套坐标系错位 */
+.keys__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding-inline: 12px;
+}
 .keys__fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
-.keys__fact dt { font-size: 0.74rem; color: var(--st-ink-3); flex: none; }
-.keys__fact dd { margin: 0; font-size: 0.84rem; color: var(--st-ink); display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.keys__fact dt { font-size: 0.72rem; color: var(--st-ink-3); flex: none; line-height: 1.5; }
+.keys__fact dd { margin: 0; font-size: 0.82rem; color: var(--st-ink); display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
 .keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.8rem !important; }
 .keys__fact-danger { color: var(--st-danger) !important; }
@@ -2573,13 +2579,15 @@ onUnmounted(() => {
   display: flex; flex-direction: column; gap: 3px; min-width: 0;
   padding: 10px 12px; border-radius: 10px;
   background: var(--st-bg-soft); border: 1px solid var(--st-line);
+  /* 两格等高：数值长度不同也不影响卡片节奏 */
+  min-height: 58px;
 }
-.keys__stat-k { font-size: 0.7rem; color: var(--st-ink-3); }
+.keys__stat-k { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
 .keys__stat-v { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .keys__stat-v i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
 
-/* 展开区 */
-.keys__details { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+/* 展开区：底部留一点余量，避免最后一行恰好被滚动区裁掉半截 */
+.keys__details { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-bottom: 2px; }
 .keys__expand-btn {
   flex: none; display: grid; place-items: center;
   width: 26px; height: 26px; margin-left: auto;
