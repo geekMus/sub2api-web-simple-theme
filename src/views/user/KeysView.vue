@@ -2273,7 +2273,12 @@ onUnmounted(() => {
 .keys__cols { position: relative; }
 .keys__cols-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
-  min-width: 210px; max-width: calc(100vw - 24px); padding: 8px;
+  min-width: 210px; max-width: calc(100vw - 24px);
+  /* 字段多时在手机上一屏放不下：给上限并在菜单内滚动 */
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
   border-radius: var(--st-r-md); border: 1px solid var(--st-line);
   background: var(--st-bg); box-shadow: var(--st-shadow-2);
 }
@@ -2498,14 +2503,28 @@ onUnmounted(() => {
 /* 固定高度 + 内部滚动：事实区改成小卡片后单行更高。
    524px = 头部 + SK + 两格指标 + 三行事实（58×3 + 10×2）+ 分组行 + 操作行，
    内容再多也只在卡片内滚动，不会出现「半行被切」的观感 */
-.keys__card { height: 512px; }
+/* 卡片固定高度、详情区内部滚动：滚动区已经承担溢出，卡片本身不必撑这么高 */
+.keys__card { height: 448px; }
 .keys__scroll {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   /* 滚动条不压内容：容器右扩 8px、内容右缘不动，悬浮滚动条因此落在内容右侧 2px，
      内容一行都不会左移——是滚动条自己做相对偏移 */
   padding-right: 8px;
   margin-right: -8px;
+}
+/* 底部渐隐：卡片定高 + 内部滚动时，用一层薄渐变替「被切一半的行」收口，
+   告诉用户下面还有内容；右缘留 8px 不盖住滚动条 */
+.keys__scroll::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 8px;
+  bottom: 0;
+  height: 30px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--st-bg), transparent);
 }
 
 

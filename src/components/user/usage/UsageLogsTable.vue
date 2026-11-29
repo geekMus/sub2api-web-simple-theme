@@ -8,6 +8,71 @@
       </button>
     </div>
 
+    <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
+         这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
+    <div class="ulog__cards">
+      <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
+        <header class="ulog__card-head">
+          <span class="ulog__card-time st-num">
+            <b>{{ fmtDate(log.created_at) }}</b>
+            <span>{{ fmtClock(log.created_at) }}</span>
+          </span>
+          <span class="ulog__card-cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+        </header>
+
+        <div class="ulog__card-model">
+          <i class="ulog__model-dot" aria-hidden="true"></i>
+          <span class="ulog__model">{{ log.model || '—' }}</span>
+          <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          <span v-if="log.stream !== undefined" class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
+            {{ log.stream ? t('usage.stream') : t('usage.sync') }}
+          </span>
+        </div>
+
+        <dl class="ulog__card-facts">
+          <div v-if="isShown('api_key')" class="ulog__card-fact">
+            <dt>{{ colLabel('api_key') }}</dt>
+            <dd>{{ log.api_key?.name || '—' }}</dd>
+          </div>
+          <div v-if="isShown('group')" class="ulog__card-fact">
+            <dt>{{ colLabel('group') }}</dt>
+            <dd>{{ log.group?.name || '—' }}</dd>
+          </div>
+          <div v-if="isShown('tokens')" class="ulog__card-fact">
+            <dt>{{ colLabel('tokens') }}</dt>
+            <dd class="st-num">
+              <span class="ulog__tok ulog__tok--in">↓{{ fmtCompact(log.input_tokens) }}</span>
+              <span class="ulog__tok ulog__tok--out">↑{{ fmtCompact(log.output_tokens) }}</span>
+            </dd>
+          </div>
+          <div v-if="isShown('latency')" class="ulog__card-fact">
+            <dt>{{ colLabel('latency') }}</dt>
+            <dd class="st-num">{{ fmtLatency(log.duration_ms) }}</dd>
+          </div>
+          <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
+            <dt>{{ colLabel('billing_mode') }}</dt>
+            <dd>{{ billingText(log.billing_mode) }}</dd>
+          </div>
+          <div v-if="isShown('ip_address')" class="ulog__card-fact">
+            <dt>{{ colLabel('ip_address') }}</dt>
+            <dd>
+              <span v-if="log.ip_address" class="ulog__mono">{{ log.ip_address }}</span>
+              <span v-else class="ulog__muted">—</span>
+              <IpGeoCell v-if="log.ip_address" :ip="log.ip_address" />
+            </dd>
+          </div>
+          <div v-if="isShown('endpoint')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('endpoint') }}</dt>
+            <dd class="ulog__mono">{{ log.inbound_endpoint || '—' }}</dd>
+          </div>
+          <div v-if="isShown('user_agent')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('user_agent') }}</dt>
+            <dd class="ulog__ua">{{ log.user_agent || '—' }}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+
     <div class="ulog__scroll">
       <table class="ulog__table">
         <thead>
@@ -147,6 +212,16 @@ const COLUMN_ORDER = [
   'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
   'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
 ]
+
+/** 移动端卡片里是否展示某个字段（跟随用户的列设置） */
+function isShown(key: string): boolean {
+  return props.columns.some((col) => col.key === key)
+}
+
+/** 取列的中文/本地化标题，卡片里作为字段名 */
+function colLabel(key: string): string {
+  return props.columns.find((col) => col.key === key)?.label ?? key
+}
 
 const orderedColumns = computed(() =>
   props.columns
@@ -361,8 +436,42 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
 .ulog__cost { font-weight: 600; }
 
+/* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
+.ulog__cards { display: none; flex-direction: column; gap: 10px; }
+.ulog__card {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--st-r-md);
+  border: 1px solid var(--st-line);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+  min-width: 0;
+}
+.ulog__card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.ulog__card-time { display: inline-flex; align-items: baseline; gap: 6px; font-size: 0.78rem; color: var(--st-ink-3); }
+.ulog__card-time b { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); }
+.ulog__card-cost { flex: none; font-size: 0.95rem; font-weight: 700; color: var(--st-ink); }
+.ulog__card-model {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-width: 0; padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+}
+.ulog__card-model .ulog__model { min-width: 0; overflow-wrap: anywhere; }
+.ulog__card-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; margin: 0; }
+.ulog__card-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ulog__card-fact--wide { grid-column: 1 / -1; }
+.ulog__card-fact dt { font-size: 0.68rem; color: var(--st-ink-3); }
+.ulog__card-fact dd {
+  margin: 0; min-width: 0;
+  font-size: 0.8rem; color: var(--st-ink);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ulog__card-fact dd .ulog__mono,
+.ulog__card-fact dd .ulog__ua { max-width: 100%; font-size: 0.78rem; }
+
 @media (max-width: 719px) {
-  .ulog__table { min-width: 760px; }
-  .ulog__th, .ulog__td { padding-left: 10px; padding-right: 10px; }
+  .ulog__cards { display: flex; }
+  .ulog__scroll { display: none; }
 }
 </style>

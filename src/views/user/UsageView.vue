@@ -1402,6 +1402,10 @@ onUnmounted(() => {
   top: calc(100% + 6px);
   z-index: 30;
   min-width: 190px;
+  /* 12 个选项在手机上会超出视口：给个上限并在菜单内滚动 */
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: var(--st-r-md);
   border: 1px solid var(--st-line);
