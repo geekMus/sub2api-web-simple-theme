@@ -2528,14 +2528,17 @@ onUnmounted(() => {
 /* hover 只动描边/阴影，不动底色：否则会把「已停用」卡片的专用色阶冲掉，
    鼠标一进来就变回普通卡片色（白/黑），看起来像闪烁换色。 */
 .keys__card.st-card--lift:hover {
+  /* 必须显式声明 background：否则 .st-card--lift:hover 的 bg-soft 会盖上来，
+     启用卡片一悬停就整片变浅/变深，看起来像闪色 */
+  background: var(--st-bg);
   border-color: color-mix(in srgb, var(--st-line-2) 42%, var(--st-ink-2));
   box-shadow: var(--st-shadow-2);
   transform: none;
 }
-/* 停用卡片的 hover 只强化红色虚线边，底色保持不动，避免整卡变色 */
+/* 停用卡片的 hover 只加深中性虚线边，底色保持不动 */
 .keys__card--off.st-card--lift:hover {
-  background: color-mix(in srgb, var(--st-bg-sink) 94%, var(--st-danger) 6%);
-  border-color: color-mix(in srgb, var(--st-danger) 52%, var(--st-line));
+  background: color-mix(in srgb, var(--st-bg-sink) 96%, var(--st-ink-3) 4%);
+  border-color: color-mix(in srgb, var(--st-ink-3) 62%, var(--st-line));
   box-shadow: var(--st-shadow-1);
 }
 .keys__scroll {
@@ -2867,11 +2870,11 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
-/* 已停用的卡片：整套色阶下沉 —— 冷灰底、红色虚线边、彩色元素去饱和 */
+/* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--st-danger) 32%, var(--st-line));
-  background: color-mix(in srgb, var(--st-bg-sink) 94%, var(--st-danger) 6%);
+  border-color: color-mix(in srgb, var(--st-ink-3) 45%, var(--st-line));
+  background: color-mix(in srgb, var(--st-bg-sink) 96%, var(--st-ink-3) 4%);
   box-shadow: var(--st-shadow-1);
 }
 .keys__card--off .keys__name { color: var(--st-ink-2); }
