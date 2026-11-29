@@ -1,8 +1,70 @@
 <template>
   <Teleport to="body">
     <Transition name="popup-fade">
+      <!-- 用户端公告弹窗：走 simple-theme 设计变量，亮/暗主题自动跟随 -->
       <div
-        v-if="displayedAnnouncement"
+        v-if="displayedAnnouncement && !isAdmin"
+        class="ann-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="displayedAnnouncement.title"
+        @click.self="handleDismiss"
+      >
+        <div class="ann-modal__panel" @click.stop>
+          <span class="ann-modal__rule" aria-hidden="true"></span>
+
+          <header class="ann-modal__head">
+            <div class="ann-modal__meta">
+              <span class="ann-modal__eyebrow">{{ t('announcements.title') }}</span>
+              <span v-if="!preview" class="ann-modal__badge">
+                <span class="ann-modal__badge-dot" aria-hidden="true"></span>
+                {{ t('announcements.unread') }}
+              </span>
+              <button
+                type="button"
+                class="ann-modal__close"
+                :aria-label="t('common.close')"
+                @click="handleDismiss"
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+
+            <h2 class="ann-modal__title">{{ displayedAnnouncement.title }}</h2>
+            <p class="ann-modal__time st-num">{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</p>
+          </header>
+
+          <OverlayScrollbars class="ann-modal__body" :options="osScrollbarOptions" :defer="true">
+            <div
+              class="ann-modal__content markdown-body prose prose-sm max-w-none dark:prose-invert"
+              v-html="renderedContent"
+            ></div>
+          </OverlayScrollbars>
+
+          <footer class="ann-modal__foot">
+            <button
+              type="button"
+              class="st-btn st-btn--primary ann-modal__cta"
+              data-testid="announcement-popup-dismiss"
+              @click="handleDismiss"
+            >
+              <svg v-if="preview" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
+              </svg>
+              <svg v-else viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M3 8.5l3.2 3.2L13 5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              {{ preview ? t('common.close') : t('announcements.markRead') }}
+            </button>
+          </footer>
+        </div>
+      </div>
+
+      <!-- 管理端：保持原始结构与配色（管理端界面冻结） -->
+      <div
+        v-else-if="displayedAnnouncement"
         class="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-gradient-to-br from-black/70 via-black/60 to-black/70 p-4 pt-[8vh] backdrop-blur-md"
       >
         <div
@@ -181,6 +243,146 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* ==========================================================================
+   用户端公告弹窗 —— 与项目其它弹窗同一套语言（user-dialog.css）：
+   圆角面板 + 顶部品牌细线 + 三段式（头/正文/底），颜色全部走 --st-* 变量，
+   亮色/暗色随主题自动切换，不写死任何 hex。
+   ========================================================================== */
+.ann-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: var(--st-overlay);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.ann-modal__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: min(82vh, 680px);
+  overflow: hidden;
+  border: 1px solid var(--st-line);
+  border-radius: 22px;
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+}
+
+/* 顶部识别线：与项目弹窗一致 */
+.ann-modal__rule {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--st-brand) 0%, color-mix(in srgb, var(--st-brand) 25%, transparent) 45%, transparent 75%);
+  pointer-events: none;
+}
+
+.ann-modal__head { padding: 26px 26px 14px; }
+
+.ann-modal__meta { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+
+.ann-modal__eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--st-brand-text);
+}
+
+.ann-modal__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--st-brand-line);
+  background: var(--st-brand-soft);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--st-brand-text);
+}
+.ann-modal__badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--st-brand-text);
+}
+
+.ann-modal__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--st-line);
+  border-radius: 11px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+  cursor: pointer;
+  transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease),
+    background-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+}
+.ann-modal__close:hover { background: var(--st-bg-sink); border-color: var(--st-line-2); color: var(--st-ink); }
+.ann-modal__close:active { transform: scale(0.94); }
+.ann-modal__close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+
+.ann-modal__title {
+  margin: 12px 0 0;
+  font-family: var(--st-font-display);
+  font-size: 1.32rem;
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+  color: var(--st-ink);
+}
+
+.ann-modal__time {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: var(--st-ink-3);
+}
+
+/* 正文：内部滚动，滚到底不贴边 */
+.ann-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 26px 20px;
+}
+.ann-modal__content { color: var(--st-ink-2); }
+
+.ann-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 26px;
+  border-top: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-bg-soft) 70%, transparent);
+}
+.ann-modal__cta { display: inline-flex; align-items: center; gap: 7px; min-width: 104px; justify-content: center; }
+
+/* 移动端：与项目其它用户端弹窗（新建密钥等）保持同一尺寸语言 —— 四周留白、高度 82vh、
+   头/底固定、正文内部滚动，不再顶满整屏。 */
+@media (max-width: 639px) {
+  .ann-modal { align-items: center; padding: 18px 16px; }
+  .ann-modal__panel {
+    max-height: 82vh;
+    border-radius: 18px;
+  }
+  .ann-modal__head { padding: 20px 18px 12px; }
+  .ann-modal__title { margin-top: 10px; font-size: 1.16rem; }
+  .ann-modal__body { padding: 4px 18px 16px; }
+  .ann-modal__foot { padding: 12px 18px; }
+  .ann-modal__cta { width: 100%; min-height: 44px; }
+}
+
 .popup-fade-enter-active {
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
