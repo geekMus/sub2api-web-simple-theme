@@ -1,54 +1,46 @@
 #!/usr/bin/env node
 /**
- * scripts/check-boundaries.mjs —— 用户端 / 管理端边界守卫
+ * scripts/check-boundaries.mjs —— 四区边界守卫
  * =====================================================
  *
- * 扫描 `src/` 下所有 `.vue` / `.ts` 文件，解析其中的 import / export-from /
- * 动态 import() 路径（支持 `@/...` 别名与相对路径），解析成 `src/` 下的真实
- * 相对路径，然后按目录分区判定「用户端 / 管理端」两侧是否互相引用。
+ * 扫描 `src/` 下所有 `.vue` / `.ts` 文件，解析其中的 import 语句路径
+ * （支持 `import ... from 'x'`、`export ... from 'x'`、`import 'x'`、
+ * `import('x')`，支持 `@/` 别名与相对路径），解析成 `src/` 下的真实
+ * 相对路径，再按「四区模型」判定 import 方向是否合法。
  *
  * 用法（在仓库根目录执行，不需要安装任何依赖，Node >= 20，ESM）：
  *
- *   node scripts/check-boundaries.mjs            # 默认模式：只把「新增越界」算失败
- *   node scripts/check-boundaries.mjs --strict   # 严格模式：白名单里的历史遗留也算失败
+ *   node scripts/check-boundaries.mjs            # 人类可读报告；有违规 exit 1
  *   node scripts/check-boundaries.mjs --json     # 机器可读输出（CI / 生成报告用）
+ *   node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）
  *   node scripts/check-boundaries.mjs --help     # 用法
  *
+ * 分区（详见 AGENTS.md「四区边界规则」）：
+ *
+ *   upstream = src/upstream/**                       上游 UI 区（脚本生成，禁止手改）
+ *   theme    = src/theme/**                          主题区（我们自己的用户端）
+ *   ext      = src/upstream-ext/**                   扩展区（可同时引用 upstream 与 theme）
+ *   compose  = src/router/**、src/App.vue、src/main.ts 组装区（路由 / 应用根 / 入口，可引用所有区）
+ *   kernel   = src/{api,types,stores,i18n,utils,composables,constants}/**
+ *              以及 src/style.css                   内核区（必须保持中立）
+ *
+ * 违规方向（任一即失败）：
+ *
+ *   theme    -> upstream     主题区不得引用上游区
+ *   upstream -> theme        上游区不得引用主题区
+ *   kernel   -> upstream     内核必须中立
+ *   kernel   -> theme        内核必须中立
+ *
+ * ext / compose 允许引用 upstream / theme / kernel，不算违规。
+ *
  * 退出码：
- *   0  没有（计入本次模式的）越界引用
+ *   0  没有越界引用
  *   1  存在越界引用
  *   2  脚本自身错误（例如找不到 src/）
- *
- * 分区规则（与 docs/USER-ADMIN-ISOLATION-PLAN.md 第 4 节一致）：
- *
- *   用户端（user）：
- *     src/views/user/**
- *     src/views/auth/**
- *     src/views/public/**
- *     src/views/{HomeView,ModelPlazaView,KeyUsageView,NotFoundView,LegalDocumentView,CustomPageView}.vue
- *     src/components/user/**
- *     src/components/shell/**
- *     src/components/ui/user/**
- *
- *   管理端（admin）：
- *     src/views/admin/**
- *     src/components/admin/**
- *     src/components/layout/**
- *     src/features/prompt-audit/**
- *     src/features/channel-monitor-v2/**
- *     src/components/ui/admin/**
- *
- *   其余目录（common / api / stores / utils / composables / router ...）是中立的，
- *   不参与两侧判定；只有「user 引用 admin」与「admin 引用 user」两类算越界。
- *
- * 白名单：
- *   `WHITELIST` 里登记的是「已经存在、计划在后续阶段修掉」的越界引用。默认模式下
- *   它们只作为基线列出、不判失败；`--strict` 下同样算违规。修掉一条就从白名单里
- *   删掉一条 —— 白名单只减不增，新增条目必须在 PR 里说明原因。
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -59,68 +51,89 @@ const SRC = join(ROOT, 'src')
 // 分区定义
 // ---------------------------------------------------------------------------
 
-const USER_VIEW_ROOT_FILES = new Set([
-  'HomeView.vue',
-  'ModelPlazaView.vue',
-  'KeyUsageView.vue',
-  'NotFoundView.vue',
-  'LegalDocumentView.vue',
-  'CustomPageView.vue',
-])
+/** 内核目录：src/<dir>/**（内核必须保持中立） */
+const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
-const USER_PREFIXES = [
-  'src/views/user/',
-  'src/views/auth/',
-  'src/views/public/',
-  'src/components/user/',
-  'src/components/shell/',
-  'src/components/ui/user/',
-]
+/** 内核根文件 */
+const KERNEL_ROOT_FILES = new Set(['src/style.css'])
 
-const ADMIN_PREFIXES = [
-  'src/views/admin/',
-  'src/components/admin/',
-  'src/components/layout/',
-  'src/features/prompt-audit/',
-  'src/features/channel-monitor-v2/',
-  'src/components/ui/admin/',
-]
+/** 组装区：路由表 + 应用根 + 入口，允许引用所有区 */
+const COMPOSE_ROOT_FILES = new Set(['src/App.vue', 'src/main.ts'])
 
-const SIDE_LABEL = { user: '用户端', admin: '管理端' }
-
-/**
- * 判定一个 src 下相对路径属于哪一侧。
- * @param {string} relPosix 形如 "src/views/user/DashboardView.vue"
- * @returns {{ side: 'user'|'admin'|null, zone: string }}
- */
-function classify(relPosix) {
-  for (const prefix of USER_PREFIXES) {
-    if (relPosix.startsWith(prefix)) return { side: 'user', zone: prefix }
-  }
-  if (relPosix.startsWith('src/views/')) {
-    const rest = relPosix.slice('src/views/'.length)
-    if (!rest.includes('/') && USER_VIEW_ROOT_FILES.has(rest)) {
-      return { side: 'user', zone: 'src/views/{根级用户页面}.vue' }
-    }
-  }
-  for (const prefix of ADMIN_PREFIXES) {
-    if (relPosix.startsWith(prefix)) return { side: 'admin', zone: prefix }
-  }
-  return { side: null, zone: '(中立)' }
+/** 区的中文名，用于报告 */
+const ZONE_LABELS = {
+  upstream: 'upstream（上游 UI 区）',
+  theme: 'theme（主题区）',
+  ext: 'upstream-ext（扩展区）',
+  compose: 'compose（组装区）',
+  kernel: 'kernel（内核区）',
 }
 
-// ---------------------------------------------------------------------------
-// 白名单：已知历史遗留，后续阶段修复。只减不增。
-// ---------------------------------------------------------------------------
+/**
+ * 判定一个 `src/` 下相对路径属于哪个区。
+ * @param {string} relPosix 形如 "src/theme/views/HomeView.vue"
+ * @returns {'upstream'|'theme'|'ext'|'compose'|'kernel'|null}
+ */
+function classify(relPosix) {
+  if (relPosix === 'src/upstream' || relPosix.startsWith('src/upstream/')) return 'upstream'
+  if (relPosix === 'src/theme' || relPosix.startsWith('src/theme/')) return 'theme'
+  if (relPosix === 'src/upstream-ext' || relPosix.startsWith('src/upstream-ext/')) return 'ext'
+  if (relPosix === 'src/router' || relPosix.startsWith('src/router/')) return 'compose'
+  if (COMPOSE_ROOT_FILES.has(relPosix)) return 'compose'
+  if (KERNEL_ROOT_FILES.has(relPosix)) return 'kernel'
+  for (const dir of KERNEL_DIRS) {
+    if (relPosix.startsWith('src/' + dir + '/')) return 'kernel'
+  }
+  return null
+}
 
 /**
- * @type {Array<{from: string, to: string, reason: string, stage: string}>}
- * from / to 是相对仓库根的正斜杠路径，支持 glob：`*` 匹配单段内任意字符，
- * `**` 匹配任意层级。条目必须写清原因与「哪个阶段会修」。
+ * 违规类型表：顺序即报告分组顺序。
+ * @type {Array<{key: string, from: string, to: string, heading: string}>}
  */
-const WHITELIST = [
-  // 已清空：两端交叉 import 已全部修掉。新增越界必须修掉，不要往这里加条目。
+const VIOLATION_TYPES = [
+  {
+    key: 'theme->upstream',
+    from: 'theme',
+    to: 'upstream',
+    heading: '越界：theme → upstream（主题区引用上游区）',
+  },
+  {
+    key: 'upstream->theme',
+    from: 'upstream',
+    to: 'theme',
+    heading: '越界：upstream → theme（上游区引用主题区）',
+  },
+  {
+    key: 'kernel->upstream',
+    from: 'kernel',
+    to: 'upstream',
+    heading: '越界：kernel → upstream（内核区引用上游区）',
+  },
+  {
+    key: 'kernel->theme',
+    from: 'kernel',
+    to: 'theme',
+    heading: '越界：kernel → theme（内核区引用主题区）',
+  },
 ]
+
+const VIOLATION_TYPE_ORDER = new Map(VIOLATION_TYPES.map((type, index) => [type.key, index]))
+
+/**
+ * 判断 fromZone -> toZone 是否违规。
+ * @param {string} fromZone
+ * @param {string} toZone
+ * @returns {string|null} 违规类型 key；合法则 null
+ */
+function violationType(fromZone, toZone) {
+  if (fromZone === 'theme' && toZone === 'upstream') return 'theme->upstream'
+  if (fromZone === 'upstream' && toZone === 'theme') return 'upstream->theme'
+  if (fromZone === 'kernel' && toZone === 'upstream') return 'kernel->upstream'
+  if (fromZone === 'kernel' && toZone === 'theme') return 'kernel->theme'
+  // ext 引用 upstream / theme / kernel 均合法；其余方向也不在本守卫范围内。
+  return null
+}
 
 // ---------------------------------------------------------------------------
 // 工具函数
@@ -165,19 +178,29 @@ function walk(dirAbs, out = []) {
 function extractImports(source) {
   /** @type {Array<{spec: string, line: number}>} */
   const found = []
+
+  // 预先算好每行起点，避免每个 match 都从头遍历源码。
+  const lineStarts = [0]
+  for (let i = 0; i < source.length; i++) {
+    if (source.charCodeAt(i) === 10) lineStarts.push(i + 1)
+  }
+
   /** @param {number} index */
   const lineOf = (index) => {
-    let line = 1
-    for (let i = 0; i < index && i < source.length; i++) {
-      if (source.charCodeAt(i) === 10) line++
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      if (lineStarts[mid] <= index) lo = mid + 1
+      else hi = mid - 1
     }
-    return line
+    return hi + 1
   }
 
   const patterns = [
     // import ... from 'x'  /  export ... from 'x'
     /\bfrom\s*['"]([^'"\n]+)['"]/g,
-    // import 'x'
+    // import 'x'（含 <style> 里的 @import 'x'）
     /\bimport\s*['"]([^'"\n]+)['"]/g,
     // import('x')
     /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
@@ -220,10 +243,13 @@ function resolveSpec(fromAbsFile, spec) {
   const candidates = [
     base,
     base + '.ts',
-    base + '.vue',
     base + '.tsx',
+    base + '.vue',
     base + '.js',
     base + '.mjs',
+    base + '.cjs',
+    base + '.css',
+    base + '.json',
     join(base, 'index.ts'),
     join(base, 'index.vue'),
     join(base, 'index.js'),
@@ -234,51 +260,10 @@ function resolveSpec(fromAbsFile, spec) {
       return { rel, resolved: true }
     }
   }
+
   // 解析不到实体文件时，仍然按字面路径做分区判定（例如指向 .css 或类型声明）
   const rel = toPosix(relative(ROOT, base))
-  if (rel.startsWith('src/')) return { rel, resolved: false }
-  return null
-}
-
-/**
- * glob -> RegExp（`*` 单段内任意字符，`**` 任意层级）。
- * @param {string} glob
- */
-function globToRegExp(glob) {
-  let out = '^'
-  for (let i = 0; i < glob.length; i++) {
-    const ch = glob[i]
-    if (ch === '*') {
-      if (glob[i + 1] === '*') {
-        out += '.*'
-        i++
-      } else {
-        out += '[^/]*'
-      }
-    } else if ('\\^$.|?+()[]{}'.includes(ch)) {
-      out += '\\' + ch
-    } else {
-      out += ch
-    }
-  }
-  return new RegExp(out + '$')
-}
-
-/** 预编译白名单匹配器 */
-const whitelistMatchers = WHITELIST.map((entry) => ({
-  entry,
-  fromRe: globToRegExp(entry.from),
-  toRe: globToRegExp(entry.to),
-}))
-
-/**
- * @param {string} fromRel
- * @param {string} toRel
- */
-function matchWhitelist(fromRel, toRel) {
-  for (const { entry, fromRe, toRe } of whitelistMatchers) {
-    if (fromRe.test(fromRel) && toRe.test(toRel)) return entry
-  }
+  if (rel === 'src' || rel.startsWith('src/')) return { rel, resolved: false }
   return null
 }
 
@@ -292,7 +277,16 @@ function main() {
     printHelp()
     return 0
   }
-  const strict = argv.includes('--strict')
+
+  // --strict 是旧版白名单模式的遗留参数；四区模型没有白名单，保留它只为不打断旧命令。
+  const knownFlags = new Set(['--json', '--strict', '--help', '-h'])
+  const unknownFlags = argv.filter((arg) => !knownFlags.has(arg))
+  if (unknownFlags.length) {
+    console.error('[check-boundaries] 未知参数：' + unknownFlags.join(' '))
+    printHelp()
+    return 2
+  }
+
   const asJson = argv.includes('--json')
 
   if (!existsSync(SRC)) {
@@ -301,158 +295,163 @@ function main() {
   }
 
   const files = walk(SRC)
-  /** @type {Array<{from: string, line: number, spec: string, to: string, category: 'user->admin'|'admin->user', fromZone: string, toZone: string, whitelist: object|null}>} */
+  /** @type {Record<string, number>} */
+  const zoneFiles = { upstream: 0, theme: 0, ext: 0, compose: 0, kernel: 0, unknown: 0 }
+  /**
+   * @type {Array<{type: string, from: string, line: number, spec: string, to: string, fromZone: string, toZone: string}>}
+   */
   const violations = []
   let importCount = 0
 
   for (const absFile of files) {
     const fromRel = toPosix(relative(ROOT, absFile))
-    const fromSide = classify(fromRel)
-    if (!fromSide.side) continue // 中立文件不会越界，跳过解析
+    const fromZone = classify(fromRel)
+    zoneFiles[fromZone ?? 'unknown'] += 1
+    if (!fromZone) continue // 未分区文件不参与四区判定
 
     const source = readFileSync(absFile, 'utf8')
     for (const { spec, line } of extractImports(source)) {
       const resolved = resolveSpec(absFile, spec)
       if (!resolved) continue
       importCount++
-      const toSide = classify(resolved.rel)
-      if (!toSide.side || toSide.side === fromSide.side) continue
-
-      const category = fromSide.side === 'user' ? 'user->admin' : 'admin->user'
+      const toZone = classify(resolved.rel)
+      if (!toZone) continue
+      const type = violationType(fromZone, toZone)
+      if (!type) continue
       violations.push({
+        type,
         from: fromRel,
         line,
         spec,
         to: resolved.rel,
-        category,
-        fromZone: fromSide.zone,
-        toZone: toSide.zone,
-        whitelist: matchWhitelist(fromRel, resolved.rel),
+        fromZone,
+        toZone,
       })
     }
   }
 
   violations.sort(
-    (a, b) => a.category.localeCompare(b.category) || a.from.localeCompare(b.from) || a.line - b.line,
+    (a, b) =>
+      (VIOLATION_TYPE_ORDER.get(a.type) ?? 99) - (VIOLATION_TYPE_ORDER.get(b.type) ?? 99) ||
+      a.from.localeCompare(b.from) ||
+      a.line - b.line,
   )
 
-  const fresh = violations.filter((v) => !v.whitelist)
-  const known = violations.filter((v) => v.whitelist)
-  const failing = strict ? violations : fresh
-
-  // 白名单条目已经不再命中 = 要么修掉了、要么目标改名了，两种都该清理这一行
-  const matchedEntries = new Set(known.map((v) => v.whitelist))
-  const staleWhitelist = WHITELIST.filter((entry) => !matchedEntries.has(entry))
+  const byType = new Map(VIOLATION_TYPES.map((type) => [type.key, 0]))
+  for (const violation of violations) {
+    byType.set(violation.type, (byType.get(violation.type) ?? 0) + 1)
+  }
 
   if (asJson) {
     console.log(
       JSON.stringify(
         {
-          strict,
+          tool: 'check-boundaries',
+          zones: {
+            upstream: 'src/upstream/**',
+            theme: 'src/theme/**',
+            ext: 'src/upstream-ext/**',
+            compose: ['src/router/**', 'src/App.vue', 'src/main.ts'],
+            kernel: KERNEL_DIRS.map((dir) => 'src/' + dir + '/**').concat(['src/style.css']),
+          },
           scannedFiles: files.length,
           resolvedImports: importCount,
+          zoneFiles,
           summary: {
             total: violations.length,
-            userToAdmin: violations.filter((v) => v.category === 'user->admin').length,
-            adminToUser: violations.filter((v) => v.category === 'admin->user').length,
-            fresh: fresh.length,
-            whitelisted: known.length,
-            failing: failing.length,
+            themeToUpstream: byType.get('theme->upstream') ?? 0,
+            upstreamToTheme: byType.get('upstream->theme') ?? 0,
+            kernelToUpstream: byType.get('kernel->upstream') ?? 0,
+            kernelToTheme: byType.get('kernel->theme') ?? 0,
           },
-          staleWhitelist: staleWhitelist.map((entry) => ({
-            from: entry.from,
-            to: entry.to,
-            stage: entry.stage,
-          })),
-          violations: violations.map((v) => ({
-            from: v.from,
-            line: v.line,
-            spec: v.spec,
-            to: v.to,
-            category: v.category,
-            whitelisted: Boolean(v.whitelist),
-            stage: v.whitelist?.stage ?? null,
-            reason: v.whitelist?.reason ?? null,
-          })),
+          violations,
         },
         null,
         2,
       ),
     )
   } else {
-    printHuman({ strict, files, importCount, violations, fresh, known, failing, staleWhitelist })
+    printHuman({ files, importCount, zoneFiles, violations, byType })
   }
 
-  return failing.length > 0 ? 1 : 0
+  return violations.length > 0 ? 1 : 0
 }
+
+// ---------------------------------------------------------------------------
+// 输出
+// ---------------------------------------------------------------------------
 
 function printHelp() {
   console.log(
     [
-      '用户端 / 管理端边界守卫',
+      '四区边界守卫',
       '',
       '用法：',
-      '  node scripts/check-boundaries.mjs            # 默认：只有「新增越界」算失败',
-      '  node scripts/check-boundaries.mjs --strict   # 严格：白名单里的历史遗留也算失败',
-      '  node scripts/check-boundaries.mjs --json     # 机器可读输出',
+      '  node scripts/check-boundaries.mjs            # 人类可读报告；有违规 exit 1',
+      '  node scripts/check-boundaries.mjs --json     # 机器可读输出（CI / 生成报告用）',
+      '  node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）',
       '  node scripts/check-boundaries.mjs --help     # 本说明',
       '',
-      '分区规则与白名单说明见脚本头部注释、AGENTS.md「用户端 / 管理端边界规则」',
-      '以及 docs/BOUNDARIES-BASELINE.md。',
+      '分区：upstream / theme / upstream-ext / compose / kernel（详见 AGENTS.md「四区边界规则」）',
+      '违规：theme→upstream、upstream→theme、kernel→upstream、kernel→theme；',
+      'upstream-ext / compose 允许引用 upstream / theme / kernel，不算违规。',
     ].join('\n'),
   )
 }
 
-function printHuman({ strict, files, importCount, violations, fresh, known, failing, staleWhitelist }) {
+/**
+ * @param {{files: string[], importCount: number, zoneFiles: Record<string, number>, violations: Array<any>, byType: Map<string, number>}} data
+ */
+function printHuman({ files, importCount, zoneFiles, violations, byType }) {
   const out = []
   const title = (text) => out.push('', text, '-'.repeat(Math.max(8, [...text].length)))
   const fmt = (v) => {
-    const tail = v.whitelist ? '  [白名单 · ' + v.whitelist.stage + '：' + v.whitelist.reason + ']' : ''
-    return '  ' + v.from + ':' + v.line + '  →  ' + v.to + '   (import "' + v.spec + '")' + tail
+    return '  ' + v.from + ':' + v.line + '  →  ' + v.to + '   (import "' + v.spec + '")'
   }
 
-  out.push('用户端 / 管理端边界检查' + (strict ? '（严格模式：白名单也计入）' : '（默认模式：白名单不计入）'))
-  out.push('扫描 ' + files.length + ' 个 .vue/.ts 文件，解析 ' + importCount + ' 条 src 内 import。')
+  out.push('四区边界检查')
+  out.push(
+    '扫描 ' +
+      files.length +
+      ' 个 .vue/.ts 文件（upstream ' +
+      zoneFiles.upstream +
+      ' / theme ' +
+      zoneFiles.theme +
+      ' / upstream-ext ' +
+      zoneFiles.ext +
+      ' / compose ' +
+      zoneFiles.compose +
+      ' / kernel ' +
+      zoneFiles.kernel +
+      ' / 未分区 ' +
+      zoneFiles.unknown +
+      '），解析 ' +
+      importCount +
+      ' 条 src 内 import。',
+  )
 
-  const sections = [
-    { key: 'user->admin', heading: '越界：用户端 → 管理端' },
-    { key: 'admin->user', heading: '越界：管理端 → 用户端' },
-  ]
-
-  for (const { key, heading } of sections) {
-    const rows = violations.filter((v) => v.category === key)
+  let hasRows = false
+  for (const type of VIOLATION_TYPES) {
+    const rows = violations.filter((violation) => violation.type === type.key)
     if (!rows.length) continue
-    title(heading + '（共 ' + rows.length + ' 条）')
+    hasRows = true
+    title(type.heading + '（共 ' + rows.length + ' 条）')
     for (const row of rows) out.push(fmt(row))
   }
 
-  title('结论')
-  out.push('  越界合计      : ' + violations.length + ' 条')
-  out.push('  其中用户→管理 : ' + violations.filter((v) => v.category === 'user->admin').length + ' 条')
-  out.push('  其中管理→用户 : ' + violations.filter((v) => v.category === 'admin->user').length + ' 条')
-  out.push('  白名单历史遗留: ' + known.length + ' 条（见上方 [白名单] 标注）')
-  out.push('  本次判失败    : ' + failing.length + ' 条' + (strict ? '（严格模式）' : '（默认模式）'))
-
-  if (staleWhitelist.length) {
-    title('白名单过期（不再命中任何越界，请删除这些条目）')
-    for (const entry of staleWhitelist) {
-      out.push('  ' + entry.from + '  →  ' + entry.to + '   (' + entry.stage + ')')
-    }
+  title('统计')
+  out.push('  违规合计         : ' + violations.length + ' 条')
+  for (const type of VIOLATION_TYPES) {
+    const count = byType.get(type.key) ?? 0
+    out.push('  ' + (type.key + '             ').slice(0, 17) + ': ' + count + ' 条')
   }
 
   if (!violations.length) {
-    out.push('', '✔ 没有发现用户端 / 管理端交叉 import。')
-  } else if (!failing.length) {
-    out.push(
-      '',
-      '✔ 默认模式通过：现有越界均已登记在白名单，未出现新增越界。',
-      '  用 --strict 可查看完整基线（白名单也计入失败）。',
-    )
+    out.push('', '✔ 四区边界干净：没有发现越界 import。')
   } else {
     out.push(
       '',
-      '✘ 存在未登记的越界引用，请改为引用本侧组件，或在白名单中登记原因与修复阶段。',
-      '  规则见 AGENTS.md「用户端 / 管理端边界规则」。',
+      '✘ 存在越界引用，请按四区规则调整 import 方向；规则见 AGENTS.md「四区边界规则」。',
     )
   }
 

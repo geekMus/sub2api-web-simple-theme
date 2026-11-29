@@ -9,7 +9,7 @@
 ### 管理端界面冻结：只做普通用户的页面
 
 - 所有 UI 改动默认只针对**普通用户能看到的界面**（用户控制台、官网/公开页、登录注册、支付页等）。
-- 超级管理员（admin）专属的页面与组件（`src/views/admin/**`、`AppLayout` / `AppSidebar` / `AppHeader` 管理外壳、管理端专属弹窗与卡片）**一律不改**。
+- 超级管理员（admin）专属的页面与组件（`src/upstream/views/admin/**`、`AppLayout` / `AppSidebar` / `AppHeader` 管理外壳、管理端专属弹窗与卡片）**一律不改**——它们现在都在 `src/upstream/**`，是脚本从上游生成的，本来也改不了（见第 2 节）。
 - 共享组件（如 `DataTable`、`BaseDialog`、公告组件）一旦被改动且会影响管理端，必须**逐条指出并恢复原状**。
 - 本条规则由用户手动修订前永久生效；即使只是"顺手"改到管理端，也要先恢复再继续。
 
@@ -40,52 +40,68 @@
 - `dist/` 与 `*.tsbuildinfo`、`vite.config.js`：构建产物，已忽略。
 - 后端仓库 `../sub2api/`：只作为本地联调的后端，**不改任何后端代码**。
 
-## 2. 用户端 / 管理端边界规则
+## 2. 四区边界规则
 
-两端必须靠**目录**隔离，不靠运行时探测。完整方案见 `docs/USER-ADMIN-ISOLATION-PLAN.md`，
-当前越界基线见 `docs/BOUNDARIES-BASELINE.md`。
+`src/` 按**目录**分成四个区（上游 UI 区、主题区、扩展区、内核区）和一个只做装配的**组装区（compose）**。
+区与区之间只允许规定方向的 import，不靠运行时探测，也不要用 `variant` prop 让一个组件同时服务两个区。
 
-### 两侧目录
+### 分区与职责
 
-| 侧 | 目录 |
-| --- | --- |
-| **用户端** | `src/views/user/**`、`src/views/auth/**`、`src/views/public/**`、`src/views/{HomeView,ModelPlazaView,KeyUsageView,NotFoundView,LegalDocumentView,CustomPageView}.vue`、`src/components/user/**`、`src/components/shell/**`、`src/components/ui/user/**` |
-| **管理端** | `src/views/admin/**`、`src/components/admin/**`、`src/components/layout/**`、`src/features/prompt-audit/**`、`src/features/channel-monitor-v2/**`、`src/components/ui/admin/**` |
-| **中立** | `src/components/common/**`、`src/api/**`、`src/types/**`、`src/stores/**`、`src/utils/**`、`src/composables/**`、`src/router/**` |
+| 区 | 目录范围 | 说明 |
+| --- | --- | --- |
+| **上游 UI 区（upstream）** | `src/upstream/**` | 从 `../sub2api/frontend/src` 生成：`views/admin/**`、`views/setup/**`、`components/**`、`features/**`、`assets/**`。**禁止手改**。 |
+| **主题区（theme）** | `src/theme/**` | 我们自己的用户端主题：`views/user/**`、`views/auth/**`、`views/public/**`、`views/{HomeView,KeyUsageView,NotFoundView,ModelPlazaView}.vue`、`components/{shell,user,common,icons,keys,modelPlaza,auth,monitor,Guide,payment,charts}/**`、`styles/**`。 |
+| **扩展区（upstream-ext）** | `src/upstream-ext/**` | 我们对上游区的少量扩展（目前只有 `AdminModelPlazaView.vue`），可以同时引用 upstream / theme / kernel。 |
+| **组装区（compose）** | `src/router/**`、`src/App.vue`、`src/main.ts` | 只负责装配：路由表、应用根、入口。可以 import upstream / theme / kernel / upstream-ext，**不参与内核中立性判定**。 |
+| **内核区（kernel）** | `src/{api,types,stores,i18n,utils,composables,constants}/**`，以及 `src/style.css` | 全站共用的数据与基础设施：axios、类型、Pinia、i18n、工具函数等。**必须保持中立**。 |
 
-### 禁止交叉 import
+### 禁止的 import 方向
 
-- 用户端目录**不得** import 管理端目录（含 `components/layout/**` 的 `AppLayout` / `AppSidebar` / `AppHeader` / `TablePageLayout`）。
-- 管理端目录**不得** import 用户端目录（含 `components/shell/**`、`components/user/**`）。
-- `components/ui/user/**` 与 `components/ui/admin/**` 互不引用。
-- 需要在两端复用某段**逻辑**时，把纯逻辑下沉到 `composables/ui/` 或 `utils/`，样式与外壳各留一份；
-  **不要**用 `variant` prop 让一个组件同时服务两端（`BaseDialog`、`TablePageLayout` 已经证明会让归属无法判断）。
-- 新增越界必须同步在 `scripts/check-boundaries.mjs` 的 `WHITELIST` 里登记 `from` / `to` / `stage` / `reason`；
-  **白名单只减不增**，修掉一条删一条。
+- **theme ↛ upstream**：主题区**不得** import `@/upstream/**`，也不得用相对路径进入 `src/upstream/`。
+- **upstream ↛ theme**：上游区**不得** import `@/theme/**`，也不得用相对路径进入 `src/theme/`。
+- **kernel ↛ upstream / theme**：内核区**不得** import `@/upstream/**` 或 `@/theme/**`，相对路径同理。
+- **compose 是组装层**：`src/router/**`、`src/App.vue`、`src/main.ts` 可以引用 upstream / theme / kernel / upstream-ext，不受中立性限制。
+- `src/upstream-ext/**` 可以引用 upstream / theme / kernel，不算违规；需要给上游页面做少量扩展时，放这里。
 
-### `common/` 只放无样式语义组件
+越界由 `scripts/check-boundaries.mjs` 静态检查：扫描 `.vue` / `.ts` 中的
+`import … from`、`export … from`、`import '…'`、`import('…')`，支持 `@/` 别名与相对路径并解析到真实文件。
+**有违规就是失败**，不存在"先登记白名单"的例外。
 
-`src/components/common/**` 只允许「没有自己的外观主张、两端都能接受」的组件（`Toast`、`NavigationProgress`、`ModelIcon`、`PlatformIcon` 这类）。
-判断标准：如果这个组件带有 `.st-*` / `.btn` / `.card` 之类的设计系统类、或者需要区分两端外观，
-它就该拆成 `ui/user/` 与 `ui/admin/` 两份，而不是塞进 `common/`。
+### `src/upstream/**` 是脚本生成，禁止手改
 
-### 禁止运行时外壳探测
+`src/upstream/**` 的每个文件都由 `scripts/sync-upstream.mjs` 从上游生成（文件头带 `@generated` 标记）。
+**任何人不许手改这个目录**——下次同步会直接覆盖，改了也留不住。
 
-不要在共享组件里用 `document.querySelector('.st-root')`、`closest('.st-root')`、`body:has(.st-root)` 之类的
-**运行时探测**来决定自己长什么样。外壳归属必须在**路由/目录层**确定：管理端路由自带 `AppLayout`，
-用户端页面自带 `UserShell`。运行时探测会让「管理端弹窗被误判成用户端弹窗」这类问题无法静态排查。
+要改上游行为（修 bug、加小功能、包一层布局），请放到 `src/upstream-ext/**`：
+扩展区可以同时 import upstream 与 theme，是唯一允许"站在上游肩膀上改东西"的地方。
+
+### 新增 / 修改上游代码
+
+上游代码只通过同步脚本更新：
+
+```bash
+node scripts/sync-upstream.mjs --ref <sha>   # 指定上游 commit，重新生成 src/upstream/**
+```
+
+- 同步后先 review 文件级 diff，再跑 `pnpm typecheck` 与 `node scripts/check-boundaries.mjs`；
+- 不要手工复制上游文件进 `src/upstream/**`，也不要在里面"临时改一行试试"。
+
+### 内核补丁必须登记
+
+内核区如确需改动（`src/api/**`、`src/types/**` 仍按第 1 节冻结），必须在 `docs/KERNEL-PATCHES.md` 登记：
+文件路径、改了哪几行、为什么、对应提交。没有登记的补丁，同步内核时会被视为漂移。
 
 ### 什么时候跑边界检查
 
 ```bash
-node scripts/check-boundaries.mjs            # 默认：只把「新增越界」算失败
-node scripts/check-boundaries.mjs --strict   # 严格：白名单里的历史遗留也算失败（看进度）
+node scripts/check-boundaries.mjs            # 人类可读报告；有违规 exit 1
+node scripts/check-boundaries.mjs --json     # 机器可读输出（CI / 生成报告用）
 ```
 
-- **改动了任何 import 路径**之后（尤其是搬组件、改目录）必跑一次；
-- 每个阶段（0/1/2/3/4）收尾时跑一次 `--strict`，把条数变化记进 `docs/BOUNDARIES-BASELINE.md`；
-- 提 PR 前跑默认模式，必须退出码 0；
-- 脚本不依赖任何 npm 包（Node 内置模块，Node >= 20），不需要装依赖也不需要改 `package.json`。
+- **改动了任何 import 路径**之后（尤其是搬组件、改目录、加页面）必跑一次；
+- 提 PR 前必须退出码 0；
+- 需要把结果贴进 PR / 基线报告时用 `--json`；
+- 脚本零依赖（Node 内置模块，Node >= 20），不需要装依赖，也不需要改 `package.json`。
 
 ## 3. 写完代码必须跑
 
@@ -108,13 +124,16 @@ pnpm typecheck      # vue-tsc --noEmit
 
 | 想做的事 | 落点 |
 | --- | --- |
-| 新增页面 | `src/views/...` + `src/router/index.ts` + `src/i18n/locales/{zh,en}/` |
-| 改侧边栏/导航 | `src/components/layout/AppSidebar.vue`、`src/router/meta.d.ts` |
-| 改表格/表单 | 优先复用 `src/components/common/`；不要新造一套 |
-| 改颜色/间距/圆角 | `tailwind.config.js` + `src/style.css` 的 CSS 变量（暗色主题靠变量切换，禁止写死 hex） |
+| 新增**用户端**页面 | `src/theme/views/...` + `src/router/index.ts` + `src/i18n/locales/{zh,en}/` |
+| 新增**管理端**页面 | `src/upstream-ext/...`（不要往 `src/upstream/` 里加）+ `src/router/index.ts` |
+| 改用户端侧边栏/导航 | `src/theme/components/shell/**`、`src/router/meta.d.ts` |
+| 改管理端侧边栏/导航 | 上游原样，**不要改**；确需扩展时放 `src/upstream-ext/**` |
+| 改表格/表单 | 用户端复用 `src/theme/components/common/**`；管理端走 `src/upstream/components/**`（改上游=改同步源） |
+| 改颜色/间距/圆角 | `tailwind.config.js` + `src/theme/styles/simple-theme.css`（暗色靠变量切换，禁止写死 hex） |
 | 改文案 | `zh` 与 `en` 同步改，key 必须一一对应（本项目不写单测，人工核对） |
-| 渠道监控大屏 | `src/features/channel-monitor-v2/` |
-| 提示词审计 | `src/features/prompt-audit/` |
+| 渠道监控大屏 | `src/upstream/features/channel-monitor-v2/`（禁止手改，改上游） |
+| 提示词审计 | `src/upstream/features/prompt-audit/`（禁止手改，改上游） |
+| 上游同步 | `node scripts/sync-upstream.mjs --ref <sha>` |
 
 ## 6. 提交规范：一个功能模块一个提交
 
