@@ -1,0 +1,477 @@
+<template>
+  <div class="ulog">
+    <!-- 批量获取 IP 归属地 -->
+    <div v-if="pendingGeoCount > 0" class="ulog__geo">
+      <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
+      <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
+        {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+      </button>
+    </div>
+
+    <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
+         这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
+    <div class="ulog__cards">
+      <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
+        <header class="ulog__card-head">
+          <span class="ulog__card-time st-num">
+            <b>{{ fmtDate(log.created_at) }}</b>
+            <span>{{ fmtClock(log.created_at) }}</span>
+          </span>
+          <span class="ulog__card-cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+        </header>
+
+        <div class="ulog__card-model">
+          <i class="ulog__model-dot" aria-hidden="true"></i>
+          <span class="ulog__model">{{ log.model || '—' }}</span>
+          <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          <span v-if="log.stream !== undefined" class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
+            {{ log.stream ? t('usage.stream') : t('usage.sync') }}
+          </span>
+        </div>
+
+        <dl class="ulog__card-facts">
+          <div v-if="isShown('api_key')" class="ulog__card-fact">
+            <dt>{{ colLabel('api_key') }}</dt>
+            <dd>{{ log.api_key?.name || '—' }}</dd>
+          </div>
+          <div v-if="isShown('group')" class="ulog__card-fact">
+            <dt>{{ colLabel('group') }}</dt>
+            <dd>{{ log.group?.name || '—' }}</dd>
+          </div>
+          <div v-if="isShown('tokens')" class="ulog__card-fact">
+            <dt>{{ colLabel('tokens') }}</dt>
+            <dd class="st-num">
+              <span class="ulog__tok ulog__tok--in">↓{{ fmtCompact(log.input_tokens) }}</span>
+              <span class="ulog__tok ulog__tok--out">↑{{ fmtCompact(log.output_tokens) }}</span>
+            </dd>
+          </div>
+          <div v-if="isShown('latency')" class="ulog__card-fact">
+            <dt>{{ colLabel('latency') }}</dt>
+            <dd class="st-num">{{ fmtLatency(log.duration_ms) }}</dd>
+          </div>
+          <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
+            <dt>{{ colLabel('billing_mode') }}</dt>
+            <dd>{{ billingText(log.billing_mode) }}</dd>
+          </div>
+          <div v-if="isShown('ip_address')" class="ulog__card-fact">
+            <dt>{{ colLabel('ip_address') }}</dt>
+            <dd>
+              <span v-if="log.ip_address" class="ulog__mono">{{ log.ip_address }}</span>
+              <span v-else class="ulog__muted">—</span>
+              <IpGeoCell v-if="log.ip_address" :ip="log.ip_address" />
+            </dd>
+          </div>
+          <div v-if="isShown('endpoint')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('endpoint') }}</dt>
+            <dd class="ulog__mono">{{ log.inbound_endpoint || '—' }}</dd>
+          </div>
+          <div v-if="isShown('user_agent')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('user_agent') }}</dt>
+            <dd class="ulog__ua">{{ log.user_agent || '—' }}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+
+    <div class="ulog__scroll">
+      <table class="ulog__table">
+        <thead>
+          <tr>
+            <th v-for="col in orderedColumns" :key="col.key" :class="'ulog__th ulog__th--' + col.key">
+              {{ col.label }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="log in logs" :key="log.id" class="ulog__row">
+            <td v-for="col in orderedColumns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+              <template v-if="col.key === 'created_at'">
+                <span class="ulog__time">
+                  <b class="st-num">{{ fmtDate(log.created_at) }}</b>
+                  <span class="st-num">{{ fmtClock(log.created_at) }}</span>
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'api_key'">
+                <span v-if="log.api_key?.name" class="ulog__key" :title="log.api_key.name">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <circle cx="10.5" cy="5.5" r="3" />
+                    <path d="M8.4 7.6L3 13v1.5h1.5l1-1h1.5v-1.5h1.5l1.6-1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span>{{ log.api_key.name }}</span>
+                </span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'model'">
+                <span class="ulog__model-wrap">
+                  <i class="ulog__model-dot" aria-hidden="true"></i>
+                  <span class="ulog__model" :title="log.model || ''">{{ log.model || '—' }}</span>
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'reasoning_effort'">
+                <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'ip_address'">
+                <template v-if="log.ip_address">
+                  <span class="ulog__mono">{{ log.ip_address }}</span>
+                  <IpGeoCell :ip="log.ip_address" />
+                </template>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'group'">
+                <span v-if="log.group?.name" class="ulog__group" :title="log.group.name">{{ log.group.name }}</span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'stream'">
+                <span class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
+                  <svg v-if="log.stream" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+                  </svg>
+                  <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  {{ log.stream ? t('usage.stream') : t('usage.sync') }}
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'billing_mode'">
+                <span v-if="log.billing_mode" class="ulog__badge ulog__badge--billing">{{ billingText(log.billing_mode) }}</span>
+                <span v-else class="ulog__muted">—</span>
+              </template>
+
+              <template v-else-if="col.key === 'tokens'">
+                <span class="ulog__tokens">
+                  <span class="ulog__tok ulog__tok--in st-num" :title="c('usage.logs.tokensIn')"><i aria-hidden="true">↓</i>{{ fmtCompact(log.input_tokens) }}</span>
+                  <span class="ulog__tok ulog__tok--out st-num" :title="c('usage.logs.tokensOut')"><i aria-hidden="true">↑</i>{{ fmtCompact(log.output_tokens) }}</span>
+                  <span v-if="(log.cache_read_tokens ?? 0) > 0" class="ulog__tok ulog__tok--cache st-num" :title="c('usage.logs.tokensCache')"><i aria-hidden="true">⚡</i>{{ fmtCompact(log.cache_read_tokens) }}</span>
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'cost'">
+                <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+              </template>
+
+              <template v-else-if="col.key === 'latency'">
+                <span class="ulog__latency st-num">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" />
+                    <path d="M8 4.6V8l2.2 1.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  {{ fmtLatency(log.duration_ms) }}
+                </span>
+              </template>
+
+              <template v-else-if="col.key === 'endpoint'">
+                <span class="ulog__mono" :title="log.inbound_endpoint || ''">{{ log.inbound_endpoint || '—' }}</span>
+              </template>
+
+              <template v-else-if="col.key === 'user_agent'">
+                <span class="ulog__ua" :title="log.user_agent || ''">{{ log.user_agent || '—' }}</span>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { UsageLog } from '@/types'
+import { useBillingCopy } from '@/composables/copy/billing'
+import { formatReasoningEffort } from '@/utils/format'
+import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
+import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+
+interface Column { key: string; label: string }
+
+const props = defineProps<{
+  logs: UsageLog[]
+  columns: Column[]
+  /** 移动端隐藏次要列，只保留核心信息 */
+  compact?: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'ipGeoBatchFailed'): void
+}>()
+
+const { t } = useI18n()
+const { c } = useBillingCopy()
+
+/** 表格列顺序：时间在最前，UA 最后；其余按「看数据的视线」排 */
+const COLUMN_ORDER = [
+  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
+  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
+]
+
+/** 移动端卡片里是否展示某个字段（跟随用户的列设置） */
+function isShown(key: string): boolean {
+  return props.columns.some((col) => col.key === key)
+}
+
+/** 取列的中文/本地化标题，卡片里作为字段名 */
+function colLabel(key: string): string {
+  return props.columns.find((col) => col.key === key)?.label ?? key
+}
+
+const orderedColumns = computed(() =>
+  props.columns
+    .filter((col) => COLUMN_ORDER.includes(col.key))
+    .sort((a, b) => COLUMN_ORDER.indexOf(a.key) - COLUMN_ORDER.indexOf(b.key)),
+)
+
+const geoIps = computed(() =>
+  Array.from(new Set(props.logs.map((log) => log.ip_address).filter((ip): ip is string => Boolean(ip)))),
+)
+
+const pendingGeoCount = computed(
+  () => geoIps.value.filter((ip) => ['idle', 'error'].includes(getEntry(ip).status)).length,
+)
+
+const geoLoading = ref(false)
+async function runGeoBatch() {
+  geoLoading.value = true
+  try {
+    const ok = await fetchBatch(geoIps.value)
+    if (!ok) emit('ipGeoBatchFailed')
+  } finally {
+    geoLoading.value = false
+  }
+}
+
+function toDate(raw: string | null | undefined): Date | null {
+  if (!raw) return null
+  const date = new Date(raw)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+function fmtDate(raw: string | null | undefined): string {
+  const date = toDate(raw)
+  if (!date) return String(raw ?? '—').slice(5, 10)
+  return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
+}
+function fmtClock(raw: string | null | undefined): string {
+  const date = toDate(raw)
+  if (!date) return String(raw ?? '').slice(11, 16)
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+function fmtLatency(ms: number | null | undefined): string {
+  if (ms == null) return '—'
+  const value = Number(ms)
+  if (!Number.isFinite(value)) return '—'
+  if (value < 1000) return Math.round(value) + ' ms'
+  return (value / 1000).toFixed(2) + ' s'
+}
+function billingText(mode: string | null | undefined): string {
+  switch (mode) {
+    case 'per_request':
+      return t('availableChannels.pricing.billingModePerRequest')
+    case 'image':
+      return t('availableChannels.pricing.billingModeImage')
+    case 'video':
+      return t('availableChannels.pricing.billingModeVideo')
+    default:
+      return t('availableChannels.pricing.billingModeToken')
+  }
+}
+
+function fmtMoney(value: number | null | undefined, digits = 2): string {
+  return '$' + Number(value ?? 0).toFixed(digits)
+}
+
+function fmtCompact(value: number | null | undefined): string {
+  const n = Number(value ?? 0)
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M'
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K'
+  return String(n)
+}
+</script>
+
+<style scoped>
+.ulog { display: flex; flex-direction: column; min-width: 0; }
+
+/* 批量归属地工具条 */
+.ulog__geo {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--st-line);
+  border-bottom: 0;
+  border-radius: var(--st-r-lg) var(--st-r-lg) 0 0;
+  background: var(--st-bg-soft);
+}
+.ulog__geo-hint { font-size: 0.76rem; color: var(--st-ink-3); }
+
+/* 表格容器 */
+.ulog__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-lg);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
+.ulog__geo + .ulog__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
+
+.ulog__table {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+}
+
+/* 表头：吸顶 + 极小号大写，弱化成结构而非内容 */
+.ulog__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--st-ink-3);
+  background: var(--st-bg-soft);
+  border-bottom: 1px solid var(--st-line);
+}
+.ulog__th--tokens,
+.ulog__th--latency,
+.ulog__th--cost { text-align: right; }
+
+/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
+.ulog__row { transition: background-color var(--st-t) var(--st-ease); }
+.ulog__row:hover { background: var(--st-bg-soft); }
+
+.ulog__td {
+  padding: 11px 14px;
+  vertical-align: top;
+  border-top: 1px solid var(--st-line);
+  color: var(--st-ink);
+}
+.ulog__row:first-child .ulog__td { border-top: 0; }
+
+.ulog__td--created_at { white-space: nowrap; }
+.ulog__th--created_at, .ulog__td--created_at { min-width: 78px; }
+.ulog__th--api_key, .ulog__td--api_key { min-width: 118px; }
+.ulog__th--model, .ulog__td--model { min-width: 160px; }
+.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 84px; }
+.ulog__th--ip_address, .ulog__td--ip_address { min-width: 146px; }
+.ulog__th--group, .ulog__td--group { min-width: 170px; }
+.ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
+.ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
+.ulog__th--tokens, .ulog__td--tokens { min-width: 128px; }
+.ulog__th--cost, .ulog__td--cost { min-width: 96px; }
+.ulog__th--latency, .ulog__td--latency { min-width: 86px; }
+.ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
+.ulog__td--tokens,
+.ulog__td--latency,
+.ulog__td--cost { text-align: right; white-space: nowrap; }
+
+.ulog__time { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.ulog__time b { font-size: 0.8rem; font-weight: 600; color: var(--st-ink); }
+.ulog__time span { font-size: 0.7rem; color: var(--st-ink-3); }
+.ulog__key { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; font-size: 0.8rem; color: var(--st-ink-2); }
+.ulog__key svg { flex: none; color: var(--st-ink-3); }
+.ulog__key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulog__model-wrap { display: inline-flex; align-items: center; gap: 7px; max-width: 230px; }
+.ulog__model-dot { flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
+.ulog__model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--st-ink); }
+.ulog__group { display: inline-block; max-width: 240px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); font-size: 0.74rem; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulog__badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 7px; border: 1px solid var(--st-line); background: var(--st-bg-soft); color: var(--st-ink-2); font-size: 0.72rem; line-height: 1.4; white-space: nowrap; }
+.ulog__badge--stream { border-color: var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); }
+.ulog__badge--sync { color: var(--st-ink-3); }
+.ulog__badge--billing { background: var(--st-bg-sink); }
+.ulog__latency { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--st-ink-2); }
+.ulog__latency svg { color: var(--st-ink-3); }
+.ulog__text { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-ink-2); }
+.ulog__muted { color: var(--st-ink-3); }
+.ulog__mono {
+  display: block;
+  font-family: var(--st-font-mono);
+  font-size: 0.76rem;
+  color: var(--st-ink-2);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ulog__ua {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  color: var(--st-ink-3);
+}
+
+.ulog__tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--st-bg-sink);
+  font-size: 0.68rem;
+  color: var(--st-ink-3);
+  vertical-align: middle;
+}
+.ulog__tag--reason { margin-left: 6px; }
+
+.ulog__tokens { display: inline-flex; align-items: baseline; gap: 10px; justify-content: flex-end; }
+.ulog__tok { display: inline-flex; align-items: baseline; gap: 2px; font-size: 0.8rem; }
+.ulog__tok i { font-style: normal; font-size: 0.72rem; }
+.ulog__tok--in { color: var(--st-ok); }
+.ulog__tok--out { color: var(--st-warn); }
+.ulog__tok--cache { color: var(--st-ink-3); }
+
+.ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
+.ulog__cost { font-weight: 600; }
+
+/* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
+.ulog__cards { display: none; flex-direction: column; gap: 10px; }
+.ulog__card {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--st-r-md);
+  border: 1px solid var(--st-line);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+  min-width: 0;
+}
+.ulog__card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.ulog__card-time { display: inline-flex; align-items: baseline; gap: 6px; font-size: 0.78rem; color: var(--st-ink-3); }
+.ulog__card-time b { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); }
+.ulog__card-cost { flex: none; font-size: 0.95rem; font-weight: 700; color: var(--st-ink); }
+.ulog__card-model {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-width: 0; padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+}
+.ulog__card-model .ulog__model { min-width: 0; overflow-wrap: anywhere; }
+.ulog__card-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; margin: 0; }
+.ulog__card-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ulog__card-fact--wide { grid-column: 1 / -1; }
+.ulog__card-fact dt { font-size: 0.68rem; color: var(--st-ink-3); }
+.ulog__card-fact dd {
+  margin: 0; min-width: 0;
+  font-size: 0.8rem; color: var(--st-ink);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ulog__card-fact dd .ulog__mono,
+.ulog__card-fact dd .ulog__ua { max-width: 100%; font-size: 0.78rem; }
+
+@media (max-width: 719px) {
+  .ulog__cards { display: flex; }
+  .ulog__scroll { display: none; }
+}
+</style>

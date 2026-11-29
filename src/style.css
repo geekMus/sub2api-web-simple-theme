@@ -21,11 +21,43 @@
     @apply min-h-screen;
   }
 
-  /* 滚动条：使用浏览器原生样式，仅去掉两端箭头按钮 */
-  ::-webkit-scrollbar-button {
-    display: none;
-    width: 0;
-    height: 0;
+  /* 自定义滚动条 - 仅针对 Firefox，避免 Chrome 取消 webkit 的全局定制 */
+  @supports (-moz-appearance:none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    *:hover,
+    *:focus-within {
+      scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+    }
+
+    .dark *:hover,
+    .dark *:focus-within {
+      scrollbar-color: rgba(75, 85, 99, 0.5) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    @apply h-2 w-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-transparent;
+    transition: background-color 0.2s ease;
+  }
+
+  *:hover::-webkit-scrollbar-thumb {
+    @apply bg-gray-300/50 dark:bg-dark-600/50;
+  }
+
+  *:hover::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-dark-500;
   }
 
   /* 选中文本样式 */
@@ -285,14 +317,14 @@
   }
 
   .table th {
-    @apply px-3 py-2 text-left font-medium;
+    @apply px-4 py-3 text-left font-medium;
     @apply text-gray-600 dark:text-dark-300;
     @apply bg-gray-50 dark:bg-dark-800/50;
     @apply border-b border-gray-200 dark:border-dark-700;
   }
 
   .table td {
-    @apply px-3 py-2.5;
+    @apply px-4 py-3;
     @apply text-gray-700 dark:text-gray-300;
     @apply border-b border-gray-100 dark:border-dark-800;
   }
@@ -345,8 +377,6 @@
     @apply shadow-lg;
     @apply py-1;
     @apply origin-top-right animate-scale-in;
-    /* 菜单项是操作入口不是正文，禁止双击/拖选误选中（原生声明，不走 @apply：工具类未在模板出现时 @apply 不会展开） */
-    user-select: none;
   }
 
   .dropdown-item {
@@ -355,7 +385,6 @@
     @apply hover:bg-gray-100 dark:hover:bg-dark-700;
     @apply cursor-pointer transition-colors;
     @apply flex items-center gap-2;
-    user-select: none;
   }
 
   /* ============ 模态框 ============ */
@@ -515,8 +544,6 @@
     @apply flex flex-col;
     @apply transition-transform duration-300;
     transition-property: width, transform;
-    /* 整个侧栏（品牌区/菜单/底部工具）都是导航，不是正文 */
-    user-select: none;
   }
 
   .sidebar-header {
@@ -749,4 +776,3 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
-

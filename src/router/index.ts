@@ -22,7 +22,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/setup',
     name: 'Setup',
-    component: () => import('@/views/setup/SetupWizardView.vue'),
+    component: () => import('@/upstream/views/setup/SetupWizardView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Setup'
@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/home',
     name: 'Home',
-    component: () => import('@/views/HomeView.vue'),
+    component: () => import('@/theme/views/HomeView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Home'
@@ -42,7 +42,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     name: 'Login',
-    component: () => import('@/views/auth/LoginView.vue'),
+    component: () => import('@/theme/views/auth/LoginView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Login',
@@ -52,7 +52,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/register',
     name: 'Register',
-    component: () => import('@/views/auth/RegisterView.vue'),
+    component: () => import('@/theme/views/auth/RegisterView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Register',
@@ -62,7 +62,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/email-verify',
     name: 'EmailVerify',
-    component: () => import('@/views/auth/EmailVerifyView.vue'),
+    component: () => import('@/theme/views/auth/EmailVerifyView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Verify Email'
@@ -72,7 +72,7 @@ const routes: RouteRecordRaw[] = [
     path: '/auth/callback',
     name: 'OAuthCallback',
     alias: '/auth/oauth/callback',
-    component: () => import('@/views/auth/OAuthCallbackView.vue'),
+    component: () => import('@/theme/views/auth/OAuthCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'OAuth Callback',
@@ -82,7 +82,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/linuxdo/callback',
     name: 'LinuxDoOAuthCallback',
-    component: () => import('@/views/auth/LinuxDoCallbackView.vue'),
+    component: () => import('@/theme/views/auth/LinuxDoCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'LinuxDo OAuth Callback',
@@ -92,7 +92,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/wechat/callback',
     name: 'WeChatOAuthCallback',
-    component: () => import('@/views/auth/WechatCallbackView.vue'),
+    component: () => import('@/theme/views/auth/WechatCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'WeChat OAuth Callback',
@@ -102,7 +102,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/wechat/payment/callback',
     name: 'WeChatPaymentOAuthCallback',
-    component: () => import('@/views/auth/WechatPaymentCallbackView.vue'),
+    component: () => import('@/theme/views/auth/WechatPaymentCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'WeChat Payment Callback',
@@ -112,7 +112,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/dingtalk/callback',
     name: 'DingTalkOAuthCallback',
-    component: () => import('@/views/auth/DingTalkCallbackView.vue'),
+    component: () => import('@/theme/views/auth/DingTalkCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'DingTalk OAuth Callback',
@@ -122,7 +122,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/dingtalk/email-completion',
     name: 'dingtalk-email-completion',
-    component: () => import('@/views/auth/DingTalkEmailCompletionView.vue'),
+    component: () => import('@/theme/views/auth/DingTalkEmailCompletionView.vue'),
     meta: {
       requiresAuth: false,
       title: 'DingTalk Email Completion'
@@ -131,7 +131,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/auth/oidc/callback',
     name: 'OIDCOAuthCallback',
-    component: () => import('@/views/auth/OidcCallbackView.vue'),
+    component: () => import('@/theme/views/auth/OidcCallbackView.vue'),
     meta: {
       requiresAuth: false,
       title: 'OIDC OAuth Callback',
@@ -141,7 +141,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/forgot-password',
     name: 'ForgotPassword',
-    component: () => import('@/views/auth/ForgotPasswordView.vue'),
+    component: () => import('@/theme/views/auth/ForgotPasswordView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Forgot Password',
@@ -151,7 +151,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/reset-password',
     name: 'ResetPassword',
-    component: () => import('@/views/auth/ResetPasswordView.vue'),
+    component: () => import('@/theme/views/auth/ResetPasswordView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Reset Password'
@@ -160,7 +160,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/key-usage',
     name: 'KeyUsage',
-    component: () => import('@/views/KeyUsageView.vue'),
+    component: () => import('@/theme/views/KeyUsageView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Key Usage',
@@ -169,7 +169,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/legal/:documentId',
     name: 'LegalDocument',
-    component: () => import('@/views/public/LegalDocumentView.vue'),
+    component: () => import('@/theme/views/public/LegalDocumentView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Legal Document'
@@ -178,7 +178,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/model-plaza',
     name: 'ModelPlaza',
-    component: () => import('@/views/ModelPlazaView.vue'),
+    component: () => import('@/theme/views/ModelPlazaView.vue'),
     meta: {
       requiresAuth: false,
       title: 'Model Plaza',
@@ -194,7 +194,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/dashboard',
     name: 'Dashboard',
-    component: () => import('@/views/user/DashboardView.vue'),
+    component: () => import('@/theme/views/user/DashboardView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -206,7 +206,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/keys',
     name: 'Keys',
-    component: () => import('@/views/user/KeysView.vue'),
+    component: () => import('@/theme/views/user/KeysView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -219,7 +219,7 @@ const routes: RouteRecordRaw[] = [
     path: '/batch-image',
     name: 'BatchImageGuide',
     alias: '/docs/batch-image',
-    component: () => import('@/views/user/BatchImageGuideView.vue'),
+    component: () => import('@/theme/views/user/BatchImageGuideView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -231,7 +231,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/usage',
     name: 'Usage',
-    component: () => import('@/views/user/UsageView.vue'),
+    component: () => import('@/theme/views/user/UsageView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -243,7 +243,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/redeem',
     name: 'Redeem',
-    component: () => import('@/views/user/RedeemView.vue'),
+    component: () => import('@/theme/views/user/RedeemView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -255,7 +255,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/affiliate',
     name: 'Affiliate',
-    component: () => import('@/views/user/AffiliateView.vue'),
+    component: () => import('@/theme/views/user/AffiliateView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -267,7 +267,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/available-channels',
     name: 'UserAvailableChannels',
-    component: () => import('@/views/user/AvailableChannelsView.vue'),
+    component: () => import('@/theme/views/user/AvailableChannelsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -279,7 +279,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/settings/mcp',
     name: 'MCP',
-    component: () => import('@/views/user/MCPView.vue'),
+    component: () => import('@/theme/views/user/MCPView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -291,7 +291,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/oauth/mcp/authorize',
     name: 'MCPOAuthAuthorize',
-    component: () => import('@/views/auth/MCPOAuthAuthorizeView.vue'),
+    component: () => import('@/theme/views/auth/MCPOAuthAuthorizeView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -302,7 +302,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/profile',
     name: 'Profile',
-    component: () => import('@/views/user/ProfileView.vue'),
+    component: () => import('@/theme/views/user/ProfileView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -314,7 +314,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/subscriptions',
     name: 'Subscriptions',
-    component: () => import('@/views/user/SubscriptionsView.vue'),
+    component: () => import('@/theme/views/user/SubscriptionsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -328,7 +328,7 @@ const routes: RouteRecordRaw[] = [
     // 充值：第三方卡密商城嵌入页（云猫 / 链动等，渠道来自后端 custom_menu_items）
     path: '/topup',
     name: 'TopUp',
-    component: () => import('@/views/user/TopUpView.vue'),
+    component: () => import('@/theme/views/user/TopUpView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -339,7 +339,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/purchase',
     name: 'PurchaseSubscription',
-    component: () => import('@/views/user/PaymentView.vue'),
+    component: () => import('@/theme/views/user/PaymentView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -352,7 +352,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/orders',
     name: 'OrderList',
-    component: () => import('@/views/user/UserOrdersView.vue'),
+    component: () => import('@/theme/views/user/UserOrdersView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -364,7 +364,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',
-    component: () => import('@/views/user/PaymentQRCodeView.vue'),
+    component: () => import('@/theme/views/user/PaymentQRCodeView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -376,7 +376,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/result',
     name: 'PaymentResult',
-    component: () => import('@/views/user/PaymentResultView.vue'),
+    component: () => import('@/theme/views/user/PaymentResultView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -388,7 +388,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe',
     name: 'StripePayment',
-    component: () => import('@/views/user/StripePaymentView.vue'),
+    component: () => import('@/theme/views/user/StripePaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -400,7 +400,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/airwallex',
     name: 'AirwallexPayment',
-    component: () => import('@/views/user/AirwallexPaymentView.vue'),
+    component: () => import('@/theme/views/user/AirwallexPaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -412,7 +412,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe-popup',
     name: 'StripePopup',
-    component: () => import('@/views/user/StripePopupView.vue'),
+    component: () => import('@/theme/views/user/StripePopupView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -423,7 +423,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/custom/:id',
     name: 'CustomPage',
-    component: () => import('@/views/user/CustomPageView.vue'),
+    component: () => import('@/theme/views/user/CustomPageView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -440,7 +440,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/dashboard',
     name: 'AdminDashboard',
-    component: () => import('@/views/admin/DashboardView.vue'),
+    component: () => import('@/upstream/views/admin/DashboardView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -452,7 +452,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/ops',
     name: 'AdminOps',
-    component: () => import('@/views/admin/ops/OpsDashboard.vue'),
+    component: () => import('@/upstream/views/admin/ops/OpsDashboard.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -464,7 +464,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/audit-logs',
     name: 'AdminAuditLogs',
-    component: () => import('@/views/admin/AuditLogView.vue'),
+    component: () => import('@/upstream/views/admin/AuditLogView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -476,7 +476,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/users',
     name: 'AdminUsers',
-    component: () => import('@/views/admin/UsersView.vue'),
+    component: () => import('@/upstream/views/admin/UsersView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -488,7 +488,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/groups',
     name: 'AdminGroups',
-    component: () => import('@/views/admin/GroupsView.vue'),
+    component: () => import('@/upstream/views/admin/GroupsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -504,7 +504,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/channels/pricing',
     name: 'AdminChannels',
-    component: () => import('@/views/admin/ChannelsView.vue'),
+    component: () => import('@/upstream/views/admin/ChannelsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -516,7 +516,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/channels/monitor',
     name: 'AdminChannelMonitor',
-    component: () => import('@/views/admin/ChannelMonitorView.vue'),
+    component: () => import('@/upstream/views/admin/ChannelMonitorView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -528,7 +528,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/monitor',
     name: 'ChannelStatus',
-    component: () => import('@/views/user/ChannelStatusView.vue'),
+    component: () => import('@/theme/views/user/ChannelStatusView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -539,7 +539,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/subscriptions',
     name: 'AdminSubscriptions',
-    component: () => import('@/views/admin/SubscriptionsView.vue'),
+    component: () => import('@/upstream/views/admin/SubscriptionsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -551,7 +551,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/accounts',
     name: 'AdminAccounts',
-    component: () => import('@/views/admin/AccountsView.vue'),
+    component: () => import('@/upstream/views/admin/AccountsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -563,7 +563,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/plugins',
     name: 'AdminPlugins',
-    component: () => import('@/views/admin/PluginsView.vue'),
+    component: () => import('@/upstream/views/admin/PluginsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -575,7 +575,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/announcements',
     name: 'AdminAnnouncements',
-    component: () => import('@/views/admin/AnnouncementsView.vue'),
+    component: () => import('@/upstream/views/admin/AnnouncementsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -587,7 +587,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/proxies',
     name: 'AdminProxies',
-    component: () => import('@/views/admin/ProxiesView.vue'),
+    component: () => import('@/upstream/views/admin/ProxiesView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -599,7 +599,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/redeem',
     name: 'AdminRedeem',
-    component: () => import('@/views/admin/RedeemView.vue'),
+    component: () => import('@/upstream/views/admin/RedeemView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -611,7 +611,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/promo-codes',
     name: 'AdminPromoCodes',
-    component: () => import('@/views/admin/PromoCodesView.vue'),
+    component: () => import('@/upstream/views/admin/PromoCodesView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -623,7 +623,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/settings',
     name: 'AdminSettings',
-    component: () => import('@/views/admin/SettingsView.vue'),
+    component: () => import('@/upstream/views/admin/SettingsView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -635,7 +635,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/risk-control',
     name: 'AdminRiskControl',
-    component: () => import('@/views/admin/RiskControlView.vue'),
+    component: () => import('@/upstream/views/admin/RiskControlView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -648,7 +648,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/model-plaza',
     name: 'AdminModelPlaza',
-    component: () => import('@/views/admin/ModelPlazaView.vue'),
+    component: () => import('@/upstream-ext/AdminModelPlazaView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -659,7 +659,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/prompt-audit',
     name: 'AdminPromptAudit',
-    component: () => import('@/features/prompt-audit/PromptAuditView.vue'),
+    component: () => import('@/upstream/features/prompt-audit/PromptAuditView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -672,7 +672,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/usage',
     name: 'AdminUsage',
-    component: () => import('@/views/admin/UsageView.vue'),
+    component: () => import('@/upstream/views/admin/UsageView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -688,7 +688,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/affiliates/invites',
     name: 'AdminAffiliateInvites',
-    component: () => import('@/views/admin/affiliates/AdminAffiliateInvitesView.vue'),
+    component: () => import('@/upstream/views/admin/affiliates/AdminAffiliateInvitesView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -700,7 +700,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/affiliates/rebates',
     name: 'AdminAffiliateRebates',
-    component: () => import('@/views/admin/affiliates/AdminAffiliateRebatesView.vue'),
+    component: () => import('@/upstream/views/admin/affiliates/AdminAffiliateRebatesView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -712,7 +712,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/affiliates/transfers',
     name: 'AdminAffiliateTransfers',
-    component: () => import('@/views/admin/affiliates/AdminAffiliateTransfersView.vue'),
+    component: () => import('@/upstream/views/admin/affiliates/AdminAffiliateTransfersView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -727,7 +727,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/orders/dashboard',
     name: 'AdminPaymentDashboard',
-    component: () => import('@/views/admin/orders/AdminPaymentDashboardView.vue'),
+    component: () => import('@/upstream/views/admin/orders/AdminPaymentDashboardView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -739,7 +739,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/orders',
     name: 'AdminOrders',
-    component: () => import('@/views/admin/orders/AdminOrdersView.vue'),
+    component: () => import('@/upstream/views/admin/orders/AdminOrdersView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -751,7 +751,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin/orders/plans',
     name: 'AdminPaymentPlans',
-    component: () => import('@/views/admin/orders/AdminPaymentPlansView.vue'),
+    component: () => import('@/upstream/views/admin/orders/AdminPaymentPlansView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
@@ -765,7 +765,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
-    component: () => import('@/views/NotFoundView.vue'),
+    component: () => import('@/theme/views/NotFoundView.vue'),
     meta: {
       title: '404 Not Found'
     }

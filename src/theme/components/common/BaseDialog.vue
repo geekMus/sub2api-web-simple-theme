@@ -1,0 +1,187 @@
+<template>
+  <Teleport to="body">
+    <Transition name="modal">
+      <div
+        v-if="show"
+        class="modal-overlay"
+        :style="zIndexStyle"
+        :aria-labelledby="dialogId"
+        role="dialog"
+        aria-modal="true"
+        @click.self="handleClose"
+      >
+        <!-- Modal panel -->
+        <div
+          ref="dialogRef"
+          :class="['modal-content', widthClasses, { 'modal-content--simple': isUserShell }]"
+          @click.stop
+        >
+          <!-- Header -->
+          <div class="modal-header">
+            <div class="modal-heading">
+              <p v-if="eyebrow" class="modal-eyebrow">{{ eyebrow }}</p>
+              <h3 :id="dialogId" class="modal-title">
+                {{ title }}
+              </h3>
+            </div>
+            <button
+              v-if="showCloseButton"
+              @click="emit('close')"
+              class="modal-close -mr-2 rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:text-dark-500 dark:hover:bg-dark-700 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900"
+              aria-label="Close modal"
+            >
+              <Icon name="x" size="md" />
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div ref="modalBodyRef" class="modal-body">
+            <slot></slot>
+          </div>
+
+          <!-- Footer -->
+          <div v-if="$slots.footer" class="modal-footer">
+            <slot name="footer"></slot>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<script lang="ts">
+let dialogIdCounter = 0
+const openDialogs = new Set<string>()
+</script>
+
+<script setup lang="ts">
+import { computed, watch, onMounted, onUnmounted, ref, nextTick } from 'vue'
+import Icon from '@/theme/components/icons/Icon.vue'
+import { useUserShell } from '@/composables/useUserShell'
+
+// 生成唯一ID以避免多个对话框时ID冲突
+const dialogId = `modal-title-${++dialogIdCounter}`
+
+// 焦点管理
+const dialogRef = ref<HTMLElement | null>(null)
+const modalBodyRef = ref<HTMLElement | null>(null)
+/**
+ * 当前页面是否为用户端外壳；决定是否套用 simple-theme 弹窗外观。
+ * 由 UserShell / ConsoleShell 通过 provide 声明（见 composables/useUserShell），
+ * 不再用 document.querySelector('.st-root') 运行时探测 —— 弹窗被 Teleport 到 body，
+ * DOM 探测既不可靠（双壳时判断错），也无法区分「谁渲染了我」。
+ */
+const isUserShell = useUserShell()
+let previousActiveElement: HTMLElement | null = null
+
+type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
+
+interface Props {
+  show: boolean
+  title: string
+  width?: DialogWidth
+  closeOnEscape?: boolean
+  closeOnClickOutside?: boolean
+  showCloseButton?: boolean
+  zIndex?: number
+  /** 用户端弹窗顶部的极小号说明行（仅 simple 外壳渲染） */
+  eyebrow?: string
+}
+
+interface Emits {
+  (e: 'close'): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  width: 'normal',
+  closeOnEscape: true,
+  closeOnClickOutside: false,
+  showCloseButton: true,
+  zIndex: 50,
+  eyebrow: ''
+})
+
+const emit = defineEmits<Emits>()
+
+// Custom z-index style (overrides the default z-50 from CSS)
+const zIndexStyle = computed(() => {
+  return props.zIndex !== 50 ? { zIndex: props.zIndex } : undefined
+})
+
+const widthClasses = computed(() => {
+  // Width guidance: narrow=confirm/short prompts, normal=standard forms,
+  // wide=multi-section forms or rich content, extra-wide=analytics/tables,
+  // full=full-screen or very dense layouts.
+  // 整体上探一档：PC 上弹窗内容（表格、长字段）常常横向放不下，
+  // 宁可可读性略降也要先把信息展示全。
+  const widths: Record<DialogWidth, string> = {
+    narrow: 'max-w-lg',
+    normal: 'max-w-2xl',
+    wide: 'w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl',
+    'extra-wide': 'w-full sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl',
+    full: 'w-full sm:max-w-5xl md:max-w-6xl lg:max-w-7xl xl:max-w-[88rem]'
+  }
+  return widths[props.width]
+})
+
+const handleClose = () => {
+  if (props.closeOnClickOutside) {
+    emit('close')
+  }
+}
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (props.show && props.closeOnEscape && event.key === 'Escape' && [...openDialogs].pop() === dialogId) {
+    emit('close')
+  }
+}
+
+const updateScrollLock = (isOpen: boolean) => {
+  if (isOpen) openDialogs.add(dialogId)
+  else openDialogs.delete(dialogId)
+  document.body.classList.toggle('modal-open', openDialogs.size > 0)
+}
+
+// Prevent body scroll when modal is open and manage focus
+watch(
+  () => props.show,
+  async (isOpen) => {
+    if (isOpen) {
+      // 保存当前焦点元素
+      previousActiveElement = document.activeElement as HTMLElement
+      // 使用CSS类而不是直接操作style,更易于管理多个对话框
+      updateScrollLock(true)
+
+      // 等待DOM更新后设置焦点到对话框
+      await nextTick()
+      if (modalBodyRef.value) {
+        modalBodyRef.value.scrollTop = 0
+      }
+      if (dialogRef.value) {
+        const firstFocusable = dialogRef.value.querySelector<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )
+        firstFocusable?.focus()
+      }
+    } else {
+      updateScrollLock(false)
+      // 恢复之前的焦点
+      if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
+        previousActiveElement.focus()
+      }
+      previousActiveElement = null
+    }
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  document.addEventListener('keydown', handleEscape)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleEscape)
+  // 确保组件卸载时移除滚动锁定
+  updateScrollLock(false)
+})
+</script>

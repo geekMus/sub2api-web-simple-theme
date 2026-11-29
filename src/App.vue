@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import Toast from '@/components/common/Toast.vue'
-import NavigationProgress from '@/components/common/NavigationProgress.vue'
-import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
+import Toast from '@/theme/components/common/Toast.vue'
+import NavigationProgress from '@/theme/components/common/NavigationProgress.vue'
+import AdminComplianceDialog from '@/upstream/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
-import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import AnnouncementPopup from '@/theme/components/common/AnnouncementPopup.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
-import ConsoleShell from '@/components/shell/ConsoleShell.vue'
+import ConsoleShell from '@/theme/components/shell/ConsoleShell.vue'
 
 const router = useRouter()
 const route = useRoute()

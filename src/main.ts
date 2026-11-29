@@ -10,12 +10,12 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
 import './style.css'
-import './styles/simple-theme.css'
-import './styles/simple-theme-compat.css'
+import '@/theme/styles/simple-theme.css'
+import '@/theme/styles/simple-theme-compat.css'
 // 滚动条主题：先加载 overlayscrollbars 基础样式，再叠加项目定制（悬浮主题 + 原生兜底）
 import 'overlayscrollbars/overlayscrollbars.css'
-import './styles/scrollbar.css'
-import './styles/user-dialog.css'
+import '@/theme/styles/scrollbar.css'
+import '@/theme/styles/user-dialog.css'
 
 function initIOSViewportZoomFix() {
   // iOS Safari 在输入框字号小于 16px 时聚焦会自动放大页面，且失焦后不会恢复。

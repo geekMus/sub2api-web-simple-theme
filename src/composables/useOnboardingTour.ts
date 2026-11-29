@@ -7,7 +7,7 @@ import '@/styles/onboarding.css'
 import { useAuthStore as useUserStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
 import { useI18n } from 'vue-i18n'
-import { getAdminSteps, getUserSteps } from '@/components/Guide/steps'
+import { getAdminSteps, getUserSteps } from '@/constants/onboardingSteps'
 
 export interface OnboardingOptions {
   storageKey?: string
