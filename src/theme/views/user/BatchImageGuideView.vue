@@ -2740,7 +2740,7 @@ onBeforeUnmount(() => {
   display: grid;
   flex: 1 1 520px;
   min-width: 0;
-  grid-template-columns: minmax(190px, 1.35fr) repeat(3, minmax(118px, 0.75fr));
+  grid-template-columns: minmax(min(100%, 190px), 1.35fr) repeat(3, minmax(min(100%, 118px), 0.75fr));
   gap: 10px;
 }
 .bi-filters__search { min-width: 0; }

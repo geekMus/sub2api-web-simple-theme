@@ -2329,7 +2329,7 @@ onUnmounted(() => {
 /* 网格自动填充：每列 300~420px，卡片自身再限最大宽度，避免一张卡横向铺满 */
 .keys__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 420px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 420px));
   justify-content: start;
   gap: 14px;
   min-width: 0;
@@ -2785,10 +2785,10 @@ onUnmounted(() => {
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .keys__head-actions { padding-bottom: 0; }
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(320px, 420px)); }
+  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 420px)); }
 }
 @media (min-width: 1100px) {
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(340px, 420px)); gap: 18px; }
+  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 420px)); gap: 18px; }
   .keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; }
   .keys__card { min-height: 0; }
 }

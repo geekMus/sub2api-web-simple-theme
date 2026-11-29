@@ -166,6 +166,9 @@
 @media (max-width: 480px) {
   .term__body { font-size: 9px; padding: 12px 12px 14px; }
   .term__title { display: none; }
+  /* 窄屏不要把 JSON 截断在盒子里：允许换行，整段可见 */
+  .term__json { white-space: pre-wrap; word-break: break-all; }
+  .term__line { word-break: break-word; }
 }
 @media (prefers-reduced-motion: reduce) {
   .term, .term__cursor { transition: none; animation: none; }

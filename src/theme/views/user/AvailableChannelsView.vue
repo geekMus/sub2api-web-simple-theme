@@ -648,7 +648,7 @@ onMounted(loadChannels)
 /* 行内等高：不设 align-items，卡片默认 stretch 撑满整行，同排卡片高度天然一致 */
 .ch__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 16px;
 }
 
