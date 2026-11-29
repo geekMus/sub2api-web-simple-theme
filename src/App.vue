@@ -20,9 +20,19 @@ const authStore = useAuthStore()
 /** 控制台：登录 + 控制台路由（含公开的模型广场）时，由 App 提供常驻外壳。
     桌面端侧栏常驻；窄屏侧栏隐藏、入口挂顶栏菜单按钮 + 抽屉（见 ConsoleShell）。 */
 const CONSOLE_ROUTE_NAMES = new Set(['ModelPlaza', 'UserAvailableChannels'])
+
+/**
+ * 是否套用户端控制台外壳（ConsoleShell）。
+ *
+ * 管理端（requiresAdmin）页面自带 AppLayout（管理侧栏 + 顶栏），绝不能再套一层用户端外壳，
+ * 否则会出现双壳：.st-root 的令牌、compat 层、body:has(.st-root) 的弹窗/滚动条规则
+ * 会全部命中管理端，同时 BaseDialog 也会把管理端弹窗误判成用户端弹窗。
+ */
 const consoleChrome = computed(
   () =>
     !!authStore?.isAuthenticated &&
+    route.meta?.requiresAdmin !== true &&
+    !String(route.path ?? '').startsWith('/admin') &&
     (route.meta?.requiresAuth === true || CONSOLE_ROUTE_NAMES.has(String(route.name ?? ''))),
 )
 

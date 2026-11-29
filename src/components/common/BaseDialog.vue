@@ -57,6 +57,7 @@ const openDialogs = new Set<string>()
 <script setup lang="ts">
 import { computed, watch, onMounted, onUnmounted, ref, nextTick } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
+import { useUserShell } from '@/composables/useUserShell'
 
 // 生成唯一ID以避免多个对话框时ID冲突
 const dialogId = `modal-title-${++dialogIdCounter}`
@@ -64,8 +65,13 @@ const dialogId = `modal-title-${++dialogIdCounter}`
 // 焦点管理
 const dialogRef = ref<HTMLElement | null>(null)
 const modalBodyRef = ref<HTMLElement | null>(null)
-/** 当前页面是否为用户端外壳（.st-root）；决定是否套用 simple-theme 弹窗外观 */
-const isUserShell = ref(false)
+/**
+ * 当前页面是否为用户端外壳；决定是否套用 simple-theme 弹窗外观。
+ * 由 UserShell / ConsoleShell 通过 provide 声明（见 composables/useUserShell），
+ * 不再用 document.querySelector('.st-root') 运行时探测 —— 弹窗被 Teleport 到 body，
+ * DOM 探测既不可靠（双壳时判断错），也无法区分「谁渲染了我」。
+ */
+const isUserShell = useUserShell()
 let previousActiveElement: HTMLElement | null = null
 
 type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
@@ -141,8 +147,6 @@ watch(
   () => props.show,
   async (isOpen) => {
     if (isOpen) {
-      // 用户端页面（存在 .st-root 外壳）时切换为项目自有弹窗外观，管理端保持原样
-      isUserShell.value = typeof document !== 'undefined' && !!document.querySelector('.st-root')
       // 保存当前焦点元素
       previousActiveElement = document.activeElement as HTMLElement
       // 使用CSS类而不是直接操作style,更易于管理多个对话框

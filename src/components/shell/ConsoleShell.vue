@@ -202,10 +202,13 @@ import UserFooter from './UserFooter.vue'
 import { useAuthStore } from '@/stores'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
+import { provideUserShell } from '@/composables/useUserShell'
 
 withDefaults(defineProps<{ showFooter?: boolean }>(), { showFooter: true })
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
 provide('consoleShellActive', true)
+// 同时声明本子树属于用户端外壳（共享组件判断外观用，见 composables/useUserShell）
+provideUserShell()
 
 const { c } = useSimpleCopy()
 const { t } = useI18n()

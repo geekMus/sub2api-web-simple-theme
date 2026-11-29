@@ -24,6 +24,11 @@ import { useAuthStore } from '@/stores'
 import UserTopNav from './UserTopNav.vue'
 import UserFooter from './UserFooter.vue'
 import UserTabBar from './UserTabBar.vue'
+import { provideUserShell } from '@/composables/useUserShell'
+
+// 声明本子树属于用户端外壳：共享组件（BaseDialog 等）靠这个注入决定外观，
+// 不再用 document.querySelector('.st-root') 猜。
+provideUserShell()
 
 const props = withDefaults(defineProps<{ showFooter?: boolean; tabBar?: boolean }>(), { showFooter: true, tabBar: true })
 
