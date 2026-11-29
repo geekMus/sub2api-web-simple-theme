@@ -8,16 +8,7 @@
           <p class="st-lede st-reveal" style="--i: 2">{{ c('plans.lede') }}</p>
         </header>
 
-        <div v-if="loading" class="subs" aria-busy="true">
-          <div v-for="i in 2" :key="i" class="st-card st-card--pad sub-skeleton">
-            <span class="st-skeleton sk-line sk-line--sm"></span>
-            <span class="st-skeleton sk-line sk-line--lg"></span>
-            <span class="st-skeleton sk-line sk-line--full"></span>
-            <span class="st-skeleton sk-line sk-line--md"></span>
-          </div>
-        </div>
-
-        <div v-else-if="loadError" class="st-card st-card--pad error-state">
+        <div v-if="loadError" class="st-card st-card--pad error-state">
           <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
           <div class="error-state__copy">
             <h2 class="st-display-3">{{ c('plans.errorTitle') }}</h2>
@@ -26,7 +17,7 @@
           <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="loadSubscriptions">{{ c('plans.retry') }}</button>
         </div>
 
-        <div v-else-if="subscriptions.length === 0" class="st-card st-card--pad st-card--halo empty st-reveal" style="--i: 2">
+        <div v-else-if="!loading && subscriptions.length === 0" class="st-card st-card--pad st-card--halo empty st-reveal" style="--i: 2">
           <span class="empty__art" aria-hidden="true">
             <span class="empty__ring empty__ring--outer"></span>
             <span class="empty__ring empty__ring--inner"></span>
@@ -38,14 +29,54 @@
           <RouterLink to="/purchase?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
         </div>
 
-        <template v-else>
-          <div class="subs">
+        <!-- 订阅列表：骨架与真实卡片共用同一个 .subs 容器，数据到达后原地替换，避免整块跳动 -->
+        <div v-else class="subs" :aria-busy="showSubsSkeleton">
+          <!-- 骨架：与真实 .sub 卡逐块同构（标签行 / 名称 / 描述 / 费率 / 到期行 + 三条额度行 + 进度条 / 底部按钮），
+               各块尺寸按真实元素量出来，加载前后卡片高度一致 -->
+          <template v-if="showSubsSkeleton">
+          <article v-for="i in 2" :key="'sub-sk-' + i" class="st-card st-card--pad sub sub--skeleton" aria-hidden="true">
+            <header class="sub__head">
+              <div class="sub__id">
+                <div class="sub__tags">
+                  <span class="st-skeleton sub-sk__pill"></span>
+                  <span class="st-skeleton sub-sk__pill sub-sk__pill--sm"></span>
+                </div>
+                <span class="st-skeleton sub-sk__name"></span>
+                <span class="st-skeleton sub-sk__desc"></span>
+              </div>
+              <div class="sub__rate">
+                <span class="st-skeleton sub-sk__rate-label"></span>
+                <span class="st-skeleton sub-sk__rate-value"></span>
+              </div>
+            </header>
+            <div class="sub__benefits">
+              <p class="sub__section"><span class="st-skeleton sub-sk__eyebrow"></span></p>
+              <div class="st-list sub__rows">
+                <div class="st-row sub__row">
+                  <span class="st-skeleton sub-sk__row-label"></span>
+                  <span class="st-skeleton sub-sk__row-value"></span>
+                </div>
+                <div v-for="r in 3" :key="r" class="st-row sub__quota sub-sk__quota">
+                  <span class="sub__quota-head">
+                    <span class="st-skeleton sub-sk__row-label"></span>
+                    <span class="st-skeleton sub-sk__row-meta"></span>
+                  </span>
+                  <span class="bar"><span class="sub-sk__bar"></span></span>
+                </div>
+              </div>
+            </div>
+            <footer class="sub__foot">
+              <span class="st-skeleton sub-sk__cta"></span>
+            </footer>
+          </article>
+          </template>
+
+          <template v-else>
             <article
               v-for="(subscription, index) in subscriptions"
               :key="subscription.id"
-              class="st-card st-card--lift sub st-reveal"
+              class="st-card st-card--lift sub"
               :class="{ 'st-card--halo': subscription.status === 'active', 'sub--featured': index === 0 && subscription.status === 'active' }"
-              :style="{ '--i': index + 1 }"
             >
               <header class="sub__head">
                 <div class="sub__id">
@@ -155,15 +186,15 @@
                 </button>
               </footer>
             </article>
-          </div>
-        </template>
+          </template>
+        </div>
       </div>
     </section>
   </UserShell>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -190,6 +221,9 @@ const appStore = useAppStore()
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
 const loadError = ref(false)
+
+/** 只有首次加载（还没有任何订阅）才显示骨架；刷新时沿用旧卡片，不闪骨架 */
+const showSubsSkeleton = computed(() => loading.value && subscriptions.value.length === 0)
 
 function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
   return hasPeakRate(subscription.group)
@@ -380,12 +414,36 @@ onMounted(() => {
 .plans-head .st-display-2 { margin-top: 2px; }
 .plans-head .st-lede { margin-top: 2px; }
 .subs { gap: 18px; }
-.sub-skeleton { display: flex; flex-direction: column; gap: 14px; min-height: 300px; }
-.sk-line { display: block; height: 12px; border-radius: 999px; }
-.sk-line--sm { width: 34%; }
-.sk-line--md { width: 62%; }
-.sk-line--lg { width: 48%; height: 34px; }
-.sk-line--full { width: 100%; }
+/* 订阅卡骨架：复用真实 .sub 卡的结构与内边距，只把文字换成灰条。
+   尺寸量自真实卡（1500px 视口）：pill 24、名称 32、描述 22、费率值 34、
+   到期行 46、额度行 64、进度条 6、CTA 44 —— 卡片总高与真实卡一致。 */
+.sub--skeleton { pointer-events: none; box-shadow: var(--st-shadow-1), var(--st-edge); }
+/* 额度行：真实 .sub__quota 是 63.8px（标题行 24 + 间距 8 + 进度条 6 + 上下内边距各 12.9） */
+.sub--skeleton .sub-sk__quota {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 63.8px;
+  padding: 11.9px 0;
+}
+.sub-sk__quota .sub__quota-head { min-height: 24px; align-items: center; }
+/* 到期行：真实 .sub__row 是 46px（内容 22 + 上下内边距 12） */
+.sub--skeleton .sub__row { min-height: 46px; align-items: center; }
+.sub-sk__pill { display: block; width: 72px; height: 24px; border-radius: 999px; }
+.sub-sk__pill--sm { width: 54px; }
+.sub-sk__name { display: block; width: 46%; height: 32px; border-radius: var(--st-r-sm); }
+.sub-sk__desc { display: block; width: 68%; height: 22px; border-radius: 999px; }
+.sub-sk__rate-label { display: block; width: 34px; height: 18.5px; border-radius: 999px; }
+.sub-sk__rate-value { display: block; width: 76px; height: 34px; margin-top: 1px; border-radius: var(--st-r-sm); }
+.sub-sk__eyebrow { display: block; width: 52px; height: 22.5px; border-radius: 999px; }
+/* 到期行：与真实 .sub__row 同高（22px 内容 + 12px 上下内边距） */
+.sub-sk__row-label { display: block; width: 64px; height: 14px; border-radius: 999px; }
+.sub-sk__row-value { display: block; justify-self: end; width: 148px; height: 14px; border-radius: 999px; }
+.sub-sk__row-meta { display: block; width: 118px; height: 12px; border-radius: 999px; }
+.sub-sk__bar { display: block; width: 38%; height: 100%; border-radius: 999px; background: var(--st-bg-sink); }
+.sub-sk__cta { display: block; width: 100%; height: 44px; border-radius: 999px; }
 .sub { gap: 20px; padding: clamp(22px, 2.4vw, 34px); }
 .sub--featured { background: linear-gradient(158deg, var(--st-brand-soft), transparent 55%), var(--st-bg); box-shadow: var(--st-shadow-2); }
 .sub__head { gap: 16px 24px; }

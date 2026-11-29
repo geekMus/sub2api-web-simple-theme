@@ -278,11 +278,7 @@
         </details>
 
         <template v-if="activeTab === 'usage'">
-          <div v-if="loading && usageLogs.length === 0" class="st-card st-card--pad usage__loading">
-            <LoadingState :text="t('common.loading')" min-height="220px" />
-          </div>
-
-          <div v-else-if="loadError" class="st-card st-card--pad error-state">
+          <div v-if="loadError" class="st-card st-card--pad error-state">
             <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
             <div class="error-state__copy">
               <h2 class="st-display-3">{{ c('usage.errorTitle') }}</h2>
@@ -291,7 +287,7 @@
             <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="refreshData">{{ c('usage.retry') }}</button>
           </div>
 
-          <div v-else-if="usageLogs.length === 0" class="st-card st-card--pad st-card--halo empty">
+          <div v-else-if="!loading && usageLogs.length === 0" class="st-card st-card--pad st-card--halo empty">
             <div class="empty__mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
                 <path d="M4 7h16M4 12h10M4 17h7" stroke-linecap="round" />
@@ -303,8 +299,54 @@
             <RouterLink to="/keys" class="st-btn st-btn--primary st-btn--sm">{{ c('usage.logs.emptyCta') }}</RouterLink>
           </div>
 
-          <div v-else class="logs">
+          <!-- 明细表：骨架与真实表格共用同一个容器，数据到达后原地替换，避免整块跳动 -->
+          <div v-else class="logs" :aria-busy="showLogsSkeleton">
+            <div v-if="showLogsSkeleton" class="ulog-sk" aria-hidden="true">
+              <!-- 真实表格在有 IP 时会出现「批量获取归属地」工具条，骨架照它的高度留位 -->
+              <div class="ulog-sk__geo">
+                <span class="st-skeleton ulog-sk__geo-hint"></span>
+                <span class="st-skeleton ulog-sk__geo-btn"></span>
+              </div>
+              <div class="ulog-sk__scroll">
+                <table class="ulog-sk__table">
+                  <thead>
+                    <tr>
+                      <th
+                        v-for="col in orderedLogColumns"
+                        :key="col.key"
+                        class="ulog-sk__th"
+                        :class="'ulog-sk__th--' + col.key"
+                      >{{ col.label }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="i in pagination.page_size" :key="i" class="ulog-sk__row">
+                      <td
+                        v-for="col in orderedLogColumns"
+                        :key="col.key"
+                        class="ulog-sk__td"
+                        :class="'ulog-sk__td--' + col.key"
+                      >
+                        <span class="ulog-sk__cell">
+                          <span v-if="col.key === 'created_at'" class="ulog-sk__time">
+                            <span class="st-skeleton ulog-sk__bar ulog-sk__bar--date"></span>
+                            <span class="st-skeleton ulog-sk__bar ulog-sk__bar--clock"></span>
+                          </span>
+                          <span
+                            v-else
+                            class="st-skeleton ulog-sk__bar"
+                            :class="'ulog-sk__bar--' + col.key"
+                          ></span>
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <UsageLogsTable
+              v-else
               :logs="usageLogs"
               :columns="visibleColumns"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
@@ -357,7 +399,6 @@ import GroupDistributionChart from '@/components/charts/GroupDistributionChart.v
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
-import LoadingState from '@/components/common/LoadingState.vue'
 import UsageLogsTable from '@/components/user/usage/UsageLogsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
@@ -427,6 +468,21 @@ function fmtCompact(value: number | null | undefined): string {
 
 /** 首次加载（还没有任何统计数据）时才显示骨架；刷新时保留旧数据不闪 */
 const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value)
+
+/** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
+const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length === 0)
+
+/** 骨架表头要与 UsageLogsTable 的列顺序完全一致，否则表头文字会跳位 */
+const LOG_COLUMN_ORDER = [
+  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
+  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
+]
+const orderedLogColumns = computed(() =>
+  visibleColumns.value
+    .filter((col) => LOG_COLUMN_ORDER.includes(col.key))
+    .slice()
+    .sort((a, b) => LOG_COLUMN_ORDER.indexOf(a.key) - LOG_COLUMN_ORDER.indexOf(b.key)),
+)
 
 const summaryCards = computed(() => {
   const stats = usageStats.value
@@ -1218,7 +1274,106 @@ onUnmounted(() => {
 .stat__sk--value { width: 108px; height: 30px; margin-top: 6px; }
 .stat__sk--hint { width: 84px; height: 11px; margin-top: auto; }
 
-.usage__loading { display: flex; align-items: center; justify-content: center; }
+/* 明细表骨架：与 UsageLogsTable 的 .ulog__table 同结构、同内边距、同行高，
+   加载完成时只是把单元格里的灰条换成文字，表格高度不变 */
+
+/* 工具条：与 .ulog__geo 同内边距 / 同边框（量得 49px） */
+.ulog-sk__geo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--st-line);
+  border-bottom: 0;
+  border-radius: var(--st-r-lg) var(--st-r-lg) 0 0;
+  background: var(--st-bg-soft);
+}
+.ulog-sk__geo-hint { display: block; width: 118px; height: 12px; border-radius: 999px; }
+.ulog-sk__geo-btn { display: block; width: 96px; height: 32px; border-radius: 999px; }
+
+.ulog-sk__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-lg);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
+.ulog-sk__geo + .ulog-sk__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
+.ulog-sk__table {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+}
+.ulog-sk__th {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--st-ink-3);
+  background: var(--st-bg-soft);
+  border-bottom: 1px solid var(--st-line);
+}
+.ulog-sk__th--tokens,
+.ulog-sk__th--latency,
+.ulog-sk__th--cost { text-align: right; }
+
+/* 行高按真实行量出来：真实 td 内边距 11px + 内容 38px = 60px（首行无上边框，其余 +1px） */
+.ulog-sk__td {
+  padding: 11px 14px;
+  vertical-align: middle;
+  border-top: 1px solid var(--st-line);
+  line-height: 0;
+}
+/* 内容层锁高 37.2px（真实行内容高 = 等宽行 19.2 + 间距 2 + 归属地行 16），
+   同时消掉行内盒的行距，避免单元格被多撑 1px */
+.ulog-sk__cell { display: flex; align-items: center; height: 37.2px; line-height: 1; }
+.ulog-sk__row:first-child .ulog-sk__td { border-top: 0; }
+.ulog-sk__td--created_at { white-space: nowrap; }
+.ulog-sk__th--created_at, .ulog-sk__td--created_at { min-width: 78px; }
+.ulog-sk__th--api_key, .ulog-sk__td--api_key { min-width: 118px; }
+.ulog-sk__th--model, .ulog-sk__td--model { min-width: 160px; }
+.ulog-sk__th--reasoning_effort, .ulog-sk__td--reasoning_effort { min-width: 84px; }
+.ulog-sk__th--ip_address, .ulog-sk__td--ip_address { min-width: 146px; }
+.ulog-sk__th--group, .ulog-sk__td--group { min-width: 170px; }
+.ulog-sk__th--stream, .ulog-sk__td--stream { min-width: 76px; white-space: nowrap; }
+.ulog-sk__th--billing_mode, .ulog-sk__td--billing_mode { min-width: 84px; }
+.ulog-sk__th--tokens, .ulog-sk__td--tokens { min-width: 128px; }
+.ulog-sk__th--cost, .ulog-sk__td--cost { min-width: 96px; }
+.ulog-sk__th--latency, .ulog-sk__td--latency { min-width: 86px; }
+.ulog-sk__th--endpoint, .ulog-sk__td--endpoint { min-width: 150px; }
+.ulog-sk__td--tokens,
+.ulog-sk__td--latency,
+.ulog-sk__td--cost { text-align: right; }
+
+.ulog-sk__bar { display: inline-block; height: 12px; border-radius: 4px; vertical-align: middle; }
+.ulog-sk__bar--created_at { width: 56px; }
+.ulog-sk__bar--api_key { width: 84px; }
+.ulog-sk__bar--model { width: 128px; }
+.ulog-sk__bar--reasoning_effort { width: 52px; }
+.ulog-sk__bar--ip_address { width: 96px; }
+.ulog-sk__bar--group { width: 88px; }
+.ulog-sk__bar--stream { width: 48px; }
+.ulog-sk__bar--billing_mode { width: 56px; }
+.ulog-sk__bar--tokens { width: 104px; }
+.ulog-sk__bar--cost { width: 62px; }
+.ulog-sk__bar--latency { width: 58px; }
+.ulog-sk__bar--endpoint { width: 110px; }
+.ulog-sk__bar--user_agent { width: 130px; }
+/* 时间列是上下两行（日期 + 时刻），骨架也照两行排，总高锁在真实内容的 38px */
+.ulog-sk__time { display: flex; flex-direction: column; justify-content: center; gap: 4px; line-height: 1; }
+.ulog-sk__bar--date { width: 44px; height: 11px; }
+.ulog-sk__bar--clock { width: 32px; height: 9px; }
+
+@media (max-width: 719px) {
+  .ulog-sk__table { min-width: 760px; }
+  .ulog-sk__th, .ulog-sk__td { padding-left: 10px; padding-right: 10px; }
+}
 
 .charts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .chart { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: hidden; }

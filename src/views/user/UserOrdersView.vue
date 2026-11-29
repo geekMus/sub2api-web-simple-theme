@@ -25,16 +25,7 @@
           </div>
         </div>
 
-        <div v-if="loading && orders.length === 0" class="orders__grid" aria-busy="true">
-          <div v-for="i in 4" :key="i" class="st-card st-card--pad orders__card">
-            <div class="st-skeleton orders__sk orders__sk--head"></div>
-            <div class="st-skeleton orders__sk"></div>
-            <div class="st-skeleton orders__sk orders__sk--wide"></div>
-            <div class="st-skeleton orders__sk"></div>
-          </div>
-        </div>
-
-        <div v-else-if="errorMessage" class="st-card st-card--pad orders__state" role="alert">
+        <div v-if="errorMessage" class="st-card st-card--pad orders__state" role="alert">
           <div class="orders__mark orders__mark--bad">
             <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <circle cx="12" cy="12" r="9" />
@@ -46,7 +37,7 @@
           <button class="st-btn st-btn--primary orders__state-btn" @click="fetchOrders">{{ c('orders.retry') }}</button>
         </div>
 
-        <div v-else-if="orders.length === 0" class="st-card st-card--pad orders__state orders__state--empty">
+        <div v-else-if="!loading && orders.length === 0" class="st-card st-card--pad orders__state orders__state--empty">
           <div class="orders__empty-main">
             <div class="orders__mark">
               <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
@@ -65,7 +56,37 @@
           </div>
         </div>
 
-        <div v-else class="orders__grid" :aria-busy="loading">
+        <!-- 订单网格：骨架与真实订单卡共用同一个 .orders__grid 容器，数据到达后原地替换 -->
+        <div v-else class="orders__grid" :aria-busy="showOrdersSkeleton">
+          <!-- 骨架内部结构照真实订单卡：金额 + 状态徽标一行，下面四行「标签 / 值」 -->
+          <template v-if="showOrdersSkeleton">
+            <article
+              v-for="i in 4"
+              :key="'order-sk-' + i"
+              class="st-card st-card--pad orders__card orders__card--skeleton"
+              aria-hidden="true"
+            >
+              <header class="orders__card-head">
+                <div class="orders__amount">
+                  <span class="st-skeleton ord-sk__sym"></span>
+                  <span class="st-skeleton ord-sk__amount"></span>
+                </div>
+                <span class="st-skeleton ord-sk__status"></span>
+              </header>
+              <div class="orders__rows">
+                <div v-for="r in 4" :key="r" class="st-row orders__row">
+                  <span class="st-skeleton ord-sk__label"></span>
+                  <span class="st-skeleton ord-sk__value" :class="{ 'ord-sk__value--wide': r === 3 }"></span>
+                </div>
+              </div>
+              <!-- 真实卡在 PENDING / 可退款时多一条按钮行（一次只出现一个按钮），骨架留同样高度 -->
+              <div class="orders__card-actions">
+                <span class="st-skeleton ord-sk__action"></span>
+              </div>
+            </article>
+          </template>
+
+          <template v-else>
           <article v-for="order in orders" :key="order.id" class="st-card st-card--lift st-card--pad orders__card">
             <header class="orders__card-head">
               <div class="orders__amount">
@@ -108,6 +129,7 @@
               </button>
             </div>
           </article>
+          </template>
         </div>
 
         <Pagination
@@ -206,6 +228,9 @@ const cancelTargetId = ref<number | null>(null)
 const refundTarget = ref<PaymentOrder | null>(null)
 const refundReason = ref('')
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+
+/** 只有首次加载（还没有任何订单）才显示骨架；刷新时沿用旧卡片，不闪骨架 */
+const showOrdersSkeleton = computed(() => loading.value && orders.value.length === 0)
 
 const statusFilters = computed(() => [
   { value: '', label: t('common.all') },
@@ -371,9 +396,20 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 }
 .orders__mark--bad { background: var(--st-danger-soft); color: var(--st-danger); }
 
-.orders__sk { height: 14px; border-radius: var(--st-r-xs); }
-.orders__sk--head { height: 30px; width: 40%; }
-.orders__sk--wide { width: 80%; }
+/* 订单卡骨架：复用真实卡的 padding / gap / 行高，只把文字换成灰条。
+   量自真实卡（1500px 视口，320px 高）：金额行 48、四行「标签/值」各 36、
+   按钮行 53（含 1px 分隔线与 8px 上内边距）、按钮 44 —— 卡片总高与真实卡一致。 */
+.orders__card--skeleton { pointer-events: none; }
+/* 币种符号位：真实卡是 0.82rem 的「$」，基线对齐，所以做一小块贴底的灰条 */
+.ord-sk__sym { display: block; align-self: flex-end; width: 10px; height: 13px; margin-bottom: 3px; border-radius: 3px; }
+.ord-sk__amount { display: block; width: 84px; height: 48px; border-radius: var(--st-r-sm); }
+/* 每行「标签 / 值」：真实 .orders__row 是 36px（内容 20 + 上下内边距 8） */
+.orders__card--skeleton .orders__row { min-height: 37.25px; align-items: center; }
+.ord-sk__status { display: block; width: 66px; height: 24px; border-radius: 999px; }
+.ord-sk__label { display: block; width: 62px; height: 12px; border-radius: 999px; }
+.ord-sk__value { display: block; justify-self: end; width: 96px; height: 13px; border-radius: 999px; }
+.ord-sk__value--wide { width: 132px; }
+.ord-sk__action { display: block; width: 100%; height: 44px; border-radius: 999px; }
 
 .orders__dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .orders__dialog-actions .st-btn { min-height: 44px; }
