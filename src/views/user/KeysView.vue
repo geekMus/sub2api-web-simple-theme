@@ -484,6 +484,9 @@
               <span v-else class="keys-hint">{{ t('keys.selectGroup') }}</span>
             </template>
             <template #option="{ option, selected }">
+              <!-- 包一层：下拉项里组名可能很长（[CC3]富哥专属满血CC…），
+                   需要给徽章一个可收缩的宽度，否则会撑破左列、压到右侧倍率胶囊上 -->
+              <div class="keys-group-opt">
               <GroupOptionItem
                 :name="(option as unknown as GroupOption).label"
                 :platform="(option as unknown as GroupOption).platform"
@@ -497,6 +500,7 @@
                 :description="(option as unknown as GroupOption).description"
                 :selected="selected"
               />
+              </div>
             </template>
           </Select>
         </div>
@@ -2374,7 +2378,18 @@ onUnmounted(() => {
   gap: 3px;
   min-width: 0;
   padding: 11px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent);
+}
+/* 分隔线画在「下一行」的顶边，而不是每行的底边：
+   这样行与行之间仍有细分隔线，但最后一行（如「最近使用 IP」）下面不会再拖一条，
+   避免和下方「速率限制」自己的顶线叠成双线。 */
+.keys__metric:nth-child(n + 3) {
+  border-top: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent);
+}
+/* 最后一行只剩一个指标时（如「最近使用 IP」），让它横跨两列：
+   否则它的顶部分隔线只有左半行，看起来像一条断掉的线。 */
+.keys__metric:last-child:nth-child(odd):not(:first-child) {
+  grid-column: 1 / -1;
+  padding-right: 0;
 }
 /* 两列之间留竖缝：右列整体右移，文字左缘对齐成一条线 */
 .keys__metric:nth-child(even) { padding-left: 18px; }
@@ -2503,8 +2518,26 @@ onUnmounted(() => {
 /* 固定高度 + 内部滚动：事实区改成小卡片后单行更高。
    524px = 头部 + SK + 两格指标 + 三行事实（58×3 + 10×2）+ 分组行 + 操作行，
    内容再多也只在卡片内滚动，不会出现「半行被切」的观感 */
-/* 卡片固定高度、详情区内部滚动：滚动区已经承担溢出，卡片本身不必撑这么高 */
-.keys__card { height: 448px; }
+/* 卡片高度跟内容走：字段全开时到 390 封顶（内部滚动），字段关掉几列时自动收缩，
+   不再出现「中间一大片空白」。390 这个上限正好切在第二行指标之后，不会切半行。 */
+.keys__card { height: auto; max-height: 390px; }
+/* 头/SK/底部不参与压缩，只有中间的滚动区吸收溢出 */
+.keys__card-head, .keys__sk, .keys__card-foot { flex: none; }
+/* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
+   改描边既能给到「鼠标在这张卡上」的反馈，又不动内容底色。 */
+/* hover 只动描边/阴影，不动底色：否则会把「已停用」卡片的专用色阶冲掉，
+   鼠标一进来就变回普通卡片色（白/黑），看起来像闪烁换色。 */
+.keys__card.st-card--lift:hover {
+  border-color: color-mix(in srgb, var(--st-line-2) 42%, var(--st-ink-2));
+  box-shadow: var(--st-shadow-2);
+  transform: none;
+}
+/* 停用卡片的 hover 只强化红色虚线边，底色保持不动，避免整卡变色 */
+.keys__card--off.st-card--lift:hover {
+  background: color-mix(in srgb, var(--st-bg-sink) 94%, var(--st-danger) 6%);
+  border-color: color-mix(in srgb, var(--st-danger) 52%, var(--st-line));
+  box-shadow: var(--st-shadow-1);
+}
 .keys__scroll {
   position: relative;
   flex: 1 1 auto;
@@ -2513,18 +2546,6 @@ onUnmounted(() => {
      内容一行都不会左移——是滚动条自己做相对偏移 */
   padding-right: 8px;
   margin-right: -8px;
-}
-/* 底部渐隐：卡片定高 + 内部滚动时，用一层薄渐变替「被切一半的行」收口，
-   告诉用户下面还有内容；右缘留 8px 不盖住滚动条 */
-.keys__scroll::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 8px;
-  bottom: 0;
-  height: 30px;
-  pointer-events: none;
-  background: linear-gradient(to top, var(--st-bg), transparent);
 }
 
 
@@ -2732,6 +2753,29 @@ onUnmounted(() => {
 .keys-groups__item--on { background: var(--st-brand-soft); color: var(--st-ink); }
 .keys-groups__empty { padding: 16px 8px; text-align: center; }
 
+/* 创建/编辑弹窗里的分组下拉（Select 的 option 插槽）：
+   下拉项是 flex + justify-between，插槽内容必须能收缩，否则长组名会撑破左列、
+   压在右侧倍率胶囊上。这里给插槽包一层可收缩容器，并让徽章内部省略号生效。 */
+.keys-group-opt {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+.keys-group-opt :deep(.groupOptionItemBadge) {
+  max-width: 100%;
+  min-width: 0;
+}
+/* 组名允许换行（下拉是选择场景，宁可多一行也要看全名字），
+   换行后徽章仍在左列内，不会压到右侧倍率胶囊 */
+.keys-group-opt :deep(.groupOptionItemBadge > span) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.45;
+}
+
 @media (min-width: 480px) {
   .keys-providers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -2780,6 +2824,8 @@ onUnmounted(() => {
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
+  /* 手机卡片更窄、行更高：桌面 390 的封顶会切在半行上，413 正好落在第二行指标之后 */
+  .keys__card { max-height: 413px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
@@ -2863,7 +2909,9 @@ onUnmounted(() => {
 .keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
 .keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.84rem !important; font-weight: 450; }
 .keys__fact-sub { margin-left: 3px; }
-.keys__quota, .keys__ratelimit { gap: 9px; padding-top: 14px; }
+/* 不再用一条横线把「速率限制」和上面的指标区隔开：那条线正好压在最后一行指标
+   （最近使用 IP）下面，看着像多画了一条。改用间距分组，块与块之间靠留白区分。 */
+.keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
 .keys__rl-head { padding-bottom: 2px; }
 .keys__card-foot { gap: 12px; padding-top: 16px; }
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
