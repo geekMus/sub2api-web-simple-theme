@@ -2,9 +2,38 @@
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <!-- 加载态：整块一个转圈，不铺骨架 -->
-        <div v-if="loading && !stats" class="st-card st-card--pad dash__loading">
-          <LoadingState :text="t('common.loading')" min-height="320px" />
+        <!-- 加载态：按真实结构铺骨架（统计区 + 底部双栏），避免加载完成时整页重排 -->
+        <div v-if="loading && !stats" class="dash__skeleton" aria-busy="true" aria-live="polite">
+          <div class="dash__sk-stats">
+            <article v-for="i in 4" :key="i" class="st-card st-card--pad dash__sk-stat">
+              <span class="st-skeleton dash__sk dash__sk--label"></span>
+              <span class="st-skeleton dash__sk dash__sk--value"></span>
+              <span class="st-skeleton dash__sk dash__sk--hint"></span>
+            </article>
+          </div>
+          <!-- 关键指标条：真实内容里统计卡下方还有这一条 -->
+          <article class="st-card st-card--pad dash__sk-metrics">
+            <span class="st-skeleton dash__sk dash__sk--title"></span>
+            <div class="dash__sk-metric-row">
+              <div v-for="i in 4" :key="i" class="dash__sk-metric">
+                <span class="st-skeleton dash__sk dash__sk--metric-icon"></span>
+                <div class="dash__sk-metric-copy">
+                  <span class="st-skeleton dash__sk dash__sk--metric-label"></span>
+                  <span class="st-skeleton dash__sk dash__sk--metric-value"></span>
+                </div>
+              </div>
+            </div>
+          </article>
+          <div class="dash__bottom">
+            <article class="st-card st-card--pad dash__sk-panel">
+              <span class="st-skeleton dash__sk dash__sk--title"></span>
+              <span class="st-skeleton dash__sk dash__sk--panel-body"></span>
+            </article>
+            <article class="st-card st-card--pad dash__sk-panel">
+              <span class="st-skeleton dash__sk dash__sk--title"></span>
+              <span v-for="i in 4" :key="i" class="st-skeleton dash__sk dash__sk--row"></span>
+            </article>
+          </div>
         </div>
         <!-- 加载失败 -->
         <div v-else-if="error && !stats" class="st-card st-card--pad dash__error">
@@ -78,7 +107,6 @@ import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardR
 import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import { useAnnouncementStore } from '@/stores/announcements'
 import AnnouncementDetailDialog from '@/components/common/AnnouncementDetailDialog.vue'
-import LoadingState from '@/components/common/LoadingState.vue'
 import type { UsageLog } from '@/types'
 import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
@@ -150,7 +178,28 @@ onMounted(() => {
 .dash { padding-top: clamp(16px, 2vw, 24px); }
 .dash__inner { display: flex; flex-direction: column; gap: 16px; }
 /* 加载态：一个居中的转圈卡片，不再铺满骨架 */
-.dash__loading { display: flex; align-items: center; justify-content: center; min-height: 360px; }
+.dash__skeleton { display: flex; flex-direction: column; gap: 16px; }
+.dash__sk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dash__sk-stat { display: flex; flex-direction: column; gap: 8px; min-height: 118px; }
+.dash__sk-panel { display: flex; flex-direction: column; gap: 12px; min-height: 442px; }
+.dash__sk-metrics { display: flex; flex-direction: column; gap: 14px; }
+.dash__sk-metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dash__sk-metric { display: flex; align-items: center; gap: 12px; padding-inline: 22px; border-left: 1px solid var(--st-line); }
+.dash__sk-metric:first-child { padding-left: 0; border-left: 0; }
+.dash__sk-metric-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dash__sk--metric-icon { width: 34px; height: 34px; border-radius: 11px; flex: none; }
+.dash__sk--metric-label { width: 58px; height: 11px; }
+.dash__sk--metric-value { width: 76px; height: 18px; }
+.dash__sk--panel-body { width: 100%; height: 240px; }
+.dash__sk { display: block; border-radius: 6px; }
+.dash__sk--label { width: 64px; height: 12px; }
+.dash__sk--value { width: 112px; height: 30px; }
+.dash__sk--hint { width: 88px; height: 11px; margin-top: auto; }
+.dash__sk--title { width: 96px; height: 14px; }
+.dash__sk--row { width: 100%; height: 38px; }
+@media (max-width: 1023px) {
+  .dash__sk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* 最近调用为主，常用入口为辅；窄屏纵向堆叠 */
 .dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
