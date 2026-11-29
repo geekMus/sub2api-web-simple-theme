@@ -220,54 +220,48 @@
 
             <!-- 详情区：固定高度；SK 与分组之外的内容都在这里滚动 -->
             <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
-            <!-- 核心指标：今日消耗 / 限额 -->
-            <div class="keys__stats" :class="{ 'keys__stats--single': !isColumnVisible('usage') }">
-              <div v-if="isColumnVisible('usage')" class="keys__stat">
-                <span class="keys__stat-k">{{ c('usercore.keys.todaySpend') }}</span>
-                <span class="keys__stat-v st-num" data-test="usage">
+            <!-- 指标区：今日消耗 / 限额 / 并发 / 到期 / 时间等统一一套无框网格，
+                 不再「上面是卡片、下面是文字」，也不再卡片里套卡片 -->
+            <dl class="keys__metrics">
+              <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
+                <dt>{{ c('usercore.keys.todaySpend') }}</dt>
+                <dd class="st-num" data-test="usage">
                   <template v-if="usageLoading && !usageStats[row.id]">
                     <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
                   </template>
                   <template v-else>
                     ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
                   </template>
-                </span>
+                </dd>
               </div>
-              <div class="keys__stat">
-                <span class="keys__stat-k">{{ lc('限额', 'Limit') }}</span>
-                <span
-                  class="keys__stat-v st-num"
-                  :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }"
-                >
+              <div class="keys__metric keys__metric--wide">
+                <dt>{{ lc('限额', 'Limit') }}</dt>
+                <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
                   <template v-if="row.quota > 0">
                     ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
                   </template>
                   <template v-else>{{ lc('不限', 'Unlimited') }}</template>
-                </span>
+                </dd>
               </div>
-            </div>
-
-            <div class="keys__details">
-            <dl class="keys__facts">
-              <div v-if="isColumnVisible('current_concurrency')" class="keys__fact">
+              <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
                 <dt>{{ c('usercore.keys.concurrency') }}</dt>
                 <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
               </div>
-              <div v-if="isColumnVisible('expires_at')" class="keys__fact">
+              <div v-if="isColumnVisible('expires_at')" class="keys__metric">
                 <dt>{{ c('usercore.keys.expires') }}</dt>
                 <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
                   {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
                 </dd>
               </div>
-              <div v-if="isColumnVisible('last_used_at')" class="keys__fact">
+              <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
                 <dt>{{ t('keys.lastUsedAt') }}</dt>
                 <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
               </div>
-              <div v-if="isColumnVisible('created_at')" class="keys__fact">
+              <div v-if="isColumnVisible('created_at')" class="keys__metric">
                 <dt>{{ t('keys.created') }}</dt>
                 <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
               </div>
-              <div v-if="isColumnVisible('last_used_ip')" class="keys__fact">
+              <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
                 <dt>{{ t('keys.lastUsedIP') }}</dt>
                 <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '-' }}</dd>
               </div>
@@ -318,7 +312,6 @@
                   </div>
                 </div>
               </template>
-            </div>
             </div>
             </OverlayScrollbars>
 
@@ -2361,18 +2354,42 @@ onUnmounted(() => {
 .keys__copy-label { white-space: nowrap; }
 
 /* 事实区：与上方统计框共用同一条左侧基线（统计框内边距 12px），避免两套坐标系错位 */
-.keys__facts {
+/* ---- 指标区：一套无框网格，不再卡片里套卡片 ----
+   两列等宽，靠对齐与留白分组；行与行之间只有极淡的细分隔线。 */
+.keys__metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
+  gap: 0;
   margin: 0;
-  padding-inline: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
 }
-.keys__fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
-.keys__fact dt { font-size: 0.72rem; color: var(--st-ink-3); flex: none; line-height: 1.5; }
-.keys__fact dd { margin: 0; font-size: 0.82rem; color: var(--st-ink); display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.keys__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent);
+}
+/* 两列之间留竖缝：右列整体右移，文字左缘对齐成一条线 */
+.keys__metric:nth-child(even) { padding-left: 18px; }
+.keys__metric:nth-child(odd) { padding-right: 18px; }
+/* 第一行（今日消耗 / 限额）数值更重，作为本区的主信息 */
+.keys__metric--wide dd { font-size: 1rem; }
+.keys__metric dt { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
+.keys__metric dd {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--st-ink);
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.keys__metric dd i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
 .keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.8rem !important; }
+.keys__fact-muted { color: var(--st-ink) !important; font-size: 0.92rem !important; font-weight: 600; }
 .keys__fact-danger { color: var(--st-danger) !important; }
 .keys__fact-warn { color: var(--st-warn) !important; }
 .keys__pending { display: inline-block; width: 56px; height: 11px; }
@@ -2478,7 +2495,10 @@ onUnmounted(() => {
 
 /* ---- 卡片重构：折叠态只露 SK / 今日消耗 / 限额 ---- */
 /* ---- 卡片固定高度，详情区内部滚动 ---- */
-.keys__card { height: 430px; }
+/* 固定高度 + 内部滚动：事实区改成小卡片后单行更高。
+   524px = 头部 + SK + 两格指标 + 三行事实（58×3 + 10×2）+ 分组行 + 操作行，
+   内容再多也只在卡片内滚动，不会出现「半行被切」的观感 */
+.keys__card { height: 512px; }
 .keys__scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -2487,7 +2507,7 @@ onUnmounted(() => {
   padding-right: 8px;
   margin-right: -8px;
 }
-.keys__stats--single { grid-template-columns: minmax(0, 1fr); }
+
 
 .keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 /* 标题行：左右两端对齐，整行按主按钮高度垂直居中 */
@@ -2576,21 +2596,8 @@ onUnmounted(() => {
 .keys__sk-copy:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
 .keys__sk-copy--done { color: var(--st-brand-text); }
 
-/* 折叠态两项核心指标 */
-.keys__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.keys__stat {
-  display: flex; flex-direction: column; gap: 3px; min-width: 0;
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--st-bg-soft); border: 1px solid var(--st-line);
-  /* 两格等高：数值长度不同也不影响卡片节奏 */
-  min-height: 58px;
-}
-.keys__stat-k { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
-.keys__stat-v { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.keys__stat-v i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
-
-/* 展开区：底部留一点余量，避免最后一行恰好被滚动区裁掉半截 */
-.keys__details { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-bottom: 2px; }
+/* 速率限制块：与上方指标网格留出呼吸，避免贴在一起 */
+.keys__ratelimit { margin-top: 14px; }
 .keys__expand-btn {
   flex: none; display: grid; place-items: center;
   width: 26px; height: 26px; margin-left: auto;
