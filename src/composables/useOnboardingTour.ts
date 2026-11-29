@@ -1,6 +1,9 @@
 import { onMounted, onUnmounted, nextTick } from 'vue'
 import { driver, type Driver, type DriveStep } from 'driver.js'
 import 'driver.js/dist/driver.css'
+// 引导气泡的项目级样式（全部限定在 .theme-tour-popover / .driver-* 命名空间内）。
+// 放在这里而不是 AppLayout.vue：样式归属于引导本身，而不是管理端外壳。
+import '@/styles/onboarding.css'
 import { useAuthStore as useUserStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
 import { useI18n } from 'vue-i18n'

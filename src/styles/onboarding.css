@@ -114,15 +114,18 @@
   border-top-color: #1e293b !important;
 }
 
-/* Left Container: Progress + Shortcuts */
-.footer-left {
+/* Left Container: Progress + Shortcuts
+   下面 footer-* / shortcut-item 是 useOnboardingTour.ts 在 popover 内部动态创建的类名，
+   本身不带命名空间；统一收进 .theme-tour-popover，避免命中页面里任何同名元素。
+   driver.js 自己的 .driver-* 类名已有 vendor 命名空间且只在引导进行中存在，保持全局。 */
+.theme-tour-popover .footer-left {
   display: flex !important;
   align-items: center !important;
   gap: 16px !important;
 }
 
 /* Right Container: Buttons */
-.footer-right {
+.theme-tour-popover .footer-right {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
@@ -139,7 +142,7 @@
 .dark .theme-tour-popover .driver-popover-progress-text { color: #9ca3af !important; }
 
 /* Shortcuts (Divider + Keys) */
-.footer-shortcuts {
+.theme-tour-popover .footer-shortcuts {
   display: flex !important;
   align-items: center !important;
   gap: 12px !important;
@@ -147,9 +150,9 @@
   border-left: 1px solid #e5e7eb !important;
   height: 20px !important;
 }
-.dark .footer-shortcuts { border-left-color: #334155 !important; }
+.dark .theme-tour-popover .footer-shortcuts { border-left-color: #334155 !important; }
 
-.shortcut-item {
+.theme-tour-popover .shortcut-item {
   display: flex !important;
   align-items: center !important;
   gap: 4px !important;
@@ -157,9 +160,9 @@
   color: #6b7280 !important;
   white-space: nowrap !important;
 }
-.dark .shortcut-item { color: #94a3b8 !important; }
+.dark .theme-tour-popover .shortcut-item { color: #94a3b8 !important; }
 
-.shortcut-item kbd {
+.theme-tour-popover .shortcut-item kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace !important;
   background-color: #ffffff !important;
   border: 1px solid #e5e7eb !important;
@@ -173,7 +176,7 @@
   text-align: center !important;
   display: inline-block !important;
 }
-.dark .shortcut-item kbd {
+.dark .theme-tour-popover .shortcut-item kbd {
   background-color: #1e293b !important;
   border-color: #475569 !important;
   color: #cbd5e1 !important;
