@@ -116,12 +116,21 @@ body:has(.st-root) .modal-content--simple .modal-footer .st-btn:hover {
 }
 
 @media (max-width: 639px) {
-  body:has(.st-root) .modal-content--simple { border-radius: 18px; }
+  /* 移动端弹窗：四周留出呼吸空间，面板不顶满整屏；header/footer 固定，body 内部滚动 */
+  body:has(.st-root) .modal-overlay { padding: 18px 16px; }
+  body:has(.st-root) .modal-content--simple {
+    border-radius: 18px;
+    max-height: 82vh;
+  }
   body:has(.st-root) .modal-content--simple .modal-header { padding: 18px 18px 12px; }
   body:has(.st-root) .modal-content--simple .modal-title { font-size: 1.12rem; }
-  body:has(.st-root) .modal-content--simple .modal-body { padding: 2px 18px 18px; }
+  body:has(.st-root) .modal-content--simple .modal-body {
+    padding: 2px 18px 18px;
+    overscroll-behavior: contain;
+  }
   body:has(.st-root) .modal-content--simple .modal-footer { padding: 12px 18px; }
 }
+
 /* ---- 用户端下拉：面板内文字可截断，避免长分组名把面板撑宽 ---- */
 body:has(.st-root) .select-dropdown-portal .select-option-label {
   min-width: 0;
