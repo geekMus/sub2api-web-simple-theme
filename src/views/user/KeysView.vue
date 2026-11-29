@@ -2261,8 +2261,10 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__head-actions--bar { justify-content: flex-end; margin-bottom: 4px; }
-.keys__inner { display: flex; flex-direction: column; gap: clamp(18px, 2.4vw, 28px); min-width: 0; }
+.keys__head-actions--bar { justify-content: flex-end; margin-bottom: 0; }
+/* 页内节奏：标题行 → 工具条 → 卡片网格，前两段收紧，网格前保留呼吸感 */
+.keys__inner { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); min-width: 0; }
+.keys__grid { margin-top: 6px; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
@@ -2488,7 +2490,8 @@ onUnmounted(() => {
 .keys__stats--single { grid-template-columns: minmax(0, 1fr); }
 
 .keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.keys__head-actions--bar { justify-content: space-between; }
+/* 标题行：左右两端对齐，整行按主按钮高度垂直居中 */
+.keys__head-actions--bar { justify-content: space-between; align-items: center; min-height: 44px; }
 /* 全选：方框 + 文案，不再是「药丸里塞复选框」 */
 .keys__selectall {
   display: inline-flex; align-items: center; gap: 8px;
@@ -2708,7 +2711,7 @@ onUnmounted(() => {
 }
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
-  .keys__head-actions { padding-bottom: 6px; }
+  .keys__head-actions { padding-bottom: 0; }
   .keys__grid { grid-template-columns: repeat(auto-fill, minmax(320px, 420px)); }
 }
 @media (min-width: 1100px) {

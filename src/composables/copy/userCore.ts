@@ -122,7 +122,7 @@ const zh: Dict = {
   'usercore.keys.emptyFilteredTitle': '没有符合条件的 API 密钥',
   'usercore.keys.emptyFilteredBody': '换个关键词或者清空筛选再看看。',
   'usercore.keys.emptyFilteredCta': '清空筛选',
-  'usercore.keys.countLabel': '共 {count} 张',
+  'usercore.keys.countLabel': '共 {count} 个',
   'usercore.keys.selected': '已选 {count} 张',
   'usercore.keys.bulkEdit': '批量编辑',
   'usercore.keys.clearSelection': '取消选择',
