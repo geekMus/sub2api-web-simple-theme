@@ -1,4 +1,8 @@
-# 用户端 / 管理端彻底隔离重构方案
+> ⚠️ **本文档已归档。** 2026-11-30 起，仓库改为「四区 + 组装区」结构（`src/upstream` / `src/theme` / `src/upstream-ext` / `src/router+App+main` / 内核区），
+> 上游代码由 `scripts/sync-upstream.mjs` 生成、禁止手改。现行方案与边界规则见
+> [UPSTREAM-FRONTEND-PROPOSAL.md](./UPSTREAM-FRONTEND-PROPOSAL.md) 与 AGENTS.md 第 2 节；本文件仅保留阶段 0/1/2/4/5 的历史记录。
+
+# 用户端 / 管理端彻底隔离重构方案（已归档）
 
 > 状态：**待执行**（已完成的越界修复见文末「附录 A」）
 > 目标：在代码层面把「普通用户界面」与「超级管理员界面」彻底割裂，互不引用、互不影响样式。
