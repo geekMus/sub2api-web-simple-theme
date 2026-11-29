@@ -2,23 +2,8 @@
   <UserShell>
     <section class="st-section--tight aff">
       <div class="st-shell">
-        <!-- 加载 -->
-        <div v-if="loading" class="aff__loading" aria-busy="true">
-          <div class="st-card aff__panel">
-            <div class="aff__stats">
-              <div v-for="i in 4" :key="i" class="aff__stat">
-                <span class="st-skeleton aff__sk aff__sk--label"></span>
-                <span class="st-skeleton aff__sk aff__sk--value"></span>
-              </div>
-            </div>
-          </div>
-          <div class="st-card st-card--pad aff__card">
-            <div class="st-skeleton aff__sk aff__sk--wide"></div>
-            <div class="st-skeleton aff__sk aff__sk--block"></div>
-          </div>
-        </div>
-
-        <div v-else-if="errorMessage" class="st-card st-card--pad aff__state" role="alert">
+        <!-- 错误 -->
+        <div v-if="errorMessage" class="st-card st-card--pad aff__state" role="alert">
           <div class="aff__state-mark">
             <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <circle cx="12" cy="12" r="9" />
@@ -30,56 +15,109 @@
           <button class="st-btn st-btn--primary aff__state-btn" @click="loadAffiliateDetail()">{{ c('aff.retry') }}</button>
         </div>
 
-        <template v-else-if="detail">
-          <!-- 数据 + 转余额：一条面板，数字和动作放在一起 -->
-          <section class="st-card aff__panel st-reveal" style="--i: 3">
-            <div class="aff__stats">
-              <div class="aff__stat aff__stat--accent">
+        <template v-else>
+        <!-- 数据 + 转余额：一条面板，数字和动作放在一起；加载时同容器原地换骨架 -->
+        <section class="st-card aff__panel" :aria-busy="showSkeleton">
+          <div class="aff__stats">
+            <div class="aff__stat aff__stat--accent">
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--label"></span>
+                <span class="st-skeleton aff__sk aff__sk--value"></span>
+                <span class="aff__sk-hint">
+                  <span class="st-skeleton aff__sk aff__sk--hint"></span>
+                  <span class="st-skeleton aff__sk aff__sk--hint"></span>
+                </span>
+              </template>
+              <template v-else-if="detail">
                 <p class="st-stat__label">{{ t('affiliate.stats.rebateRate') }}</p>
                 <p class="st-stat__value st-num">{{ formattedRebateRate }}<span class="st-stat__unit">%</span></p>
                 <p class="aff__hint">{{ t('affiliate.stats.rebateRateHint') }}</p>
-              </div>
-              <div class="aff__stat">
+              </template>
+            </div>
+            <div class="aff__stat">
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--label"></span>
+                <span class="st-skeleton aff__sk aff__sk--value"></span>
+              </template>
+              <template v-else-if="detail">
                 <p class="st-stat__label">{{ t('affiliate.stats.invitedUsers') }}</p>
                 <p class="st-stat__value st-num">{{ formatCount(detail.aff_count) }}</p>
-              </div>
-              <div class="aff__stat">
+              </template>
+            </div>
+            <div class="aff__stat">
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--label"></span>
+                <span class="st-skeleton aff__sk aff__sk--value"></span>
+              </template>
+              <template v-else-if="detail">
                 <p class="st-stat__label">{{ t('affiliate.stats.availableQuota') }}</p>
                 <p class="st-stat__value st-num aff__value--accent">{{ formatCurrency(detail.aff_quota) }}</p>
-              </div>
-              <div class="aff__stat">
+              </template>
+            </div>
+            <div class="aff__stat">
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--label"></span>
+                <span class="st-skeleton aff__sk aff__sk--value"></span>
+              </template>
+              <template v-else-if="detail">
                 <p class="st-stat__label">{{ t('affiliate.stats.totalQuota') }}</p>
                 <p class="st-stat__value st-num">{{ formatCurrency(detail.aff_history_quota) }}</p>
                 <p v-if="detail.aff_frozen_quota > 0" class="aff__hint aff__hint--warn">
                   {{ t('affiliate.stats.frozenQuota') }}: {{ formatCurrency(detail.aff_frozen_quota) }}
                 </p>
-              </div>
+              </template>
             </div>
+          </div>
 
-            <div class="aff__transfer">
-              <div class="aff__transfer-copy">
+          <div class="aff__transfer">
+            <div class="aff__transfer-copy" :class="{ 'aff__transfer-copy--sk': showSkeleton }">
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--t-title"></span>
+                <span class="st-skeleton aff__sk aff__sk--t-note"></span>
+                <span class="st-skeleton aff__sk aff__sk--t-note"></span>
+              </template>
+              <template v-else-if="detail">
                 <p class="aff__transfer-title">{{ c('aff.transferTitle') }}</p>
                 <p class="aff__transfer-note">{{ t('affiliate.transfer.description') }}</p>
                 <p v-if="detail.aff_quota <= 0" class="aff__hint aff__hint--warn">{{ t('affiliate.transfer.empty') }}</p>
-              </div>
-              <button
-                class="st-btn st-btn--primary aff__transfer-btn"
-                :disabled="transferring || detail.aff_quota <= 0"
-                @click="transferQuota"
-              >
-                {{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}
-              </button>
+              </template>
             </div>
-          </section>
+            <span v-if="showSkeleton" class="st-skeleton aff__sk-btn" aria-hidden="true"></span>
+            <button
+              v-else-if="detail"
+              class="st-btn st-btn--primary aff__transfer-btn"
+              :disabled="transferring || detail.aff_quota <= 0"
+              @click="transferQuota"
+            >
+              {{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}
+            </button>
+          </div>
+        </section>
 
-          <!-- 邀请链接 -->
-          <section class="st-card st-card--pad aff__card aff__card--invite st-reveal" style="--i: 4">
+          <!-- 邀请链接：加载时同一张卡里换骨架，卡片本身不动 -->
+          <section class="st-card st-card--pad aff__card aff__card--invite" :aria-busy="showSkeleton">
             <header class="aff__card-head">
-              <h2 class="st-display-3">{{ c('aff.inviteTitle') }}</h2>
-              <p class="st-body">{{ t('affiliate.description') }}</p>
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--h2"></span>
+                <span class="st-skeleton aff__sk aff__sk--body"></span>
+              </template>
+              <template v-else-if="detail">
+                <h2 class="st-display-3">{{ c('aff.inviteTitle') }}</h2>
+                <p class="st-body">{{ t('affiliate.description') }}</p>
+              </template>
             </header>
 
             <div class="aff__fields">
+              <template v-if="showSkeleton">
+                <div v-for="i in 2" :key="i" class="aff__field">
+                  <span class="st-skeleton aff__sk aff__sk--field-label"></span>
+                  <div class="aff__valuebox">
+                    <span class="st-skeleton aff__sk aff__sk--code"></span>
+                    <span class="st-skeleton aff__sk-btn"></span>
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="detail">
               <div class="aff__field">
                 <p class="st-label">{{ t('affiliate.yourCode') }}</p>
                 <div class="aff__valuebox">
@@ -162,23 +200,42 @@
                   </button>
                 </div>
               </div>
+              </template>
             </div>
 
             <ul class="aff__tips">
-              <li>01 · {{ t('affiliate.tips.line1') }}</li>
-              <li>02 · {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%` }) }}</li>
-              <li>03 · {{ t('affiliate.tips.line3') }}</li>
-              <li v-if="detail.aff_frozen_quota > 0">04 · {{ t('affiliate.tips.line4') }}</li>
+              <template v-if="showSkeleton">
+                <li v-for="i in 3" :key="i"><span class="st-skeleton aff__sk aff__sk--tip"></span></li>
+              </template>
+              <template v-else-if="detail">
+                <li>01 · {{ t('affiliate.tips.line1') }}</li>
+                <li>02 · {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%` }) }}</li>
+                <li>03 · {{ t('affiliate.tips.line3') }}</li>
+                <li v-if="detail.aff_frozen_quota > 0">04 · {{ t('affiliate.tips.line4') }}</li>
+              </template>
             </ul>
           </section>
 
           <!-- 邀请列表 -->
-          <section class="st-card st-card--pad aff__card st-reveal" style="--i: 5">
+          <section class="st-card st-card--pad aff__card" :aria-busy="showSkeleton">
             <div class="aff__list-head">
-              <h2 class="st-display-3">{{ c('aff.inviteesTitle') }}</h2>
-              <span class="st-pill st-num">{{ detail.invitees.length }}</span>
+              <template v-if="showSkeleton">
+                <span class="st-skeleton aff__sk aff__sk--h2"></span>
+                <span class="st-skeleton aff__sk aff__sk--pill"></span>
+              </template>
+              <template v-else-if="detail">
+                <h2 class="st-display-3">{{ c('aff.inviteesTitle') }}</h2>
+                <span class="st-pill st-num">{{ detail.invitees.length }}</span>
+              </template>
             </div>
 
+            <div v-if="showSkeleton" class="aff__empty">
+              <span class="aff__empty-mark" aria-hidden="true"></span>
+              <span class="st-skeleton aff__sk aff__sk--empty-text"></span>
+              <span class="st-skeleton aff__sk-btn aff__sk-btn--empty"></span>
+            </div>
+
+            <template v-else-if="detail">
             <div v-if="detail.invitees.length === 0" class="aff__empty">
               <span class="aff__empty-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -200,6 +257,7 @@
                 <span class="aff__rebate st-num">+{{ formatCurrency(item.total_rebate) }}</span>
               </li>
             </ul>
+            </template>
           </section>
         </template>
       </div>
@@ -244,6 +302,12 @@ const loading = ref(true)
 const transferring = ref(false)
 const errorMessage = ref('')
 const detail = ref<UserAffiliateDetail | null>(null)
+
+/**
+ * 只有「首屏、且还没有旧数据」才铺骨架。
+ * 刷新（transferQuota 之后的 silent 拉取）保留旧数字，不闪骨架。
+ */
+const showSkeleton = computed(() => loading.value && !detail.value)
 
 const inviteLink = computed(() => {
   if (!detail.value) return ''
@@ -478,12 +542,33 @@ onBeforeUnmount(() => {
 .aff__state-title { margin: 2px 0 0; }
 .aff__state-btn { min-width: 180px; min-height: 44px; }
 
-.aff__loading { display: flex; flex-direction: column; gap: 14px; }
-.aff__sk { height: 12px; border-radius: var(--st-r-xs); display: block; }
-.aff__sk--label { width: 45%; }
-.aff__sk--value { width: 62%; height: 26px; margin-top: 8px; }
-.aff__sk--wide { width: 70%; }
-.aff__sk--block { height: 120px; border-radius: var(--st-r-md); }
+/* ---- 骨架：尺寸按真实元素量出来（面板 152.47 / 卡片 348.67 / 列表 283.73） ---- */
+.aff__sk { display: block; flex: none; border-radius: var(--st-r-xs); }
+/* 统计格：标签 18 + 数值 35 + 提示 39，与 .aff__stat 的 6px gap / 24px padding 对齐 */
+.aff__sk--label { width: 46%; height: 18px; }
+/* 数值骨架跟着真实字号走（clamp 会随视口变化），避免窄屏高出 9px */
+.aff__sk--value { width: 62%; height: calc(clamp(1.5rem, 2.4vw, 2.05rem) * 1.08); }
+.aff__sk-hint { display: flex; flex-direction: column; gap: 5px; }
+.aff__sk--hint { width: 100%; height: 17px; }
+.aff__sk--hint:last-child { width: 64%; }
+/* 转余额：标题 23 + 说明 20 + 空态提示 20（2px gap） */
+/* 骨架态没有文字撑宽，复制列要自己撑开，否则百分比宽度会塌成 0 */
+.aff__transfer-copy--sk { flex: 1 1 auto; max-width: 62ch; }
+.aff__sk--t-title { width: 132px; height: 23px; }
+.aff__sk--t-note { width: 100%; height: 20px; }
+.aff__sk--t-note + .aff__sk--t-note { width: 82%; }
+.aff__sk-btn { display: block; flex: none; width: 92px; height: 44px; border-radius: 999px; }
+.aff__sk-btn--empty { width: 180px; margin-top: 4px; }
+/* 卡片标题 / 字段 / 小贴士 */
+.aff__sk--h2 { width: 42%; height: 22px; }
+.aff__sk--body { width: 68%; height: 22px; }
+.aff__sk--field-label { width: 32%; height: 20px; margin-bottom: 7px; }
+.aff__sk--code { width: 58%; height: 26px; }
+.aff__sk--tip { width: 72%; height: 22px; }
+.aff__sk--pill { width: 28px; height: 24px; border-radius: 999px; }
+.aff__sk--empty-text { width: 58%; height: 22px; }
+/* 骨架里的 valuebox 与真实值框同高（8px 内边距 + 44px 内容 + 1px 边框） */
+.aff__valuebox .aff__sk-btn { width: 128px; }
 
 @media (min-width: 720px) {
   .aff__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -505,9 +590,18 @@ onBeforeUnmount(() => {
   .aff__valuebox { flex-wrap: wrap; }
   .aff__code,
   .aff__link { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
-  .aff__valuebox .st-btn { width: 100%; }
+  .aff__valuebox .st-btn,
+  .aff__valuebox .aff__sk-btn { width: 100%; }
 
   .aff__invitee { align-items: flex-start; }
   .aff__invitee-main .st-row__meta { white-space: normal; }
+
+  /* 窄屏文案行数变少：骨架跟着减行，别把卡片撑高 */
+  .aff__sk-hint { height: 19px; }
+  .aff__sk-hint .aff__sk--hint:last-child { display: none; }
+  /* 窄屏空态文案折成两行，骨架同步长高 */
+  .aff__sk--empty-text { height: 45px; }
+  .aff__tips li:nth-child(2) .aff__sk--tip { height: 44px; }
+  .aff__field:nth-child(2) .aff__sk--code { height: 39px; }
 }
 </style>

@@ -4,23 +4,46 @@
       <div class="st-shell">
         <header class="ch__hero">
           <div class="ch__intro">
-            <dl v-if="channels.length > 0" class="ch__stats st-reveal" style="--i: 3">
+            <dl v-if="showSkeleton || channels.length > 0" class="ch__stats st-reveal" style="--i: 3" :aria-busy="showSkeleton">
               <div class="ch__stat st-stat">
-                <dt class="st-stat__label">{{ c('ch.statChannels') }}</dt>
-                <dd class="st-stat__value st-num">{{ channels.length }}</dd>
+                <template v-if="showSkeleton">
+                  <span class="st-skeleton ch__sk ch__sk--stat-label"></span>
+                  <span class="st-skeleton ch__sk ch__sk--stat-value"></span>
+                </template>
+                <template v-else>
+                  <dt class="st-stat__label">{{ c('ch.statChannels') }}</dt>
+                  <dd class="st-stat__value st-num">{{ channels.length }}</dd>
+                </template>
               </div>
               <div class="ch__stat st-stat">
-                <dt class="st-stat__label">{{ c('ch.statPlatforms') }}</dt>
-                <dd class="st-stat__value st-num">{{ platformTotal }}</dd>
+                <template v-if="showSkeleton">
+                  <span class="st-skeleton ch__sk ch__sk--stat-label"></span>
+                  <span class="st-skeleton ch__sk ch__sk--stat-value"></span>
+                </template>
+                <template v-else>
+                  <dt class="st-stat__label">{{ c('ch.statPlatforms') }}</dt>
+                  <dd class="st-stat__value st-num">{{ platformTotal }}</dd>
+                </template>
               </div>
               <div class="ch__stat st-stat">
-                <dt class="st-stat__label">{{ c('ch.statModels') }}</dt>
-                <dd class="st-stat__value st-num">{{ modelTotal }}</dd>
+                <template v-if="showSkeleton">
+                  <span class="st-skeleton ch__sk ch__sk--stat-label"></span>
+                  <span class="st-skeleton ch__sk ch__sk--stat-value"></span>
+                </template>
+                <template v-else>
+                  <dt class="st-stat__label">{{ c('ch.statModels') }}</dt>
+                  <dd class="st-stat__value st-num">{{ modelTotal }}</dd>
+                </template>
               </div>
             </dl>
           </div>
 
-          <div v-if="channels.length > 0" class="ch__tools st-reveal" style="--i: 3">
+          <div v-if="showSkeleton || channels.length > 0" class="ch__tools st-reveal" style="--i: 3" :aria-busy="showSkeleton">
+            <template v-if="showSkeleton">
+              <span class="st-skeleton ch__sk ch__sk--search" aria-hidden="true"></span>
+              <span class="st-skeleton ch__sk ch__sk--refresh" aria-hidden="true"></span>
+            </template>
+            <template v-else>
             <label class="ch__search">
               <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <circle cx="8.5" cy="8.5" r="5.5" />
@@ -40,6 +63,7 @@
               </svg>
               {{ c('ch.refresh') }}
             </button>
+            </template>
           </div>
         </header>
 
@@ -57,27 +81,62 @@
           </button>
         </div>
 
-        <!-- 加载骨架 -->
-        <div v-else-if="loading && channels.length === 0" class="ch__grid" aria-busy="true" aria-live="polite">
-          <div v-for="i in 6" :key="i" class="st-card ch__skeleton">
-            <div class="ch__sk-head">
-              <span class="st-skeleton ch__sk-tile"></span>
-              <span class="st-skeleton ch__sk-line ch__sk-line--title"></span>
-            </div>
-            <span class="st-skeleton ch__sk-line ch__sk-line--wide"></span>
-            <div class="ch__sk-pills">
-              <span v-for="j in 4" :key="j" class="st-skeleton ch__sk-pill"></span>
-            </div>
-          </div>
-        </div>
+        <!-- 渠道卡片网格：骨架卡与真实卡在同一个 .ch__grid 里，只切内部内容 -->
+        <div v-else-if="showSkeleton || filteredChannels.length > 0" class="ch__grid" :aria-busy="showSkeleton">
+          <template v-if="showSkeleton">
+          <article v-for="i in SKELETON_CARDS" :key="'sk' + i" class="ch__card ch__card--skeleton" aria-hidden="true">
+            <header class="ch__card-head">
+              <span class="st-skeleton ch__sk ch__sk--icon"></span>
+              <div class="ch__card-id">
+                <span class="st-skeleton ch__sk ch__sk--name"></span>
+                <span class="st-skeleton ch__sk ch__sk--desc"></span>
+              </div>
+              <span class="st-skeleton ch__sk ch__sk--count"></span>
+            </header>
 
-        <!-- 渠道卡片网格 -->
-        <div v-else-if="filteredChannels.length > 0" class="ch__grid">
+            <div class="ch__sections">
+              <section class="ch__section">
+                <div class="ch__section-head">
+                  <span class="st-skeleton ch__sk ch__sk--platform-icon"></span>
+                  <span class="st-skeleton ch__sk ch__sk--platform"></span>
+                  <span class="st-skeleton ch__sk ch__sk--meta"></span>
+                </div>
+
+                <div class="ch__row">
+                  <span class="ch__row-label"></span>
+                  <div class="ch__groups">
+                    <span v-for="j in 6" :key="j" class="st-skeleton ch__sk ch__sk--group"></span>
+                  </div>
+                </div>
+
+                <div class="ch__row">
+                  <span class="ch__row-label"></span>
+                  <div class="ch__models">
+                    <span v-for="j in 10" :key="j" class="st-skeleton ch__sk ch__sk--model"></span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <footer class="ch__card-foot">
+              <span class="ch__foot-item">
+                <span class="st-skeleton ch__sk ch__sk--foot-k"></span>
+                <span class="st-skeleton ch__sk ch__sk--foot-v"></span>
+              </span>
+              <span class="ch__foot-item">
+                <span class="st-skeleton ch__sk ch__sk--foot-k"></span>
+                <span class="st-skeleton ch__sk ch__sk--foot-v"></span>
+              </span>
+            </footer>
+          </article>
+          </template>
+
+          <template v-else>
           <article
-            v-for="(channel, idx) in filteredChannels"
+            v-for="channel in filteredChannels"
             :key="channel.name"
-            class="ch__card st-reveal"
-            :style="{ '--i': Math.min(idx + 1, 8), '--accent': accentOfChannel(channel) }"
+            class="ch__card"
+            :style="{ '--accent': accentOfChannel(channel) }"
           >
             <span class="ch__card-glow" aria-hidden="true"></span>
 
@@ -178,6 +237,7 @@
               </span>
             </footer>
           </article>
+          </template>
         </div>
 
         <!-- 空状态 -->
@@ -369,6 +429,12 @@ const userGroupRates = ref<Record<number, number>>({})
 const loading = ref(false)
 const loadError = ref(false)
 const searchQuery = ref('')
+
+/** 骨架卡数量：与桌面端一屏能看到的卡数相当（3 列 × 2 行）。 */
+const SKELETON_CARDS = 6
+
+/** 只在「还没有旧数据」时铺骨架：刷新时沿用旧列表原地更新，不闪骨架。 */
+const showSkeleton = computed(() => loading.value && channels.value.length === 0)
 
 /**
  * 搜索过滤：
@@ -819,21 +885,36 @@ onMounted(loadChannels)
 
 .ch__empty-line { margin: 0; font-size: 0.74rem; color: var(--st-ink-3); }
 
-/* ---- 骨架 ---- */
-.ch__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: clamp(16px, 1.8vw, 20px);
-  min-height: 148px;
-}
-.ch__sk-head { display: flex; align-items: center; gap: 11px; }
-.ch__sk-tile { width: 38px; height: 38px; border-radius: 12px; display: block; flex: none; }
-.ch__sk-line { height: 12px; border-radius: 6px; display: block; }
-.ch__sk-line--title { width: 46%; height: 15px; }
-.ch__sk-line--wide { width: 76%; }
-.ch__sk-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ch__sk-pill { height: 22px; width: 84px; border-radius: 7px; }
+/* ---- 骨架：尺寸按真实卡片量出来（图标 38 / 平台段 22 / 分组 29 / 模型 25 / 页脚 33） ---- */
+.ch__sk { display: block; flex: none; border-radius: 6px; }
+/* 骨架卡不参与悬停与点击 */
+.ch__card--skeleton { pointer-events: none; }
+.ch__card--skeleton:hover { border-color: var(--st-line); box-shadow: var(--st-shadow-1); transform: none; }
+
+/* 页头统计与工具条 */
+.ch__sk--stat-label { width: 52px; height: 18.19px; }
+.ch__sk--stat-value { width: 38px; height: 26.28px; }
+.ch__sk--search { width: min(320px, 58vw); height: 42px; border-radius: 999px; }
+.ch__sk--refresh { width: 108px; height: 42px; border-radius: 999px; }
+
+/* 卡片头：图标 + 名称 / 描述 + 平台数徽标 */
+.ch__sk--icon { width: 38px; height: 38px; border-radius: 12px; }
+.ch__sk--name { width: 62%; height: 22px; }
+.ch__sk--desc { width: 84%; height: 20px; }
+.ch__sk--count { width: 61px; height: 24px; border-radius: 999px; margin-left: auto; }
+
+/* 平台段：图标 + 名称 + 计数 */
+.ch__sk--platform-icon { width: 22px; height: 22px; border-radius: 7px; }
+.ch__sk--platform { width: 60px; height: 20px; }
+.ch__sk--meta { width: 107px; height: 18px; }
+
+/* 分组 / 模型标签：与真实标签同高（29 / 25），换行节奏一致 */
+.ch__sk--group { width: 118px; height: 29.22px; border-radius: 10px; }
+.ch__sk--model { width: 104px; height: 25.03px; border-radius: 8px; }
+
+/* 页脚：两个「标签 + 数字」 */
+.ch__sk--foot-k { width: 24px; height: 18px; }
+.ch__sk--foot-v { width: 10px; height: 20px; }
 
 .ch__state {
   display: flex;
@@ -891,6 +972,11 @@ onMounted(loadChannels)
   .ch__stat { flex: 1 1 0; }
   .ch__grid { grid-template-columns: minmax(0, 1fr); }
   .ch__name { font-size: 0.98rem; }
+
+  /* 窄屏工具条与数字都更高/更矮，骨架按实测同步 */
+  .ch__sk--search { flex: 1 1 100%; width: auto; height: 46px; }
+  .ch__sk--refresh { width: 76px; height: 46px; }
+  .ch__sk--stat-value { height: 23px; }
 }
 
 @media (max-width: 560px) {

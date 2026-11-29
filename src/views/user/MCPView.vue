@@ -73,7 +73,7 @@
           </section>
 
           <!-- 授权列表 -->
-          <section class="st-card st-card--pad mcp__grants st-reveal" style="--i: 3" aria-labelledby="mcp-grants-title" :aria-busy="loading">
+          <section class="st-card st-card--pad mcp__grants" aria-labelledby="mcp-grants-title" :aria-busy="loading">
             <div class="mcp__grants-head">
               <div class="mcp__grants-copy">
                 <h2 id="mcp-grants-title" class="st-display-3">{{ t('mcp.grantsTitle') }}</h2>
@@ -90,8 +90,24 @@
                 {{ t('common.refresh') }}
               </button>
             </div>
-            <div v-else-if="loading" class="mcp__skeleton" aria-hidden="true">
-              <div v-for="i in 2" :key="i" class="st-skeleton mcp__skeleton-row"></div>
+            <!-- 加载：与真实授权行同结构的骨架，行高按实测 125.59 定 -->
+            <div v-else-if="showSkeleton" class="mcp__skeleton" aria-hidden="true">
+              <div v-for="i in 2" :key="i" class="mcp__skeleton-row">
+                <div class="mcp__skeleton-main">
+                  <div class="mcp__skeleton-title">
+                    <span class="st-skeleton mcp__sk mcp__sk--client"></span>
+                    <span class="st-skeleton mcp__sk mcp__sk--pill"></span>
+                    <span class="st-skeleton mcp__sk mcp__sk--pill mcp__sk--pill-sm"></span>
+                    <span class="st-skeleton mcp__sk mcp__sk--state"></span>
+                  </div>
+                  <span class="st-skeleton mcp__sk mcp__sk--id"></span>
+                  <span class="mcp__skeleton-dates">
+                    <span class="st-skeleton mcp__sk mcp__sk--date"></span>
+                    <span class="st-skeleton mcp__sk mcp__sk--date mcp__sk--date-2"></span>
+                  </span>
+                </div>
+                <span class="st-skeleton mcp__sk-btn"></span>
+              </div>
             </div>
             <div v-else-if="grants.length === 0" class="mcp__empty">
               <span class="mcp__empty-mark" aria-hidden="true">
@@ -228,6 +244,9 @@ function grantStatus(grant: MCPGrant): string {
   if (grant.invalidated) return t('mcp.invalidated')
   return isActive(grant) ? t('mcp.active') : t('mcp.expired')
 }
+
+/** 只在「还没有旧数据」时铺骨架：刷新时沿用旧列表原地更新，不闪骨架。 */
+const showSkeleton = computed(() => loading.value && grants.value.length === 0)
 
 async function loadGrants(): Promise<void> {
   if (loading.value || revoking.value) return
@@ -436,8 +455,30 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp__revoke { flex-shrink: 0; color: var(--st-danger); }
 .mcp__revoke:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-.mcp__skeleton { display: flex; flex-direction: column; gap: 8px; }
-.mcp__skeleton-row { height: 72px; }
+/* ---- 授权行骨架：与 .mcp__row 同内边距 / 同三行结构，行高 125px（真实 125.59） ---- */
+.mcp__skeleton { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.mcp__skeleton-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+}
+.mcp__skeleton-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.mcp__skeleton-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; height: 24px; }
+.mcp__sk { display: block; flex: none; border-radius: var(--st-r-xs); }
+.mcp__sk--client { width: 112px; height: 23px; }
+.mcp__sk--pill { width: 62px; height: 24px; border-radius: 999px; }
+.mcp__sk--pill-sm { width: 68px; }
+.mcp__sk--state { width: 24px; height: 18px; }
+.mcp__sk--id { width: 74%; height: 18.19px; }
+.mcp__skeleton-dates { display: flex; flex-wrap: wrap; gap: 4px 14px; height: 41px; align-content: flex-start; }
+.mcp__sk--date { width: 128px; height: 18px; }
+.mcp__sk--date-2 { width: 104px; }
+.mcp__sk-btn { flex: none; width: 79px; height: 44px; border-radius: 999px; }
 
 .mcp__dialog-text { font-size: 0.88rem; line-height: 1.7; color: var(--st-ink-2); }
 .mcp__dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -447,5 +488,10 @@ onBeforeUnmount(() => { unmounted = true })
   .mcp__endpoint .st-btn { width: 100%; }
   .mcp__row { flex-direction: column; }
   .mcp__revoke { width: 100%; }
+
+  /* 窄屏真实行也改成上下排：骨架跟着换方向，日期行按实测 95px 留出换行空间 */
+  .mcp__skeleton-row { flex-direction: column; }
+  .mcp__sk-btn { width: 100%; }
+  .mcp__skeleton-dates { height: 95px; }
 }
 </style>
