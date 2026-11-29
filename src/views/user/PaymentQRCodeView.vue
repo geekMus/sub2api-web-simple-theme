@@ -239,7 +239,7 @@ onMounted(() => {
 onUnmounted(() => cleanup())
 </script>
 <style scoped>
-.qrpay__hero { gap: 10px; margin-bottom: clamp(26px, 4vw, 40px); }
+.qrpay__hero { gap: 10px; margin-bottom: clamp(14px, 1.8vw, 22px); }
 .qrpay .st-card { box-shadow: var(--st-shadow-2); }
 .qrpay__card { gap: 16px; }
 .qrpay__paper {

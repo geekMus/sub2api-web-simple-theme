@@ -1304,7 +1304,7 @@ onMounted(async () => {
 })
 </script>
 <style scoped>
-.pay__hero { margin-bottom: clamp(28px, 4vw, 48px); }
+.pay__hero { margin-bottom: clamp(14px, 1.8vw, 22px); }
 .pay__grid { gap: clamp(12px, 1.6vw, 18px); }
 .pay__col { gap: clamp(12px, 1.6vw, 18px); }
 .pay .st-card { box-shadow: var(--st-shadow-2); }
@@ -1419,7 +1419,7 @@ onMounted(async () => {
 
 <style scoped>
 .pay__wrap { max-width: 980px; }
-.pay__hero { max-width: 60ch; margin-bottom: clamp(22px, 3vw, 36px); }
+.pay__hero { max-width: 60ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
 .pay__title { margin-top: 14px; }
 .pay__lede { margin-top: 12px; }
 

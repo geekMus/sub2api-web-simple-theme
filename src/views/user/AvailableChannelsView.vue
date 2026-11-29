@@ -609,15 +609,15 @@ onMounted(loadChannels)
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: clamp(20px, 3vw, 36px);
-  margin-bottom: clamp(20px, 2.6vw, 30px);
+  gap: clamp(12px, 1.6vw, 20px);
+  margin-bottom: clamp(12px, 1.4vw, 18px);
 }
 .ch__intro { flex: 1 1 480px; min-width: 0; max-width: 62ch; }
 
 .ch__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(18px, 3.4vw, 44px);
+  gap: clamp(14px, 2vw, 24px);
   margin: 0;
 }
 .ch__stat { min-width: 72px; }

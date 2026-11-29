@@ -337,7 +337,7 @@ onMounted(() => {
 
 <style scoped>
 .plans-sec { padding-top: clamp(8px, 1vw, 12px); }
-.plans-head { max-width: 62ch; margin-bottom: clamp(28px, 4vw, 48px); }
+.plans-head { max-width: 62ch; margin-bottom: clamp(14px, 1.8vw, 22px); }
 @media (max-width: 719px) and (max-height: 740px) {
   .plans-head .st-lede { display: none; }
   .plans-head { margin-bottom: 10px; }
@@ -409,7 +409,7 @@ onMounted(() => {
 </style>
 
 <style scoped>
-.plans-sec { padding-top: clamp(32px, 5vw, 56px); }
+.plans-sec { padding-top: clamp(14px, 2vw, 24px); }
 .plans-head { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; margin-bottom: clamp(28px, 4vw, 56px); }
 .plans-head .st-display-2 { margin-top: 2px; }
 .plans-head .st-lede { margin-top: 2px; }

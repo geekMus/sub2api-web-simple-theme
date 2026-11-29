@@ -295,7 +295,7 @@ onBeforeUnmount(() => { unmounted = true })
 
 <style scoped>
 .mcp { padding-top: clamp(8px, 1vw, 12px); }
-.mcp__hero { max-width: 58ch; margin-bottom: clamp(24px, 3.4vw, 40px); }
+.mcp__hero { max-width: 58ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
 .mcp__title { margin-top: 14px; }
 .mcp__lede { margin-top: 14px; }
 .mcp .st-card { box-shadow: var(--st-shadow-2); }

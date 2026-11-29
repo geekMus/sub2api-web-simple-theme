@@ -157,12 +157,12 @@ onMounted(async () => {
 
 <style scoped>
 .profile-page { padding-top: clamp(16px, 2vw, 24px); }
-.profile-head { margin-bottom: clamp(26px, 3.4vw, 40px); }
+.profile-head { margin-bottom: clamp(14px, 1.6vw, 20px); }
 .profile-head .st-display-2 { margin-top: 14px; }
 .profile-head .st-lede { margin-top: 14px; }
 
 /* ---- 段落节奏：细线 + 序号，靠排版分层，不再堆卡片 ---- */
-.profile-sections { display: flex; flex-direction: column; gap: clamp(18px, 2vw, 24px); min-width: 0; }
+.profile-sections { display: flex; flex-direction: column; gap: clamp(12px, 1.4vw, 16px); min-width: 0; }
 .profile-section { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; padding-top: clamp(12px, 1.4vw, 16px); border-top: 1px solid var(--st-line); }
 .profile-section:first-child { padding-top: 0; border-top: 0; }
 /* ---- 安全：左右两列，密码表单纵向占两格，避免右下留空 ---- */

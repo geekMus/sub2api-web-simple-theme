@@ -348,7 +348,7 @@ onMounted(async () => {
 .redeem__wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(20px, 2.4vw, 28px);
+  gap: clamp(14px, 1.6vw, 20px);
   max-width: 1080px;
   margin-inline: auto;
   align-items: start;
@@ -356,7 +356,7 @@ onMounted(async () => {
 @media (min-width: 960px) {
   .redeem__wrap { grid-template-columns: minmax(0, 1fr) 300px; }
 }
-.redeem__main { display: flex; flex-direction: column; gap: clamp(18px, 2.2vw, 26px); min-width: 0; }
+.redeem__main { display: flex; flex-direction: column; gap: clamp(12px, 1.4vw, 18px); min-width: 0; }
 
 /* ---- 主卡 ---- */
 .redeem__card { display: flex; flex-direction: column; gap: 18px; padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--st-shadow-2); }

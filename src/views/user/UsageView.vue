@@ -1235,7 +1235,7 @@ onUnmounted(() => {
 /* 摘要与图表属于同一屏内容，收紧三个 section 之间的空档 */
 .usage-charts { padding-block: clamp(8px, 1vw, 14px); }
 .logs-sec { padding-top: clamp(12px, 1.4vw, 20px); }
-.usage__wrap { display: flex; flex-direction: column; gap: clamp(16px, 1.8vw, 26px); }
+.usage__wrap { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); }
 .usage-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
 .usage-head__copy { display: flex; flex-direction: column; gap: 10px; max-width: 62ch; }
 .usage-head__copy .st-display-2 { margin-top: 2px; }

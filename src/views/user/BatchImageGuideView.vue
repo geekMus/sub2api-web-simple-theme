@@ -2723,7 +2723,7 @@ onBeforeUnmount(() => {
 }
 
 /* —— 页面视觉：筛选 / 批量条 / 空态 / 表格适配 —— */
-.bi__hero { max-width: 60ch; margin-bottom: clamp(20px, 3vw, 32px); }
+.bi__hero { max-width: 60ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
 .bi__hero .st-display-2 { margin-top: 12px; }
 .bi__hero .st-lede { margin-top: 12px; }
 
@@ -2843,7 +2843,7 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.guide { display: flex; flex-direction: column; gap: clamp(18px, 3vw, 26px); }
+.guide { display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 18px); }
 .guide__head { display: flex; flex-direction: column; gap: 8px; }
 .guide__steps {
   display: grid;

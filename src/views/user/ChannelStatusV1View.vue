@@ -388,8 +388,8 @@ onBeforeUnmount(() => {
 .board__hero {
   display: flex;
   flex-direction: column;
-  gap: clamp(16px, 2vw, 22px);
-  margin-bottom: clamp(22px, 3vw, 34px);
+  gap: clamp(10px, 1.2vw, 14px);
+  margin-bottom: clamp(12px, 1.4vw, 18px);
 }
 /* 首行：状态胶囊 + 刷新控件，两端对齐；统计单独一行，不再用分隔线 */
 .board__top {
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
 .board__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(18px, 3.4vw, 44px);
+  gap: clamp(14px, 2vw, 24px);
   margin: 0;
   padding: 0;
 }
