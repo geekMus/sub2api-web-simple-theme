@@ -72,20 +72,45 @@
           </button>
         </div>
 
-        <!-- 加载态 -->
-        <div v-else-if="loading && items.length === 0" class="st-card st-card--pad board__loading" aria-busy="true" aria-live="polite">
-          <LoadingState :text="t('common.loading')" min-height="280px" />
-        </div>
-
-        <!-- 渠道卡片网格 -->
-        <div v-else-if="items.length > 0" class="board__grid">
+        <!-- 加载态 / 渠道卡片网格：同一个容器，只切内部内容，避免加载完成时整块换布局 -->
+        <div
+          v-else-if="items.length > 0 || loading"
+          class="board__grid"
+          :aria-busy="loading && items.length === 0"
+          aria-live="polite"
+        >
+          <!-- 骨架：与真实渠道卡同构（头部 / 两格指标 / 可用率 / 记录条 / 页脚），尺寸按实测真实元素定 -->
+          <template v-if="loading && items.length === 0">
+            <div v-for="i in 4" :key="`board-skeleton-${i}`" class="board__card st-card board__card--sk" aria-hidden="true">
+              <span class="board__card-head">
+                <span class="st-skeleton board__skel board__skel--dot"></span>
+                <span class="board__card-id">
+                  <span class="st-skeleton board__skel board__skel--name"></span>
+                  <span class="st-skeleton board__skel board__skel--meta"></span>
+                </span>
+                <span class="st-skeleton board__skel board__skel--badge"></span>
+              </span>
+              <span class="board__card-metrics">
+                <span class="board__metric"><span class="st-skeleton board__skel board__skel--metric"></span></span>
+                <span class="board__metric"><span class="st-skeleton board__skel board__skel--metric"></span></span>
+              </span>
+              <span class="board__card-avail">
+                <span class="st-skeleton board__skel board__skel--avail-k"></span>
+                <span class="st-skeleton board__skel board__skel--avail-v"></span>
+              </span>
+              <span class="board__card-spark"><span class="st-skeleton board__skel board__skel--spark"></span></span>
+              <span class="board__card-foot">
+                <span class="st-skeleton board__skel board__skel--foot"></span>
+                <span class="st-skeleton board__skel board__skel--go"></span>
+              </span>
+            </div>
+          </template>
           <button
-            v-for="(item, idx) in items"
+            v-for="item in items"
             :key="item.id"
             type="button"
-            class="board__card st-card st-reveal"
+            class="board__card st-card"
             :class="`board__card--${toneOf(item.primary_status)}`"
-            :style="{ '--i': Math.min(idx + 1, 8) }"
             @click="openDetail(item)"
           >
             <!-- 头部：状态点 + 名称 + 状态徽章 -->
@@ -183,7 +208,6 @@ import {
 } from '@/api/channelMonitor'
 import UserShell from '@/components/shell/UserShell.vue'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog.vue'
-import LoadingState from '@/components/common/LoadingState.vue'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL, STATUS_DEGRADED } from '@/constants/channelMonitor'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
@@ -409,7 +433,19 @@ onBeforeUnmount(() => {
 .board__spin { animation: board-spin 900ms linear infinite; }
 @keyframes board-spin { to { transform: rotate(360deg); } }
 
-.board__loading { display: flex; align-items: center; justify-content: center; }
+/* 加载骨架：外框复用 .board__card，内部块高度对齐实测真实元素 */
+.board__card--sk { pointer-events: none; cursor: default; }
+.board__skel { display: block; border-radius: 6px; }
+.board__skel--dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; }
+.board__skel--name { width: 148px; height: 26px; }
+.board__skel--meta { width: 196px; height: 20px; }
+.board__skel--badge { width: 58px; height: 26px; border-radius: 999px; flex: none; }
+.board__skel--metric { width: 100%; height: 46px; }
+.board__skel--avail-k { width: 116px; height: 20px; }
+.board__skel--avail-v { width: 72px; height: 46.8px; margin-left: auto; }
+.board__skel--spark { width: 100%; height: 100%; border-radius: 2px; }
+.board__skel--foot { width: 112px; height: 20px; }
+.board__skel--go { width: 14px; height: 14px; margin-left: auto; }
 
 /* ---- 渠道卡片网格（对齐上游站的信息密度，沿用我们的胶囊/卡片语言） ---- */
 .board__grid {

@@ -117,13 +117,8 @@
           </div>
         </div>
 
-        <!-- 加载态 -->
-        <div v-if="loading && apiKeys.length === 0" class="st-card st-card--pad keys__loading">
-          <LoadingState :text="t('common.loading')" min-height="280px" />
-        </div>
-
         <!-- 空状态 -->
-        <div v-else-if="apiKeys.length === 0" class="keys__empty" data-test="keys-empty">
+        <div v-if="!loading && apiKeys.length === 0" class="keys__empty" data-test="keys-empty">
           <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
             <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
             <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
@@ -155,14 +150,44 @@
           </button>
         </div>
 
-        <!-- 通行证卡片网格 -->
-        <div v-else class="keys__grid">
+        <!-- 通行证卡片网格：加载时在同一个容器里换成骨架，数据到达原地替换，不切换外层容器 -->
+        <div v-else class="keys__grid" :aria-busy="loading && apiKeys.length === 0" aria-live="polite">
+          <!-- 骨架：与真实卡片共用外框与固定高度，头部 / 密钥行 / 指标区 / 按钮区一一对应 -->
+          <template v-if="loading && apiKeys.length === 0">
+            <article
+              v-for="i in 3"
+              :key="`keys-skeleton-${i}`"
+              class="st-card st-card--pad keys__card keys__card--sk"
+              aria-hidden="true"
+            >
+              <header class="keys__card-head">
+                <span class="st-skeleton keys__skel keys__skel--check"></span>
+                <span class="st-skeleton keys__skel keys__skel--name"></span>
+                <span class="st-skeleton keys__skel keys__skel--status"></span>
+              </header>
+              <span class="st-skeleton keys__skel keys__skel--row"></span>
+              <div class="keys__skbody">
+                <div class="keys__skstats">
+                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
+                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
+                </div>
+                <div class="keys__skfacts">
+                  <span v-for="j in 4" :key="j" class="st-skeleton keys__skel keys__skel--fact"></span>
+                </div>
+              </div>
+              <footer class="keys__card-foot">
+                <span class="st-skeleton keys__skel keys__skel--group"></span>
+                <span class="keys__skactions">
+                  <span v-for="j in 3" :key="j" class="st-skeleton keys__skel keys__skel--action"></span>
+                </span>
+              </footer>
+            </article>
+          </template>
           <article
-            v-for="(row, index) in apiKeys"
+            v-for="row in apiKeys"
             :key="row.id"
-            class="st-card st-card--pad st-card--lift keys__card st-reveal"
+            class="st-card st-card--pad st-card--lift keys__card"
             :class="{ 'keys__card--off': row.status !== 'active' }"
-            :style="{ '--i': index }"
             data-test="key-card"
             :data-key-id="row.id"
             @contextmenu.prevent="openKeyContextMenu($event, row)"
@@ -1040,7 +1065,6 @@ import UserShell from '@/components/shell/UserShell.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
 	import ContextMenu from '@/components/common/ContextMenu.vue'
-	import LoadingState from '@/components/common/LoadingState.vue'
 	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
@@ -2411,7 +2435,23 @@ onUnmounted(() => {
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
 .keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-.keys__loading { display: flex; align-items: center; justify-content: center; }
+/* 加载骨架：外框复用 .keys__card（固定 430px），内部块高度按实测真实元素铺 */
+.keys__card--sk { pointer-events: none; }
+.keys__card--sk .keys__card-head { min-height: 26px; }
+.keys__skel { display: block; border-radius: 6px; }
+.keys__skel--check { width: 15px; height: 15px; border-radius: 4px; flex: none; }
+.keys__skel--name { width: 132px; height: 14px; }
+.keys__skel--status { width: 62px; height: 24px; margin-left: auto; flex: none; border-radius: 999px; }
+.keys__skel--row { height: 42px; border-radius: 10px; }
+.keys__skbody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.keys__skstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.keys__skel--stat { height: 66px; border-radius: 10px; }
+.keys__skfacts { display: grid; grid-template-columns: 1fr; gap: 14px 24px; }
+@media (min-width: 1100px) { .keys__skfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.keys__skel--fact { height: 34px; }
+.keys__skel--group { height: 36px; border-radius: 10px; }
+.keys__skactions { display: flex; justify-content: flex-end; gap: 2px; }
+.keys__skel--action { width: 72px; height: 34px; border-radius: 10px; }
 
 .keys__empty {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
