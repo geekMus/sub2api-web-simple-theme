@@ -5,6 +5,7 @@
         <!-- 直接进内容：只保留数量与创建入口 -->
         <div class="keys__head-actions keys__head-actions--bar st-reveal">
           <div class="keys__head-left">
+            <!-- 全选：一个方框 + 一句文案。未选中显示「全选」，选中后同一位置变成「已选 N」，不额外插入色块 -->
             <label v-if="apiKeys.length" class="keys__selectall">
               <input
                 type="checkbox"
@@ -13,52 +14,43 @@
                 :aria-label="lc('全选当前列表', 'Select all')"
                 @change="toggleSelectAll()"
               />
-              <span>{{ lc('全选', 'Select all') }}</span>
+              <span class="keys__selectall-text">
+                {{ selectedIds.length ? c('usercore.keys.selected', { count: selectedIds.length }) : lc('全选', 'Select all') }}
+              </span>
             </label>
+
             <template v-if="selectedIds.length">
-              <span class="st-pill st-pill--accent">{{ c('usercore.keys.selected', { count: selectedIds.length }) }}</span>
-              <div class="keys__bulk-actions">
-                <button
-                  ref="bulkMenuBtnRef"
-                  type="button"
-                  class="st-btn st-btn--primary st-btn--sm keys__bulk-btn"
-                  :disabled="loading || !!bulkBusy"
-                  :aria-expanded="bulkMenuOpen"
-                  aria-haspopup="menu"
-                  data-test="bulk-actions"
-                  @click="toggleBulkMenu"
+              <button
+                ref="bulkMenuBtnRef"
+                type="button"
+                class="st-btn st-btn--quiet st-btn--sm keys__bulk-btn"
+                :disabled="loading || !!bulkBusy"
+                :aria-expanded="bulkMenuOpen"
+                aria-haspopup="menu"
+                data-test="bulk-actions"
+                @click="toggleBulkMenu"
+              >
+                <span v-if="bulkBusy" class="keys__btn-spin" aria-hidden="true"></span>
+                {{ bulkBusy ? lc('处理中…', 'Working…') : lc('操作', 'Actions') }}
+                <svg
+                  class="keys__bulk-caret"
+                  :class="{ 'keys__bulk-caret--open': bulkMenuOpen }"
+                  viewBox="0 0 16 16"
+                  width="11"
+                  height="11"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
                 >
-                  <span v-if="bulkBusy" class="keys__btn-spin" aria-hidden="true"></span>
-                  {{ bulkBusy ? lc('处理中…', 'Working…') : lc('操作', 'Actions') }}
-                  <svg
-                    class="keys__bulk-caret"
-                    :class="{ 'keys__bulk-caret--open': bulkMenuOpen }"
-                    viewBox="0 0 16 16"
-                    width="11"
-                    height="11"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="st-icon-btn keys__bulk-clear"
-                  :disabled="!!bulkBusy"
-                  :title="c('usercore.keys.clearSelection')"
-                  :aria-label="c('usercore.keys.clearSelection')"
-                  @click="selectedIds = []"
-                >
-                  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
-                  </svg>
-                </button>
-              </div>
+                  <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button type="button" class="keys__bulk-cancel" :disabled="!!bulkBusy" @click="selectedIds = []">
+                {{ lc('取消选择', 'Clear') }}
+              </button>
             </template>
-            <span v-else class="st-pill">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
+            <span v-else class="keys__count">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
           </div>
           <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
@@ -2341,7 +2333,7 @@ onUnmounted(() => {
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
-.keys__select input { width: 15px; height: 15px; accent-color: var(--st-brand-text); cursor: pointer; }
+
 .keys__name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; color: var(--st-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .keys__shield { flex: none; color: var(--st-brand-text); }
 .keys__id { font-size: 0.72rem; color: var(--st-ink-3); }
@@ -2491,15 +2483,52 @@ onUnmounted(() => {
 
 .keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .keys__head-actions--bar { justify-content: space-between; }
+/* 全选：方框 + 文案，不再是「药丸里塞复选框」 */
 .keys__selectall {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 4px 10px 4px 8px; border-radius: 999px;
-  border: 1px solid var(--st-line); background: var(--st-bg-soft);
-  font-size: 0.78rem; color: var(--st-ink-2); cursor: pointer;
-  transition: border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none;
+  font-size: 0.8rem; color: var(--st-ink-2); cursor: pointer;
+  user-select: none;
 }
-.keys__selectall:hover { border-color: var(--st-line-2); }
-.keys__selectall input { width: 15px; height: 15px; accent-color: var(--st-brand-text); cursor: pointer; }
+.keys__selectall:hover { color: var(--st-ink); }
+/* 复选框统一外观：表头全选与卡片内选择框同一套方框样式（尺寸按各自上下文） */
+.keys__selectall input,
+.keys__select input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  margin: 0;
+  border: 1.5px solid var(--st-line-2);
+  border-radius: 5px;
+  background: var(--st-bg);
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+}
+.keys__selectall input { width: 16px; height: 16px; }
+.keys__select input { width: 15px; height: 15px; }
+.keys__selectall input:hover,
+.keys__select input:hover { border-color: var(--st-ink-3); }
+.keys__selectall input:checked,
+.keys__selectall input:indeterminate,
+.keys__select input:checked {
+  background: var(--st-brand);
+  border-color: var(--st-brand);
+}
+.keys__selectall input:checked::after,
+.keys__select input:checked::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: var(--st-brand-ink);
+  clip-path: polygon(21% 51%, 41% 70%, 79% 27%, 88% 37%, 43% 82%, 13% 59%);
+}
+.keys__selectall input:indeterminate::after {
+  content: "";
+  position: absolute; left: 3px; right: 3px; top: 50%;
+  height: 2px; margin-top: -1px; border-radius: 1px;
+  background: var(--st-brand-ink);
+}
+.keys__count { font-size: 0.78rem; color: var(--st-ink-3); }
 
 .keys__grid { align-items: stretch; }
 /* 选中：只加深描边与底色，不额外插入任何元素 */
@@ -2802,9 +2831,25 @@ onUnmounted(() => {
 .keys__card-foot { gap: 12px; padding-top: 16px; }
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
-.keys__bulk-btn { gap: 5px; }
+/* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
+.keys__bulk-btn {
+  gap: 5px;
+  border: 1px solid var(--st-line-2);
+  background: var(--st-bg);
+  color: var(--st-ink);
+}
+.keys__bulk-btn:hover { background: var(--st-bg-soft); border-color: var(--st-ink-3); }
 .keys__bulk-caret { transition: transform var(--st-t-fast) var(--st-ease); }
 .keys__bulk-caret--open { transform: rotate(180deg); }
-.keys__bulk-clear { width: 30px; height: 30px; color: var(--st-ink-3); }
-.keys__bulk-clear:hover { color: var(--st-ink); background: var(--st-bg-soft); }
+/* 清空选择：文字按钮，替代原来那个没有提示的小叉 */
+.keys__bulk-cancel {
+  padding: 0 4px;
+  border: 0; background: none;
+  font-family: inherit; font-size: 0.78rem;
+  color: var(--st-ink-3);
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease);
+}
+.keys__bulk-cancel:hover { color: var(--st-ink); }
+.keys__bulk-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>
