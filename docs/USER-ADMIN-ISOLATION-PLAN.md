@@ -300,3 +300,93 @@ overrides: [
 - [ ] 删除死代码后构建正常
 - [ ] 用户端视觉与当前一致（截图对比）
 - [ ] 管理端视觉与重构前一致（截图对比）
+---
+
+## 附录 B：方案校验与实测校正（执行时以本节为准）
+
+本节是执行前对第 1–5 节做代码核查后的校正。**凡与本节冲突的，以本节为准。**
+
+### B.1 第 1 节数据的校正
+
+| 项 | 方案原文 | 实测 |
+|---|---|---|
+| 管理端 Vue 文件 | 109 | 与目录结构基本吻合 |
+| 「19 个共用组件」 | 按引用次数估算 | 真实交叉引用只有 **27 条**（用户→管理 19、管理→用户 8），见 `docs/BOUNDARIES-BASELINE.md` |
+| 「约 570 处 import 变更」 | 估算 | 实际需要改的 import 远少于此，因为多数组件只在一侧使用 |
+| 死代码 | 含 `common/ThemeTabs.vue` | **该文件不存在**；仓库里只有 `components/shell/ThemeTabs.vue`（用户端在用，保留） |
+
+### B.2 第 2 节 P0（双壳）已修复，实测确认
+
+- 根因确认：24 个 `requiresAdmin: true` 路由**同时**是 `requiresAuth: true`，而 `App.vue` 的 `consoleChrome` 只看 `requiresAuth`，于是 `/admin/**` 被套进 `ConsoleShell`（`.st-root`），与页面自带的 `AppLayout` 形成双壳。
+- 修复：`consoleChrome` 增加 `requiresAdmin !== true` 与 `/admin` 前缀排除（提交 `04199ae`）。
+- 实测：修复前 `/admin/dashboard` 的 `document.querySelectorAll('.st-root').length === 1`，修复后为 `0`；管理端侧栏 24 项正常渲染。
+
+### B.3 BaseDialog 的判定方式已改（不要再用 DOM 探测）
+
+方案 0.4 说「删除 `.st-root` 探测」会导致用户端弹窗失去外观 —— 实测确认属实：弹窗被 `Teleport` 到 `body`，删掉探测后没有任何依据判断归属。
+
+**实际做法**：新增 `src/composables/useUserShell.ts`，由 `UserShell` / `ConsoleShell` 通过 `provide` 声明归属，`BaseDialog` 用 `inject` 读取。好处是走组件树而非 DOM，Teleport 出去照样正确，且双壳这类错误会立刻暴露。
+
+实测：用户端 `/keys` 新建密钥弹窗仍带 `modal-content--simple`；管理端 `/admin/users` 创建用户弹窗为 `modal-content`（无 `--simple`）。
+
+### B.4 第 3 节「其他耦合点」的校正
+
+| 方案说法 | 实测 |
+|---|---|
+| `onboarding.css` 由管理端外壳引入 | ✅ 属实，`AppLayout.vue:26` |
+| `AppSidebar` 改用 `toggleThemeFromEvent` | ✅ 属实，已回退（提交 `6c8856e`） |
+| `AuthLayout.vue` 是「管理端外壳」 | ❌ **错**。它内部包着 `UserShell`，本质是**用户端**外壳，却被放在 `components/layout/`，被 11 个 `views/auth/*.vue` 通过 barrel 引用 |
+| `features/channel-monitor-v2/` 属「仅管理端」 | ❌ **错**。`views/user/ChannelStatusV2View.vue` 引用了它 6 个文件，是**两端共用** |
+
+### B.5 第 4 节目标结构的补充
+
+- `components/layout/` 里的 `AuthLayout.vue` 要迁到 `components/shell/`（它含 `UserShell`）。
+- `features/channel-monitor-v2/` 里被两端共用的 `FilterMultiSelect / MetricCell / MonitorRankBadge / MonitorTrendChart / RelayPulseMatrix / monitorFormat` 应下沉到中立目录（`components/monitor/` 之类），只有 `MonitorSettingsPanel`（仅管理端）留在 admin 侧。
+- `views/ModelPlazaView.vue` 的 `?embedded=1` 形态直接套 `AppLayout`，是用户端页面持有管理端外壳。**正确做法**：新增管理端路由（如 `/admin/model-plaza`）承载内嵌形态，用户端页面只保留 `UserShell` 形态。
+
+### B.6 第 5 节阶段的实测修正
+
+- **阶段 1 一次能修掉 19 条越界中的大部分**，因为用户→管理端的 19 条里有 11 条来自「11 个 auth 视图 → layout barrel → AuthLayout」，迁走 AuthLayout 即可一次消除。
+- **阶段 4 的死代码只有 5 个文件**（不是 6 个），已删除。
+- **阶段 5 的 ESLint 规则不能直接开 `error`**：当前基线有 27 条历史遗留，直接开会让 `pnpm lint:check` 立刻失败。已改为先用 `scripts/check-boundaries.mjs` 守（默认模式只拦新增，`--strict` 看进度），ESLint 分四步启用的建议见 `docs/BOUNDARIES-BASELINE.md` 第 5 节。
+- 另一个发现：`.eslintignore` 第 13 行已忽略 `scripts/`，所以边界脚本不参与 lint 闸门。
+
+### B.7 阶段 0 的完成情况
+
+| 项 | 状态 | 提交 |
+|---|---|---|
+| 0.1 `consoleChrome` 排除 `/admin` | ✅ | `04199ae` |
+| 0.4 删除 `.st-root` 探测 | ✅ 改为 `provide/inject` | `04199ae` |
+| 0.2 回退 `AppSidebar` 主题切换 | ✅ | `6c8856e` |
+| 0.3 `onboarding.css` 移出管理端 | 见阶段 2 | — |
+| 阶段 4 死代码 | ✅ 5 个文件 | `f9e1677` |
+| 阶段 5 边界守卫 | ✅ | `2ccc54d` |
+### B.8 执行结果（阶段 0 / 1 / 2 / 4 / 5 已完成）
+
+| 阶段 | 内容 | 状态 | 提交 |
+|---|---|---|---|
+| 0 | 双壳修复、BaseDialog 改 provide/inject、AppSidebar 越界回退 | ✅ | `04199ae` / `6c8856e` |
+| 1 | 管理端组件下沉 `components/admin/**`、用户端下沉 `components/user/**`、AuthLayout 归位、ModelPlaza 双形态拆分、monitor 共用件中性化 | ✅ | `4eedc04` |
+| 2 | 用户端样式收进 `.st-root` 作用域（onboarding / announcement-markdown / style.css 遗留） | ✅ | `e1f8449` |
+| 4 | 删除 5 个零引用死文件 | ✅ | `f9e1677` |
+| 5 | `scripts/check-boundaries.mjs` + AGENTS.md 边界规则 | ✅ | `2ccc54d` |
+| 3 | 把 19 个两端共用组件拆成 `ui/user` + `ui/admin` 两份 | ⏳ 未做（见下方说明） | — |
+
+**阶段 3 为什么没做**：脚本 `--strict` 已经是 **0 条**，说明「目录级隔离」这一目标已经达成；
+剩下的 19 个 `components/common/**` 组件是**中立**的（不含 `.st-*` 用户端设计系统类，
+或已通过 `provide/inject` 区分外观），拆成两份会带来约 570 处 import 变更与双份维护成本，
+收益主要是「样式演进时互不牵制」。建议等实际出现「改用户端组件伤到管理端」的具体案例后，
+按需拆最痛的那几个（BaseDialog / Select / Pagination 最重），而不是一次性全拆。
+
+### B.9 验收清单实测
+
+| 项 | 结果 |
+|---|---|
+| 管理端任意页面 DOM 中无 `.st-root` | ✅ 实测 `/admin/{dashboard,users,groups,settings,model-plaza}` 全部 `stRootCount === 0` |
+| 管理端弹窗不带 `modal-content--simple` | ✅ `/admin/users` 创建用户弹窗为 `modal-content max-w-2xl` |
+| 用户端弹窗保留 simple 外观 | ✅ `/keys` 新建密钥弹窗为 `modal-content max-w-2xl modal-content--simple` |
+| `components/user/**` 与 `components/admin/**` 零交叉引用 | ✅ `--strict` 0 条 |
+| ESLint 边界规则生效 | ⏳ 按第 5 节分四步启用，当前靠脚本守 |
+| 删除死代码后构建正常 | ✅ typecheck 通过 |
+| 用户端视觉与当前一致 | ✅ 亮/暗截图对比无变化 |
+| 管理端视觉与重构前一致 | ✅ 亮/暗截图对比无变化 |

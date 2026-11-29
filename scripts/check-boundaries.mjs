@@ -119,70 +119,7 @@ function classify(relPosix) {
  * `**` 匹配任意层级。条目必须写清原因与「哪个阶段会修」。
  */
 const WHITELIST = [
-  // ── 用户端 → 管理端 ────────────────────────────────────────────────
-  {
-    from: 'src/views/auth/*.vue',
-    to: 'src/components/layout/index.ts',
-    stage: '阶段 1',
-    reason:
-      'AuthLayout 是登录/注册页的用户端外壳（内部就是 UserShell），却放在管理端外壳目录 ' +
-      'components/layout/；11 个 auth 视图经 barrel 引用它。修法：迁到 components/shell/AuthLayout.vue',
-  },
-  {
-    from: 'src/views/ModelPlazaView.vue',
-    to: 'src/components/layout/AppLayout.vue',
-    stage: '阶段 3',
-    reason:
-      '模型广场 ?embedded=1 的「后台内嵌形态」直接套管理端 AppLayout；内嵌形态应改由管理端路由承载，' +
-      '用户端页面不再持有管理端外壳',
-  },
-  {
-    from: 'src/views/user/BatchImageGuideView.vue',
-    to: 'src/components/layout/TablePageLayout.vue',
-    stage: '阶段 3',
-    reason:
-      'TablePageLayout 是单组件双形态（variant="user"），方案第 6 节明确不推荐；' +
-      '用户端需要自己的页面骨架（ui/user/StTablePage 之类）',
-  },
-  {
-    from: 'src/views/user/ChannelStatusV2View.vue',
-    to: 'src/features/channel-monitor-v2/*',
-    stage: '阶段 1',
-    reason:
-      '该 feature 目录实际被用户端 ChannelStatusV2View（6 处）与管理端 ChannelMonitorView（1 处）共用，' +
-      '目录归属划错；应把共享可视化组件与 monitorFormat 下沉到中立目录',
-  },
-
-  // ── 管理端 → 用户端 ────────────────────────────────────────────────
-  {
-    from: 'src/components/layout/AuthLayout.vue',
-    to: 'src/components/shell/UserShell.vue',
-    stage: '阶段 1',
-    reason:
-      'AuthLayout 本身就是用户端外壳，却放在管理端 layout 目录；与 auth 视图那条同一次修复' +
-      '（整文件迁到 components/shell/）',
-  },
-  {
-    from: 'src/components/admin/monitor/MonitorFormDialog.vue',
-    to: 'src/components/user/monitor/ProviderIcon.vue',
-    stage: '阶段 1',
-    reason:
-      'ProviderIcon 是无样式语义的图标映射，本应放在 components/icons（或 common），误放在 user/ 下',
-  },
-  {
-    from: 'src/components/admin/user/UserEditModal.vue',
-    to: 'src/components/user/UserAttributeForm.vue',
-    stage: '阶段 3',
-    reason: '「用户属性表单」被管理端编辑用户弹窗复用，实际是两端共用的表单，需要拆分或下沉',
-  },
-  {
-    from: 'src/views/admin/UsersView.vue',
-    to: 'src/components/user/*',
-    stage: '阶段 3',
-    reason:
-      '管理端用户列表直接复用用户端的单元格/配置弹窗：UserConcurrencyCell、PlatformUsageBreakdown、' +
-      'PlatformCostCell、UserPlatformQuotaCell、UserAttributesConfigModal',
-  },
+  // 已清空：两端交叉 import 已全部修掉。新增越界必须修掉，不要往这里加条目。
 ]
 
 // ---------------------------------------------------------------------------
