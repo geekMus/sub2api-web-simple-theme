@@ -40,7 +40,54 @@
 - `dist/` 与 `*.tsbuildinfo`、`vite.config.js`：构建产物，已忽略。
 - 后端仓库 `../sub2api/`：只作为本地联调的后端，**不改任何后端代码**。
 
-## 2. 写完代码必须跑
+## 2. 用户端 / 管理端边界规则
+
+两端必须靠**目录**隔离，不靠运行时探测。完整方案见 `docs/USER-ADMIN-ISOLATION-PLAN.md`，
+当前越界基线见 `docs/BOUNDARIES-BASELINE.md`。
+
+### 两侧目录
+
+| 侧 | 目录 |
+| --- | --- |
+| **用户端** | `src/views/user/**`、`src/views/auth/**`、`src/views/public/**`、`src/views/{HomeView,ModelPlazaView,KeyUsageView,NotFoundView,LegalDocumentView,CustomPageView}.vue`、`src/components/user/**`、`src/components/shell/**`、`src/components/ui/user/**` |
+| **管理端** | `src/views/admin/**`、`src/components/admin/**`、`src/components/layout/**`、`src/features/prompt-audit/**`、`src/features/channel-monitor-v2/**`、`src/components/ui/admin/**` |
+| **中立** | `src/components/common/**`、`src/api/**`、`src/types/**`、`src/stores/**`、`src/utils/**`、`src/composables/**`、`src/router/**` |
+
+### 禁止交叉 import
+
+- 用户端目录**不得** import 管理端目录（含 `components/layout/**` 的 `AppLayout` / `AppSidebar` / `AppHeader` / `TablePageLayout`）。
+- 管理端目录**不得** import 用户端目录（含 `components/shell/**`、`components/user/**`）。
+- `components/ui/user/**` 与 `components/ui/admin/**` 互不引用。
+- 需要在两端复用某段**逻辑**时，把纯逻辑下沉到 `composables/ui/` 或 `utils/`，样式与外壳各留一份；
+  **不要**用 `variant` prop 让一个组件同时服务两端（`BaseDialog`、`TablePageLayout` 已经证明会让归属无法判断）。
+- 新增越界必须同步在 `scripts/check-boundaries.mjs` 的 `WHITELIST` 里登记 `from` / `to` / `stage` / `reason`；
+  **白名单只减不增**，修掉一条删一条。
+
+### `common/` 只放无样式语义组件
+
+`src/components/common/**` 只允许「没有自己的外观主张、两端都能接受」的组件（`Toast`、`NavigationProgress`、`ModelIcon`、`PlatformIcon` 这类）。
+判断标准：如果这个组件带有 `.st-*` / `.btn` / `.card` 之类的设计系统类、或者需要区分两端外观，
+它就该拆成 `ui/user/` 与 `ui/admin/` 两份，而不是塞进 `common/`。
+
+### 禁止运行时外壳探测
+
+不要在共享组件里用 `document.querySelector('.st-root')`、`closest('.st-root')`、`body:has(.st-root)` 之类的
+**运行时探测**来决定自己长什么样。外壳归属必须在**路由/目录层**确定：管理端路由自带 `AppLayout`，
+用户端页面自带 `UserShell`。运行时探测会让「管理端弹窗被误判成用户端弹窗」这类问题无法静态排查。
+
+### 什么时候跑边界检查
+
+```bash
+node scripts/check-boundaries.mjs            # 默认：只把「新增越界」算失败
+node scripts/check-boundaries.mjs --strict   # 严格：白名单里的历史遗留也算失败（看进度）
+```
+
+- **改动了任何 import 路径**之后（尤其是搬组件、改目录）必跑一次；
+- 每个阶段（0/1/2/3/4）收尾时跑一次 `--strict`，把条数变化记进 `docs/BOUNDARIES-BASELINE.md`；
+- 提 PR 前跑默认模式，必须退出码 0；
+- 脚本不依赖任何 npm 包（Node 内置模块，Node >= 20），不需要装依赖也不需要改 `package.json`。
+
+## 3. 写完代码必须跑
 
 ```bash
 pnpm lint:check     # eslint
@@ -48,16 +95,16 @@ pnpm typecheck      # vue-tsc --noEmit
 ```
 
 本项目**不写单元测试**：不要新增、维护或运行单测；不要引入任何测试框架、测试文件或测试脚本；
-每次写完代码后也不需要补单测或跑单测。视觉改动按第 3 节用真实截图验收。
+每次写完代码后也不需要补单测或跑单测。视觉改动按第 4 节用真实截图验收。
 
-## 3. 视觉改动的验收
+## 4. 视觉改动的验收
 
 - 必须给出**真实渲染的截图**，不接受口头描述。
 - 截图方式：本地起后端（`sub2api/backend`）+ `pnpm dev`，或用 `pnpm preview` 连真实后端；
   无头浏览器截图（`msedge --headless=new --screenshot=...`）即可，**不要**抢窗口焦点、不要把窗口置顶。
 - 亮/暗两套主题、中/英两种语言至少各看一眼（本项目 i18n 与暗色是默认形态）。
 
-## 4. 任务坐标（常见改动落在哪）
+## 5. 任务坐标（常见改动落在哪）
 
 | 想做的事 | 落点 |
 | --- | --- |
@@ -69,13 +116,13 @@ pnpm typecheck      # vue-tsc --noEmit
 | 渠道监控大屏 | `src/features/channel-monitor-v2/` |
 | 提示词审计 | `src/features/prompt-audit/` |
 
-## 5. 提交规范：一个功能模块一个提交
+## 6. 提交规范：一个功能模块一个提交
 
 **每完成一个可独立验收的功能模块，就立刻提交，不要攒着。** 这是硬性要求：
 
 - 一个提交只做一件事（例如「侧栏重做」「主题过渡修复」「单测移除」各一个提交），不要把多个模块混在一起。
 - 按文件范围分组提交；如果一个文件同时服务多个模块，放进其主要功能对应的提交里。
-- 提交前先跑第 2 节的两条闸门（lint + typecheck），提交信息用 `type(scope): 中文描述`。
+- 提交前先跑第 3 节的两条闸门（lint + typecheck），提交信息用 `type(scope): 中文描述`。
 - 不要提交构建产物、`.tmp-shots/` 截图、临时脚本、编辑器缓存（`.gitignore` 已覆盖的也不要强行 `-f` 加进去）。
 - 每个提交应保持可回滚、可单独 review；路由/组件/样式/文案属于同一模块时可以合在一个提交。
 
@@ -84,7 +131,7 @@ git add <该模块的文件...>
 git commit -m "feat(console): 控制台外壳改为侧栏 + 毛玻璃顶栏"
 ```
 
-## 6. 构建与部署（只需了解，不需要在 UI 任务里执行）
+## 7. 构建与部署（只需了解，不需要在 UI 任务里执行）
 
 ```bash
 pnpm build    # 产物就是 dist/，交给静态服务器即可
