@@ -129,7 +129,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Icon from "@/components/icons/Icon.vue";
-import Toggle from "@/components/common/Toggle.vue";
+import Toggle from "@/components/admin/common/Toggle.vue";
 import { useKeyedDebouncedSearch } from "@/composables/useKeyedDebouncedSearch";
 import { adminAPI } from "@/api/admin";
 import type { CodexModelsManifestConfig } from "@/types";

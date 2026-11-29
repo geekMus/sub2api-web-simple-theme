@@ -8987,13 +8987,13 @@ import {
   type SiteBillingMode,
 } from "@/utils/siteBillingMode";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
-import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
-import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
+import PaymentProviderList from "@/components/admin/payment/PaymentProviderList.vue";
+import PaymentProviderDialog from "@/components/admin/payment/PaymentProviderDialog.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
-import Toggle from "@/components/common/Toggle.vue";
-import ProxySelector from "@/components/common/ProxySelector.vue";
-import ImageUpload from "@/components/common/ImageUpload.vue";
+import Toggle from "@/components/admin/common/Toggle.vue";
+import ProxySelector from "@/components/admin/common/ProxySelector.vue";
+import ImageUpload from "@/components/admin/common/ImageUpload.vue";
 import BackupSettings from "@/views/admin/BackupView.vue";
 import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
 import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";

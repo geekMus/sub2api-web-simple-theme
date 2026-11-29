@@ -183,7 +183,7 @@ Both views use:
 
 ### Components
 
-- `AuthLayout` - Layout wrapper for auth pages from `@/components/layout`
+- `AuthLayout` - Layout wrapper for auth pages from `@/components/shell/AuthLayout.vue`
 
 ### Stores
 
@@ -354,7 +354,7 @@ Potential improvements:
 ## Related Documentation
 
 - [Auth Store Documentation](/src/stores/README.md#auth-store)
-- [AuthLayout Component](/src/components/layout/README.md#authlayout)
+- [AuthLayout Component](/src/components/shell/AuthLayout.vue)
 - [Router Configuration](/src/router/index.ts)
 - [API Documentation](/src/api/README.md#authentication)
 - [Type Definitions](/src/types/index.ts)

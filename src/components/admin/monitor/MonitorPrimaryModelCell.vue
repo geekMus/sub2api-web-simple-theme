@@ -64,7 +64,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { ChannelMonitor } from '@/api/admin/channelMonitor'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import HelpTooltip from '@/components/admin/common/HelpTooltip.vue'
 import MonitorQuotaView from '@/components/common/MonitorQuotaView.vue'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 

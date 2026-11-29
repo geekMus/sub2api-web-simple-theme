@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import ExportProgressDialog from '@/components/common/ExportProgressDialog.vue'
+import ExportProgressDialog from '@/components/admin/common/ExportProgressDialog.vue'
 defineProps<{ show: boolean, progress: number, current: number, total: number, estimatedTime: string }>()
 defineEmits(['cancel'])
 </script>

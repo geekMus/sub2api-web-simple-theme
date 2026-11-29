@@ -177,7 +177,11 @@ import { useAuthStore } from '@/stores/auth'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeWithDateTime } from '@/utils/format'
 import type { Announcement, UserAnnouncement } from '@/types'
+// 两端富文本：本组件同时服务用户端弹窗与管理端预览。
+// - 用户端（body 内有 .st-root）：命中 user/ 里带作用域的声明，特异性更高，用户端样式说了算；
+// - 管理端（body 内无 .st-root）：作用域声明不生效，回落到这份无作用域的管理端样式（管理端冻结）。
 import '@/styles/announcement-markdown.css'
+import '@/styles/user/announcement-markdown.css'
 
 type PreviewAnnouncement = Pick<Announcement | UserAnnouncement, 'title' | 'content' | 'created_at'>
 

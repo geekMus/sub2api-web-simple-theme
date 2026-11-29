@@ -477,11 +477,11 @@ import UserShell from '@/components/shell/UserShell.vue'
 import Icon from '@/components/icons/Icon.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Select from '@/components/common/Select.vue'
-import FilterMultiSelect from '@/features/channel-monitor-v2/FilterMultiSelect.vue'
-import MetricCell from '@/features/channel-monitor-v2/MetricCell.vue'
-import MonitorRankBadge from '@/features/channel-monitor-v2/MonitorRankBadge.vue'
-import MonitorTrendChart from '@/features/channel-monitor-v2/MonitorTrendChart.vue'
-import RelayPulseMatrix from '@/features/channel-monitor-v2/RelayPulseMatrix.vue'
+import FilterMultiSelect from '@/components/monitor/FilterMultiSelect.vue'
+import MetricCell from '@/components/monitor/MetricCell.vue'
+import MonitorRankBadge from '@/components/monitor/MonitorRankBadge.vue'
+import MonitorTrendChart from '@/components/monitor/MonitorTrendChart.vue'
+import RelayPulseMatrix from '@/components/monitor/RelayPulseMatrix.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -511,7 +511,7 @@ import {
   healthScoreClass,
   monitorErrorCategoryLabel,
   ttftDisplayState,
-} from '@/features/channel-monitor-v2/monitorFormat'
+} from '@/components/monitor/monitorFormat'
 
 type Tab = 'models' | 'errors' | 'users'
 type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'

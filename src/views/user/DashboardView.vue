@@ -106,7 +106,7 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import { useAnnouncementStore } from '@/stores/announcements'
-import AnnouncementDetailDialog from '@/components/common/AnnouncementDetailDialog.vue'
+import AnnouncementDetailDialog from '@/components/user/common/AnnouncementDetailDialog.vue'
 import type { UsageLog } from '@/types'
 import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'

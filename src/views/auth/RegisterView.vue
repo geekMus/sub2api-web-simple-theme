@@ -327,7 +327,7 @@
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
+import AuthLayout from '@/components/shell/AuthLayout.vue'
 import RegistrationClosedArt from '@/components/auth/RegistrationClosedArt.vue'
 import { useAuthCopy } from '@/composables/copy/auth'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'

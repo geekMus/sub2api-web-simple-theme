@@ -59,7 +59,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
-import AnnouncementDetailDialog from '@/components/common/AnnouncementDetailDialog.vue'
+import AnnouncementDetailDialog from '@/components/user/common/AnnouncementDetailDialog.vue'
 import type { UserAnnouncement } from '@/types'
 
 const { t } = useI18n()

@@ -1153,10 +1153,10 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
-import Toggle from '@/components/common/Toggle.vue'
+import Toggle from '@/components/admin/common/Toggle.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
-import ProxySelector from '@/components/common/ProxySelector.vue'
+import ModelWhitelistSelector from '@/components/admin/account/ModelWhitelistSelector.vue'
+import ProxySelector from '@/components/admin/common/ProxySelector.vue'
 import { adminAPI } from '@/api/admin'
 import type {
   ContentModerationAPIKeyLoad,

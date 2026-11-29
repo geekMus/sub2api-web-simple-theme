@@ -130,7 +130,7 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
-import OrderTable from '@/components/payment/OrderTable.vue'
+import OrderTable from '@/components/admin/payment/OrderTable.vue'
 import { currencySymbol } from '@/components/payment/currency'
 
 interface AuditLog {

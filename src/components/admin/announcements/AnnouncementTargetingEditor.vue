@@ -177,7 +177,7 @@ import type {
 } from '@/types'
 
 import Select from '@/components/common/Select.vue'
-import GroupSelector from '@/components/common/GroupSelector.vue'
+import GroupSelector from '@/components/admin/common/GroupSelector.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()

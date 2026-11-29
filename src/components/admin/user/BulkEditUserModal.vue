@@ -97,7 +97,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { BatchUpdateUserLimitsRequest } from '@/api/admin/users'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Toggle from '@/components/common/Toggle.vue'
+import Toggle from '@/components/admin/common/Toggle.vue'
 
 const props = defineProps<{
   show: boolean

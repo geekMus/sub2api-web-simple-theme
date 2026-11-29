@@ -1,11 +1,6 @@
 <template>
-  <!-- 后台内嵌形态：?embedded=1 且已登录，套完整后台布局 -->
-  <AppLayout v-if="isEmbedded">
-    <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" embedded @retry="loadPlaza" />
-  </AppLayout>
-
-  <!-- 独立形态：用户端外壳（顶部导航 + 页脚） -->
-  <UserShell v-else>
+  <!-- 用户端模型广场：只走用户端外壳。管理端内嵌形态见 views/admin/ModelPlazaView.vue -->
+  <UserShell>
     <section class="st-section plaza-page">
       <div class="st-shell">
         <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
@@ -15,21 +10,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import AppLayout from '@/components/layout/AppLayout.vue'
+import { onMounted, ref } from 'vue'
 import UserShell from '@/components/shell/UserShell.vue'
 import ModelPlazaContent from '@/components/modelPlaza/ModelPlazaContent.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAppStore } from '@/stores/app'
-import { useAuthStore } from '@/stores/auth'
 
-const route = useRoute()
 const appStore = useAppStore()
-const authStore = useAuthStore()
-
-// embedded=1 但未登录（如转发的链接）自动降级为独立形态。
-const isEmbedded = computed(() => route.query.embedded === '1' && authStore.isAuthenticated)
 
 const data = ref<ModelPlazaResponse | null>(null)
 const loading = ref(true)

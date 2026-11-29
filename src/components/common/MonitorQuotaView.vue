@@ -43,7 +43,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MonitorQuotaSnapshot, MonitorQuotaTier } from '@/api/admin/channelMonitor'
-import UsageProgressBar from '@/components/account/UsageProgressBar.vue'
+import UsageProgressBar from '@/components/admin/account/UsageProgressBar.vue'
 
 /**
  * 配额快照渲染（管理端监控列表/运行结果 + 用户端监控卡片共用）。

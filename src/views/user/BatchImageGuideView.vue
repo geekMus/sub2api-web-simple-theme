@@ -8,7 +8,7 @@
           <p class="st-lede">{{ c('batch.lede') }}</p>
         </header>
 
-        <TablePageLayout variant="user">
+        <TablePage>
           <template #filters>
         <div class="bi-filters" :class="{ 'bi-filters--open': filtersOpen }">
           <button
@@ -296,7 +296,7 @@
           </div>
         </div>
       </template>
-        </TablePageLayout>
+        </TablePage>
       </div>
     </section>
 
@@ -782,7 +782,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/components/shell/UserShell.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import TablePage from '@/components/user/common/TablePage.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
