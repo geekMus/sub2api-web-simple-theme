@@ -1511,6 +1511,16 @@ const groupOptions = computed(() =>
   }))
 )
 
+/**
+ * 国内模型名特征。后端有些分组把 platform 配成了 openai（如 GM1/GM2/GM3 国模分组），
+ * 只能从渠道实际支持的模型名判断它属于「国产模型」。
+ */
+const DOMESTIC_MODEL_PATTERN = /^(deepseek|kimi|moonshot|glm|zhipu|minimax|qwen|hunyuan|doubao|ernie|baichuan|step[-_]|spark|yi[-_])/i
+
+function sectionHasDomesticModels(section: { supported_models?: Array<{ name?: string }> }): boolean {
+  return (section.supported_models ?? []).some((model) => !!model.name && DOMESTIC_MODEL_PATTERN.test(model.name))
+}
+
 /** 可用渠道里各平台 section 实际挂载的分组 id（按厂商归桶） */
 const channelProviderGroupIds = computed<Record<KeyGroupProvider, Set<number>>>(() => {
   const map: Record<KeyGroupProvider, Set<number>> = {
@@ -1521,8 +1531,11 @@ const channelProviderGroupIds = computed<Record<KeyGroupProvider, Set<number>>>(
   }
   for (const channel of availableChannels.value) {
     for (const section of channel.platforms ?? []) {
-      const provider = getKeyGroupProvider(section.platform as GroupPlatform)
-      for (const group of section.groups ?? []) map[provider].add(group.id)
+      const providers = new Set<KeyGroupProvider>([getKeyGroupProvider(section.platform as GroupPlatform)])
+      if (sectionHasDomesticModels(section)) providers.add('domestic')
+      for (const provider of providers) {
+        for (const group of section.groups ?? []) map[provider].add(group.id)
+      }
     }
   }
   return map
