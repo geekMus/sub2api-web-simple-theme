@@ -287,6 +287,14 @@ function main() {
     return
   }
 
+  const lock = (() => {
+    try {
+      return JSON.parse(readFileSync(join(ROOT, 'upstream.lock.json'), 'utf8'))
+    } catch {
+      return null
+    }
+  })()
+  if (lock && lock.version) console.log('上游版本：' + lock.version + (lock.commitDate ? '（' + lock.commitDate.slice(0, 10) + '）' : ''))
   console.log('内核漂移检查：src/{' + KERNEL_DIRS.join(',') + '} ↔ ' + result.upstream)
   console.log('补丁登记：' + result.patchDoc + (patchInfo.exists ? '（' + patchInfo.patches.length + ' 条）' : '（文件不存在）'))
 

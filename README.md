@@ -85,6 +85,17 @@ src/
 - 文档里的路径、命令、目录名必须与仓库实际一致；改完顺手核对一遍链接。
 - 新增或删除文档时，同步更新上表与 [agents/README.md](./agents/README.md) 的文件清单。
 
+## 上游版本
+
+当前适配的上游版本记录在 [`upstream.lock.json`](./upstream.lock.json)：仓库、版本（如
+`v0.2.25-49-g81ce8356d` = v0.2.25 之后第 49 个提交）、commit、提交日期、同步时间。
+
+```bash
+pnpm upstream:info    # 查看当前版本 + 上游是否有更新的 tag
+```
+
+升级上游时用 `pnpm sync:upstream --ref <tag|sha>`，脚本会自动把版本信息写回 lock。
+
 ## 校验
 
 ```bash

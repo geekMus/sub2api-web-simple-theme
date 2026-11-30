@@ -1,6 +1,11 @@
 {
   "repo": "https://github.com/Wei-Shaw/sub2api",
   "ref": "81ce8356d9a289411987bdefeddc9710340d6d52",
+  "version": "v0.2.25-49-g81ce8356d",
+  "versionBase": "v0.2.25",
+  "commitsAhead": 49,
+  "commitDate": "2026-11-26T12:06:32+08:00",
+  "commitSubject": "Merge pull request #9094 from pood1e/feat/declare-image-input-models",
   "syncedAt": "2026-11-29T17:47:28.874Z",
   "fileCount": 334
 }

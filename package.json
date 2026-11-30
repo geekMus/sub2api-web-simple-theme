@@ -24,6 +24,7 @@
     "devstack:clean": "node scripts/devstack/index.mjs clean",
     "dev:reset": "node scripts/dev/dev-reset.mjs",
     "sync:upstream": "node scripts/sync-upstream.mjs",
+    "upstream:info": "node scripts/upstream-info.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:kernel": "node scripts/check-kernel-drift.mjs",
     "check:surface": "node scripts/check-theme-surface.mjs"

@@ -136,6 +136,49 @@ function readLock() {
   }
 }
 
+/**
+ * 读取 ref 对应的上游版本信息（写入 upstream.lock.json，供人查看「我们基于哪个版本」）。
+ *
+ * - version: `git describe --tags --long`，如 `v0.2.25-49-g81ce8356d`
+ *   （最近 tag v0.2.25 之后的第 49 个提交，commit 81ce8356）；
+ * - versionBase: 最近 tag；commitsAhead: 相对该 tag 的提交数；
+ * - commitDate / commitSubject: 该 ref 的提交时间与标题。
+ * 仓库没有 tag 时 version 退化为短 sha，其余字段照常记录。
+ */
+function readVersionInfo(source, ref) {
+  const info = {
+    version: ref.slice(0, 8),
+    versionBase: null,
+    commitsAhead: null,
+    commitDate: null,
+    commitSubject: null,
+  }
+  try {
+    const described = git(source, ['describe', '--tags', '--long', ref], { encoding: 'utf8' }).trim()
+    if (described) {
+      info.version = described
+      const m = described.match(/^(.*)-(\d+)-g[0-9a-f]+$/)
+      if (m) {
+        info.versionBase = m[1]
+        info.commitsAhead = Number(m[2])
+      }
+    }
+  } catch {
+    // 没有 tag（浅克隆/未取 tag）时保留短 sha
+  }
+  try {
+    info.commitDate = git(source, ['show', '-s', '--format=%cI', ref], { encoding: 'utf8' }).trim()
+  } catch {
+    /* ignore */
+  }
+  try {
+    info.commitSubject = git(source, ['show', '-s', '--format=%s', ref], { encoding: 'utf8' }).trim()
+  } catch {
+    /* ignore */
+  }
+  return info
+}
+
 function resolveRef(source, ref) {
   const full = git(source, ['rev-parse', '--verify', ref + '^{commit}'], { encoding: 'utf8' }).trim()
   if (!full) fail('无法解析 ref：' + ref)
@@ -274,6 +317,7 @@ function main() {
     fail('未指定 --ref，且 upstream.lock.json 不存在或缺少 ref 字段')
   }
   const ref = resolveRef(source, refInput)
+  const version = readVersionInfo(source, ref)
 
   const sourceFiles = listSourceFiles(source, ref).filter((file) => !isSkipped(file))
   const blobs = readBlobs(source, ref, sourceFiles)
@@ -312,6 +356,7 @@ function main() {
 
   console.log('上游仓库：' + source)
   console.log('上游 ref：' + ref)
+  console.log('上游版本：' + version.version + (version.commitDate ? '（' + version.commitDate.slice(0, 10) + '）' : ''))
   console.log('同步文件数：' + desired.size)
   printSummary(changes)
 
@@ -341,13 +386,19 @@ function main() {
   const nextLock = {
     repo: repoLabel,
     ref,
+    // 上游版本：让任何人一眼看出我们是基于哪个 tag / 多少个提交之后适配的
+    version: version.version,
+    versionBase: version.versionBase,
+    commitsAhead: version.commitsAhead,
+    commitDate: version.commitDate,
+    commitSubject: version.commitSubject,
     syncedAt: new Date().toISOString(),
     fileCount: desired.size,
   }
   writeFileSync(LOCK_FILE, JSON.stringify(nextLock, null, 2) + '\n')
 
   console.log('\n✓ 已写入 ' + desired.size + ' 个文件 → ' + relative(ROOT, OUT_DIR))
-  console.log('✓ 已更新 upstream.lock.json（ref=' + ref + '）')
+  console.log('✓ 已更新 upstream.lock.json（' + version.version + '）')
   console.log('下一步：pnpm typecheck && node scripts/check-boundaries.mjs')
 }
 

@@ -94,6 +94,41 @@ pnpm sync:upstream --ref <sha>   # 从 .devstack/upstream 重新生成 src/upstr
 pnpm check:kernel                # 内核区与 .devstack/upstream 的差异
 ```
 
+## 上游版本与升级
+
+`upstream.lock.json` 记录我们基于哪个上游版本适配：
+
+```json
+{
+  "repo": "https://github.com/Wei-Shaw/sub2api",
+  "ref": "81ce8356d9a289411987bdefeddc9710340d6d52",
+  "version": "v0.2.25-49-g81ce8356d",
+  "versionBase": "v0.2.25",
+  "commitsAhead": 49,
+  "commitDate": "2026-11-26T12:06:32+08:00",
+  "commitSubject": "Merge pull request #9094 ...",
+  "syncedAt": "2026-11-29T17:47:28.874Z",
+  "fileCount": 334
+}
+```
+
+| 字段 | 含义 |
+| --- | --- |
+| `version` | `git describe --tags --long` 的结果：最近 tag + 之后的提交数 + commit 短 sha |
+| `versionBase` / `commitsAhead` | 直接看出「基于哪个 tag、往后第几个提交」 |
+| `commitDate` / `commitSubject` | 该 commit 的时间与标题，便于核对 |
+| `syncedAt` / `fileCount` | 上次同步时间与生成的文件数 |
+
+查看与升级：
+
+```bash
+pnpm upstream:info                          # 当前版本 + 上游最新 tag 对比
+pnpm sync:upstream --ref v0.2.26            # 升到某个 tag（或 --ref <sha>）
+pnpm check:kernel                           # 内核补丁是否都需要重新登记
+```
+
+`sync-upstream` 每次同步都会重新计算并写入这些字段，不需要手工维护。
+
 ## 跨平台
 
 所有脚本都是 **Node .mjs**，没有 `.sh` / `.ps1`，Windows / macOS / Linux 用同一套命令。
