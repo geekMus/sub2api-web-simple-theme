@@ -119,8 +119,10 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一�
 
 ## 许可证
 
-本项目沿用上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 的许可协议：
-[GNU Lesser General Public License v3.0 or later](./LICENSE)（LGPL-3.0-or-later）。
+- **本项目自有代码**（`src/theme/**`、`src/upstream-ext/**`、`src/router/**`、`scripts/**`、`docs/**` 等）：
+  [MIT](./LICENSE)。
+- **`src/upstream/**`** 由上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 生成，版权归上游作者所有，
+  沿用其 [GNU Lesser General Public License v3.0](./LICENSE-UPSTREAM)（LGPL-3.0）。
 
-`src/upstream/**` 由上游代码生成，版权归上游作者所有；其余代码同样以 LGPL-3.0-or-later 发布。
+同步上游时不要移除 `LICENSE-UPSTREAM` 与本节说明。
 
