@@ -44,6 +44,8 @@
 
   /* 结构 */
   --st-max: 1200px;
+  /* 最小支持宽度：低于这个宽度不再压缩布局，改为整页横向滚动（见 DESIGN-SYSTEM「支持范围」） */
+  --st-min-width: 360px;
   --st-gutter: clamp(20px, 4vw, 44px);
   /* 功能页内容区与页脚之间的统一间距：各页不再自己写底部内边距 */
   --st-page-bottom: clamp(40px, 4vw, 64px);
@@ -129,6 +131,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  /* 小于最小支持宽度时保持布局不塌，整页横向滚动，而不是把内容越压越窄 */
+  min-width: var(--st-min-width);
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--st-canvas);

@@ -66,7 +66,17 @@ C 端消费产品，不是管理后台：
 - 用户端文案放 `src/composables/copy/*.ts`；通用 key 才动 `src/i18n/locales/**`，且只增不改已有 key 的语义。
 - 数字用 `.st-num`（等宽数字），金额/百分比带单位小字。
 
-## 6. 硬边界
+## 6. 支持范围（最小宽度）
+
+**最小支持宽度 360px**（令牌 `--st-min-width`，定义在 `src/theme/styles/simple-theme.css`）。
+
+- `.st-root` 与 `.cc`（控制台外壳）都带 `min-width: var(--st-min-width)`：视口窄于 360px 时布局**不再继续压缩**，
+  改为整页横向滚动。这是有意为之——无限兼容会把卡片、指标、表格挤到不可读。
+- 因此**不要**为 320px 及更窄的视口写专门断点，也不要为了"不滚动"去缩字号、缩间距或砍内容。
+- 需要适配时只考虑 ≥360px：390 / 412 / 430 是主流手机宽度，也是验收基准。
+- 装饰层（`hero__glow`、`auth__glow` 等出血光晕）超出视口属于设计效果，由 `.st-root { overflow-x: clip }` 裁掉，不算溢出。
+
+## 7. 硬边界
 
 1. 不改 `src/api/**`、`src/types/**`（接口契约）。
 2. 不改 `src/upstream/**`（管理端与上游组件）。
@@ -74,7 +84,7 @@ C 端消费产品，不是管理后台：
    只允许改模板结构、class、scoped 样式、展示用 computed、import 外壳组件。
 4. 不新增 npm 依赖；不改已有 i18n key 的语义。
 
-## 7. 参考实现
+## 8. 参考实现
 
 `src/theme/views/HomeView.vue` 与 `src/theme/components/shell/UserTopNav.vue` 是本套设计语言的样板，
 照它们的语气、间距、卡片处理方式来写。验收方式见 [../agents/verify.md](../agents/verify.md)。

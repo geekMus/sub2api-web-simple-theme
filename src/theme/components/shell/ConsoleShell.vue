@@ -489,6 +489,8 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 16px;
   padding: 14px 16px 0 22px;
+  /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
+  min-width: var(--st-min-width);
 }
 
 /* ---- 左侧功能胶囊 ---- */

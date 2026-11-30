@@ -118,7 +118,7 @@
               <span class="board__dot" aria-hidden="true"></span>
               <span class="board__card-id">
                 <span class="board__name">{{ item.name }}</span>
-                <span class="board__meta">
+                <span class="board__meta" :title="`${providerLabel(item.provider)} · ${formatMonitorModel(item.primary_model)}`">
                   {{ providerLabel(item.provider) }} · {{ formatMonitorModel(item.primary_model) }}
                 </span>
               </span>
@@ -561,6 +561,17 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 窄屏：模型名较长，允许折到两行，避免只看到半截 id（桌面仍单行） */
+@media (max-width: 639px) {
+  .board__meta {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .board__avail,
