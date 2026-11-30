@@ -13,6 +13,7 @@ import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS, exe } from './paths.mjs'
 import { postgresBinary, postgresSource } from './registry.mjs'
+import { mavenUrls } from './mirrors.mjs'
 import { ensureDir, extract, fileSize, log, runQuiet, waitForPort } from './util.mjs'
 
 const PG_USER = 'sub2api'
@@ -57,7 +58,7 @@ export async function installPostgres({ force = false } = {}) {
   const archive = join(PATHS.cache, src.archive)
   if (!existsSync(archive) || fileSize(archive) === 0) {
     const { download } = await import('./util.mjs')
-    await download(src.url, archive, { label: 'PostgreSQL ' + src.version })
+    await download(mavenUrls(src.url), archive, { label: 'PostgreSQL ' + src.version })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }

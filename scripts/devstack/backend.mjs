@@ -14,6 +14,7 @@ import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS, exe } from './paths.mjs'
 import { backendBinary, backendSource } from './registry.mjs'
+import { githubUrls } from './mirrors.mjs'
 import { POSTGRES_CONN } from './postgres.mjs'
 import { REDIS_CONN } from './redis.mjs'
 import { ensureDir, extract, fileSize, log, waitForPort } from './util.mjs'
@@ -51,7 +52,7 @@ export async function installBackend({ force = false } = {}) {
   const archive = join(PATHS.cache, src.archive)
   if (!existsSync(archive) || fileSize(archive) === 0) {
     const { download } = await import('./util.mjs')
-    await download(src.url, archive, { label: '后端 ' + src.version })
+    await download(githubUrls(src.url), archive, { label: '后端 ' + src.version })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }

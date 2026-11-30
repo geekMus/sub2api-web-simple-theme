@@ -9,9 +9,10 @@
  * 不引入 simple-git 之类的依赖。
  */
 
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PATHS } from './paths.mjs'
+import { gitUrls } from './mirrors.mjs'
 import { capture, ensureDir, log, readJson, run } from './util.mjs'
 
 /** 读取 lock：{ repo, ref } */
@@ -42,7 +43,18 @@ export async function ensureUpstream({ force = false } = {}) {
   if (!isRepoReady()) {
     log.step('克隆上游仓库 → ' + PATHS.upstream)
     ensureDir(PATHS.upstream)
-    const code = await run('git', ['clone', '--filter=blob:none', '--no-checkout', lock.repo, PATHS.upstream])
+    // 直连失败就换 GitHub 加速前缀再试；全部失败才报错。
+    const candidates = gitUrls(lock.repo)
+    let code = 1
+    for (let i = 0; i < candidates.length; i += 1) {
+      const url = candidates[i]
+      if (candidates.length > 1) log.dim('克隆源 ' + (i + 1) + '/' + candidates.length + '：' + url)
+      code = await run('git', ['clone', '--filter=blob:none', '--no-checkout', url, PATHS.upstream])
+      if (code === 0) break
+      // 克隆失败会留下半成品目录，先清掉再换下一个源，否则下次会误判为「已是可用仓库」
+      rmSync(PATHS.upstream, { recursive: true, force: true })
+      if (candidates.length > 1) log.warn('该源克隆失败，换下一个')
+    }
     if (code !== 0) {
       throw new Error('git clone 失败：' + lock.repo + '（检查网络或 git 是否可用）')
     }

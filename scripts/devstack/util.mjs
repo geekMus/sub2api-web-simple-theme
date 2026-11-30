@@ -68,10 +68,17 @@ export function fileSize(path) {
   }
 }
 
-/** 用 Node 原生 http(s) 下载，带进度与重定向跟随 */
+/**
+ * 用 Node 原生 http(s) 下载，带进度与重定向跟随。
+ *
+ * url 可以是单个地址，也可以是候选地址数组（由 mirrors.mjs 生成）：
+ * 按顺序尝试，某个源连不上、返回非 200 或超时就换下一个源；全部失败才抛错。
+ * 这样国内网络不用手工改镜像也能装上。
+ */
 export async function download(url, destPath, { label = basename(destPath) } = {}) {
   ensureDir(dirname(destPath))
   const tmp = destPath + '.part'
+  const candidates = Array.isArray(url) ? url : [url]
 
   const fetchOnce = (currentUrl, redirectsLeft = 6) =>
     new Promise((resolvePromise, rejectPromise) => {
@@ -97,7 +104,26 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       req.setTimeout(60000, () => req.destroy(new Error('下载超时')))
     })
 
-  const res = await fetchOnce(url)
+  let res = null
+  let lastError = null
+  for (let i = 0; i < candidates.length; i += 1) {
+    const currentUrl = candidates[i]
+    if (candidates.length > 1) log.dim(label + ' 尝试源 ' + (i + 1) + '/' + candidates.length + '：' + currentUrl)
+    try {
+      res = await fetchOnce(currentUrl)
+      break
+    } catch (err) {
+      lastError = err
+      rmSync(tmp, { force: true })
+      if (candidates.length > 1) {
+        const reason = err instanceof Error ? err.message : String(err)
+        log.warn(label + ' 该源不可用，换下一个：' + reason)
+      }
+    }
+  }
+  if (!res) {
+    throw lastError instanceof Error ? lastError : new Error(label + ' 下载失败：没有可用的下载源')
+  }
   const total = Number(res.headers['content-length'] || 0)
   let received = 0
   let lastPrint = 0

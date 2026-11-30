@@ -112,6 +112,9 @@ async function doctor() {
 
   line('后端', existsSync(backendBinary()) ? '已安装' : '将下载（约 40MB）')
 
+  const { describeMirrors } = await import('./mirrors.mjs')
+  for (const item of describeMirrors()) line('下载源', item)
+
   const upstreamHead = join(PATHS.upstream, '.git')
   line('上游仓库', existsSync(upstreamHead) ? '已克隆：' + PATHS.upstream : '将克隆（按 upstream.lock.json）')
 

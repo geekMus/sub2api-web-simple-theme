@@ -13,6 +13,7 @@ import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS, exe } from './paths.mjs'
 import { redisBinary, redisSource } from './registry.mjs'
+import { githubUrls } from './mirrors.mjs'
 import { ensureDir, extract, fileSize, log, run, waitForPort } from './util.mjs'
 
 function normalizeLayout() {
@@ -52,7 +53,7 @@ export async function installRedis({ force = false } = {}) {
   const archive = join(PATHS.cache, src.archive)
   if (!existsSync(archive) || fileSize(archive) === 0) {
     const { download } = await import('./util.mjs')
-    await download(src.url, archive, { label: 'Redis ' + src.version })
+    await download(githubUrls(src.url), archive, { label: 'Redis ' + src.version })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }

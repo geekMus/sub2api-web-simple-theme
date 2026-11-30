@@ -138,6 +138,27 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 在 Git Bash / MSYS 终端里直接执行 `tar` 会命中 Git 自带的 GNU tar，它会把 `D:\...`
 当成远程主机而报 `tar: Cannot connect to D: resolve failed`，且不支持 zip。
 
+## 下载加速
+
+首次 `pnpm dev` 要拉 PostgreSQL（约 22MB）、Redis（约 12MB）、后端（约 40MB）并 clone 上游仓库。
+默认已带镜像兜底：**直连先试，连不上或超时就自动换下一个源**，全部失败才报错。
+
+| 组件 | 默认下载源顺序 |
+| --- | --- |
+| PostgreSQL（Maven Central 的 zonky 包） | 阿里云 Maven → 华为云 Maven → Maven Central |
+| Redis / 后端二进制 | GitHub 直连 → `gh-proxy.com` → `ghfast.top` |
+| 上游仓库 clone | GitHub 直连 → `gh-proxy.com` → `ghfast.top` |
+
+覆盖方式（写在 `.env` / `.env.local` 或环境变量）：
+
+| 变量 | 作用 | 示例 |
+| --- | --- | --- |
+| `STACK_MIRROR_GITHUB` | GitHub 加速前缀，逗号分隔，按序尝试 | `https://gh-proxy.com/` |
+| `STACK_MIRROR_MAVEN` | Maven 镜像地址 | `https://maven.aliyun.com/repository/public` |
+| `STACK_MIRROR_GIT` | 上游仓库 clone 的加速前缀 | `https://gh-proxy.com/` |
+
+给这些变量填 `off` 表示只用官方直连。`pnpm devstack doctor` 会打印当前生效的下载源。
+
 ## 数据在哪、怎么重置
 
 - 数据库文件：`.devstack/postgres-data/`
