@@ -16,7 +16,7 @@
 - **日常开发在 `dev`**；`main` 是稳定分支，只接受来自 `dev` 的 PR（发布用）。
 - 单功能分支从 `dev` 切出（`feat/xxx`、`fix/xxx`、`docs/xxx`），PR 目标 `dev`。
 - 合并到 `main` 后，`sync-main-to-dev` 工作流会自动把 main 同步回 dev。
-- push 到 `dev`/`main` 以及 PR 到这两个分支都会触发 `.github/workflows/quality-checks.yml`，
+- push 到 `dev`（纯文档/许可证改动跳过）以及 PR 到 `dev`/`main` 都会触发 `.github/workflows/quality-checks.yml`，
   **门禁全绿才能合并**。
 
 ## 工作流

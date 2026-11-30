@@ -102,7 +102,7 @@ pnpm upstream:info    # 查看当前版本 + 上游是否有更新的 tag
 - `dev`：**日常开发主线**，功能与修复都合到这里。
 - `feat/xxx`、`fix/xxx`、`docs/xxx`：从 `dev` 切出的单功能分支，PR 目标为 `dev`。
 
-`.github/workflows/quality-checks.yml` 在 push 到 `dev`/`main` 与 PR 到这两个分支时自动运行：
+`.github/workflows/quality-checks.yml` 在 push 到 `dev`（纯文档/许可证改动跳过）与 PR 到 `dev`/`main` 时自动运行：
 ESLint、TypeScript 类型检查、四区边界、内核漂移、主题口径、生产构建，最后汇总成一道质量门槛。
 
 ## 校验
@@ -122,11 +122,10 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一�
 本项目整体以 [GNU Lesser General Public License v3.0 or later](./LICENSE)（LGPL-3.0-or-later）发布。
 
 - **上游 UI**（`src/upstream/**`）由上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 的前端源码生成，
-  版权归上游作者 Wesley Liddick 所有，同样按 LGPL-3.0-or-later 授权；上游许可证副本见
-  [LICENSE-UPSTREAM](./LICENSE-UPSTREAM)。
+  版权归上游作者 Wesley Liddick 所有，同样按 LGPL-3.0-or-later 授权。
 - **内核区**（`src/{api,types,stores,i18n,utils,composables,constants}/**`）来自上游 `frontend/src`，
   只包含 [内核补丁登记](./docs/KERNEL-PATCHES.md) 中列出的本地改动。
 - 上游版权与第三方组件声明见 [NOTICE](./NOTICE)。
 
-同步上游时不要移除 `LICENSE-UPSTREAM`、`NOTICE` 与本节说明。
+同步上游时不要移除 `NOTICE` 与本节说明。
 

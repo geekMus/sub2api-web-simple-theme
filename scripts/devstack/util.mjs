@@ -3,8 +3,8 @@
  * ====================================================
  *
  * 纯 Node 实现，不依赖 bash / pwsh / 7z 等任何外部命令，Windows / macOS / Linux 一致。
- * 解压用 Node 内置能力：zip 用系统 tar（Windows 10+ / macOS / Linux 都自带），
- * tar.gz 用 `tar`；两者都通过 child_process 调用，参数与路径处理保持跨平台。
+ * 解压用系统自带的 tar：Windows 10+ 是 bsdtar（同时支持 zip 与 tar.xz），
+ * macOS / Linux 用系统 tar；都通过 child_process 调用，参数与路径处理保持跨平台。
  */
 
 import { spawn } from 'node:child_process'
@@ -167,14 +167,33 @@ export function start(cmd, args, options = {}) {
   return child
 }
 
-/** 解压 zip / tar.gz（用系统 tar，Windows 10+ 自带 bsdtar，能解 zip） */
+/**
+ * 解压 zip / tar.gz / tar.xz。
+ *
+ * Windows 上必须用系统自带的 bsdtar（%SystemRoot%\System32\tar.exe）：
+ * - 在 Git Bash / MSYS 终端里直接 spawn('tar') 会命中 Git 安装的 GNU tar，
+ *   它把 `D:\...` 当成「远程主机 D:」，报 `Cannot connect to D: resolve failed`；
+ * - GNU tar 也不支持 zip（PostgreSQL 的 .jar、Redis / 后端的 .zip 都需要）。
+ * 系统 bsdtar 两种格式都能解，且固定用绝对路径调用，不受 PATH 顺序影响。
+ */
 export async function extract(archivePath, destDir, { strip = 0 } = {}) {
   ensureDir(destDir)
   const args = ['-xf', archivePath, '-C', destDir]
   if (strip > 0) args.push('--strip-components=' + strip)
-  const code = await run('tar', args)
+  const code = await run(tarBinary(), args)
   if (code !== 0) throw new Error('解压失败：' + archivePath)
   log.ok('解压完成 → ' + destDir)
+}
+
+/** 解压用的 tar 命令：Windows 固定用系统 bsdtar，避开 Git Bash 的 GNU tar */
+function tarBinary() {
+  if (process.platform !== 'win32') return 'tar'
+  const systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows'
+  const systemTar = join(systemRoot, 'System32', 'tar.exe')
+  if (existsSync(systemTar)) return systemTar
+  throw new Error(
+    '找不到系统自带的 tar（' + systemTar + '）。Windows 10 1803+ 自带；请升级系统，或在 PATH 中提供 bsdtar。',
+  )
 }
 
 /** 端口是否被占用 */

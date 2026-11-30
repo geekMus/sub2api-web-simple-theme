@@ -81,7 +81,7 @@ pnpm typecheck      # vue-tsc --noEmit
 
 ### CI 质量门禁
 
-`.github/workflows/quality-checks.yml` 在 **push 到 `dev` / `main`** 和 **PR 到 `dev` / `main`** 时自动运行，
+`.github/workflows/quality-checks.yml` 在 **push 到 `dev`**（纯文档 / 许可证改动跳过）和 **PR 到 `dev` / `main`** 时自动运行，
 内容与第 3 节一致（ESLint、类型检查、四区边界、内核漂移、主题口径、生产构建），最后有一道
 「质量门槛」job 汇总。**PR 必须全绿才能合并。**
 

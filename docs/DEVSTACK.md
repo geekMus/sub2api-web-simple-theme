@@ -132,7 +132,11 @@ pnpm check:kernel                           # 内核补丁是否都需要重新�
 ## 跨平台
 
 所有脚本都是 **Node .mjs**，没有 `.sh` / `.ps1`，Windows / macOS / Linux 用同一套命令。
-解压、下载、进程管理、端口检测全部用 Node 内置能力实现。
+下载、进程管理、端口检测全部用 Node 内置能力实现；解压调用系统自带的 tar。
+
+Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**不受 PATH 顺序影响**：
+在 Git Bash / MSYS 终端里直接执行 `tar` 会命中 Git 自带的 GNU tar，它会把 `D:\...`
+当成远程主机而报 `tar: Cannot connect to D: resolve failed`，且不支持 zip。
 
 ## 数据在哪、怎么重置
 
