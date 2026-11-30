@@ -22,7 +22,7 @@
 
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS, DEVSTACK_INFO, devstackNotice } from './paths.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase, isInitialized, isRunning as pgRunning } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis, isRunning as redisRunning } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
@@ -34,6 +34,8 @@ const args = parseArgs()
 applyEnvFiles(PATHS.root)
 
 async function install({ force = false } = {}) {
+  const notice = devstackNotice()
+  if (notice) log.warn(notice)
   log.step('准备自包含开发栈 → ' + PATHS.devstack)
   await prepareStackDir(PATHS.devstack)
   await installPostgres({ force })
@@ -99,6 +101,9 @@ async function doctor() {
   line('平台', process.platform + ' / ' + process.arch)
   line('Node', process.version)
   line('目录', PATHS.devstack + (existsSync(PATHS.devstack) ? '' : '（尚未创建）'))
+  if (DEVSTACK_INFO.relocated) {
+    line('目录说明', '项目路径含非 ASCII 字符，已改到上面这个目录（PostgreSQL 不支持非 ASCII 路径）')
+  }
 
   line('PostgreSQL', existsSync(postgresBinary())
     ? '已安装（项目内）：' + PATHS.postgres

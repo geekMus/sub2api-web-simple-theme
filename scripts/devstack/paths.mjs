@@ -18,22 +18,97 @@
  *   └── logs/                  各服务日志
  */
 
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(SCRIPT_DIR, '..', '..')
+
+/**
+ * 路径是否全部由 ASCII 字符组成。
+ *
+ * 为什么需要：PostgreSQL 便携版（zonky 构建）在**安装路径含非 ASCII 字符**时，
+ * initdb 的 post-bootstrap 阶段会报
+ *   FATAL: invalid byte sequence for encoding "UTF8": 0xd0 0xc2
+ * （0xd0 0xc2 正是「新」的 GBK 字节）。项目放在 `D:\Projects\新建文件夹\...`
+ * 这类目录时必然踩到，和操作系统无关，和路径编码有关。
+ */
+export function isAsciiPath(value) {
+  return !/[^\x20-\x7E]/.test(value)
+}
+
+/** 系统缓存目录（按平台取本地缓存，而不是写进项目目录） */
+function systemCacheDir() {
+  const home = process.env.HOME || process.env.USERPROFILE || ''
+  if (process.platform === 'win32') {
+    return process.env.LOCALAPPDATA || (home ? join(home, 'AppData', 'Local') : '') || tmpdir()
+  }
+  if (process.platform === 'darwin') {
+    return home ? join(home, 'Library', 'Caches') : tmpdir()
+  }
+  return process.env.XDG_CACHE_HOME || (home ? join(home, '.cache') : '') || tmpdir()
+}
+
+/** 项目根的短哈希，保证同一项目在缓存目录里互不覆盖 */
+function projectHash() {
+  return createHash('sha1').update(ROOT).digest('hex').slice(0, 8)
+}
+
+/** 非 ASCII 路径时的候选落点（按顺序取第一个也是纯 ASCII 的） */
+function fallbackCandidates() {
+  const name = 'sub2api-devstack-' + projectHash()
+  return [join(systemCacheDir(), name), join(tmpdir(), name), join('C:\\ProgramData', name)]
+}
+
 /**
  * 开发栈根目录，默认 <项目根>/.devstack。
+ *
  * 可用环境变量 STACK_DIR 覆盖（相对项目根或绝对路径）——例如项目目录在某台机器上
  * 有 ACL 限制、或想把二进制放到别的盘时使用。
+ *
+ * 默认位置含非 ASCII 字符时，整体改到系统缓存目录下的 `sub2api-devstack-<哈希>`：
+ * 这是跨平台处理，不是给某个系统打补丁——只要路径编码会破坏 PostgreSQL 初始化就避开。
  */
 function resolveDevstackDir() {
   const custom = (process.env.STACK_DIR || '').trim()
-  if (!custom) return join(ROOT, '.devstack')
-  return resolve(ROOT, custom)
+  if (custom) {
+    const dir = resolve(ROOT, custom)
+    return { dir, requested: dir, relocated: false, reason: isAsciiPath(dir) ? '' : 'non-ascii' }
+  }
+
+  const preferred = join(ROOT, '.devstack')
+  if (isAsciiPath(preferred)) {
+    return { dir: preferred, requested: preferred, relocated: false, reason: '' }
+  }
+
+  const fallback = fallbackCandidates().find((candidate) => isAsciiPath(candidate))
+  if (!fallback) {
+    return { dir: preferred, requested: preferred, relocated: false, reason: 'no-ascii-fallback' }
+  }
+  return { dir: fallback, requested: preferred, relocated: true, reason: 'non-ascii' }
 }
-export const DEVSTACK_DIR = resolveDevstackDir()
+
+const resolved = resolveDevstackDir()
+export const DEVSTACK_DIR = resolved.dir
+/** 目录解析结果，供启动日志说明「为什么没装在项目目录里」 */
+export const DEVSTACK_INFO = {
+  dir: resolved.dir,
+  requested: resolved.requested,
+  relocated: resolved.relocated,
+  reason: resolved.reason,
+}
+
+/** 需要提示给用户的一句话；不需要提示时返回空字符串 */
+export function devstackNotice() {
+  if (!DEVSTACK_INFO.relocated) return ''
+  return (
+    '项目路径含非 ASCII 字符，PostgreSQL 无法在该路径初始化，开发栈改用 ' +
+    DEVSTACK_INFO.dir +
+    '（可用 STACK_DIR 指定其它纯 ASCII 目录）'
+  )
+}
 
 export const PATHS = {
   root: ROOT,

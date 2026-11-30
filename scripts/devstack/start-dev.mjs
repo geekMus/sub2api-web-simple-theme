@@ -18,7 +18,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, ROOT } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS, ROOT, devstackNotice } from './paths.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
@@ -29,6 +29,8 @@ const args = parseArgs()
 const env = loadEnvFiles(ROOT)
 
 async function prepareStack({ force = false } = {}) {
+  const notice = devstackNotice()
+  if (notice) log.warn(notice)
   log.step('准备自包含开发栈 → ' + PATHS.devstack)
   await prepareStackDir(PATHS.devstack)
   await installPostgres({ force })

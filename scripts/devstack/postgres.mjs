@@ -11,10 +11,10 @@
 
 import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, exe } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS, exe, isAsciiPath } from './paths.mjs'
 import { postgresBinary, postgresSource } from './registry.mjs'
 import { mavenUrls } from './mirrors.mjs'
-import { ensureDir, extract, fileSize, log, runQuiet, waitForPort } from './util.mjs'
+import { capture, ensureDir, extract, fileSize, log, runQuiet, waitForPort } from './util.mjs'
 
 const PG_USER = 'sub2api'
 /**
@@ -106,7 +106,7 @@ export async function initCluster({ force = false } = {}) {
   ensureDir(PATHS.cache)
   const pwFile = join(PATHS.cache, '.pg-pw.tmp')
   writeFileSync(pwFile, PG_PASSWORD + '\n')
-  const code = await runQuiet(pgBin('initdb'), [
+  const result = await capture(pgBin('initdb'), [
     '-D', PATHS.postgresData,
     '-U', PG_USER,
     '--pwfile', pwFile,
@@ -116,7 +116,19 @@ export async function initCluster({ force = false } = {}) {
     '--locale=C',
   ])
   rmSync(pwFile, { force: true })
-  if (code !== 0) throw new Error('initdb 失败')
+  if (result.code !== 0) {
+    const tail = (result.stdout + result.stderr)
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .slice(-6)
+      .join('\n')
+    const hint = isAsciiPath(PATHS.devstack)
+      ? ''
+      : '\n提示：开发栈目录含非 ASCII 字符，PostgreSQL 无法在此初始化；' +
+        '请把项目放到纯 ASCII 路径，或用 STACK_DIR 指定一个纯 ASCII 目录。'
+    throw new Error('initdb 失败' + (tail ? '：\n' + tail : '') + hint)
+  }
 
   // 只加最小必要配置：监听本机 + 我们的端口。其余保持默认，
   // 额外调 shared_buffers / fsync 等参数在部分 Windows 机器上会触发共享内存错误 1314。
