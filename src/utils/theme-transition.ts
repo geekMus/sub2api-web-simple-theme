@@ -20,6 +20,9 @@ export const THEME_STORAGE_KEY = 'theme'
 export const THEME_CHANGE_EVENT = 'sub2api:theme-change'
 
 const DURATION = 300
+
+/** 切换期间给毛玻璃面打的临时标记（cleanup 时移除） */
+const GLASS_ATTR = 'data-st-vt-glass'
 const EASING = 'ease-in-out'
 const SAFETY_TIMEOUT = 1000
 
@@ -97,26 +100,41 @@ let relayBound = false
  * 2. 钉住 st-reveal 终态，避免入场动画被切断后隐形；
  * 3. 临时关掉 backdrop-filter —— 快照捕获时它会把背后的品牌色光晕反复
  *    采样 + saturate(160%) 放大，最终整页被染成一片橄榄绿（用户实测）。
- *    只关 300ms，切换结束立即恢复。
+ *    只关 300ms，切换结束立即恢复；
+ * 4. 关掉 blur 后，毛玻璃面的半透明底会直接透出背后内容，所以给所有带
+ *    backdrop-filter 的元素临时换实底。必须动态发现，不能手写选择器清单。
  */
 function freezeTransitions(): HTMLStyleElement {
+  // 动态发现所有毛玻璃面：不能手写选择器清单，漏一个就会「闪」
+  const glassElements: HTMLElement[] = []
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+    const cs = getComputedStyle(el)
+    const bf = cs.backdropFilter || (cs as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter || ''
+    if (!bf || bf === 'none') continue
+    el.setAttribute(GLASS_ATTR, '')
+    glassElements.push(el)
+  }
+
   const style = document.createElement('style')
   style.textContent = [
     '*, *::before, *::after { transition: none !important; }',
     '.st-reveal, .st-fade-in { opacity: 1 !important; transform: none !important; }',
     '*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
-    // 毛玻璃被冻结后，悬浮面（侧栏/顶栏/抽屉/用户卡片）的半透明底会直接透出
-    // 下面的页面内容——模糊没了，内容清晰可见（移动端抽屉展开时切主题实测）。
-    // 切换的 300ms 里给这些面换实底，切换结束立即恢复毛玻璃。新增毛玻璃悬浮面
-    // 时需要同步补进这份选择器清单。
-    [
-      '.cc__rail, .cc__top-inner, .cc__drawer, .cc__user-card {',
-      '  background: var(--st-bg) !important;',
-      '}',
-    ].join('\n'),
+    // 毛玻璃被冻结后，半透明底会直接透出背后内容（抽屉展开时切主题，
+    // 下方头像/用户名会「闪」进抽屉里）。给上面动态发现的所有毛玻璃面换实底。
+    // 用 background 简写（不是 background-color），才能盖掉渐变底。
+    '[' + GLASS_ATTR + '] { background: var(--st-bg) !important; }',
   ].join('\n')
   document.head.appendChild(style)
+  ;(style as HTMLStyleElement & { __glass?: HTMLElement[] }).__glass = glassElements
   return style
+}
+
+/** 撤销 freezeTransitions 打的毛玻璃标记 */
+function releaseGlassMarks(style: HTMLStyleElement): void {
+  const marked = (style as HTMLStyleElement & { __glass?: HTMLElement[] }).__glass
+  if (!marked) return
+  for (const el of marked) el.removeAttribute(GLASS_ATTR)
 }
 
 function baseViewTransitionStyle(): HTMLStyleElement {
@@ -266,6 +284,7 @@ function transitionToTheme(next: ThemeName, x: number, y: number): void {
     cleaned = true
     dirStyle?.remove()
     dirStyle = null
+    releaseGlassMarks(freezeStyle)
     freezeStyle.remove()
     vtStyle.remove()
     // 裁剪动画已改为 CSS 注入（随伪元素树与样式表一起消失），不再持有 JS Animation。
