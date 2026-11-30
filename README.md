@@ -92,13 +92,3 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一�
 
 本项目不写单元测试；界面改动按 [agents/verify.md](./agents/verify.md) 用真实渲染截图验收。
 
-## 同步上游
-
-上游业务代码在 `../sub2api` 里演进，只通过脚本同步，不手工拷贝：
-
-```bash
-node scripts/sync-upstream.mjs --ref <sha>   # 重新生成 src/upstream/** 并更新 upstream.lock.json
-```
-
-同步后先 review 文件级 diff，再跑 `pnpm typecheck`、`node scripts/check-boundaries.mjs`、
-`node scripts/check-kernel-drift.mjs`，然后提交。

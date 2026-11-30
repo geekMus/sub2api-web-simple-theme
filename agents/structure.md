@@ -62,7 +62,7 @@ ext 与 compose 不受此限制。守卫脚本按 `@/` 别名与相对路径解�
 | `src/upstream/**` | `scripts/sync-upstream.mjs` 生成，文件头带 `@generated` | 下次同步被覆盖，改动丢失 |
 | `src/upstream/views/admin/**`、`components/layout/App*.vue` | 管理端界面冻结，要求与上游逐像素一致 | 管理端出现未授权的视觉变化 |
 | `package.json` 依赖版本、`vite.config.ts` 的 proxy/outDir/注入行为 | 构建与联调约定 | 本地能跑、部署跑不起来 |
-| `../sub2api/**` | 上游后端仓库，只读 | 污染联调环境 |
+| `../sub2api/**` | 原版 sub2api 仓库（本地联调后端 + 上游 UI 同步源），只读 | 污染联调环境 |
 
 **需要后端新字段时**：在 `docs/UI-REQUESTS.md` 追加一条（页面、期望字段、用途、现状替代方案、状态），
 交给人去对齐。不要在视图里自己拼请求或猜字段。

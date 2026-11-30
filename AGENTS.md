@@ -29,7 +29,7 @@
 - `package.json` 的依赖版本；新增 UI 依赖必须先说明理由并得到确认。
 - `vite.config.ts` 的 `server.proxy` / `build.outDir` / `injectPublicSettings` 行为。
 - `dist/`、`*.tsbuildinfo`、`vite.config.js`：构建产物，已忽略。
-- 后端仓库 `../sub2api/`：只作为本地联调的后端，不改任何后端代码。
+- 后端仓库 `../sub2api/`：原版 sub2api，只作为本地联调的后端，不改任何后端代码。
 
 ## 2. 四区边界规则
 

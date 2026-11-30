@@ -1,7 +1,7 @@
 # 内核补丁登记
 
 内核区：`src/{api,types,stores,i18n,utils,composables,constants}/`。内核来自上游
-`../sub2api/frontend/src`，只允许**登记过的**本地补丁。
+`../sub2api/frontend/src`（原版仓库），只允许**登记过的**本地补丁。
 
 规则：每改一次内核文件，就在下面的表格补一行（文件 / 改动摘要 / 原因），然后跑
 `node scripts/check-kernel-drift.mjs` —— 有「改过但未登记」的文件时脚本 exit 1；
