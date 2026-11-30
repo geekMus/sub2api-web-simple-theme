@@ -87,6 +87,7 @@ pnpm lint:check                      # eslint
 pnpm typecheck                       # vue-tsc --noEmit
 node scripts/check-boundaries.mjs    # 四区 import 方向，有越界 exit 1
 node scripts/check-kernel-drift.mjs  # 内核区改动是否都已登记，有未登记 exit 1
+node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一致 exit 1
 ```
 
 本项目不写单元测试；界面改动按 [agents/verify.md](./agents/verify.md) 用真实渲染截图验收。

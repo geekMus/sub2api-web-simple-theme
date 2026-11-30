@@ -45,7 +45,8 @@ pnpm lint:check     # eslint
 pnpm typecheck      # vue-tsc --noEmit
 ```
 
-改了 import 路径再加跑 `node scripts/check-boundaries.mjs`；动了内核区再加跑 `node scripts/check-kernel-drift.mjs`。
+改了 import 路径再加跑 `node scripts/check-boundaries.mjs`；动了内核区再加跑 `node scripts/check-kernel-drift.mjs`；
+改了用户端样式或高度口径再加跑 `node scripts/check-theme-surface.mjs`（防「页面底部漏底色」回归）。
 本项目**不写单元测试**：不要新增、维护或运行单测，也不要引入任何测试框架或测试脚本。
 
 ## 4. 视觉改动的验收

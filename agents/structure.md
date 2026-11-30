@@ -93,7 +93,28 @@ node scripts/sync-upstream.mjs --ref <sha>        # 重新生成 src/upstream/**
 同步后必须：review 文件级 diff → `pnpm typecheck` → `node scripts/check-boundaries.mjs` →
 `node scripts/check-kernel-drift.mjs` → 提交。**不要手工拷贝上游文件进 `src/upstream/**`。**
 
-## 6. 守卫脚本
+## 6. 底色与高度口径
+
+用户端有**三层底色**：`html` / `body` / `.st-root`。三者必须是同一个颜色，否则移动端会出现"底部漏出一条颜色不对的横条"。
+
+**已经踩过的坑（2026-11-30）**：`body` 继承 Tailwind 的 `dark:bg-dark-950`（#020617 深蓝），`.st-root` 用 `--st-canvas`（#0b0c10 近黑）。
+移动端 `100vh ≠ 100dvh`（地址栏收放），`.st-root` 比 `body` 矮，底部就漏出那层蓝。
+
+规则：
+
+1. `simple-theme.css` 必须保留 `html:has(body .st-root)` 与 `body:has(.st-root)` 的 `background-color: var(--st-canvas)` 兜底，**不要删**。
+2. 用户端样式里写 `100vh` 必须同时给出 `100dvh`（同规则覆盖，或 `@supports not (height: 1dvh)` 兜底）。
+3. 用户端组件不用 Tailwind 的 `min-h-screen`（它写死 100vh），改用 `.st-root` 或 `100dvh`。
+4. 全屏遮罩（`fixed inset-0`）不用 `bg-white` / `bg-gray-50~400` 且无 `dark:bg-*` 覆盖，改用 `--st-*` 令牌。
+
+**组件底色的特殊约定**：`src/theme/components/common/DataTable.vue` 来自上游，内部写的是 Tailwind 调色板
+（`dark-900` = `#0f172a` 蓝黑）。它同时被用户端和管理端使用，所以**不能在组件里直接改成 `--st-*`**，
+而是在组件内用 `.st-root .dt-surface*` 选择器覆盖：管理端没有 `.st-root` 祖先，自动保持上游原样。
+新增这类"两端共用组件"时照此办理。
+
+由 `scripts/check-theme-surface.mjs` 静态校验，有违规 exit 1。
+
+## 7. 守卫脚本
 
 ```bash
 node scripts/check-boundaries.mjs          # 人类可读；有越界 exit 1

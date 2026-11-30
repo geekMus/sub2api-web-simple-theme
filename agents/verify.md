@@ -15,6 +15,7 @@ pnpm typecheck      # vue-tsc --noEmit
 ```bash
 node scripts/check-boundaries.mjs            # 改了任何 import 路径后必跑；有越界 exit 1
 node scripts/check-kernel-drift.mjs          # 动了内核区后必跑；有未登记补丁 exit 1
+node scripts/check-theme-surface.mjs         # 改了用户端样式/高度后必跑；底色或高度口径不一致 exit 1
 node scripts/check-boundaries.mjs --json     # 需要贴结果时用
 node scripts/check-kernel-drift.mjs --json
 ```
