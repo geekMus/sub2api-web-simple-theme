@@ -69,19 +69,87 @@ export function fileSize(path) {
 }
 
 /**
+ * 全局取消开关：Ctrl+C 时由 start-dev.mjs 调 abortDownloads()，
+ * 正在进行的下载会立刻销毁 socket 并清掉 .part，不再继续吃带宽和磁盘。
+ */
+const abortController = new AbortController()
+let abortReason = null
+
+/** 正在进行的下载请求（signal abort 时主动 destroy，node:https 的 get 不会自己断） */
+const activeRequests = new Set()
+
+/** 正在运行的外部命令（如 git clone），取消时一并杀掉，避免孤儿进程继续跑 */
+const activeChildren = new Set()
+
+/**
+ * 取消所有进行中的下载。幂等：可重复调用。
+ * 取消后 download() 会抛出一个 name 为 'AbortError' 的错误，调用方按「已取消」处理即可。
+ */
+export function abortDownloads(reason = '已取消') {
+  abortReason = reason
+  abortController.abort()
+  for (const req of activeRequests) {
+    try {
+      req.destroy(new Error(reason))
+    } catch {
+      /* 已结束 */
+    }
+  }
+  activeRequests.clear()
+  // 外部命令（git clone 等）也一起停：否则 Ctrl+C 后它还在后台跑
+  for (const child of activeChildren) {
+    try {
+      child.kill()
+    } catch {
+      /* 已结束 */
+    }
+  }
+  activeChildren.clear()
+}
+
+/** 是否已被取消（供启动脚本判断要不要继续） */
+export function isAborted() {
+  return abortController.signal.aborted
+}
+
+/** 卡死判定：这么多毫秒没收到任何字节就换源 */
+const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 15000)
+/** 慢速判定：下载满 SLOW_GRACE_MS 且平均速度低于 SLOW_BPS，就换源 */
+const SLOW_BPS = Number(process.env.STACK_DOWNLOAD_SLOW_BPS || 300 * 1024)
+const SLOW_GRACE_MS = Number(process.env.STACK_DOWNLOAD_SLOW_GRACE_MS || 8000)
+
+/**
  * 用 Node 原生 http(s) 下载，带进度与重定向跟随。
  *
- * url 可以是单个地址，也可以是候选地址数组（由 mirrors.mjs 生成）：
- * 按顺序尝试，某个源连不上、返回非 200 或超时就换下一个源；全部失败才抛错。
- * 这样国内网络不用手工改镜像也能装上。
+ * url 可以是单个地址，也可以是候选地址数组（由 mirrors.mjs 生成）。
+ * **镜像优先**：候选顺序里加速站排在直连前面，因为国内直连 GitHub 经常
+ * 「能连上但只有几十 KB/s」，只按「失败才换源」永远轮不到镜像。
+ *
+ * 换源规则（任何一条命中就换下一个源，已下载的 .part 丢弃重来）：
+ * - 连不上 / 非 200 / 重定向过多；
+ * - 卡死：STALL_MS 内没有收到任何字节；
+ * - 太慢：下载超过 SLOW_GRACE_MS 后平均速度仍低于 SLOW_BPS。
+ *
+ * 可被 abortDownloads() 取消：取消时立刻断开连接、删除 .part、抛 AbortError。
  */
 export async function download(url, destPath, { label = basename(destPath) } = {}) {
   ensureDir(dirname(destPath))
   const tmp = destPath + '.part'
   const candidates = Array.isArray(url) ? url : [url]
 
+  // 已取消：立刻收尾，不再尝试任何源
+  const throwIfAborted = () => {
+    if (abortController.signal.aborted) {
+      rmSync(tmp, { force: true })
+      const err = new Error(abortReason || '已取消')
+      err.name = 'AbortError'
+      throw err
+    }
+  }
+
   const fetchOnce = (currentUrl, redirectsLeft = 6) =>
     new Promise((resolvePromise, rejectPromise) => {
+      throwIfAborted()
       const mod = currentUrl.startsWith('https:') ? httpsGet : httpGet
       const req = mod(
         currentUrl,
@@ -100,19 +168,97 @@ export async function download(url, destPath, { label = basename(destPath) } = {
           resolvePromise(res)
         },
       )
-      req.on('error', rejectPromise)
+      // 记进活跃集合：abortDownloads() 会 destroy 它，连接立刻断开
+      activeRequests.add(req)
+      const forget = () => activeRequests.delete(req)
+      req.on('error', (err) => {
+        forget()
+        rejectPromise(err)
+      })
+      req.on('close', forget)
       req.setTimeout(60000, () => req.destroy(new Error('下载超时')))
     })
 
-  let res = null
+  /** 从单个源下载到 tmp；返回 'ok' | 'failed' | 'slow' */
+  const downloadFrom = async (currentUrl) => {
+    const res = await fetchOnce(currentUrl)
+    const total = Number(res.headers['content-length'] || 0)
+    let received = 0
+    let lastPrint = 0
+    let lastChunkAt = Date.now()
+    const startedAt = Date.now()
+    let bail = null
+
+    // 看门狗：卡死或太慢时主动 destroy，让 pipeline 以错误结束
+    const watchdog = setInterval(() => {
+      if (abortController.signal.aborted) return
+      if (Date.now() - lastChunkAt > STALL_MS) {
+        bail = 'stall'
+        res.destroy(new Error('卡死'))
+        return
+      }
+      const elapsed = Date.now() - startedAt
+      if (elapsed > SLOW_GRACE_MS && received / (elapsed / 1000) < SLOW_BPS) {
+        bail = 'slow'
+        res.destroy(new Error('太慢'))
+      }
+    }, 500)
+    watchdog.unref?.()
+
+    res.on('data', (chunk) => {
+      received += chunk.length
+      lastChunkAt = Date.now()
+      const now = Date.now()
+      if (now - lastPrint > 400) {
+        lastPrint = now
+        const mb = (received / 1048576).toFixed(1)
+        const pct = total ? ' (' + Math.floor((received / total) * 100) + '%)' : ''
+        const speed = (received / 1048576 / Math.max(0.001, (now - startedAt) / 1000)).toFixed(1)
+        process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
+      }
+    })
+
+    try {
+      await pipeline(res, createWriteStream(tmp))
+    } catch (err) {
+      clearInterval(watchdog)
+      if (abortController.signal.aborted) throw err
+      if (bail) return bail
+      throw err
+    }
+    clearInterval(watchdog)
+    process.stdout.write('\r' + ' '.repeat(72) + '\r')
+    return 'ok'
+  }
+
   let lastError = null
   for (let i = 0; i < candidates.length; i += 1) {
+    throwIfAborted()
     const currentUrl = candidates[i]
-    if (candidates.length > 1) log.dim(label + ' 尝试源 ' + (i + 1) + '/' + candidates.length + '：' + currentUrl)
+    if (candidates.length > 1) log.dim(label + ' 源 ' + (i + 1) + '/' + candidates.length + '：' + currentUrl)
     try {
-      res = await fetchOnce(currentUrl)
-      break
+      const result = await downloadFrom(currentUrl)
+      if (result === 'ok') {
+        throwIfAborted()
+        rmSync(destPath, { force: true })
+        const { renameSync } = await import('node:fs')
+        renameSync(tmp, destPath)
+        log.ok(label + ' 下载完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）')
+        return destPath
+      }
+      rmSync(tmp, { force: true })
+      lastError = new Error(result === 'slow' ? '速度太慢' : '连接卡死')
+      if (candidates.length > 1) {
+        log.warn(label + ' 该源' + (result === 'slow' ? '太慢' : '卡住') + '，换下一个')
+      }
     } catch (err) {
+      if (abortController.signal.aborted) {
+        process.stdout.write('\r' + ' '.repeat(72) + '\r')
+        rmSync(tmp, { force: true })
+        const abortErr = new Error(abortReason || '已取消')
+        abortErr.name = 'AbortError'
+        throw abortErr
+      }
       lastError = err
       rmSync(tmp, { force: true })
       if (candidates.length > 1) {
@@ -121,42 +267,24 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       }
     }
   }
-  if (!res) {
-    throw lastError instanceof Error ? lastError : new Error(label + ' 下载失败：没有可用的下载源')
-  }
-  const total = Number(res.headers['content-length'] || 0)
-  let received = 0
-  let lastPrint = 0
-
-  res.on('data', (chunk) => {
-    received += chunk.length
-    const now = Date.now()
-    if (now - lastPrint > 400) {
-      lastPrint = now
-      const mb = (received / 1048576).toFixed(1)
-      const pct = total ? ' (' + Math.floor((received / total) * 100) + '%)' : ''
-      process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '   ')
-    }
-  })
-
-  await pipeline(res, createWriteStream(tmp))
-  process.stdout.write('\r' + ' '.repeat(60) + '\r')
-  rmSync(destPath, { force: true })
-  const { renameSync } = await import('node:fs')
-  renameSync(tmp, destPath)
-  log.ok(label + ' 下载完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）')
-  return destPath
+  throw lastError instanceof Error ? lastError : new Error(label + ' 下载失败：没有可用的下载源')
 }
 
 /** 运行外部命令，继承 stdio，返回退出码 */
 export function run(cmd, args, options = {}) {
   return new Promise((resolvePromise) => {
     const child = spawn(cmd, args, { stdio: 'inherit', shell: false, ...options })
+    activeChildren.add(child)
+    const forget = () => activeChildren.delete(child)
     child.on('error', (err) => {
+      forget()
       log.err('无法执行 ' + cmd + '：' + err.message)
       resolvePromise(127)
     })
-    child.on('close', (code) => resolvePromise(code ?? 1))
+    child.on('close', (code) => {
+      forget()
+      resolvePromise(code ?? 1)
+    })
   })
 }
 

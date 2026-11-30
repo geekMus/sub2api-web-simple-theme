@@ -23,7 +23,7 @@ import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDataba
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { ensureUpstream } from './upstream.mjs'
-import { loadEnvFiles, log, parseArgs, writeJson, prepareStackDir } from './util.mjs'
+import { abortDownloads, isAborted, loadEnvFiles, log, parseArgs, writeJson, prepareStackDir } from './util.mjs'
 
 const args = parseArgs()
 const env = loadEnvFiles(ROOT)
@@ -67,6 +67,9 @@ let shuttingDown = false
 async function gracefulExit(code = 0) {
   if (shuttingDown) return
   shuttingDown = true
+  // 第一件事：掐断正在进行的下载。否则安装阶段 Ctrl+C 后，
+  // 下载会继续往 .part 里写字节，看起来像「停了但还在下」。
+  abortDownloads('已取消（Ctrl+C）')
   try {
     await shutdown()
   } catch (err) {
@@ -77,6 +80,11 @@ async function gracefulExit(code = 0) {
 
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(sig, () => {
+    // 第二次 Ctrl+C：不再等收尾，直接退
+    if (shuttingDown) {
+      abortDownloads('已取消（Ctrl+C）')
+      process.exit(130)
+    }
     gracefulExit(0)
   })
 }
@@ -84,6 +92,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 async function main() {
   if (!args['skip-devstack']) {
     await prepareStack({ force: Boolean(args.force) })
+    if (isAborted()) return gracefulExit(0)
     await startStack({ withBackend: !args['no-backend'] })
   }
 
@@ -111,6 +120,11 @@ async function main() {
 }
 
 main().catch((err) => {
+  // Ctrl+C 打断下载不是错误：安静退出，不要打红色报错
+  if (isAborted() || (err instanceof Error && err.name === 'AbortError')) {
+    log.dim('已取消安装，下次 pnpm dev 会重新下载')
+    return gracefulExit(0)
+  }
   log.err(err instanceof Error ? err.message : String(err))
   gracefulExit(1)
 })

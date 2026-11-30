@@ -24,7 +24,7 @@ pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Re
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 起完整环境（栈 + 前端），Ctrl+C 一起停 |
+| `pnpm dev` | 起完整环境（栈 + 前端），Ctrl+C 一起停（含正在进行的下载） |
 | `pnpm dev:web` | 只起前端（假定后端已在跑） |
 | `pnpm devstack install` | 只安装依赖（下载 + 初始化数据库 + 克隆上游） |
 | `pnpm devstack start` | 起数据库 / Redis / 后端（不含前端） |
@@ -167,23 +167,46 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 ## 下载加速
 
 首次 `pnpm dev` 要拉 PostgreSQL（约 22MB）、Redis（约 12MB）、后端（约 40MB）并 clone 上游仓库。
-默认已带镜像兜底：**直连先试，连不上或超时就自动换下一个源**，全部失败才报错。
+默认 **加速站优先、直连兜底**：某个源连不上、卡死或速度太慢都会自动换下一个，全部失败才报错。
 
 | 组件 | 默认下载源顺序 |
 | --- | --- |
 | PostgreSQL（Maven Central 的 zonky 包） | 阿里云 Maven → 华为云 Maven → Maven Central |
-| Redis / 后端二进制 | GitHub 直连 → `gh-proxy.com` → `ghfast.top` |
-| 上游仓库 clone | GitHub 直连 → `gh-proxy.com` → `ghfast.top` |
+| Redis / 后端二进制 | `github.geekmus.com` → `gh-proxy.com` → `ghfast.top` → 直连 |
+| 上游仓库 clone | `gh-proxy.com` → `ghfast.top` → 直连 |
+
+> `github.geekmus.com` 是自建的单文件加速站，只代理 release 资产 / archive / raw / blob，
+> **不支持 git 协议**（`/info/refs` 返回 400），所以 clone 上游仓库不能用它。
+
+为什么是「加速站优先」而不是「直连优先」：国内直连 GitHub 常见「连得上但只有几十 KB/s」，
+只按「失败才换源」永远轮不到镜像，体验上就是「下载特别慢」。
+
+换源判定（命中任一条即换下一个源）：
+
+- 连不上、返回非 200、重定向过多；
+- **卡死**：`STACK_DOWNLOAD_STALL_MS`（默认 15s）内没收到任何字节；
+- **太慢**：下载超过 `STACK_DOWNLOAD_SLOW_GRACE_MS`（默认 8s）后平均速度仍低于
+  `STACK_DOWNLOAD_SLOW_BPS`（默认 300KB/s）。
 
 覆盖方式（写在 `.env` / `.env.local` 或环境变量）：
 
 | 变量 | 作用 | 示例 |
 | --- | --- | --- |
-| `STACK_MIRROR_GITHUB` | GitHub 加速前缀，逗号分隔，按序尝试 | `https://gh-proxy.com/` |
+| `STACK_MIRROR_GITHUB` | GitHub **文件**加速前缀，逗号分隔，按序尝试 | `https://github.geekmus.com/` |
 | `STACK_MIRROR_MAVEN` | Maven 镜像地址 | `https://maven.aliyun.com/repository/public` |
-| `STACK_MIRROR_GIT` | 上游仓库 clone 的加速前缀 | `https://gh-proxy.com/` |
+| `STACK_MIRROR_GIT` | 上游仓库 **clone** 的加速前缀（需支持 git 协议） | `https://gh-proxy.com/` |
+| `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死 | `15000` |
+| `STACK_DOWNLOAD_SLOW_GRACE_MS` | 下载多久后开始按平均速度判定 | `8000` |
+| `STACK_DOWNLOAD_SLOW_BPS` | 低于该速度就换源 | `307200` |
 
-给这些变量填 `off` 表示只用官方直连。`pnpm devstack doctor` 会打印当前生效的下载源。
+给前三个变量填 `off` 表示只用官方直连。`pnpm devstack doctor` 会打印当前生效的下载源。
+
+### Ctrl+C 会不会停掉下载
+
+会，而且立刻停。`pnpm dev` 收到 SIGINT/SIGTERM 后**第一件事**就是取消进行中的下载：
+断开连接、删掉 `.part` 半成品，然后再去停后端 / Redis / PostgreSQL。
+安装阶段按一次 Ctrl+C 就干净退出；再按一次直接退（`130`）。
+被取消不算错误，下次 `pnpm dev` 会重新下载。
 
 ## 数据在哪、怎么重置
 

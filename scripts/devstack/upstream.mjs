@@ -13,7 +13,7 @@ import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PATHS } from './paths.mjs'
 import { gitUrls } from './mirrors.mjs'
-import { capture, ensureDir, log, readJson, run } from './util.mjs'
+import { abortDownloads, capture, ensureDir, isAborted, log, readJson, run } from './util.mjs'
 
 /** 读取 lock：{ repo, ref } */
 export function readLock() {
@@ -47,13 +47,22 @@ export async function ensureUpstream({ force = false } = {}) {
     const candidates = gitUrls(lock.repo)
     let code = 1
     for (let i = 0; i < candidates.length; i += 1) {
+      if (isAborted()) break
       const url = candidates[i]
       if (candidates.length > 1) log.dim('克隆源 ' + (i + 1) + '/' + candidates.length + '：' + url)
       code = await run('git', ['clone', '--filter=blob:none', '--no-checkout', url, PATHS.upstream])
       if (code === 0) break
       // 克隆失败会留下半成品目录，先清掉再换下一个源，否则下次会误判为「已是可用仓库」
       rmSync(PATHS.upstream, { recursive: true, force: true })
+      if (isAborted()) break
       if (candidates.length > 1) log.warn('该源克隆失败，换下一个')
+    }
+    if (isAborted()) {
+      // Ctrl+C：别把半成品留在 .devstack 里，下次启动重新克隆
+      rmSync(PATHS.upstream, { recursive: true, force: true })
+      const abortErr = new Error('已取消（Ctrl+C）')
+      abortErr.name = 'AbortError'
+      throw abortErr
     }
     if (code !== 0) {
       throw new Error('git clone 失败：' + lock.repo + '（检查网络或 git 是否可用）')
