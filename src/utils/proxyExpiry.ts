@@ -16,7 +16,7 @@ export function proxyExpiryBadgeClass(expiresAt: string | null, status?: string)
   return 'text-gray-500'
 }
 
-// 倒计时文案的 i18n key + 参数(返回 key 而非已翻译文本,便于单测且不耦合 i18n)。
+// 倒计时文案的 i18n key + 参数(返回 key 而非已翻译文本,便于复用且不耦合 i18n)。
 export function proxyExpiryLabelKey(
   expiresAt: string | null,
   status?: string,
