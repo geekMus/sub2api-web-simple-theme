@@ -1,0 +1,23 @@
+sub2api-web-simple-theme
+Copyright (c) 2026 geekMus
+
+This project is licensed under the GNU Lesser General Public License,
+version 3.0 or later (LGPL-3.0-or-later). See LICENSE.
+
+Upstream component:
+  sub2api - https://github.com/Wei-Shaw/sub2api
+  Copyright (c) 2026 Wesley Liddick
+  Licensed under LGPL-3.0-or-later. See LICENSE-UPSTREAM.
+
+Derived portions:
+  - src/upstream/** - generated from sub2api frontend/src by
+    scripts/sync-upstream.mjs, pinned ref
+    81ce8356d9a289411987bdefeddc9710340d6d52
+  - src/{api,types,stores,i18n,utils,composables,constants}/** - derived
+    from sub2api frontend/src; local changes are documented in
+    docs/KERNEL-PATCHES.md
+
+Third-party assets:
+  - Payment brand icons under src/upstream/assets/icons/ are trademarks of
+    their respective owners; the LGPL does not grant trademark rights.
+  - Fonts and other npm dependencies remain under their own licenses.

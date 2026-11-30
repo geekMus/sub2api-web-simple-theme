@@ -119,10 +119,14 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一�
 
 ## 许可证
 
-- **本项目自有代码**（`src/theme/**`、`src/upstream-ext/**`、`src/router/**`、`scripts/**`、`docs/**` 等）：
-  [MIT](./LICENSE)。
-- **`src/upstream/**`** 由上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 生成，版权归上游作者所有，
-  沿用其 [GNU Lesser General Public License v3.0](./LICENSE-UPSTREAM)（LGPL-3.0）。
+本项目整体以 [GNU Lesser General Public License v3.0 or later](./LICENSE)（LGPL-3.0-or-later）发布。
 
-同步上游时不要移除 `LICENSE-UPSTREAM` 与本节说明。
+- **上游 UI**（`src/upstream/**`）由上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 的前端源码生成，
+  版权归上游作者 Wesley Liddick 所有，同样按 LGPL-3.0-or-later 授权；上游许可证副本见
+  [LICENSE-UPSTREAM](./LICENSE-UPSTREAM)。
+- **内核区**（`src/{api,types,stores,i18n,utils,composables,constants}/**`）来自上游 `frontend/src`，
+  只包含 [内核补丁登记](./docs/KERNEL-PATCHES.md) 中列出的本地改动。
+- 上游版权与第三方组件声明见 [NOTICE](./NOTICE)。
+
+同步上游时不要移除 `LICENSE-UPSTREAM`、`NOTICE` 与本节说明。
 
