@@ -2,6 +2,7 @@
   "name": "sub2api-web-simple-theme",
   "private": true,
   "version": "1.0.0",
+  "license": "LGPL-3.0-or-later",
   "type": "module",
   "packageManager": "pnpm@10.15.0",
   "engines": {

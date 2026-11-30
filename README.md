@@ -117,3 +117,10 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度口径，不一�
 
 本项目不写单元测试；界面改动按 [agents/verify.md](./agents/verify.md) 用真实渲染截图验收。
 
+## 许可证
+
+本项目沿用上游 [sub2api](https://github.com/Wei-Shaw/sub2api) 的许可协议：
+[GNU Lesser General Public License v3.0 or later](./LICENSE)（LGPL-3.0-or-later）。
+
+`src/upstream/**` 由上游代码生成，版权归上游作者所有；其余代码同样以 LGPL-3.0-or-later 发布。
+
