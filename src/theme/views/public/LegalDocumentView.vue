@@ -65,7 +65,7 @@
               </p>
             </header>
 
-            <div v-if="hasContent" class="doc__body" v-html="renderedHtml"></div>
+            <div v-if="hasContent" class="doc__body" v-html="renderedHtml.html"></div>
             <div v-else class="doc__empty">{{ c('legal.empty') }}</div>
 
             <footer class="doc__foot">
