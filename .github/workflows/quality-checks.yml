@@ -4,11 +4,18 @@ on:
   push:
     branches:
       - dev
-      - main
+    # 文档/许可证改动不触发推送检查；PR 仍会跑完整检查，保证质量门槛状态存在。
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'docs/**'
+      - 'agents/**'
+      - '.github/**'
   pull_request:
     branches:
-      - dev
       - main
+      - dev
 
 # 同一工作流、同一分支只保留最新运行；不同工作流和不同分支互不取消。
 concurrency:

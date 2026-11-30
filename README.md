@@ -102,7 +102,7 @@ pnpm upstream:info    # 查看当前版本 + 上游是否有更新的 tag
 - `dev`：**日常开发主线**，功能与修复都合到这里。
 - `feat/xxx`、`fix/xxx`、`docs/xxx`：从 `dev` 切出的单功能分支，PR 目标为 `dev`。
 
-`.github/workflows/quality-checks.yml` 在 push 到 `dev`/`main` 与 PR 到这两个分支时自动运行：
+`.github/workflows/quality-checks.yml` 在 push 到 `dev`（纯文档/许可证改动跳过）与 PR 到 `dev`/`main` 时自动运行：
 ESLint、TypeScript 类型检查、四区边界、内核漂移、主题口径、生产构建，最后汇总成一道质量门槛。
 
 ## 校验
