@@ -18,8 +18,8 @@ pnpm dev              # 首次会自动下载安装（约 350MB），之后直�
 
 打开 http://localhost:3000 ，默认管理员 `admin@local.test` / `admin123456`。
 
-系统里已装 PostgreSQL / Redis 时会直接复用二进制，只把数据文件落在项目内。详见
-[docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+数据库与 Redis 始终用项目自带的版本（固定端口 55432 / 56379），不碰你系统里的 5432 / 6379，
+所以装没装、以后装或卸都不影响。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 后端地址与端口可用环境变量覆盖（见 `env.example`，需要时复制成 `.env.local`）。
 

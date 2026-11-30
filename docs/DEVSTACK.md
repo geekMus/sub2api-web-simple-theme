@@ -60,16 +60,29 @@ pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Re
 | PostgreSQL | 55432 |
 | Redis | 56379 |
 
-## 优先复用系统已装的 PostgreSQL / Redis
+## 四种场景的行为（都已实测）
 
-如果系统里已经装了 PostgreSQL 或 Redis，**不会重复下载**，直接复用二进制，只把数据文件落在
-`.devstack/` 里。检测顺序：
+| 场景 | 行为 |
+| --- | --- |
+| 用户已装 PostgreSQL / Redis | 仍用 `.devstack/` 自带版本，端口 55432 / 56379；系统服务（5432 / 6379）照常运行，两者互不影响 |
+| 用户没装 | 自动下载便携版到 `.devstack/`，无需预装任何数据库 |
+| 本来装了、后来卸了 | 无影响——项目从不读系统安装，启动照常 |
+| 本来没装、后来装了 | 无影响——项目仍用自己的版本，不会切到系统那份 |
 
-1. 环境变量 `STACK_PG_BIN` / `STACK_REDIS_BIN`（指定 bin 目录）
-2. `PATH` 里的 `postgres` / `redis-server`
-3. 常见安装位置（Windows 的 `C:\Program Files\PostgreSQL\*`、macOS 的 Homebrew、Linux 的 `/usr/lib/postgresql/*`）
+实测证据：系统 PostgreSQL（5432）与项目 PostgreSQL（55432）可同时监听，
+系统 Redis（6379）与项目 Redis（56379）同理；项目侧 PG 进程路径始终是
+`.devstack/postgres/bin/postgres.exe`。
 
-都找不到才下载便携版到 `.devstack/`。
+## 数据库始终用项目自带的一份
+
+**不管你的电脑上有没有装 PostgreSQL / Redis，都只用 `.devstack/` 里的那一份。**
+
+- 端口固定：PostgreSQL **55432**、Redis **56379**，不会碰系统的 5432 / 6379，天然不冲突；
+- 版本固定（PostgreSQL 16.9），数据目录与二进制永远匹配，不会出现「系统升级 PG 后起不来」；
+- 因此四种情况行为完全一致：装过 / 没装 / 后来装 / 后来卸 —— 都不影响本项目。
+
+> 唯一的例外：macOS / Linux 官方不提供 Redis 预编译包，这两个平台在项目内没有
+> `redis-server` 时会退化为使用 `PATH` 里的系统版本（Windows 不受影响）。
 
 ## 上游仓库
 
@@ -99,4 +112,4 @@ pnpm check:kernel                # 内核区与 .devstack/upstream 的差异
 **初始化失败**：看 `.devstack/logs/backend.log`，删掉 `.devstack/backend/config.yaml` 和
 `.devstack/backend/.installed` 后重跑 `pnpm devstack reset && pnpm dev`。
 
-**想用自己的 PostgreSQL**：设 `STACK_PG_BIN` 指向它的 `bin` 目录，数据仍会落在 `.devstack/postgres-data/`。
+**想换开发栈目录**：设 `STACK_DIR`（相对项目根或绝对路径），默认 `.devstack`。

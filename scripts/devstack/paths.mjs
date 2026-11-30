@@ -23,7 +23,17 @@ import { fileURLToPath } from 'node:url'
 
 export const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(SCRIPT_DIR, '..', '..')
-export const DEVSTACK_DIR = join(ROOT, '.devstack')
+/**
+ * 开发栈根目录，默认 <项目根>/.devstack。
+ * 可用环境变量 STACK_DIR 覆盖（相对项目根或绝对路径）——例如项目目录在某台机器上
+ * 有 ACL 限制、或想把二进制放到别的盘时使用。
+ */
+function resolveDevstackDir() {
+  const custom = (process.env.STACK_DIR || '').trim()
+  if (!custom) return join(ROOT, '.devstack')
+  return resolve(ROOT, custom)
+}
+export const DEVSTACK_DIR = resolveDevstackDir()
 
 export const PATHS = {
   root: ROOT,

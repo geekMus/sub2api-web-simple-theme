@@ -134,6 +134,19 @@ export function run(cmd, args, options = {}) {
   })
 }
 
+/**
+ * 运行外部命令，忽略其 stdio。
+ * 用于 pg_ctl 这类会「派生常驻子进程」的命令：如果继承 stdout/stderr 管道，
+ * 常驻的 postgres 会一直持有管道，导致调用方的命令迟迟不返回（看起来像卡死）。
+ */
+export function runQuiet(cmd, args, options = {}) {
+  return new Promise((resolvePromise) => {
+    const child = spawn(cmd, args, { stdio: 'ignore', shell: false, ...options })
+    child.on('error', () => resolvePromise(127))
+    child.on('close', (code) => resolvePromise(code ?? 1))
+  })
+}
+
 /** 运行外部命令并捕获输出 */
 export function capture(cmd, args, options = {}) {
   return new Promise((resolvePromise) => {
@@ -238,6 +251,41 @@ export function loadEnvFiles(root) {
       }
       env[key] = value
     }
+  }
+  return env
+}
+
+/**
+ * 准备开发栈目录，并修掉可能从父目录继承下来的破坏性 ACL。
+ *
+ * 背景：部分 Windows 环境（含某些安全策略/沙箱）会给项目根目录挂一条
+ * `Everyone:(CI)(DENY)(DC)`（禁止删除子项）的继承规则。新建的 .devstack 会继承它，
+ * 导致 PostgreSQL 无法正常工作（initdb 改权限失败、启动报 shared memory error 1314）。
+ * 这里只修我们自己这一层目录（/remove:d Everyone），不动项目里其它目录。
+ */
+export async function prepareStackDir(dir) {
+  ensureDir(dir)
+  if (process.platform !== 'win32') return
+  const icacls = (args) =>
+    new Promise((resolvePromise) => {
+      const child = spawn('icacls', args, { stdio: 'ignore', shell: false })
+      child.on('error', () => resolvePromise())
+      child.on('close', () => resolvePromise())
+    })
+  // 1) 断开继承，避免父目录的 DENY(DC) 继续往下传
+  await icacls([dir, '/inheritance:d'])
+  // 2) 清掉已有的 deny 项
+  await icacls([dir, '/remove:d', 'Everyone', '/T', '/C'])
+  // 3) 给当前用户完全控制
+  const user = process.env.USERNAME || ''
+  if (user) await icacls([dir, '/grant', user + ':(OI)(CI)F', '/T', '/C'])
+}
+
+/** 把 .env / .env.local 读进 process.env（已有的不覆盖） */
+export function applyEnvFiles(root) {
+  const env = loadEnvFiles(root)
+  for (const [key, value] of Object.entries(env)) {
+    if (process.env[key] === undefined) process.env[key] = value
   }
   return env
 }

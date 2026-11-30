@@ -23,13 +23,14 @@ import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDataba
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { ensureUpstream } from './upstream.mjs'
-import { loadEnvFiles, log, parseArgs, writeJson } from './util.mjs'
+import { loadEnvFiles, log, parseArgs, writeJson, prepareStackDir } from './util.mjs'
 
 const args = parseArgs()
 const env = loadEnvFiles(ROOT)
 
 async function prepareStack({ force = false } = {}) {
-  log.step('准备自包含开发栈 → .devstack')
+  log.step('准备自包含开发栈 → ' + PATHS.devstack)
+  await prepareStackDir(PATHS.devstack)
   await installPostgres({ force })
   await initCluster({ force })
   await installRedis({ force })

@@ -21,17 +21,21 @@
  */
 
 import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS } from './paths.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase, isInitialized, isRunning as pgRunning } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis, isRunning as redisRunning } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { ensureUpstream } from './upstream.mjs'
-import { log, parseArgs, readJson, waitForPort, writeJson, fail } from './util.mjs'
+import { log, parseArgs, readJson, waitForPort, writeJson, fail, applyEnvFiles, prepareStackDir } from './util.mjs'
 
 const args = parseArgs()
+// .env / .env.local 里的 STACK_* 配置要先读进来，检测逻辑才看得到
+applyEnvFiles(PATHS.root)
 
 async function install({ force = false } = {}) {
   log.step('准备自包含开发栈 → ' + PATHS.devstack)
+  await prepareStackDir(PATHS.devstack)
   await installPostgres({ force })
   await initCluster({ force })
   await installRedis({ force })
@@ -80,6 +84,44 @@ async function printStatus() {
   console.log('')
 }
 
+/**
+ * 诊断：只检测不安装，输出每个组件会被「复用」还是「下载」。
+ * 用于排查「为什么它没复用我装好的 PG / Redis」。
+ */
+async function doctor() {
+  const { postgresBinary, redisBinary, backendBinary } = await import('./registry.mjs')
+  const { existsSync } = await import('node:fs')
+
+  const line = (label, value) => console.log('  ' + label.padEnd(12) + value)
+  console.log('')
+  console.log('开发栈诊断（只检测，不下载）')
+  console.log('')
+  line('平台', process.platform + ' / ' + process.arch)
+  line('Node', process.version)
+  line('目录', PATHS.devstack + (existsSync(PATHS.devstack) ? '' : '（尚未创建）'))
+
+  line('PostgreSQL', existsSync(postgresBinary())
+    ? '已安装（项目内）：' + PATHS.postgres
+    : '将下载便携版（约 22MB）')
+
+  line('Redis', existsSync(redisBinary())
+    ? '已安装（项目内）：' + PATHS.redis
+    : process.platform === 'win32'
+      ? '将下载便携版（约 12MB）'
+      : '当前平台无预编译包，将使用系统 redis-server')
+
+  line('后端', existsSync(backendBinary()) ? '已安装' : '将下载（约 40MB）')
+
+  const upstreamHead = join(PATHS.upstream, '.git')
+  line('上游仓库', existsSync(upstreamHead) ? '已克隆：' + PATHS.upstream : '将克隆（按 upstream.lock.json）')
+
+  const pgData = join(PATHS.postgresData, 'PG_VERSION')
+  line('数据库数据', existsSync(pgData) ? '已初始化：' + PATHS.postgresData : '尚未初始化（首次启动会 initdb）')
+  console.log('')
+  console.log('  数据库与 Redis 始终使用项目自带的一份，端口固定（PG 55432 / Redis 56379），不与系统服务冲突。')
+  console.log('')
+}
+
 async function reset() {
   log.step('重置数据库与数据')
   await stop()
@@ -124,6 +166,9 @@ try {
     case 'status':
       await printStatus()
       break
+    case 'doctor':
+      await doctor()
+      break
     case 'reset':
       await reset()
       break
@@ -133,11 +178,14 @@ try {
     case 'help':
     case '--help':
     case '-h':
-      console.log('用法：node scripts/devstack/index.mjs <install|start|stop|status|reset|clean>')
+      console.log('用法：node scripts/devstack/index.mjs <install|start|stop|status|doctor|reset|clean>')
       break
     default:
       fail('未知命令：' + command)
   }
+  // 这些命令都是一次性动作：后台服务已 detach，父进程要主动退出，
+  // 否则 Windows 上子进程句柄会让命令行一直挂着不返回。
+  process.exit(0)
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))
 }
