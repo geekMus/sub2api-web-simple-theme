@@ -1,6 +1,7 @@
 <template>
   <div v-if="hasHomeContent" class="st-root">
-    <iframe v-if="isHomeContentUrl" :src="homeContent.trim()" class="h-screen w-full border-0" title="home" />
+    <!-- 高度用 dvh：h-screen 写死 100vh，移动端地址栏收放时会比可视区高，底部被工具栏挡住 -->
+    <iframe v-if="isHomeContentUrl" :src="homeContent.trim()" class="home-frame w-full border-0" title="home" />
     <div v-else v-html="homeContent"></div>
   </div>
 
@@ -102,6 +103,13 @@ onMounted(() => {
 
 <style scoped>
 /* ---------- hero ---------- */
+/* 自定义首页内容为 URL 时：iframe 高度跟随动态视口，不留 100vh 的口径差 */
+.home-frame {
+  display: block;
+  height: 100dvh;
+  min-height: 480px;
+}
+
 .hero {
   position: relative;
   display: flex;

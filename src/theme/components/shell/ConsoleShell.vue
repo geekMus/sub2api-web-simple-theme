@@ -1098,7 +1098,8 @@ onBeforeUnmount(() => {
   .cc__top-inner { min-height: 48px; padding: 0 14px; gap: 12px; }
   /* 标题紧挨菜单按钮居左，用户入口贴右 */
   .cc__page-head { flex: 1 1 auto; min-width: 0; }
-  .cc__body { min-height: calc(100dvh - 20px); }
+  /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
+  .cc__body { min-height: calc(100dvh - 12px); }
   .cc__main { padding-top: 0; }
   /* 用户入口窄屏只留头像圆钮，名字隐藏 */
   /* 与首页顶栏保持一致：胶囊 38px、头像 32px */

@@ -333,7 +333,8 @@ onUnmounted(() => {
 
 <style scoped>
 .stripe-pay__section { padding-top: clamp(8px, 1vw, 12px); }
-.stripe-pay--popup .stripe-pay__section { min-height: 100vh; display: flex; align-items: center; }
+/* 高度口径统一用 dvh（移动端地址栏收放时 100vh 会比可视区高，底部会漏出 body 底色） */
+.stripe-pay--popup .stripe-pay__section { min-height: 100dvh; display: flex; align-items: center; }
 .stripe-pay__wrap { display: flex; flex-direction: column; gap: 12px; max-width: 480px; }
 .stripe-pay--popup .stripe-pay__wrap { padding-block: 24px; }
 

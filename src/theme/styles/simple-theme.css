@@ -146,6 +146,20 @@
   overflow-x: clip;
 }
 
+/* 兜底底色：html / body 也必须刷成同一张画布。
+   body 默认是 Tailwind 的 dark:bg-dark-950（#020617 深蓝），而 .st-root 用 --st-canvas（#0b0c10 近黑）。
+   移动端 100vh 与 100dvh 不相等（地址栏收放），.st-root 的 100dvh 会比 body 的 100vh 矮一截，
+   底部就会漏出那层蓝 —— 看起来像「布局漏底」。这里把三层底色统一，任何高度差都不可见。 */
+html:has(body .st-root),
+body:has(.st-root) {
+  background-color: var(--st-canvas);
+}
+
+/* 同步高度口径：body 也用 dvh，避免与 .st-root 出现高度差 */
+body:has(.st-root) {
+  min-height: 100dvh;
+}
+
 .st-root ::selection { background: var(--st-brand); color: var(--st-brand-ink); }
 
 .st-atmos { display: none; }

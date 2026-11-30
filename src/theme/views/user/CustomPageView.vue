@@ -477,7 +477,7 @@ onUnmounted(() => {
 }
 @keyframes page-spin { to { transform: rotate(360deg); } }
 
-.page__panel--state { height: auto; min-height: clamp(360px, 52vh, 560px); }
+.page__panel--state { height: auto; min-height: clamp(360px, 52dvh, 560px); }
 .page__split { position: relative; flex: 1; min-height: 0; display: flex; }
 
 .page__toc {

@@ -1556,7 +1556,7 @@ onMounted(async () => {
   gap: 12px;
   width: 100%;
   max-width: 520px;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   padding: clamp(16px, 3vw, 24px);
   overflow: hidden;
 }
@@ -1573,7 +1573,7 @@ onMounted(async () => {
   padding: 16px;
   background: var(--st-overlay);
 }
-.pay__preview-img { max-height: 85vh; max-width: 90vw; border-radius: var(--st-r-md); object-fit: contain; }
+.pay__preview-img { max-height: 85dvh; max-width: 90vw; border-radius: var(--st-r-md); object-fit: contain; }
 
 @media (min-width: 900px) {
   .pay__grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 16px; }
