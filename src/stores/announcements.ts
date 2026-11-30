@@ -10,7 +10,7 @@ export const useAnnouncementStore = defineStore('announcements', () => {
   const announcements = ref<UserAnnouncement[]>([])
   const loading = ref(false)
   const lastFetchTime = ref(0)
-  const popupQueue = ref<UserAnnouncement[]>([])
+  /** 当前正在弹的那一条（同时只弹一条） */
   const currentPopup = ref<UserAnnouncement | null>(null)
 
   // Session-scoped dedup set — not reactive, used as plain lookup only
@@ -49,30 +49,28 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     }
   }
 
+  /**
+   * 弹窗策略（产品约定）：
+   * 1. 只看「最新的一条公告」（按发布时间最新），它没读才弹；
+   * 2. 用户点「已读」后写回后端，以后进入页面不再弹这一条；
+   * 3. 其余更早的未读公告一律不弹，只在顶栏铃铛角标上累计未读数。
+   *
+   * 注意不能直接用 announcements[0]：后端按「未读优先 + ID 倒序」返回，
+   * 最新那条已读时，数组首项会变成更早的未读公告。
+   */
   function enqueueNewPopups() {
-    const newPopups = announcements.value.filter(
-      (a) => a.notify_mode === 'popup' && !a.read_at && !shownPopupIds.has(a.id)
+    if (currentPopup.value) return
+
+    const latest = announcements.value.reduce<UserAnnouncement | null>(
+      (newest, item) => (!newest || item.id > newest.id ? item : newest),
+      null
     )
-    if (newPopups.length === 0) return
+    if (!latest) return
+    if (latest.notify_mode !== 'popup' || latest.read_at) return
+    if (shownPopupIds.has(latest.id)) return
 
-    for (const p of newPopups) {
-      if (!popupQueue.value.some((q) => q.id === p.id)) {
-        popupQueue.value.push(p)
-      }
-    }
-
-    if (!currentPopup.value) {
-      showNextPopup()
-    }
-  }
-
-  function showNextPopup() {
-    if (popupQueue.value.length === 0) {
-      currentPopup.value = null
-      return
-    }
-    currentPopup.value = popupQueue.value.shift()!
-    shownPopupIds.add(currentPopup.value.id)
+    currentPopup.value = latest
+    shownPopupIds.add(latest.id)
   }
 
   async function dismissPopup() {
@@ -80,13 +78,8 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     const id = currentPopup.value.id
     currentPopup.value = null
 
-    // Mark as read (fire-and-forget, UI already updated)
-    markAsRead(id)
-
-    // Show next popup after a short delay
-    if (popupQueue.value.length > 0) {
-      setTimeout(() => showNextPopup(), 300)
-    }
+    // 点「已读」后写回后端；后续再进页面就不会再弹这一条
+    await markAsRead(id)
   }
 
   async function markAsRead(id: number) {
@@ -128,7 +121,6 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     announcements.value = []
     lastFetchTime.value = 0
     shownPopupIds = new Set()
-    popupQueue.value = []
     currentPopup.value = null
     loading.value = false
   }
