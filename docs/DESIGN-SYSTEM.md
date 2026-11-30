@@ -1,38 +1,44 @@
-# UI 重构规范（simple-theme）
+# 设计系统（simple-theme）
 
-面向"用户端"（普通用户可见）的界面重构规范。管理员后台**不在范围内**，保持原样。
+面向普通用户可见的界面。管理端不在范围内，保持上游原样。
 
 ## 1. 气质
 
 C 端消费产品，不是管理后台：
 
-- 大标题、少表格、多留白；信息靠**排版层级**区分，不靠边框和颜色块堆叠。
-- 语气像在对人说话：'你的通行证' 而不是 'API 密钥管理'；'今日调用' 而不是 '请求统计'。
-- 一屏一件事；每节只讲一个意思。
+- 大标题、少表格、多留白；信息靠**排版层级**区分，不靠边框和色块堆叠。
+- 语气像在对人说话：「你的通行证」而不是「API 密钥管理」。
+- 一屏一件事，每节只讲一个意思。
 - 动效克制但顺滑：入场 600ms、悬停 280ms、按压缩放 0.985，缓动一律 `var(--st-ease)`。
 
-## 2. 只能用的东西
+## 2. 令牌与组件类
 
-- 颜色/圆角/间距/阴影/缓动：一律用 CSS 变量（`--st-*`，见 `src/styles/simple-theme.css`）。
-  **禁止**写死 hex；需要新色时用 `color-mix(var(--st-accent) 12%, transparent)` 这类组合。
-- 组件类：`.st-btn / .st-btn--primary|quiet|ghost|sm|lg`、`.st-card / --pad / --lift / --glass / --halo`、
-  `.st-input / .st-textarea / .st-select / .st-label`、`.st-pill / --accent / --dot`、`.st-seg / __item`、
-  `.st-stat / __label / __value`、`.st-row / __title / __meta`、`.st-code`、`.st-skeleton`、
-  `.st-eyebrow`、`.st-display-1|2|3`、`.st-lede`、`.st-body`、`.st-muted`、`.st-num`、`.st-root`、`.st-shell`、`.st-section`。
-- 页面外壳：用户端页面统一用 `<UserShell>`（`@/components/shell/UserShell.vue`），**不要**再用 `AppLayout`
-  （那是 admin 的壳，用户端已改为顶部导航形态）。
-- 图标：内联 SVG，`stroke="currentColor"`，1.6 线宽；不要引新的图标库。
+颜色 / 圆角 / 间距 / 阴影 / 缓动一律用 CSS 变量（`--st-*`，定义在 `src/theme/styles/simple-theme.css`）。
+**禁止写死 hex**；需要新色时用 `color-mix(var(--st-accent) 12%, transparent)` 这类组合。
 
-## 3. 硬边界（会被打回）
+常用令牌分组：`--st-bg / --st-bg-elev / --st-bg-soft / --st-canvas`（画布）、
+`--st-ink / --st-ink-2 / --st-ink-3 / --st-ink-faint`（文字）、`--st-line / --st-line-2`（描边）、
+`--st-accent / --st-brand / --st-ok / --st-danger`（强调）、`--st-r-* / --st-radius-*`（圆角）、
+`--st-ease / --st-dur*`（动效）、`--st-font-display / --st-font-body / --st-font-mono`（字体）。
 
-1. 不改 `src/api/**`、`src/types/**`（接口契约）。数据怎么来不要动，只动"怎么展示"。
-2. 不改 `src/views/admin/**`、`src/components/admin/**`、`src/components/layout/App*Layout.vue`、`AppSidebar/AppHeader`。
-3. 不改组件里的业务逻辑：请求参数、路由跳转目标、权限判断、表单校验、事件处理语义都要保持。
-   只允许改：模板结构、class、scoped 样式、展示用 computed、以及 import 外壳组件。
-4. 不新增 npm 依赖。
-5. 不动 `src/router/index.ts`（除非某页必须换壳，此时只改 `AppLayout` → `UserShell`，不要动路由表）。
+可用组件类：
 
-## 4. 页面骨架约定
+| 类别 | 类名 |
+| --- | --- |
+| 按钮 | `.st-btn` + `--primary / --brand / --quiet / --ghost / --danger / --sm / --lg`、`.st-icon-btn` |
+| 卡片 | `.st-card` + `--pad / --lift / --glass / --halo / --soft` |
+| 表单 | `.st-input`（`--error`）、`.st-textarea`、`.st-select`、`.st-label` |
+| 标签 | `.st-pill` + `--accent / --ok / --warn / --danger / --dot`、`.st-eyebrow` |
+| 分段 / 统计 | `.st-seg` / `__item`、`.st-stat` / `__label` / `__value` |
+| 列表行 | `.st-row` / `__title` / `__meta`、`.st-list` |
+| 排版 | `.st-display-1|2|3|4`、`.st-lede`、`.st-body`、`.st-muted`、`.st-num`、`.st-code` |
+| 布局 | `.st-root`、`.st-shell`、`.st-section`（`--tight`）、`.st-hr`、`.st-rule-title` |
+| 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal`、`.st-hover-zoom`、`.st-marquee` |
+
+页面外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（那是管理端的壳）。
+图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新的图标库。
+
+## 3. 页面骨架
 
 ```vue
 <template>
@@ -49,28 +55,26 @@ C 端消费产品，不是管理后台：
 </template>
 ```
 
-## 5. 列表/表格
+## 4. 列表与表格
 
-用户端**不许出现**传统数据表格：用 `.st-row` 的行式列表（左标题+副信息，右数值/操作），
-或卡片网格。确实需要多维对比时才用极简两列。
+用户端**不许出现**传统数据表格：用 `.st-row` 行式列表（左标题+副信息，右数值/操作）或卡片网格。
+确实需要多维对比时才用极简两列。管理端表格保持上游原样。
 
-## 6. 文案
+## 5. 文案
 
-- 中文侧优先人话、动词开头、句子短；英文侧同义不逐字翻。
-- 文案放各自的 `src/composables/copy/*.ts`（模板已给），**不要**改 `src/i18n/locales/**` 里的既有 key。
+- 中文侧人话、动词开头、句子短；英文侧同义不逐字翻。
+- 用户端文案放 `src/composables/copy/*.ts`；通用 key 才动 `src/i18n/locales/**`，且只增不改已有 key 的语义。
 - 数字用 `.st-num`（等宽数字），金额/百分比带单位小字。
 
-## 7. 验收
+## 6. 硬边界
 
-```bash
-pnpm typecheck            # 必须 0 error
-node scripts/dev/shot.mjs --url http://localhost:3000/<路由> --out .tmp-shots/<名字>.png
-```
+1. 不改 `src/api/**`、`src/types/**`（接口契约）。
+2. 不改 `src/upstream/**`（管理端与上游组件）。
+3. 不改业务逻辑：请求参数、路由跳转目标、权限判断、表单校验、事件处理语义都保持原样。
+   只允许改模板结构、class、scoped 样式、展示用 computed、import 外壳组件。
+4. 不新增 npm 依赖；不改已有 i18n key 的语义。
 
-每条改动都要自己截图看：暗色（默认）+ 亮色（`--theme light`）、1440 宽、390 宽各一张。
-截图只做无头浏览器，**不要**抢窗口焦点、不要置顶。
+## 7. 参考实现
 
-## 8. 参考实现
-
-`src/views/HomeView.vue` 与 `src/components/shell/UserTopNav.vue` 是本套设计语言的样板，照着它的
-语气、间距、卡片处理方式来写。
+`src/theme/views/HomeView.vue` 与 `src/theme/components/shell/UserTopNav.vue` 是本套设计语言的样板，
+照它们的语气、间距、卡片处理方式来写。验收方式见 [../agents/verify.md](../agents/verify.md)。

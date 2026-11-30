@@ -1,94 +1,103 @@
 # sub2api-web-simple-theme
 
-从 [sub2api](https://github.com/Wei-Shaw/sub2api)（fork: sub2api）中剥离出来的**独立前端项目**。
-技术栈：Vue 3 + Vite 5 + TypeScript + Pinia + Tailwind，包管理使用 **pnpm**。
+在 `sub2api` 后端契约之上的一层**纯前端**：普通用户看到的是我们自己的 simple-theme 界面，
+超级管理员看到的是上游原版界面。技术栈 Vue 3 + Vite + TypeScript + Pinia + Tailwind，包管理 pnpm 10。
 
-后端 API 契约未做任何改动，页面仍然走相对路径 `/api/v1/...`，因此：
-
-* 开发时由 Vite 代理到本地后端；
-* 部署时把构建出的 `dist/` 交给任意静态服务器，并把 `/api`、`/v1`、`/setup` 反代到后端。
-
-## 项目定位
-
-**只做用户界面，不改 API。** `src/api/**`、`src/types/**` 是冻结的接口契约（后端 REST 契约的映射），
-改界面时不许碰；需要新字段时走 [`docs/UI-REQUESTS.md`](./docs/UI-REQUESTS.md) 登记。
-
-## 文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [AGENTS.md](./AGENTS.md) | 给 AI/协作者的硬性约定：冻结目录、允许范围、验收标准、任务落点 |
-| [CONTRIBUTING.md](./CONTRIBUTING.md) | 环境、分支、提交信息、提交前闸门、PR 清单 |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 启动链路、目录职责、数据流、i18n、样式系统、构建形态 |
-| [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) | 「界面需要后端新字段」的登记处 |
-| [CHANGELOG.md](./CHANGELOG.md) | 版本变更记录 |
+后端契约未做任何改动，页面仍走相对路径 `/api/v1/...`：开发时由 Vite 代理到本地后端，
+部署时把 `dist/` 交给任意静态服务器即可。
 
 ## 快速开始
 
 ```bash
-pnpm install          # 必须用 pnpm（项目锁在 pnpm 10）
-pnpm dev              # http://localhost:3000，/api 自动代理到 http://127.0.0.1:8080
+pnpm install          # 必须 pnpm 10（package.json 的 packageManager 已锁定）
+pnpm dev              # http://localhost:3000，/api /v1 /setup 代理到 http://127.0.0.1:8080
 ```
 
-后端默认地址可用环境变量覆盖（见 `env.example`，需要时复制成 `.env.local`）：
+后端地址与端口可用环境变量覆盖（见 `env.example`，需要时复制成 `.env.local`）：
 
 ```bash
 VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080 VITE_DEV_PORT=3000 pnpm dev
 ```
 
-## 构建
+## 构建与部署
 
 ```bash
-pnpm build            # 产物在 dist/（先跑 i18n 完整性检查 + vue-tsc 类型检查）
-pnpm preview          # 用 vite preview 打开 dist/，并把 /api 代理到后端，便于联调验证
+pnpm build            # 先 vue-tsc 类型检查，再构建到 dist/
+pnpm preview          # 用 dist/ 起服务，并把 API 代理到后端，便于联调验证
 ```
 
-需要改产物目录时设置 `VITE_OUT_DIR`（默认 `dist`）。
+`dist/` 是纯静态目录，Nginx 示例（SPA 回退必须配，否则刷新子路由 404）：
 
-## 部署
+```nginx
+location /      { try_files $uri $uri/ /index.html; }
+location /api   { proxy_pass http://127.0.0.1:8080; }
+location /v1    { proxy_pass http://127.0.0.1:8080; }
+location /setup { proxy_pass http://127.0.0.1:8080; }
+```
 
-产物就是一个静态目录 `dist/`，不需要任何流水线：
+产物目录可用 `VITE_OUT_DIR` 覆盖（默认 `dist`）。
+
+## 项目结构
+
+```
+src/
+├── upstream/      上游原版 UI：管理端、setup 向导、上游通用组件 —— 脚本生成，禁止手改
+├── theme/         我们的用户端：用户视图、登录注册、公开页、公共组件、设计令牌与样式
+├── upstream-ext/  对上游页面的少量扩展（可同时引用 upstream 与 theme）
+├── router/  App.vue  main.ts   组装层：路由表、应用根、入口
+└── api/ types/ stores/ i18n/ utils/ composables/ constants/ style.css   内核层：数据与基础设施，保持中立
+```
+
+**不能改的目录**（改了会破坏契约，或下次同步被覆盖）：
+
+| 路径 | 为什么不能改 |
+| --- | --- |
+| `src/api/**`、`src/types/**` | 后端契约的请求层与类型映射，改它等于改接口 |
+| `src/upstream/**` | `scripts/sync-upstream.mjs` 生成，手改会被覆盖 |
+| `src/upstream/views/admin/**` 与管理外壳组件 | 管理端界面冻结，必须与上游逐像素一致 |
+
+完整的分区规则、import 方向、可改范围与上游同步流程见 [agents/structure.md](./agents/structure.md)。
+
+## 文档
+
+| 文档 | 内容 | 维护者 |
+| --- | --- | --- |
+| [AGENTS.md](./AGENTS.md) | AI/协作者的硬性约定入口 | AI |
+| [agents/README.md](./agents/README.md) | AI 协同总览：工作流、文档责任、易错点 | AI |
+| [agents/structure.md](./agents/structure.md) | 目录结构、四区边界、不可改目录、上游同步 | AI |
+| [agents/tasks.md](./agents/tasks.md) | 任务坐标：想做的事落在哪个文件 | AI |
+| [agents/verify.md](./agents/verify.md) | 验收闸门与截图方法 | AI |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 启动链路、数据流、i18n、构建形态 | AI |
+| [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 用户端设计系统：令牌、组件类、页面骨架 | AI |
+| [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核区相对上游的补丁登记（脚本校验） | AI |
+| [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) | 界面需要后端新字段时的登记处 | 人 |
+| [docs/legal/](./docs/legal/) | 法务文档，管理端合规弹窗以 `?raw` 内联 | 上游 |
+
+### AI 维护的文档怎么更新
+
+- 上表「维护者 = AI」的文档随代码一起改：**改了行为就同步改对应文档**，放在同一个提交里。
+- 文档只写**当前结论**：不写方案讨论、执行记录、评审报告、阶段计划；这类过程材料不进仓库。
+- 文档里的路径、命令、目录名必须与仓库实际一致；改完顺手核对一遍链接。
+- 新增或删除文档时，同步更新上表与 [agents/README.md](./agents/README.md) 的文件清单。
+
+## 校验
 
 ```bash
-pnpm build
-# 把 dist/ 交给任意静态服务器，例如 Nginx：
-#   location / { try_files $uri $uri/ /index.html; }
-#   location /api { proxy_pass http://127.0.0.1:8080; }
-#   location /v1  { proxy_pass http://127.0.0.1:8080; }
-#   location /setup { proxy_pass http://127.0.0.1:8080; }
+pnpm lint:check                      # eslint
+pnpm typecheck                       # vue-tsc --noEmit
+node scripts/check-boundaries.mjs    # 四区 import 方向，有越界 exit 1
+node scripts/check-kernel-drift.mjs  # 内核区改动是否都已登记，有未登记 exit 1
 ```
 
-注意 SPA 回退（`try_files ... /index.html`）必须配置，否则刷新子路由会 404。
+本项目不写单元测试；界面改动按 [agents/verify.md](./agents/verify.md) 用真实渲染截图验收。
 
-## 与上游前端的差异
+## 同步上游
 
-拆分时只做了下面这些最小改动，业务代码本身未改：
-
-1. `vite.config.ts`：
-   * `build.outDir` 由写死 `../backend/internal/web/dist` 改为可配置（默认 `dist`）；
-   * 新增 `preview.proxy`，让 `pnpm preview` 也能连真实后端；
-   * 新增 `VITE_PREVIEW_PORT`。
-2. `package.json`：包名改为 `sub2api-web-simple-theme`，锁定 pnpm 10。
-3. 法务文档 `docs/legal/admin-compliance.{zh,en}.md` 从仓库根目录搬到本项目的 `docs/legal/`，
-   两个引用它的组件（`AdminComplianceDialog.vue`、`LegalDocumentView.vue`）的相对路径由
-   `../../../../docs/legal/` 改成 `../../../docs/legal/`。
-## 验证
+上游业务代码在 `../sub2api` 里演进，只通过脚本同步，不手工拷贝：
 
 ```bash
-pnpm lint:check
-pnpm typecheck
+node scripts/sync-upstream.mjs --ref <sha>   # 重新生成 src/upstream/** 并更新 upstream.lock.json
 ```
 
-本项目不维护单元测试；界面改动按 `AGENTS.md` 第 3 节用真实渲染截图验收。
-
-## 从上游同步更新
-
-上游业务代码仍在 `sub2api/frontend/` 里演进。需要同步时：
-
-```bash
-rsync -a --delete --exclude node_modules --exclude dist \
-  ../sub2api/frontend/src/ src/
-# 若上游改了 docs/legal，同样同步 docs/legal/
-```
-
-同步后务必重跑 `pnpm typecheck && pnpm build` 并验证两个法务组件（它们依赖 docs/legal 相对路径）。
+同步后先 review 文件级 diff，再跑 `pnpm typecheck`、`node scripts/check-boundaries.mjs`、
+`node scripts/check-kernel-drift.mjs`，然后提交。

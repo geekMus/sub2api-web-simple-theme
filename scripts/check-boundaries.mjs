@@ -15,7 +15,7 @@
  *   node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）
  *   node scripts/check-boundaries.mjs --help     # 用法
  *
- * 分区（详见 AGENTS.md「四区边界规则」）：
+ * 分区（详见 agents/structure.md「四区 + 组装区」）：
  *
  *   upstream = src/upstream/**                       上游 UI 区（脚本生成，禁止手改）
  *   theme    = src/theme/**                          主题区（我们自己的用户端）
@@ -392,7 +392,7 @@ function printHelp() {
       '  node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）',
       '  node scripts/check-boundaries.mjs --help     # 本说明',
       '',
-      '分区：upstream / theme / upstream-ext / compose / kernel（详见 AGENTS.md「四区边界规则」）',
+      '分区：upstream / theme / upstream-ext / compose / kernel（详见 agents/structure.md）',
       '违规：theme→upstream、upstream→theme、kernel→upstream、kernel→theme；',
       'upstream-ext / compose 允许引用 upstream / theme / kernel，不算违规。',
     ].join('\n'),
@@ -451,7 +451,7 @@ function printHuman({ files, importCount, zoneFiles, violations, byType }) {
   } else {
     out.push(
       '',
-      '✘ 存在越界引用，请按四区规则调整 import 方向；规则见 AGENTS.md「四区边界规则」。',
+      '✘ 存在越界引用，请按四区规则调整 import 方向；规则见 agents/structure.md。',
     )
   }
 
