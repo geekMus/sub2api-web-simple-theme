@@ -35,3 +35,4 @@ vite.config.d.ts
 # 临时文件
 .tmp-*/dump.rdb
 /dump.rdb
+.tmp-*
