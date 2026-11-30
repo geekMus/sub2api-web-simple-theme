@@ -1,7 +1,7 @@
 <template>
   <div v-if="!isDesktopViewport" class="space-y-3">
     <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
+      <div v-for="i in 5" :key="i" class="dt-surface rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
             <div class="h-4 w-20 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
@@ -15,7 +15,7 @@
     </template>
 
     <template v-else-if="!data || data.length === 0">
-      <div class="rounded-lg border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900">
+      <div class="dt-surface rounded-lg border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900">
         <slot name="empty">
           <div class="flex flex-col items-center">
             <Icon
@@ -48,7 +48,7 @@
       <div
         v-for="(row, index) in sortedData"
         :key="resolveRowKey(row, index)"
-        class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
+        class="dt-surface rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
         :class="{
           'cursor-pointer': clickableRows,
           'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
@@ -100,7 +100,7 @@
     }"
   >
     <table class="w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700">
-      <thead class="table-header bg-gray-50 dark:bg-dark-800">
+      <thead class="table-header dt-surface-head bg-gray-50 dark:bg-dark-800">
         <tr>
           <th
             v-if="selectable"
@@ -166,7 +166,7 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
+      <tbody class="table-body dt-surface divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5">
@@ -1143,6 +1143,28 @@ tbody tr:hover .sticky-col {
 }
 .dark .table-wrapper::-webkit-scrollbar-thumb:hover {
   background-color: rgba(209, 213, 219, 0.9) !important;
+}
+
+/* 4. 用户端底色：组件本身写的是上游 Tailwind 调色板（dark-900 = #0f172a 蓝黑），
+      在 simple-theme 画布（#0b0c10）上会露出一块明显偏蓝的面。这里统一走 --st-* 令牌；
+      管理端没有 .st-root 祖先，不受影响（管理端保持上游原样）。 */
+.st-root .dt-surface {
+  background-color: var(--st-bg) !important;
+}
+.st-root .dt-surface-head,
+.st-root .dt-surface thead {
+  background-color: var(--st-bg-soft) !important;
+}
+.st-root .dt-surface thead th,
+.st-root .dt-surface .sticky-header-cell {
+  background-color: var(--st-bg-soft) !important;
+}
+.st-root .dt-surface tbody tr:hover,
+.st-root .dt-surface tbody tr:hover .sticky-col {
+  background-color: var(--st-bg-soft) !important;
+}
+.st-root .dt-surface tbody .sticky-col {
+  background-color: var(--st-bg) !important;
 }
 
 /* 3. 仅给真正的 Firefox 留的后路 */
