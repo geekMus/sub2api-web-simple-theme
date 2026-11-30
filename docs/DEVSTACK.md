@@ -49,6 +49,32 @@ pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Re
 └── logs/               各服务日志
 ```
 
+## 路径含中文时会发生什么
+
+PostgreSQL 便携版在**安装路径含非 ASCII 字符**时，`initdb` 会在 post-bootstrap 阶段报
+`FATAL: invalid byte sequence for encoding "UTF8"`（例如 `新建文件夹` 的 GBK 字节 0xd0 0xc2），
+装到一半就失败。这不是 Windows 特有问题，而是路径编码问题。
+
+开发栈**不会自动换目录**：目录永远由项目位置（或 `STACK_DIR`）决定。路径含非 ASCII 字符时
+直接拒绝启动并说明原因，不会在别处偷偷装一份：
+
+```
+✘ 开发栈目录含非 ASCII 字符，PostgreSQL 无法在该路径初始化，已停止启动：
+  D:\Projects\新建文件夹\sub2api-web-simple-theme\.devstack
+请把项目移到纯 ASCII 路径（例如 D:\Projects\sub2api-web），或用 STACK_DIR 指定一个纯 ASCII 目录。
+```
+
+两种解决方式，二选一：
+
+- 把项目移到纯 ASCII 路径；
+- 写 `.env.local` 指定一个纯 ASCII 的开发栈目录：
+
+```bash
+STACK_DIR=D:/devstack/sub2api-web
+```
+
+`pnpm devstack doctor` 会先做路径检查并标出不可用的原因。
+
 ## 端口
 
 都用非默认端口，避免和你机器上已有的服务冲突：
