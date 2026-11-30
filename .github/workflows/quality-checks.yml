@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   static:
-    name: 阶段 1：静态检查
+    name: 代码正确性检查
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## 阶段 1：静态检查"
+            echo "## 阶段 1：代码正确性检查"
             echo
             echo "- **整体结果：** ${JOB_STATUS}"
             echo "- **代码检出：** ${CHECKOUT}"
@@ -90,7 +90,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   guards:
-    name: 阶段 2：边界与规范守卫
+    name: 边界与规范检查
     needs: static
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -154,7 +154,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## 阶段 2：边界与规范守卫"
+            echo "## 阶段 2：边界与规范检查"
             echo
             echo "- **整体结果：** ${JOB_STATUS}"
             echo "- **代码检出：** ${CHECKOUT}"
@@ -171,7 +171,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: 阶段 3：生产构建
+    name: 生产构建
     needs: guards
     runs-on: ubuntu-24.04
     timeout-minutes: 20
