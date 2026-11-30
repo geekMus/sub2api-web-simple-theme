@@ -27,14 +27,38 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
-const DEFAULT_UPSTREAM = resolve(ROOT, '..', 'sub2api')
+
+/**
+ * 定位原版 sub2api 仓库：优先 `../sub2api`，否则在父目录里找带
+ * `frontend/src/main.ts` 的兄弟目录（本地克隆目录名可能不同）。
+ * 都找不到返回 null，由调用方报错并提示 --source。
+ */
+function findDefaultUpstream(root) {
+  const preferred = resolve(root, '..', 'sub2api')
+  if (existsSync(join(preferred, 'frontend', 'src', 'main.ts'))) return preferred
+  const parent = resolve(root, '..')
+  let entries = []
+  try {
+    entries = readdirSync(parent, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === basename(root)) continue
+    const candidate = join(parent, entry.name)
+    if (existsSync(join(candidate, 'frontend', 'src', 'main.ts'))) return candidate
+  }
+  return null
+}
+
+const DEFAULT_UPSTREAM = findDefaultUpstream(ROOT)
 const PATCH_DOC = join(ROOT, 'docs', 'KERNEL-PATCHES.md')
 
 function fail(message, code = 2) {

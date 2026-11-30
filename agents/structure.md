@@ -75,7 +75,9 @@ ext 与 compose 不受此限制。守卫脚本按 `@/` 别名与相对路径解�
 2. 在 `docs/KERNEL-PATCHES.md` 表格补一行：文件 / 改动摘要 / 原因；
 3. 跑 `node scripts/check-kernel-drift.mjs`，必须 exit 0。
 
-脚本会把内核区与 `../sub2api/frontend/src` 的同名目录逐文件比对：
+脚本默认在父目录里自动发现原版 sub2api 仓库（优先 `../sub2api`，否则找带 `frontend/src/main.ts`
+的兄弟目录；本地克隆目录名不同也能用），也可用 `--source <dir>` 显式指定。
+它会把内核区与 `<source>/frontend/src` 的同名目录逐文件比对：
 改过但未登记 → exit 1；登记了但当前无差异（陈旧行）→ 也会提示清理。
 上游没有、我们新增的内核文件不算补丁，但要在文档里列出。
 
