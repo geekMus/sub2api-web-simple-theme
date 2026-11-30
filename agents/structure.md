@@ -114,6 +114,11 @@ node scripts/sync-upstream.mjs --ref <sha>        # 重新生成 src/upstream/**
 而是在组件内用 `.st-root .dt-surface*` 选择器覆盖：管理端没有 `.st-root` 祖先，自动保持上游原样。
 新增这类"两端共用组件"时照此办理。
 
+**主题切换的毛玻璃约束**：切换期间 `freezeTransitions()` 会全局关掉 `backdrop-filter`（否则快照会把品牌光晕
+采样放大成绿雾）。关掉后所有半透明面会直接透出背后内容，所以切换的 300ms 里要给它们换实底。
+这一步**按 computed style 动态发现**（`data-st-vt-glass` 标记），**不要改回手写选择器清单**——
+之前只列了 4 个类，抽屉内的胶囊/用户卡一漏就闪。
+
 由 `scripts/check-theme-surface.mjs` 静态校验，有违规 exit 1。
 
 ## 7. 守卫脚本
