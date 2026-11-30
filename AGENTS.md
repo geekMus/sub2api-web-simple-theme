@@ -47,6 +47,7 @@ pnpm typecheck      # vue-tsc --noEmit
 
 改了 import 路径再加跑 `node scripts/check-boundaries.mjs`；动了内核区再加跑 `node scripts/check-kernel-drift.mjs`；
 改了用户端样式或高度口径再加跑 `node scripts/check-theme-surface.mjs`（防「页面底部漏底色」回归）。
+这些检查在 CI 里会再跑一遍（见第 6 节「CI 质量门禁」），本地先跑过能省一轮等待。
 本项目**不写单元测试**：不要新增、维护或运行单测，也不要引入任何测试框架或测试脚本。
 
 ## 4. 视觉改动的验收
@@ -59,12 +60,30 @@ pnpm typecheck      # vue-tsc --noEmit
 想做的事该改哪个文件，查 [agents/tasks.md](./agents/tasks.md)。落点不在表里、或落在"不能改"的目录时，
 先说明原因再动手，不要绕。
 
-## 6. 提交规范：一个功能模块一个提交
+## 6. 分支模型与提交规范
+
+### 分支
+
+| 分支 | 用途 | 规则 |
+| --- | --- | --- |
+| `main` | 稳定分支（可发布） | **只接受来自 `dev` 的 PR**；合并后由工作流自动把 main 同步回 dev |
+| `dev` | 日常开发主线 | 功能、修复、重构都合到这里 |
+| `feat/xxx`、`fix/xxx`、`docs/xxx` | 单个功能/修复分支 | 从 `dev` 切出，PR 目标 `dev` |
+
+**日常开发在 `dev` 分支。** 不要直接往 `main` 提交（发布除外）。
+
+### 提交
 
 - 一个提交只做一件事，按文件范围分组；提交前跑第 3 节的闸门。
 - 提交信息 `type(scope): 中文描述`，例如 `feat(console): 控制台外壳改为侧栏 + 毛玻璃顶栏`。
 - 改了行为要同步改文档（`agents/**`、`docs/**`），文档变更跟着同一个提交走。
 - 不要提交构建产物、`.tmp-shots/` 截图、临时脚本。
+
+### CI 质量门禁
+
+`.github/workflows/quality-checks.yml` 在 **push 到 `dev` / `main`** 和 **PR 到 `dev` / `main`** 时自动运行，
+内容与第 3 节一致（ESLint、类型检查、四区边界、内核漂移、主题口径、生产构建），最后有一道
+「质量门槛」job 汇总。**PR 必须全绿才能合并。**
 
 ## 7. 构建与部署
 

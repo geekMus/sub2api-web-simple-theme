@@ -96,6 +96,15 @@ pnpm upstream:info    # 查看当前版本 + 上游是否有更新的 tag
 
 升级上游时用 `pnpm sync:upstream --ref <tag|sha>`，脚本会自动把版本信息写回 lock。
 
+## 分支与质量门禁
+
+- `main`：稳定分支（可发布），只接受来自 `dev` 的 PR；合并后自动把 main 同步回 dev。
+- `dev`：**日常开发主线**，功能与修复都合到这里。
+- `feat/xxx`、`fix/xxx`、`docs/xxx`：从 `dev` 切出的单功能分支，PR 目标为 `dev`。
+
+`.github/workflows/quality-checks.yml` 在 push 到 `dev`/`main` 与 PR 到这两个分支时自动运行：
+ESLint、TypeScript 类型检查、四区边界、内核漂移、主题口径、生产构建，最后汇总成一道质量门槛。
+
 ## 校验
 
 ```bash

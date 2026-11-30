@@ -1,0 +1,117 @@
+name: 分支包含检查
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+
+permissions:
+  contents: read
+
+# 同一工作流、同一 ref 只保留最新运行；不同工作流或不同 ref 互不取消。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: 准备待检查分支
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+      target_sha: ${{ steps.target.outputs.sha }}
+      target_branch: ${{ steps.target.outputs.branch }}
+    steps:
+      - name: 检出当前分支
+        id: checkout
+        uses: actions/checkout@v4
+        with:
+          # 外部 Fork PR：检出贡献者仓库中的源提交
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: 记录来源提交
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 获取目标分支最新提交
+        id: target
+        env:
+          BASE_REPOSITORY: ${{ github.repository }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream "https://github.com/${BASE_REPOSITORY}.git"
+          git fetch upstream "$TARGET_BRANCH:refs/remotes/upstream/$TARGET_BRANCH"
+          echo "branch=${TARGET_BRANCH}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse "upstream/$TARGET_BRANCH")" >> "$GITHUB_OUTPUT"
+
+      - name: 阶段 1 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 1：准备待检查分支"
+            echo
+            echo "- **结果：** ${JOB_STATUS}"
+            echo "- **来源提交：** ${SOURCE_SHA}"
+            echo "- **目标分支：** ${TARGET_BRANCH}"
+            echo "- **目标分支最新提交：** ${TARGET_SHA}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  inclusion:
+    name: 检查是否包含目标分支最新提交
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 检出待检查提交
+        id: checkout
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 0
+
+      - name: 判断是否落后于目标分支
+        id: check
+        env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
+          TARGET_BRANCH: ${{ needs.prepare.outputs.target_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor "$TARGET_SHA" "$SOURCE_SHA"; then
+            echo "included=true" >> "$GITHUB_OUTPUT"
+            echo "检查结果：当前分支已包含 $TARGET_BRANCH 最新提交。"
+          else
+            echo "included=false" >> "$GITHUB_OUTPUT"
+            echo "::error::当前分支未包含 $TARGET_BRANCH 的最新提交，请先合并 $TARGET_BRANCH 后再提交 PR。"
+            exit 1
+          fi
+
+      - name: 阶段 2 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          INCLUDED: ${{ steps.check.outputs.included }}
+          TARGET_BRANCH: ${{ needs.prepare.outputs.target_branch }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 2：分支包含检查"
+            echo
+            echo "- **结果：** ${JOB_STATUS}"
+            echo "- **目标分支：** ${TARGET_BRANCH}"
+            echo "- **是否已包含最新提交：** ${INCLUDED}"
+          } >> "$GITHUB_STEP_SUMMARY"

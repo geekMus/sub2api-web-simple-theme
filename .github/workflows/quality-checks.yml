@@ -1,0 +1,239 @@
+name: 代码质量检查
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+    branches:
+      - dev
+      - main
+
+# 同一工作流、同一分支只保留最新运行；不同工作流和不同分支互不取消。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: 阶段 1：静态检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        id: checkout
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        id: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: 安装 Node
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        id: install
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        id: lint
+        run: pnpm lint:check
+
+      - name: TypeScript 类型检查
+        id: typecheck
+        run: pnpm typecheck
+
+      - name: 阶段 1 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          PNPM: ${{ steps.pnpm.outcome }}
+          NODE: ${{ steps.node.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          TYPECHECK: ${{ steps.typecheck.outcome }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 1：静态检查"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **代码检出：** ${CHECKOUT}"
+            echo "- **pnpm 环境：** ${PNPM}"
+            echo "- **Node 环境：** ${NODE}"
+            echo "- **依赖安装：** ${INSTALL}"
+            echo "- **ESLint：** ${LINT}"
+            echo "- **TypeScript 类型检查：** ${TYPECHECK}"
+            if [[ "${JOB_STATUS}" == "success" ]]; then
+              echo "- **后续阶段：** 可以进入边界与规范守卫。"
+            else
+              echo "- **后续阶段：** 后续阶段不会执行；请先修复本阶段失败。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  guards:
+    name: 阶段 2：边界与规范守卫
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        id: checkout
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        id: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: 安装 Node
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        id: install
+        run: pnpm install --frozen-lockfile
+
+      - name: 四区边界检查
+        id: boundaries
+        run: node scripts/check-boundaries.mjs
+
+      - name: 主题底色与高度口径检查
+        id: surface
+        run: node scripts/check-theme-surface.mjs
+
+      - name: 准备上游仓库（内核漂移检查用）
+        id: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          REF="${node -p "require('./upstream.lock.json').ref"}"
+          REPO="${node -p "require('./upstream.lock.json').repo"}"
+          mkdir -p .devstack
+          git clone --filter=blob:none --no-checkout "$REPO" .devstack/upstream
+          git -C .devstack/upstream fetch --depth=1 origin "$REF" || git -C .devstack/upstream fetch origin
+          git -C .devstack/upstream checkout --force "$REF"
+
+      - name: 内核区漂移检查
+        id: kernel
+        run: node scripts/check-kernel-drift.mjs
+
+      - name: 阶段 2 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          BOUNDARIES: ${{ steps.boundaries.outcome }}
+          SURFACE: ${{ steps.surface.outcome }}
+          UPSTREAM: ${{ steps.upstream.outcome }}
+          KERNEL: ${{ steps.kernel.outcome }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 2：边界与规范守卫"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **代码检出：** ${CHECKOUT}"
+            echo "- **依赖安装：** ${INSTALL}"
+            echo "- **四区边界：** ${BOUNDARIES}"
+            echo "- **主题底色/高度口径：** ${SURFACE}"
+            echo "- **上游仓库准备：** ${UPSTREAM}"
+            echo "- **内核区漂移：** ${KERNEL}"
+            if [[ "${JOB_STATUS}" == "success" ]]; then
+              echo "- **后续阶段：** 可以进入生产构建。"
+            else
+              echo "- **后续阶段：** 生产构建不会执行；请先修复本阶段失败。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: 阶段 3：生产构建
+    needs: guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        id: checkout
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        id: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: 安装 Node
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        id: install
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建生产产物
+        id: build
+        run: pnpm build
+
+      - name: 阶段 3 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          INSTALL: ${{ steps.install.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 3：生产构建"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **依赖安装：** ${INSTALL}"
+            echo "- **pnpm build：** ${BUILD}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    name: 质量门槛
+    needs: [static, guards, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 汇总并验证所有阶段结果
+        env:
+          STATIC_RESULT: ${{ needs.static.result }}
+          GUARDS_RESULT: ${{ needs.guards.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        shell: bash
+        run: |
+          {
+            echo "## 质量门槛"
+            echo
+            echo "- **阶段 1（静态检查）：** ${STATIC_RESULT}"
+            echo "- **阶段 2（边界与规范守卫）：** ${GUARDS_RESULT}"
+            echo "- **阶段 3（生产构建）：** ${BUILD_RESULT}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${STATIC_RESULT}" != "success" || "${GUARDS_RESULT}" != "success" || "${BUILD_RESULT}" != "success" ]]; then
+            echo "::error::至少一个必需阶段未成功，禁止通过质量门槛。"
+            exit 1
+          fi
+
+          echo "所有必需阶段均已成功。"
