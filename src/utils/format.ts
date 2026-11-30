@@ -69,6 +69,8 @@ export function formatCurrency(amount: number | null | undefined, currency: stri
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency,
+    // 用 narrowSymbol：中文环境下的 USD 默认会渲染成 "US$15.76"，这里只要 "$15.76"
+    currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits
   }).format(amount)
