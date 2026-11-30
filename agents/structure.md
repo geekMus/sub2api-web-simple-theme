@@ -10,8 +10,10 @@
 ├── env.example                 环境变量样例
 ├── upstream.lock.json          上游同步锚点：repo / ref / syncedAt / fileCount
 ├── public/                     原样拷贝的静态资源（logo 等）
+├── .devstack/                  自包含开发栈（gitignore）：上游仓库 / PG / Redis / 后端 / 数据
 ├── scripts/
-│   ├── sync-upstream.mjs       从上游生成 src/upstream/**
+│   ├── devstack/               开发栈：安装、启停、组件定义（纯 Node，跨平台）
+│   ├── sync-upstream.mjs       从 .devstack/upstream 生成 src/upstream/**
 │   ├── check-boundaries.mjs    四区 import 方向守卫
 │   ├── check-kernel-drift.mjs  内核区漂移 + 补丁登记守卫
 │   └── dev/                    本地验证工具（截图、全量巡检、端口清理）

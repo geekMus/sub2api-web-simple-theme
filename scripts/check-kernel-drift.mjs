@@ -6,7 +6,7 @@
  * 对比本仓库内核区：
  *   src/{api,types,stores,i18n,utils,composables,constants}
  * 与本地向上游仓库：
- *   ../sub2api/frontend/src 下的同名目录
+ *   .devstack/upstream/frontend/src 下的同名目录
  *
  * 输出三类：
  *   1. 我们改过的文件（内容不同）
@@ -21,13 +21,13 @@
  * 用法：
  *   node scripts/check-kernel-drift.mjs
  *   node scripts/check-kernel-drift.mjs --json
- *   node scripts/check-kernel-drift.mjs --source ../sub2api
+ *   node scripts/check-kernel-drift.mjs --source .devstack/upstream
  *
  * 零依赖，Node >= 20。
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -36,29 +36,21 @@ const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
 /**
- * 定位原版 sub2api 仓库：优先 `../sub2api`，否则在父目录里找带
- * `frontend/src/main.ts` 的兄弟目录（本地克隆目录名可能不同）。
- * 都找不到返回 null，由调用方报错并提示 --source。
+ * 定位上游仓库：默认用项目内的 `.devstack/upstream`（由 `pnpm devstack` 自动克隆），
+ * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
-function findDefaultUpstream(root) {
-  const preferred = resolve(root, '..', 'sub2api')
-  if (existsSync(join(preferred, 'frontend', 'src', 'main.ts'))) return preferred
-  const parent = resolve(root, '..')
-  let entries = []
-  try {
-    entries = readdirSync(parent, { withFileTypes: true })
-  } catch {
-    return null
+function resolveUpstream(root, explicit) {
+  if (explicit) {
+    const dir = resolve(root, explicit)
+    if (!existsSync(join(dir, 'frontend', 'src', 'main.ts'))) {
+      fail('指定的上游目录不是有效的 sub2api 仓库：' + dir)
+    }
+    return dir
   }
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === basename(root)) continue
-    const candidate = join(parent, entry.name)
-    if (existsSync(join(candidate, 'frontend', 'src', 'main.ts'))) return candidate
-  }
+  const local = join(root, '.devstack', 'upstream')
+  if (existsSync(join(local, 'frontend', 'src', 'main.ts'))) return local
   return null
 }
-
-const DEFAULT_UPSTREAM = findDefaultUpstream(ROOT)
 const PATCH_DOC = join(ROOT, 'docs', 'KERNEL-PATCHES.md')
 
 function fail(message, code = 2) {
@@ -74,7 +66,7 @@ function printHelp() {
       '',
       '选项：',
       '  --json            输出机器可读 JSON',
-      '  --source <dir>    上游仓库目录（默认 ../sub2api）',
+      '  --source <dir>    上游仓库目录（默认 .devstack/upstream，由 pnpm devstack 自动准备）',
       '  -h, --help        显示本帮助',
       '',
       '对比范围：src/{' + KERNEL_DIRS.join(',') + '} ↔ <source>/frontend/src',
@@ -245,7 +237,10 @@ function main() {
     return
   }
 
-  const source = opts.source ? resolve(ROOT, opts.source) : DEFAULT_UPSTREAM
+  const source = resolveUpstream(ROOT, opts.source)
+  if (!source) {
+    fail('找不到上游仓库。请先运行 pnpm devstack install（会自动克隆到 .devstack/upstream），或用 --source <dir> 指定一个已有的 sub2api 仓库。')
+  }
   const upstreamRoot = join(source, 'frontend', 'src')
   if (!existsSync(upstreamRoot)) fail('找不到上游源码目录：' + upstreamRoot)
 

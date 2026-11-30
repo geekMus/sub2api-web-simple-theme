@@ -8,12 +8,25 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/devstack/start-dev.mjs",
+    "dev:web": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
     "lint:check": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "devstack": "node scripts/devstack/index.mjs",
+    "devstack:install": "node scripts/devstack/index.mjs install",
+    "devstack:start": "node scripts/devstack/index.mjs start",
+    "devstack:stop": "node scripts/devstack/index.mjs stop",
+    "devstack:status": "node scripts/devstack/index.mjs status",
+    "devstack:reset": "node scripts/devstack/index.mjs reset",
+    "devstack:clean": "node scripts/devstack/index.mjs clean",
+    "dev:reset": "node scripts/dev/dev-reset.mjs",
+    "sync:upstream": "node scripts/sync-upstream.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:kernel": "node scripts/check-kernel-drift.mjs",
+    "check:surface": "node scripts/check-theme-surface.mjs"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",

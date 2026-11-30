@@ -8,16 +8,20 @@
 
 ## 快速开始
 
-```bash
-pnpm install          # 必须 pnpm 10（package.json 的 packageManager 已锁定）
-pnpm dev              # http://localhost:3000，/api /v1 /setup 代理到 http://127.0.0.1:8080
-```
-
-后端地址与端口可用环境变量覆盖（见 `env.example`，需要时复制成 `.env.local`）：
+项目**不依赖你电脑上装了什么**——上游仓库、PostgreSQL、Redis、后端二进制全部放在项目根目录的
+`.devstack/` 里，首次 `pnpm dev` 自动检测并安装。只需要 **Node >= 20** 和 **git**。
 
 ```bash
-VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080 VITE_DEV_PORT=3000 pnpm dev
+pnpm install
+pnpm dev              # 首次会自动下载安装（约 350MB），之后直接复用
 ```
+
+打开 http://localhost:3000 ，默认管理员 `admin@local.test` / `admin123456`。
+
+系统里已装 PostgreSQL / Redis 时会直接复用二进制，只把数据文件落在项目内。详见
+[docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+
+后端地址与端口可用环境变量覆盖（见 `env.example`，需要时复制成 `.env.local`）。
 
 ## 构建与部署
 
@@ -70,6 +74,7 @@ src/
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 启动链路、数据流、i18n、构建形态 | AI |
 | [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 用户端设计系统：令牌、组件类、页面骨架 | AI |
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核区相对上游的补丁登记（脚本校验） | AI |
+| [docs/DEVSTACK.md](./docs/DEVSTACK.md) | 自包含开发栈：目录、命令、端口、重置方式 | AI |
 | [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) | 界面需要后端新字段时的登记处 | 人 |
 | [docs/legal/](./docs/legal/) | 法务文档，管理端合规弹窗以 `?raw` 内联 | 上游 |
 

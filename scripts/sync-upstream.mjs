@@ -23,42 +23,36 @@
  *
  *   node scripts/sync-upstream.mjs                  # 使用 upstream.lock.json 里的 ref
  *   node scripts/sync-upstream.mjs --ref <sha>      # 指定上游 commit
- *   node scripts/sync-upstream.mjs --source <dir>   # 指定上游仓库（默认 ../sub2api）
+ *   node scripts/sync-upstream.mjs --source <dir>   # 指定上游仓库（默认 .devstack/upstream）
  *   node scripts/sync-upstream.mjs --dry-run        # 只打印变更，不落盘
  */
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const OUT_DIR = join(ROOT, 'src', 'upstream')
 const LOCK_FILE = join(ROOT, 'upstream.lock.json')
-const DEFAULT_SOURCE = findDefaultUpstream(ROOT)
+
 const UPSTREAM_SRC_PREFIX = 'frontend/src'
 
 /**
- * 定位原版 sub2api 仓库：优先 `../sub2api`，否则在父目录里找带
- * `frontend/src/main.ts` 的兄弟目录（本地克隆目录名可能不同）。
- * 都找不到返回 null，由调用方报错并提示 --source。
+ * 定位上游仓库：默认用项目内的 `.devstack/upstream`（由 `pnpm devstack` 自动克隆），
+ * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
-function findDefaultUpstream(root) {
-  const preferred = resolve(root, '..', 'sub2api')
-  if (existsSync(join(preferred, 'frontend', 'src', 'main.ts'))) return preferred
-  const parent = resolve(root, '..')
-  let entries = []
-  try {
-    entries = readdirSync(parent, { withFileTypes: true })
-  } catch {
-    return null
+function resolveUpstream(root, explicit) {
+  if (explicit) {
+    const dir = resolve(root, explicit)
+    if (!existsSync(join(dir, 'frontend', 'src', 'main.ts'))) {
+      fail('指定的上游目录不是有效的 sub2api 仓库：' + dir)
+    }
+    return dir
   }
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === basename(root)) continue
-    const candidate = join(parent, entry.name)
-    if (existsSync(join(candidate, 'frontend', 'src', 'main.ts'))) return candidate
-  }
+  const local = join(root, '.devstack', 'upstream')
+  if (existsSync(join(local, 'frontend', 'src', 'main.ts'))) return local
   return null
 }
 
@@ -80,7 +74,7 @@ function printHelp() {
       '',
       '选项：',
       '  --ref <sha>       上游 commit（默认读取 upstream.lock.json 的 ref）',
-      '  --source <dir>    上游仓库目录（默认 ../sub2api）',
+      '  --source <dir>    上游仓库目录（默认 .devstack/upstream，由 pnpm devstack 自动准备）',
       '  --dry-run         只打印将要发生的变更，不写文件、不更新 lock',
       '  -h, --help        显示本帮助',
       '',
@@ -263,7 +257,10 @@ function main() {
     return
   }
 
-  const source = opts.source ? resolve(ROOT, opts.source) : DEFAULT_SOURCE
+  const source = resolveUpstream(ROOT, opts.source)
+  if (!source) {
+    fail('找不到上游仓库。请先运行 pnpm devstack install（会自动克隆到 .devstack/upstream），或用 --source <dir> 指定一个已有的 sub2api 仓库。')
+  }
   if (!existsSync(source)) fail('上游仓库不存在：' + source)
   try {
     git(source, ['rev-parse', '--git-dir'], { encoding: 'utf8' })
