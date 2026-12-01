@@ -260,6 +260,29 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: devPort,
       allowedHosts,
+      /**
+       * 启动时就预编译首屏要用的模块，避免「打开页面后干等好几秒」。
+       *
+       * 背景：vite dev 是按需编译的。首次访问 / 时浏览器要发 180+ 个模块请求，
+       * 每个都得等 vite 现场转换；实测首屏要 4~5s 才挂载，而同一进程里第二次访问只要 0.3s。
+       * 预热后这些转换在 vite 启动阶段就做完了，页面直接命中缓存。
+       *
+       * 只列首屏真正用到的（入口、路由、样式、store、首屏视图），不要贪多——
+       * 预热是串行做的，列太多会拖慢 vite 启动本身。
+       */
+      warmup: {
+        clientFiles: [
+          './index.html',
+          './src/main.ts',
+          './src/App.vue',
+          './src/router/index.ts',
+          './src/style.css',
+          './src/stores/*.ts',
+          './src/i18n/index.ts',
+          './src/theme/styles/*.css',
+          './src/theme/views/HomeView.vue',
+        ],
+      },
       // 某些编辑工具会写原子替换临时目录，chokidar 监听它会 EBUSY 崩掉 dev server
       watch: {
         ignored: [

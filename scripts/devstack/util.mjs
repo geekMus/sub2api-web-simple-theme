@@ -31,12 +31,40 @@ function paint(color, text) {
   return useColor ? COLORS[color] + text + COLORS.reset : text
 }
 
+/**
+ * 日志输出口。默认直接写 stdout；start-dev.mjs 会挂一个 sink 把它转给进度渲染器，
+ * 这样日志行会打印在任务列表上方，而不是把任务列表冲掉。
+ */
+let logSink = null
+
+/** 挂载/卸载日志接收器（传 null 恢复默认输出） */
+export function setLogSink(sink) {
+  logSink = sink
+}
+
+const emit = (color, prefix, msg, fallback) => {
+  const line = paint(color, prefix) + msg
+  if (logSink) logSink(line)
+  else fallback(line)
+}
+
 export const log = {
-  step: (msg) => console.log(paint('blue', '▸ ') + msg),
-  ok: (msg) => console.log(paint('green', '✔ ') + msg),
-  warn: (msg) => console.warn(paint('yellow', '! ') + msg),
-  err: (msg) => console.error(paint('red', '✘ ') + msg),
-  dim: (msg) => console.log(paint('dim', '  ' + msg)),
+  step: (msg) => emit('blue', '▸ ', msg, console.log),
+  ok: (msg) => emit('green', '✔ ', msg, console.log),
+  warn: (msg) => emit('yellow', '! ', msg, console.warn),
+  err: (msg) => emit('red', '✘ ', msg, console.error),
+  dim: (msg) => emit('dim', '  ', msg, console.log),
+}
+
+/**
+ * 下载进度回调。start-dev.mjs 会挂一个，把进度喂给任务进度条。
+ * 参数：{ label, received, total, percent, speed }
+ */
+let downloadProgressSink = null
+
+/** 挂载下载进度回调（传 null 关闭） */
+export function setDownloadProgressSink(sink) {
+  downloadProgressSink = sink
 }
 
 export function fail(message, code = 1) {
@@ -213,9 +241,22 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       if (now - lastPrint > 400) {
         lastPrint = now
         const mb = (received / 1048576).toFixed(1)
-        const pct = total ? ' (' + Math.floor((received / total) * 100) + '%)' : ''
+        const totalMb = total ? (total / 1048576).toFixed(1) : null
+        const percent = total ? Math.floor((received / total) * 100) : null
         const speed = (received / 1048576 / Math.max(0.001, (now - startedAt) / 1000)).toFixed(1)
-        process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
+        if (downloadProgressSink) {
+          // 有进度条时交给它渲染，不要再往 stdout 写 \r 覆盖
+          downloadProgressSink({
+            label,
+            received,
+            total,
+            percent,
+            detail: mb + (totalMb ? ' / ' + totalMb : '') + 'MB · ' + speed + 'MB/s',
+          })
+        } else {
+          const pct = percent != null ? ' (' + percent + '%)' : ''
+          process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
+        }
       }
     })
 
@@ -228,7 +269,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       throw err
     }
     clearInterval(watchdog)
-    process.stdout.write('\r' + ' '.repeat(72) + '\r')
+    if (!downloadProgressSink) process.stdout.write('\r' + ' '.repeat(72) + '\r')
     return 'ok'
   }
 
@@ -254,7 +295,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       }
     } catch (err) {
       if (abortController.signal.aborted) {
-        process.stdout.write('\r' + ' '.repeat(72) + '\r')
+        if (!downloadProgressSink) process.stdout.write('\r' + ' '.repeat(72) + '\r')
         rmSync(tmp, { force: true })
         const abortErr = new Error(abortReason || '已取消')
         abortErr.name = 'AbortError'
