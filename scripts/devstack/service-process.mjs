@@ -7,6 +7,9 @@ import { log } from './util.mjs'
 
 const windows = process.platform === 'win32'
 
+/** 优雅停止（pg_ctl stop 之类的外部命令）最多等这么久，超时改走强杀 */
+const GRACEFUL_STOP_TIMEOUT_MS = 8000
+
 function isAlive(child) {
   return child.pid !== undefined && child.exitCode === null && child.signalCode === null
 }
@@ -157,7 +160,10 @@ function spawnOwnedService(name, label, options) {
 
   async function stopChild() {
     if (isAlive(child)) {
-      const signaled = await gracefulStop?.(child)
+      // gracefulStop 可能是外部命令（pg_ctl stop），它自己不受 AbortSignal 控制。
+      // 不加超时的话，命令挂住就会把整个收尾流程拖死，进程永远不退出。
+      const signaled = await completedWithin(Promise.resolve(gracefulStop?.(child)), GRACEFUL_STOP_TIMEOUT_MS)
+        .catch(() => false)
       if (!signaled) await terminateProcessTree(child, 'SIGTERM')
     }
     const finished = await completedWithin(closed, gracefulStop ? 8000 : 2500)

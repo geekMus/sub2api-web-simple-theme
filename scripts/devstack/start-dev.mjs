@@ -12,6 +12,17 @@ import { isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } 
 import { abortDownloads, log, parseArgs, setChildOutputSink, setDownloadProgressSink, setLogSink } from './util.mjs'
 
 /**
+ * 收到停止信号后最多等这么久，超时强制退出。
+ *
+ * 为什么要看门狗：注册 SIGINT 处理器后，Node 不再执行默认终止流程，
+ * 进程能否退出完全取决于我们的收尾代码。只要任一环节卡住（服务不响应
+ * 停止、日志流没关闭、会话套接字没释放），进程就会一直挂着，并继续
+ * 占着控制台进程组——用户那个终端从此敲不进任何字，且无法自行恢复。
+ * 正常收尾在 2～3 秒内完成，20 秒是足够宽裕的上限。
+ */
+const SHUTDOWN_TIMEOUT_MS = 20000
+
+/**
  * 接管 Ctrl+C / SIGTERM 等停止信号。
  *
  * 历史做法是在 Windows 上 setRawMode(true) 后自己从字节流里找 \x03，用来绕开
@@ -34,6 +45,14 @@ function handleInterrupt(interrupt) {
     // 收尾是异步的（要停整套服务），第二次按键不再排队，直接放弃清理退出。
     if (handled) process.exit(130)
     handled = true
+    // 看门狗：注册了 SIGINT 处理器后 Node 不再走默认终止流程，一旦收尾卡住
+    // （某个服务不响应、日志流没关、会话套接字没释放），进程会一直挂着，
+    // 继续占着控制台进程组，用户那个终端就再也敲不进字。这里兜底强杀。
+    const watchdog = setTimeout(() => {
+      process.stderr.write('\n停止超时，强制退出。\n')
+      process.exit(130)
+    }, SHUTDOWN_TIMEOUT_MS)
+    watchdog.unref?.()
     interrupt()
   }
   for (const signal of signals) process.on(signal, onSignal)
@@ -210,7 +229,13 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
     try {
       // 前端与后端栈互不依赖，可以并行；后端栈内部靠 newListr 保证顺序
       await runTasks(startupTasks, { concurrent: true })
-      if (stack) finishInstall()
+      if (stack) {
+        finishInstall()
+        // 服务已经起来了，收尾时必须把它们停掉。漏掉这一句会让 PG / Redis /
+        // 后端在按 Ctrl+C 后变成孤儿进程：它们继承着同一个控制台，主进程退出后
+        // 仍占着进程组，导致终端里的输入被吞掉（表现为新 shell 敲不进字）。
+        stackStarted = true
+      }
     } finally {
       detachUi()
       unmute()
@@ -263,7 +288,12 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
     restoreTerminal()
     detachUi()
     try {
-      if (vite || stackStarted) {
+      // ownsStack：本进程确实拿到了开发栈的独占会话锁（openSession('stack') 成功）。
+      // 只要拿到了，就说明这些服务是本次启动的，收尾必须停掉它们——即使
+      // stackStarted 因为中途抛错没被置上。遗留的 PG / Redis / 后端会继续占着
+      // 控制台进程组，主进程退出后终端输入会被吞掉。
+      const ownsStack = stack && Boolean(releaseSession)
+      if (vite || stackStarted || ownsStack) {
         const shutdown = []
         if (vite) {
           shutdown.push(
@@ -280,7 +310,7 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
             }, '前端'),
           )
         }
-        if (stackStarted) shutdown.push(...stopTasks({ withBackend: backend }))
+        if (stackStarted || ownsStack) shutdown.push(...stopTasks({ withBackend: backend }))
 
         const shutdownErrors = []
         try {
