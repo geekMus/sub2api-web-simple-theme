@@ -42,8 +42,8 @@ pnpm dev              # 首次下载约 350MB，之后复用
 命令启动的服务，在 Windows 交互终端中无需回复批处理的 `Y/N` 提示。
 
 后端、PostgreSQL 与 Redis 分别固定使用 `8080`、`55432` 和 `56379`。所需端口已被占用时启动失败，
-已有进程继续运行。前端从 `VITE_DEV_PORT` 指定的端口（默认 `3000`）开始找空闲端口，访问启动输出
-中的前端地址。维护命令和日志位置见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+已有进程继续运行。前端从 `3000` 开始找空闲端口，访问启动输出中的前端地址。
+维护命令和日志位置见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 开发栈、Vite 开发、构建和预览统一读取项目根目录的 `.env`。将 [.env.example](./.env.example) 复制为 `.env` 即可开始配置。
 

@@ -6,7 +6,7 @@ import { log, parseArgs } from '../devstack/util.mjs'
 
 try {
   const args = parseArgs()
-  const port = getFrontendPort(args.port === true ? '' : args.port)
+  const port = getFrontendPort(typeof args.port === 'string' ? args.port : undefined)
   const stopped = await requestSessionStop('frontend:' + port)
   if (stopped) log.ok('独立前端会话已停止（端口 ' + port + '）')
   else log.dim('端口 ' + port + ' 没有本项目的独立前端会话')

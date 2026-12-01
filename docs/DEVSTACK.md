@@ -220,7 +220,7 @@ pnpm dev --backend-logs      # 或 --verbose
 
 | 服务 | 端口 | 占用时的行为 |
 | --- | --- | --- |
-| 前端 | `VITE_DEV_PORT`，默认 `3000` | 依次尝试下一端口，以启动输出为准 |
+| 前端 | `3000` | 依次尝试下一端口，以启动输出为准 |
 | 后端 | `8080` | 启动失败 |
 | PostgreSQL | `55432` | 启动失败 |
 | Redis | `56379` | 启动失败 |
@@ -325,8 +325,8 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 - 数据库：`.devstack/postgres-data/`；后端配置与上传：`.devstack/backend/`
 - 回到全新状态：`pnpm devstack reset`（保留二进制）或 `pnpm devstack clean`（全删）
 - 固定端口被占时，先确认占用者。当前开发栈可从原终端退出，也可用 `pnpm devstack stop` 请求关闭。
-- 要重启独立前端时，可在原终端退出后重跑，或用 `pnpm dev:reset`。该命令默认查找
-  `VITE_DEV_PORT`（默认 `3000`）上的独立前端会话。若前端已顺延，用 `pnpm dev:reset --port <端口>`
-  指定启动时打印的实际端口。外部进程继续运行，前端启动时会顺延端口。
+- 要重启独立前端时，可在原终端退出后重跑，或用 `pnpm dev:reset`。该命令默认查找 `3000`
+  上的独立前端会话。若前端已顺延，用 `pnpm dev:reset --port <端口>` 指定启动时打印的实际端口。
+  外部进程继续运行，前端启动时会顺延端口。
 - 初始化失败：看 `.devstack/logs/backend.log`，再 `pnpm devstack reset && pnpm dev`
   （`reset` 会连 `config.yaml` 一起删，后端才会重新初始化）

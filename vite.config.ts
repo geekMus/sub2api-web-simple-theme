@@ -154,7 +154,7 @@ export default defineConfig(() => {
     value !== undefined && key.startsWith('VITE_') && !key.startsWith('VITE_DEV_SESSION_'),
   )
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
-  const devPort = Number(env.VITE_DEV_PORT || 3000)
+  const devPort = 3000
 
   return {
     // 由项目加载根目录 .env，关闭 Vite 的多文件加载与自动变量暴露。

@@ -1,5 +1,5 @@
 import { createServer } from 'node:net'
-import { DEFAULT_PORTS, PATHS, fileEnv } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS } from './paths.mjs'
 import { isClusterRunning } from './postgres.mjs'
 import { isPortBusy, readJson } from './util.mjs'
 
@@ -38,9 +38,13 @@ export async function assertBackendPortsFree({ backend = true } = {}) {
   await assertNoLegacyServices()
 }
 
-/** Vite 自行监听并顺延，避免探测空闲端口与实际监听之间的竞争。 */
+/**
+ * 前端端口。固定 3000（或 CLI 传参覆盖），**不读环境变量**——
+ * 端口是开发栈的固定契约，要换用 pnpm dev:frontend --port <端口>。
+ * Vite 自行监听并顺延，避免探测空闲端口与实际监听之间的竞争。
+ */
 export function getFrontendPort(override) {
-  const value = override ?? ((process.env.VITE_DEV_PORT ?? fileEnv.VITE_DEV_PORT) || DEFAULT_PORTS.frontend)
+  const value = override || DEFAULT_PORTS.frontend
   const port = Number(value)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('前端端口必须是 1 到 65535 的整数')
