@@ -15,7 +15,7 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，Bun 1.3。
 | 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
 | USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，**每个页面都预置了数据** |
 
-账号写死在 `scripts/devstack/seed-users.mjs` 与 `scripts/devstack/seed-data.mjs`，不读环境变量。
+账号写死在 `scripts/devstack/seed-users.ts` 与 `scripts/devstack/seed-data.ts`，不读环境变量。
 改账号：改这两个文件，然后 `bun devstack reset && bun dev`（只在首次建库时生效）。
 
 不想让脚本建号、要验证真实首次安装流程：在 `.env` 设 `STACK_SETUP=1`，然后

@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/ports.mjs —— 端口检查
+ * scripts/devstack/ports.ts —— 端口检查
  *
  * 后端栈端口固定（8080 / 55432 / 56379），被占用就报错，不接管外部进程。
  * 前端从 3000 起由 vite 自行顺延，实际端口以启动输出为准。

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * scripts/devstack/index.mjs —— 开发栈维护命令
+ * scripts/devstack/index.ts —— 开发栈维护命令
  *
  * 日常启动只用三条命令：bun dev / dev:web / dev:backend（见 run.ts）。
  * 这里只放维护操作：
- *   node scripts/devstack/index.mjs stop     请求当前会话优雅退出
- *   node scripts/devstack/index.mjs status   服务状态 + 组件检测 + 下载源
- *   node scripts/devstack/index.mjs reset    清空数据库与数据（保留二进制）
- *   node scripts/devstack/index.mjs clean    删除整个 .devstack
+ *   bun scripts/devstack/index.ts stop     请求当前会话优雅退出
+ *   bun scripts/devstack/index.ts status   服务状态 + 组件检测 + 下载源
+ *   bun scripts/devstack/index.ts reset    清空数据库与数据（保留二进制）
+ *   bun scripts/devstack/index.ts clean    删除整个 .devstack
  */
 
 import { rmSync } from 'node:fs'
@@ -106,7 +106,7 @@ try {
     case '--help':
     case '-h':
       console.log('日常启动：bun dev | bun dev:web | bun dev:backend')
-      console.log('维护命令：node scripts/devstack/index.mjs <stop|status|reset|clean>')
+      console.log('维护命令：bun scripts/devstack/index.ts <stop|status|reset|clean>')
       break
     default:
       fail('未知命令：' + command + '（日常启动请用 bun dev / dev:web / dev:backend）')

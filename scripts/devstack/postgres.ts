@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/postgres.mjs —— 项目自带的 PostgreSQL
+ * scripts/devstack/postgres.ts —— 项目自带的 PostgreSQL
  * =====================================================
  *
  * 二进制在 .devstack/postgres/，数据在 .devstack/postgres-data/。

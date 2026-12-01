@@ -15,7 +15,7 @@ PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 git
 | `bun dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
 
 三条命令都在当前终端前台运行，按 `Ctrl+C` 停止本次会话启动的服务。
-入口统一是 `scripts/devstack/run.mjs`；是否走安装向导由 `.env` 的 `STACK_SETUP` 决定（见下），不是单独的命令。
+入口统一是 `scripts/devstack/run.ts`；是否走安装向导由 `.env` 的 `STACK_SETUP` 决定（见下），不是单独的命令。
 
 ## 启动流程
 
@@ -44,7 +44,7 @@ bun dev          # 首次下载约 350MB，之后复用
 | 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
 | USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，每个页面都预置了数据 |
 
-账号**写死在 `scripts/devstack/seed-users.mjs` 与 `scripts/devstack/seed-data.mjs`**，
+账号**写死在 `scripts/devstack/seed-users.ts` 与 `scripts/devstack/seed-data.ts`**，
 不读任何环境变量。要换账号就改这两个文件，然后 `bun devstack reset && bun dev`。
 
 > 后端 AUTO_SETUP 只建管理员；普通用户与 USD 演示用户由 seed 脚本通过管理接口补建，
@@ -150,7 +150,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 
 ## 维护命令
 
-日常启动只用上面的三条命令；维护操作走 `scripts/devstack/index.mjs`：
+日常启动只用上面的三条命令；维护操作走 `scripts/devstack/index.ts`：
 
 | 命令 | 作用 |
 | --- | --- |
@@ -178,7 +178,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 ## 启动输出与日志
 
 交互终端显示固定几行任务进度（spinner 与下载进度条原地刷新），全部完成后收掉再打印地址。
-非交互终端（重定向、CI）逐行输出。渲染由 `scripts/devstack/progress.mjs` 自己实现（不依赖进度库）。
+非交互终端（重定向、CI）逐行输出。渲染由 `scripts/devstack/progress.ts` 自己实现（不依赖进度库）。
 `NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
 
 默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
@@ -246,12 +246,12 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 ## 上游源码快照
 
 `scripts/sync-upstream.mjs` 与 `check-kernel-drift.mjs` 默认读 `.devstack/upstream`。
-快照由 `scripts/devstack/upstream.mjs` 按需拉取（codeload 归档只解 `frontend/src`，
+快照由 `scripts/devstack/upstream.ts` 按需拉取（codeload 归档只解 `frontend/src`，
 约 14MB 下载 / 13MB 落盘，不需要 git）。是否重拉看 `.snapshot.json` 的 ref 与 digest 比对。
 
 ```bash
-bun scripts/devstack/upstream.mjs          # 手动拉取/校验
-bun scripts/devstack/upstream.mjs --force  # 强制重下
+bun scripts/devstack/upstream.ts          # 手动拉取/校验
+bun scripts/devstack/upstream.ts --force  # 强制重下
 bun sync:upstream --ref <sha>              # 重新生成 src/upstream/**
 bun check:kernel                           # 内核区差异
 bun upstream:info                          # 当前版本 + 上游最新 tag

@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/session.mjs —— 会话互斥与远程停止
+ * scripts/devstack/session.ts —— 会话互斥与远程停止
  *
  * 同一工作区同一时刻只允许一个后端栈会话；独立前端按端口各占一个会话。
  * 维护命令（stop / reset）通过会话套接字请求持有者自行优雅退出。

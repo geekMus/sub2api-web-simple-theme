@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * scripts/devstack/run.mjs —— 开发启动统一入口
+ * scripts/devstack/run.ts —— 开发启动统一入口
  * ============================================
  *
  * 三条命令共用这里：

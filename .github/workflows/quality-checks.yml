@@ -125,7 +125,7 @@ jobs:
       - name: 准备上游源码（内核漂移检查用）
         id: upstream
         # 和本地走同一个脚本：codeload 归档 + 只解 frontend/src，不需要 git
-        run: bun scripts/devstack/upstream.mjs
+        run: bun scripts/devstack/upstream.ts
 
       - name: 内核区漂移检查
         id: kernel

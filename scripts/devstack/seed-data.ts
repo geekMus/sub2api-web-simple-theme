@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/seed-data.mjs —— 演示用户全页面数据铺设
+ * scripts/devstack/seed-data.ts —— 演示用户全页面数据铺设
  * ==========================================================
  *
  * 给 DEMO_USER（usd@local.com）铺满用户端每个页面的演示数据：

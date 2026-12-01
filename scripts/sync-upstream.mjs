@@ -273,7 +273,7 @@ async function main() {
   // 快照缺失 / 不是目标 ref 时按需拉取（codeload 归档，只解 frontend/src）
   const source = await ensureSource(opts)
   if (!source) {
-    fail('上游源码不可用。请运行 node scripts/devstack/upstream.mjs 拉取，或用 --source <dir> 指定已解好的源码目录。')
+    fail('上游源码不可用。请运行 bun scripts/devstack/upstream.ts 拉取，或用 --source <dir> 指定已解好的源码目录。')
   }
   if (!existsSync(source)) fail('上游源码目录不存在：' + source)
 

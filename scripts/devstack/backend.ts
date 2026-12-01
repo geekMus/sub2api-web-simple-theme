@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/backend.mjs —— 项目自带的后端
+ * scripts/devstack/backend.ts —— 项目自带的后端
  * ============================================
  *
  * 后端二进制来自上游 GitHub Release，放在 .devstack/backend/，

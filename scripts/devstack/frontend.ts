@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/frontend.mjs —— Vite 前端（独立子进程）
+ * scripts/devstack/frontend.ts —— Vite 前端（独立子进程）
  *
  * vite 跑在 vite-worker.ts 子进程里：主进程收尾时发 IPC 'stop' 让它优雅关闭，
  * 超时兜底杀进程树。端口从 3000 起自动顺延，实际端口由 worker 回报。

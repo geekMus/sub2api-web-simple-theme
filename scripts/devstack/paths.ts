@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/paths.mjs —— 路径、端口与环境变量
+ * scripts/devstack/paths.ts —— 路径、端口与环境变量
  * ==================================================
  *
  * 所有运行时依赖（PostgreSQL、Redis、后端二进制、数据文件）都在项目根目录

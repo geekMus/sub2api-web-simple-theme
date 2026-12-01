@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/seed-users.mjs —— 首次初始化后预置开发账号
+ * scripts/devstack/seed-users.ts —— 首次初始化后预置开发账号
  * ==========================================================
  *
  * 后端 AUTO_SETUP 只建管理员（admin@local.com）。这里在首次初始化完成后补齐：

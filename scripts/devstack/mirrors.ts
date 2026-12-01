@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/mirrors.mjs —— 下载源
+ * scripts/devstack/mirrors.ts —— 下载源
  * ======================================
  *
  * 默认只连官方源（Maven Central / github.com）。第三方加速站的可用性与

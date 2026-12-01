@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/redis.mjs —— 项目自带的 Redis
+ * scripts/devstack/redis.ts —— 项目自带的 Redis
  * =============================================
  *
  * Windows 下载 tporadowski 官方移植版到 .devstack/redis/，端口固定 56379。

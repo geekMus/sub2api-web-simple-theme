@@ -251,7 +251,7 @@ async function main() {
     source = resolveUpstream(ROOT, null)
   }
   if (!source) {
-    fail('找不到上游源码快照。运行 node scripts/devstack/upstream.mjs 拉取，或用 --source <dir> 指定已解好的源码目录。')
+    fail('找不到上游源码快照。运行 bun scripts/devstack/upstream.ts 拉取，或用 --source <dir> 指定已解好的源码目录。')
   }
   const upstreamRoot = join(source, 'frontend', 'src')
   if (!existsSync(upstreamRoot)) fail('找不到上游源码目录：' + upstreamRoot)

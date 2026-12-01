@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/upstream.mjs —— 上游 sub2api 源码快照（不 clone）
+ * scripts/devstack/upstream.ts —— 上游 sub2api 源码快照（不 clone）
  * =================================================================
  *
  * 只用得上上游的 `frontend/src`：`src/upstream/**` 由 `sync-upstream.mjs` 从这里生成，
@@ -407,7 +407,7 @@ export async function commitsBetween(base: string, ref: string, repo: string | n
   return null
 }
 
-// 直接运行：node scripts/devstack/upstream.mjs [--ref <sha|tag>] [--force]
+// 直接运行：bun scripts/devstack/upstream.ts [--ref <sha|tag>] [--force]
 // CI 与 `bun sync:upstream` 都靠它把快照准备好（不需要 git）。
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2)
