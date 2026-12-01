@@ -2,13 +2,14 @@
   <div class="st-root st-grain cc">
     <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
       <div class="cc__rail-head">
-        <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? c('nav.overview') : undefined" />
+        <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
+        <span v-if="!railCollapsed && railVersion" class="cc__rail-version st-num" :title="railVersion">{{ railVersion }}</span>
       </div>
 
       <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
         <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
         <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
-          <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+          <span v-if="!railCollapsed" class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
           <router-link
             v-for="item in group.items"
             :key="item.to"
@@ -22,7 +23,7 @@
             @pointerdown="preloadRouteFromEvent(item.to)"
           >
             <span class="cc__rail-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
                 <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
@@ -32,17 +33,14 @@
       </nav>
 
       <div class="cc__rail-prefs">
-        <span v-if="!railCollapsed" class="cc__rail-pref-label">{{ c('console.theme') }}</span>
         <ThemeToggle :variant="railCollapsed ? 'icon' : 'tabs'" class="cc__rail-theme" />
-        <span v-if="!railCollapsed" class="cc__rail-pref-label">{{ c('console.language') }}</span>
-        <LocaleSwitcher :block="!railCollapsed" class="cc__rail-lang" />
         <button
           type="button"
           class="cc__rail-toggle"
           aria-controls="cc-rail-nav"
           :aria-expanded="!railCollapsed"
           :aria-label="railToggleLabel"
-          :title="railCollapsed ? railToggleLabel : undefined"
+          :title="railToggleLabel"
           @click="railCollapsed = !railCollapsed"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -50,7 +48,6 @@
             <path d="M9 5v14" />
             <path :d="railCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
           </svg>
-          <span class="cc__rail-toggle-label">{{ railToggleLabel }}</span>
         </button>
       </div>
     </aside>
@@ -83,10 +80,8 @@
 
           <div class="cc__top-right">
             <ConsoleBalance v-if="user && isDesktop" :available="user.balance" :frozen="user.frozen_balance" />
-            <div class="cc__top-tools">
-              <LocaleSwitcher class="cc__top-lang" />
-              <AnnouncementPopover class="cc__top-announcement" />
-            </div>
+            <LocaleSwitcher v-if="isDesktop" class="cc__top-lang" />
+            <AnnouncementPopover class="cc__top-announcement" />
 
             <div ref="userRef" class="cc__user">
               <button
@@ -187,7 +182,8 @@ import AnnouncementPopover from './AnnouncementPopover.vue'
 import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
-import { useAuthStore } from '@/stores'
+import { useAppStore, useAuthStore } from '@/stores'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
 import { provideUserShell } from '@/composables/useUserShell'
 
@@ -202,6 +198,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const appStore = useAppStore()
+const brandName = computed(() => appStore.siteName || 'Sub2API')
+const railVersion = computed(() => {
+  const version = appStore.siteVersion.trim()
+  return /^\d/.test(version) ? 'v' + version : version
+})
 
 const user = computed(() => authStore.user)
 const displayName = computed(() => user.value?.username || user.value?.email?.split('@')[0] || '')
@@ -217,7 +219,7 @@ function isActive(to: string) {
 const railCollapsed = useLocalStorage('st-console-rail-collapsed', false)
 const railToggleLabel = computed(() => c(railCollapsed.value ? 'console.expand' : 'console.collapse'))
 
-// 两种导航共用产品指定的九个入口，功能页自行处理后端功能状态。
+// 桌面侧栏和移动抽屉共用菜单。模型广场沿用站点的公开设置。
 const railGroups = computed(() => [
   {
     key: 'workspace',
@@ -232,6 +234,9 @@ const railGroups = computed(() => [
     label: c('console.groups.models'),
     items: [
       { to: '/keys', label: c('nav.passes') },
+      ...(resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.modelPlaza)
+        ? [{ to: '/model-plaza', label: t('modelPlaza.title') }]
+        : []),
       { to: '/available-channels', label: c('nav.channels') },
       { to: '/monitor', label: t('nav.channelStatus') },
     ],
@@ -240,7 +245,6 @@ const railGroups = computed(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
-      { to: '/topup', label: c('nav.recharge') },
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },
@@ -324,7 +328,7 @@ async function syncRailSlider() {
     )
   }
 }
-watch([railSliderTarget, railCollapsed, isDesktop], syncRailSlider, { immediate: true })
+watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], syncRailSlider, { immediate: true })
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -561,7 +565,7 @@ onBeforeUnmount(() => {
   user-select: none;
   transition: width 240ms var(--st-ease);
 }
-.cc__rail--collapsed { width: 72px; }
+.cc__rail--collapsed { width: 72px; padding-inline: 9px; }
 .cc__rail-head {
   display: flex;
   flex: 0 0 auto;
@@ -577,96 +581,73 @@ onBeforeUnmount(() => {
 .cc__rail--collapsed .cc__rail-head { justify-content: center; padding-inline: 0; }
 .cc__rail--collapsed .cc__brand { flex: none; }
 .cc__rail--collapsed .cc__brand :deep(.bm__name) { display: none; }
-/* ---- 侧栏底部偏好区：和顶部首页工具组区分开 ---- */
+.cc__rail-version {
+  flex: none;
+  max-width: 5rem;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-xs);
+  background: var(--st-bg-sink);
+  color: var(--st-ink-2);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cc__rail-prefs {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--st-line);
 }
-.cc__rail-pref-label {
-  padding: 0 2px;
-  color: var(--st-ink-3);
-  font-size: 0.72rem;
-}
-.cc__rail-theme {
-  width: 100%;
-}
-.cc__rail-theme :deep(.ttg-tabs) {
+.cc__rail-theme { width: 100%; min-width: 0; }
+.cc__rail-theme.ttg-tabs {
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--st-r-sm);
   background: var(--st-bg-sink);
 }
 .cc__rail-theme :deep(.ttg-tabs__seg) {
   height: 30px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
-.cc__rail-theme :deep(.ttg-tabs__label) {
-  display: none;
-}
-.cc__rail-theme :deep(.ttg-tabs__ico) {
-  width: 16px;
-  height: 16px;
-}
+.cc__rail-theme :deep(.ttg-tabs__label) { display: none; }
+.cc__rail-theme :deep(.ttg-tabs__ico) { width: 16px; height: 16px; }
 .cc__rail-theme :deep(.ttg-tabs__seg--on) {
-  background: var(--st-brand);
-  color: var(--st-brand-ink);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
   box-shadow: none;
 }
-.cc__rail-lang {
-  width: 100%;
-}
-.cc__rail-lang :deep(.ls__trigger) {
-  height: 32px;
-  padding-inline: 12px;
-  border-radius: 10px;
-  font-size: 0.8rem;
-}
 .cc__rail-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--st-line);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--st-ink-2);
-  font: inherit;
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-}
-.cc__rail-toggle svg { flex: none; }
-.cc__rail-toggle-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cc__rail-toggle:hover { background: var(--st-bg-soft); color: var(--st-ink); }
-.cc__rail-toggle:focus-visible,
-.cc__rail-item:focus-visible,
-.cc__drawer-item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
-.cc__rail-item--on:focus-visible,
-.cc__drawer-item--on:focus-visible { outline-color: var(--st-brand-ink); }
-.cc__rail--collapsed .cc__rail-prefs { align-items: center; }
-.cc__rail--collapsed .cc__rail-theme,
-.cc__rail--collapsed .cc__rail-lang,
-.cc__rail--collapsed .cc__rail-toggle { width: 40px; }
-.cc__rail--collapsed .cc__rail-theme,
-.cc__rail--collapsed .cc__rail-lang :deep(.ls__trigger),
-.cc__rail--collapsed .cc__rail-toggle {
   display: grid;
   place-items: center;
+  width: 36px;
   height: 36px;
   padding: 0;
   border: 1px solid var(--st-line);
-  border-radius: 10px;
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
 }
-.cc__rail--collapsed .cc__rail-lang :deep(.ls__trigger) { width: 100%; }
-.cc__rail--collapsed .cc__rail-lang :deep(.ls__cur),
-.cc__rail--collapsed .cc__rail-lang :deep(.ls__chev),
-.cc__rail--collapsed .cc__rail-toggle-label { display: none; }
+.cc__rail-toggle:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.cc__rail-toggle:focus-visible,
+.cc__rail-item:focus-visible,
+.cc__drawer-item:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.cc__rail--collapsed .cc__rail-prefs { grid-template-columns: 1fr; justify-items: center; }
+.cc__rail--collapsed .cc__rail-theme {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg-soft);
+}
+.cc__rail--collapsed .cc__rail-theme:hover { background: var(--st-brand-soft); }
+
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
 .cc__rail-nav {
@@ -674,7 +655,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-height: 0;
   padding: 2px;
   overflow: hidden auto;
@@ -685,12 +666,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
+.cc__rail-group { gap: 5px; }
 .cc__nav-caption {
-  padding: 5px 12px 3px;
+  padding: 4px 12px 2px;
   color: var(--st-ink-2);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
@@ -701,7 +683,6 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--st-line);
 }
 .cc__rail--collapsed .cc__rail-nav { gap: 8px; }
-.cc__rail--collapsed .cc__nav-caption,
 .cc__rail--collapsed .cc__rail-label { display: none; }
 .cc__rail--collapsed .cc__rail-item { justify-content: center; padding-inline: 0; }
 .cc__rail-item {
@@ -713,9 +694,9 @@ onBeforeUnmount(() => {
   gap: 10px;
   min-height: 40px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--st-r-sm);
   color: var(--st-ink-2);
-  font-size: 0.86rem;
+  font-size: 0.93rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -731,10 +712,10 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
-/* 激活底色由 .cc__rail-slider 滑动胶囊承担，项本身只切文字颜色与字重 */
+/* 滑块绘制底色和标记，链接负责文字、焦点和点击。 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
-  color: var(--st-brand-ink);
+  color: var(--st-brand-text);
   background: transparent;
   font-weight: 600;
 }
@@ -743,12 +724,20 @@ onBeforeUnmount(() => {
   left: 2px;
   right: 2px;
   z-index: 0;
-  border-radius: 999px;
-  background: var(--st-brand);
-  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+  border-radius: var(--st-r-sm);
+  background: var(--st-brand-soft);
   pointer-events: none;
   transition: opacity 200ms var(--st-ease);
   will-change: transform, height;
+}
+.cc__rail-slider::before {
+  content: '';
+  position: absolute;
+  inset-block: 11px;
+  inset-inline-start: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--st-brand-text);
 }
 .cc__rail-ico {
   display: grid;
@@ -791,10 +780,14 @@ onBeforeUnmount(() => {
 }
 .cc__top-right { flex: none; }
 .cc__page-head,
-.cc__top-tools,
 .cc__user-trigger {
   display: flex;
   align-items: center;
+}
+.cc__page-head,
+.cc__user-trigger,
+.cc__top-lang :deep(.ls__trigger),
+.cc__top-announcement :deep(.ann__btn) {
   height: var(--cc-top-block-height);
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
@@ -807,16 +800,15 @@ onBeforeUnmount(() => {
   min-width: 0;
   padding: 0 14px 0 8px;
 }
-.cc__top-tools { gap: 4px; padding-inline: 5px; }
-.cc__top-lang :deep(.ls__trigger) {
-  height: 34px;
-  border-color: transparent;
-  border-radius: 9px;
-  background: transparent;
-}
+.cc__top-lang :deep(.ls__trigger) { padding-inline: 11px; }
+.cc__top-announcement :deep(.ann__btn) { width: var(--cc-top-block-height); }
 .cc__top-lang :deep(.ls__trigger:hover),
-.cc__top-lang.ls--open :deep(.ls__trigger) { background: var(--st-bg-soft); }
-.cc__top-announcement :deep(.ann__btn) { border-radius: 9px; }
+.cc__top-lang.ls--open :deep(.ls__trigger),
+.cc__top-announcement :deep(.ann__btn:hover),
+.cc__top-announcement :deep(.ann__btn--active) {
+  border-color: var(--st-line-2);
+  background: var(--st-bg-soft);
+}
 .cc__page-ico {
   display: grid;
   place-items: center;
@@ -1166,10 +1158,10 @@ onBeforeUnmount(() => {
 .cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
 .cc__drawer-item--on,
 .cc__drawer-item--on:hover {
-  color: var(--st-brand-ink);
-  background: var(--st-brand);
+  color: var(--st-brand-text);
+  background: var(--st-brand-soft);
   font-weight: 600;
-  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+  box-shadow: inset 2px 0 var(--st-brand-text);
 }
 .cc__drawer-ico { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
 .cc__drawer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1194,9 +1186,12 @@ onBeforeUnmount(() => {
   width: 148px;
   min-width: 0;
 }
+.cc__drawer-lang :deep(.ls__trigger) {
+  height: 36px;
+  border-radius: var(--st-r-sm);
+}
 .cc__drawer-theme :deep(.ttg-tabs__label) { display: none; }
 .cc__drawer-theme :deep(.ttg-tabs__seg) { height: 30px; }
-.cc__drawer-lang :deep(.ls__trigger) { height: 30px; width: 100%; padding-inline: 10px; border-radius: 999px; font-size: 0.8rem; }
 /* 抽屉进出场：自上而下展开 */
 .cc-drawer-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .cc-drawer-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
@@ -1222,12 +1217,6 @@ onBeforeUnmount(() => {
   .cc__user-chev { display: none; }
   /* 用户卡片：窄屏宽度自适应（位置由 JS 智能定位：放不下就翻转/夹取） */
   .cc__user-card { width: min(280px, calc(100vw - 24px)); }
-}
-
-@media (max-width: 640px) {
-  .cc__top-lang :deep(.ls__trigger) { justify-content: center; width: 34px; padding: 0; }
-  .cc__top-lang :deep(.ls__cur),
-  .cc__top-lang :deep(.ls__chev) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
