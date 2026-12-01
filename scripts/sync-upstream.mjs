@@ -52,7 +52,7 @@ function resolveUpstream(root, explicit) {
     }
     return dir
   }
-  // 默认位置走 PATHS，这样 STACK_DIR 覆盖在三个脚本里行为一致
+  // 默认位置走 PATHS，与 check-kernel-drift 行为一致
   if (existsSync(join(PATHS.upstream, 'frontend', 'src', 'main.ts'))) return PATHS.upstream
   return null
 }

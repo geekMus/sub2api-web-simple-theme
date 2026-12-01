@@ -127,7 +127,7 @@ export async function initCluster({ force = false } = {}) {
       const hint = isAsciiPath(PATHS.devstack)
         ? ''
         : '\n提示：开发栈目录含非 ASCII 字符，PostgreSQL 无法在此初始化；' +
-          '请把项目放到纯 ASCII 路径，或用 STACK_DIR 指定一个纯 ASCII 目录。'
+          '请把项目放到纯 ASCII 路径。'
       throw new Error('initdb 失败' + (tail ? '：\n' + tail : '') + hint)
     }
 

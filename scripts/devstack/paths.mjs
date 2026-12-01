@@ -45,21 +45,13 @@ export function isAsciiPath(value) {
 }
 
 /**
- * 开发栈根目录，默认 <项目根>/.devstack。
+ * 开发栈根目录，固定为 <项目根>/.devstack，**不读环境变量**。
  *
- * 可用环境变量 STACK_DIR 覆盖（相对项目根或绝对路径）——例如项目目录在某台机器上
- * 有 ACL 限制、或想把二进制放到别的盘时使用。
- *
- * 这里**只做路径解析，不做任何自动搬家**：目录由项目位置（或 STACK_DIR）决定。
+ * 目录必须跟着项目走：换机器、换克隆路径时不需要任何配置，也不会出现
+ * 「二进制装在 A 盘、数据库却指向 B 盘」这种半迁移状态。
  * 路径是否可用由 assertDevstackPath() 判断，不可用就直接拒绝启动。
  */
-function resolveDevstackDir() {
-  const custom = (process.env.STACK_DIR || '').trim()
-  if (custom) return resolve(ROOT, custom)
-  return join(ROOT, '.devstack')
-}
-
-export const DEVSTACK_DIR = resolveDevstackDir()
+export const DEVSTACK_DIR = join(ROOT, '.devstack')
 
 /**
  * 返回阻止启动的原因；路径可用时返回空字符串。
@@ -70,16 +62,12 @@ export const DEVSTACK_DIR = resolveDevstackDir()
  */
 export function devstackPathError() {
   if (isAsciiPath(DEVSTACK_DIR)) return ''
-  const custom = (process.env.STACK_DIR || '').trim()
-  const how = custom
-    ? '当前 STACK_DIR 指向的目录含非 ASCII 字符，请改成一个纯 ASCII 路径。'
-    : '请把项目移到纯 ASCII 路径（例如 D:\\Projects\\sub2api-web），或用 STACK_DIR 指定一个纯 ASCII 目录。'
   return (
     '开发栈目录含非 ASCII 字符，PostgreSQL 无法在该路径初始化，已停止启动：\n' +
     '  ' +
     DEVSTACK_DIR +
     '\n' +
-    how
+    '请把项目移到纯 ASCII 路径（例如 D:\\Projects\\sub2api-web）。'
   )
 }
 

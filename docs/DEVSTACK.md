@@ -197,7 +197,7 @@ pnpm dev --backend-logs      # 或 --verbose
 
 此时所有服务的日志都会显示，并带 `[前端]` / `[后端]` / `[数据库]` / `[缓存]` 前缀区分来源。
 
-日志默认写入 `.devstack/logs/`。配置了 `STACK_DIR` 时，日志在该目录下的 `logs/` 中。
+日志固定写入 `.devstack/logs/`。
 
 | 文件名 | 内容 |
 | --- | --- |
@@ -237,7 +237,7 @@ pnpm dev --backend-logs      # 或 --verbose
 PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte sequence for encoding "UTF8"`。
 开发栈**不会自动换目录**，直接拒绝启动并说明原因。
 
-两种解决：把项目移到纯 ASCII 路径，或在 `.env` 设 `STACK_DIR=D:/devstack/sub2api-web`。
+开发栈目录固定为 `<项目根>/.devstack`，**不读环境变量**：唯一解决办法是把项目移到纯 ASCII 路径。
 `pnpm devstack doctor` 会做路径检查。
 
 ## 下载加速
