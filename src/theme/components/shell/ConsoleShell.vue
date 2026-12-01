@@ -58,71 +58,75 @@
     <div class="cc__body">
       <header ref="topRef" class="cc__top">
         <div class="cc__top-inner">
-          <button
-            ref="burgerRef"
-            class="cc__burger"
-            type="button"
-            :aria-label="c('nav.menu')"
-            :aria-expanded="drawerOpen"
-            @click="drawerOpen = !drawerOpen"
-          >
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path v-if="!drawerOpen" d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke-linecap="round" />
-              <path v-else d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
-            </svg>
-          </button>
           <div class="cc__page-head">
+            <button
+              ref="burgerRef"
+              class="cc__burger"
+              type="button"
+              :aria-label="c('nav.menu')"
+              :aria-expanded="drawerOpen"
+              aria-controls="cc-drawer"
+              @click="drawerOpen = !drawerOpen"
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path v-if="!drawerOpen" d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke-linecap="round" />
+                <path v-else d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
+              </svg>
+            </button>
             <span class="cc__page-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
                 <path v-for="(d, i) in pageIcon" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
-            <h1 class="cc__page-title">{{ pageTitle }}</h1>
+            <h1 class="cc__page-title" :title="pageTitle">{{ pageTitle }}</h1>
           </div>
 
-          <!-- 右侧工具组：公告铃铛紧挨用户入口，自成一组 -->
           <div class="cc__top-right">
-            <AnnouncementPopover />
+            <ConsoleBalance v-if="user && isDesktop" :available="user.balance" :frozen="user.frozen_balance" />
+            <div class="cc__top-tools">
+              <LocaleSwitcher class="cc__top-lang" />
+              <AnnouncementPopover class="cc__top-announcement" />
+            </div>
 
             <div ref="userRef" class="cc__user">
-            <button
-              ref="avatarRef"
-              class="cc__user-trigger"
-              :class="{ 'cc__user-trigger--open': menuOpen }"
-              type="button"
-              :aria-label="c('nav.account')"
-              aria-haspopup="menu"
-              :aria-expanded="menuOpen"
-              @click="menuOpen = !menuOpen"
-            >
-              <span class="cc__avatar" aria-hidden="true">
-                <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-                <span v-else>{{ initial }}</span>
-              </span>
-              <span class="cc__user-copy">
-                <span class="cc__user-name">{{ displayName }}</span>
-              </span>
-              <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
+              <button
+                ref="avatarRef"
+                class="cc__user-trigger"
+                :class="{ 'cc__user-trigger--open': menuOpen }"
+                type="button"
+                :aria-label="c('nav.account')"
+                aria-haspopup="menu"
+                :aria-expanded="menuOpen"
+                @click="menuOpen = !menuOpen"
+              >
+                <span class="cc__avatar" aria-hidden="true">
+                  <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                  <span v-else>{{ initial }}</span>
+                </span>
+                <span class="cc__user-copy">
+                  <span class="cc__user-name">{{ displayName }}</span>
+                </span>
+                <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
 
-            <transition name="cc-pop">
-              <UserAccountCard
-                v-if="menuOpen"
-                ref="menuRef"
-                class="cc__user-card"
-                :style="cardStyle"
-                @click.stop
-                @navigate="menuOpen = false"
-                @logout="signOut"
-              />
+              <transition name="cc-pop">
+                <UserAccountCard
+                  v-if="menuOpen"
+                  ref="menuRef"
+                  class="cc__user-card"
+                  :style="cardStyle"
+                  @click.stop
+                  @navigate="menuOpen = false"
+                  @logout="signOut"
+                />
               </transition>
             </div>
           </div>
         </div>
           <transition name="cc-drawer">
-            <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" @click.stop>
+            <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
               <nav class="cc__drawer-links" :aria-label="c('console.navigation')">
                 <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
                   <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
@@ -180,6 +184,7 @@ import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
+import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
 import { useAuthStore } from '@/stores'
@@ -370,7 +375,7 @@ function closeDrawerOnOutside(e: MouseEvent) {
     const target = e.target as Node | null
     return !!target && target.isConnected && el.contains(target)
   }
-  if (isInside(drawerRef.value) || isInside(burgerRef.value) || isInside(avatarRef.value)) return
+  if (isInside(drawerRef.value) || isInside(burgerRef.value)) return
   drawerOpen.value = false
 }
 // 切换路由后抽屉自动收起；宽度跨回桌面端（侧栏回归）时也收起，避免抽屉悬空
@@ -495,8 +500,8 @@ onMounted(() => {
     if (typeof railMq.addEventListener === 'function') railMq.addEventListener('change', syncRailDesktop)
     else railMq.addListener?.(syncRailDesktop)
   }
-  document.addEventListener('click', closeMenuOnOutside)
-  document.addEventListener('click', closeDrawerOnOutside)
+  document.addEventListener('click', closeMenuOnOutside, true)
+  document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeMenuOnEsc)
   window.addEventListener('resize', syncRailSlider)
   window.addEventListener('resize', positionUserCard)
@@ -517,8 +522,8 @@ onBeforeUnmount(() => {
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
   else railMq?.removeListener?.(syncRailDesktop)
   railMq = null
-  document.removeEventListener('click', closeMenuOnOutside)
-  document.removeEventListener('click', closeDrawerOnOutside)
+  document.removeEventListener('click', closeMenuOnOutside, true)
+  document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeMenuOnEsc)
   window.removeEventListener('resize', syncRailSlider)
   window.removeEventListener('resize', positionUserCard)
@@ -767,6 +772,7 @@ onBeforeUnmount(() => {
 }
 
 .cc__top {
+  --cc-top-block-height: 46px;
   position: sticky;
   /* 同 .cc__rail：吸附位置对齐 .cc 的 padding-top，避免滚动起始抖动 */
   top: 14px;
@@ -777,29 +783,40 @@ onBeforeUnmount(() => {
   max-width: 1560px;
   margin-inline: auto;
 }
-.cc__top-inner {
+.cc__top-inner,
+.cc__top-right {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 50px;
-  padding: 0 18px;
+  gap: 8px;
+}
+.cc__top-right { flex: none; }
+.cc__page-head,
+.cc__top-tools,
+.cc__user-trigger {
+  display: flex;
+  align-items: center;
+  height: var(--cc-top-block-height);
   border: 1px solid var(--st-line);
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--st-bg) 66%, transparent);
-  box-shadow: var(--st-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
 }
-/* 标题区吃掉所有富余宽度，公告铃铛与用户入口因此被稳定推到最右侧，
-   不依赖 space-between 的三等分（那样中间项会落在正中）。 */
 .cc__page-head {
-  display: flex;
   flex: 1 1 auto;
-  align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  padding: 0 14px 0 8px;
 }
+.cc__top-tools { gap: 4px; padding-inline: 5px; }
+.cc__top-lang :deep(.ls__trigger) {
+  height: 34px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: transparent;
+}
+.cc__top-lang :deep(.ls__trigger:hover),
+.cc__top-lang.ls--open :deep(.ls__trigger) { background: var(--st-bg-soft); }
+.cc__top-announcement :deep(.ann__btn) { border-radius: 9px; }
 .cc__page-ico {
   display: grid;
   place-items: center;
@@ -830,22 +847,10 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
 }
-/* 右侧工具组：铃铛与用户入口只隔 8px，不再跟着顶栏的 20px 大间距 */
-.cc__top-right {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
 .cc__user-trigger {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  max-width: 280px;
-  padding: 4px 12px 4px 5px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
+  gap: 8px;
+  max-width: 180px;
+  padding: 0 10px 0 7px;
   color: inherit;
   font-family: inherit;
   cursor: pointer;
@@ -853,7 +858,7 @@ onBeforeUnmount(() => {
 }
 .cc__user-trigger:hover,
 .cc__user-trigger--open {
-  border-color: var(--st-line);
+  border-color: var(--st-line-2);
   background: var(--st-bg-soft);
 }
 .cc__user-trigger:focus-visible {
@@ -1206,27 +1211,23 @@ onBeforeUnmount(() => {
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { width: 100%; max-width: none; top: 12px; }
-  .cc__top-inner { min-height: 48px; padding: 0 14px; gap: 12px; }
-  /* 标题紧挨菜单按钮居左，用户入口贴右 */
-  .cc__page-head { flex: 1 1 auto; min-width: 0; }
+  .cc__top { --cc-top-block-height: 42px; width: 100%; max-width: none; top: 12px; }
+  .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
   .cc__body { min-height: calc(100dvh - 12px); }
   .cc__main { padding-top: 0; }
-  /* 用户入口窄屏只留头像圆钮，名字隐藏 */
-  /* 与首页顶栏保持一致：胶囊 38px、头像 32px */
-  .cc__user-trigger { padding: 2px; gap: 0; }
-  .cc__avatar { width: 32px; height: 32px; }
-  .cc__user-copy { display: none; }
+  .cc__user-trigger { justify-content: center; width: var(--cc-top-block-height); padding: 0; }
+  .cc__avatar { width: 30px; height: 30px; }
+  .cc__user-copy,
   .cc__user-chev { display: none; }
-  /* 手机上只留头像时，hover/展开的底色会在圆钮外画一圈「光环」，直接取消 */
-  .cc__user-trigger:hover,
-  .cc__user-trigger--open {
-    background: none;
-    border-color: transparent;
-  }
   /* 用户卡片：窄屏宽度自适应（位置由 JS 智能定位：放不下就翻转/夹取） */
   .cc__user-card { width: min(280px, calc(100vw - 24px)); }
+}
+
+@media (max-width: 640px) {
+  .cc__top-lang :deep(.ls__trigger) { justify-content: center; width: 34px; padding: 0; }
+  .cc__top-lang :deep(.ls__cur),
+  .cc__top-lang :deep(.ls__chev) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
