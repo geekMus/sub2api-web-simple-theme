@@ -114,8 +114,9 @@
                   ref="menuRef"
                   class="cc__user-card"
                   :style="cardStyle"
+                  :palette="palette"
                   :palette-name="paletteName"
-                  @open-palette="openPaletteDialog"
+                  @select-palette="palette = $event"
                   @click.stop
                   @navigate="menuOpen = false"
                   @logout="signOut"
@@ -169,7 +170,6 @@
 
       <UserFooter v-if="showFooter" />
     </div>
-    <ConsolePaletteDialog :show="paletteDialogOpen" :palette="palette" @select="palette = $event" @close="closePaletteDialog" />
   </div>
 </template>
 
@@ -182,7 +182,6 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import BrandMark from './BrandMark.vue'
 import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
-import ConsolePaletteDialog from './ConsolePaletteDialog.vue'
 import { useConsolePalette } from './consolePalette'
 import ThemeToggle from './ThemeToggle.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
@@ -346,22 +345,11 @@ watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length]
 const menuOpen = ref(false)
 const palette = useConsolePalette()
 const paletteName = computed(() => c('console.palette.' + palette.value))
-const paletteDialogOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
 const avatarRef = ref<HTMLElement | null>(null)
 /** 用户入口容器（胶囊 + 弹出的卡片）：点击其中任意位置都不应关闭 */
 const userRef = ref<HTMLElement | null>(null)
 
-function openPaletteDialog() {
-  menuOpen.value = false
-  paletteDialogOpen.value = true
-}
-
-async function closePaletteDialog() {
-  paletteDialogOpen.value = false
-  await nextTick()
-  avatarRef.value?.focus()
-}
 
 /** 把 ref 解析成真实 DOM：卡片 ref 挂在组件上时拿到的是组件实例，需要取 $el */
 function toElement(value: unknown): HTMLElement | null {
@@ -490,7 +478,6 @@ async function signOut() {
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false
-  paletteDialogOpen.value = false
 })
 
 /* ---- 自定义右键：控制台内屏蔽浏览器原生菜单（输入框/可编辑区域保留，便于复制粘贴） ---- */
