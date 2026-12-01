@@ -20,22 +20,21 @@ const topics = [
 <template>
   <UserShell>
     <section class="st-section--tight guide-page">
-      <div class="st-shell">
-        <div class="st-card guide-list">
-          <details v-for="topic in topics" :key="topic.key" class="guide-list__item">
-            <summary>
-              <span class="guide-list__icon"><Icon :name="topic.icon" size="sm" aria-hidden="true" /></span>
-              <span class="guide-list__question">{{ t('dashboard.faq.' + topic.key + 'Question') }}</span>
-              <Icon name="chevronDown" size="sm" class="guide-list__chevron" aria-hidden="true" />
-            </summary>
-            <div class="guide-list__answer">
-              <p>{{ t('dashboard.faq.' + topic.key + 'Answer') }}</p>
-              <RouterLink :to="topic.to" class="st-btn st-btn--quiet st-btn--sm">
-                {{ t(topic.link) }} <Icon name="arrowRight" size="xs" aria-hidden="true" />
-              </RouterLink>
+      <div class="st-shell guide-page__content">
+        <ul class="guide-list">
+          <li v-for="topic in topics" :key="topic.key" class="st-card st-card--pad guide-card">
+            <div class="guide-card__body">
+              <span class="guide-card__icon"><Icon :name="topic.icon" size="md" aria-hidden="true" /></span>
+              <div class="guide-card__copy">
+                <h2 class="guide-card__title">{{ t('dashboard.faq.' + topic.key + 'Question') }}</h2>
+                <p>{{ t('dashboard.faq.' + topic.key + 'Answer') }}</p>
+              </div>
             </div>
-          </details>
-        </div>
+            <RouterLink :to="topic.to" class="st-btn st-btn--quiet st-btn--sm guide-card__link">
+              {{ t(topic.link) }} <Icon name="arrowRight" size="sm" aria-hidden="true" />
+            </RouterLink>
+          </li>
+        </ul>
         <div v-if="docUrl" class="guide-list__docs">
           <a :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--sm">
             <Icon name="book" size="sm" aria-hidden="true" /> {{ t('dashboard.faq.docs') }}
@@ -47,39 +46,54 @@ const topics = [
 </template>
 
 <style scoped>
-.guide-list, .guide-list__docs { max-width: 840px; margin-inline: auto; }
-.guide-list__item + .guide-list__item { border-top: 1px solid var(--st-line); }
-.guide-list__item summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px clamp(12px, 2vw, 20px);
-  color: var(--st-ink);
-  font-weight: 600;
+.guide-page__content { container: tutorial / inline-size; }
+.guide-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  cursor: pointer;
 }
-.guide-list__item summary::-webkit-details-marker { display: none; }
-.guide-list__item summary:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-.guide-list__item summary:hover .guide-list__question { color: var(--st-brand-text); }
-.guide-list__icon {
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.guide-card__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.guide-card__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--st-r-sm);
   color: var(--st-brand-text);
   background: var(--st-brand-soft);
 }
-.guide-list__question { flex: 1; min-width: 0; }
-.guide-list__chevron { flex: none; color: var(--st-ink-2); }
-.guide-list__item[open] .guide-list__chevron { transform: rotate(180deg); }
-.guide-list__answer { padding: 0 clamp(12px, 2vw, 20px) 16px; color: var(--st-ink-2); line-height: 1.7; }
-.guide-list__answer p { max-width: 66ch; margin-bottom: 10px; }
-.guide-list__docs { margin-top: 12px; }
-@media (min-width: 640px) {
-  .guide-list__answer { padding-inline-start: calc(clamp(12px, 2vw, 20px) + 44px); }
+.guide-card__copy { min-width: 0; }
+.guide-card__title {
+  margin: 0 0 6px;
+  color: var(--st-ink);
+  font-size: 1.02rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.guide-card__copy p { max-width: 66ch; margin: 0; color: var(--st-ink-2); line-height: 1.65; }
+.guide-card__link { margin-top: auto; min-height: 38px; }
+.guide-list__docs { margin-top: 14px; }
+@container tutorial (min-width: 740px) {
+  .guide-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .guide-card__body { flex-direction: column; }
+}
+@media (max-width: 639px) {
+  .guide-card__link, .guide-list__docs .st-btn { min-height: 44px; }
 }
 </style>
