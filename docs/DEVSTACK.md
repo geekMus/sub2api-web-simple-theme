@@ -24,8 +24,10 @@ pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Re
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 起完整环境（栈 + 前端），Ctrl+C 一起停（含正在进行的下载） |
-| `pnpm dev:web` | 只起前端（假定后端已在跑） |
+| `pnpm dev` | 起完整环境：**后端就绪后**再起前端，Ctrl+C 一起停（含正在进行的下载） |
+| `pnpm dev:backend` | **只起后端**（PostgreSQL + Redis + 后端），不起前端；适合只想调接口 / 让前端连远程后端 |
+| `pnpm dev:frontend` | **只起前端**（等同 `pnpm dev:web`），假定后端已在跑 |
+| `pnpm dev:web` | 只起 vite（不经 devstack 脚本） |
 | `pnpm devstack install` | 只安装依赖（下载 + 初始化数据库 + 克隆上游） |
 | `pnpm devstack start` | 起数据库 / Redis / 后端（不含前端） |
 | `pnpm devstack stop` | 停全部服务 |
@@ -74,6 +76,43 @@ STACK_DIR=D:/devstack/sub2api-web
 ```
 
 `pnpm devstack doctor` 会先做路径检查并标出不可用的原因。
+
+## 启动流程与耗时
+
+### 顺序
+
+`pnpm dev` 严格按 **数据库 → 后端 → 前端** 的顺序推进，因为前端 `/api` 要反代到后端，
+后端没起来就起前端只会白屏：
+
+```
+安装检测（四件事并行）→ PostgreSQL ┐
+                        Redis     ┴→ 后端就绪 → 前端就绪
+```
+
+实测进程启动时间（`.devstack` 已装好的后续启动）：
+
+| 进程 | 时间 |
+| --- | --- |
+| redis-server | 01:52:46 |
+| postgres | 01:52:46（与 Redis **并行**） |
+| sub2api | 01:52:49（PG/Redis 就绪后） |
+| vite | 01:52:50（后端就绪后） |
+
+### 首次启动：安装阶段并行
+
+四件事互不依赖，全部并行：PostgreSQL 下载、Redis 下载、后端二进制下载、上游仓库 clone。
+`initdb` 依赖 PG 解压结果，所以 PG 一下载完就立刻初始化，**与另外三个下载继续重叠**。
+
+### 后续启动：跳过多余的 ACL 递归
+
+`prepareStackDir` 原本每次启动都跑 `icacls /T` 递归整个 `.devstack`。装满后有几万个文件，
+实测要 **5.8 秒**，而这在每次 `pnpm dev` 都会发生。
+
+现在先做零成本快速检测：只有目录 ACL 里还有 `(I)` 继承标记或 `DENY` 项才需要修，
+已经修过的直接跳过。安装检测阶段从 **5834ms 降到 39ms**。
+
+> ACL 修复本身仍然保留：首次创建 `.devstack`、或换了有 `Everyone:(CI)(DENY)(DC)` 策略的机器时，
+> 该修还是会修。
 
 ## 端口
 

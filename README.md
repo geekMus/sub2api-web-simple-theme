@@ -16,6 +16,15 @@ pnpm install
 pnpm dev              # 首次会自动下载安装（约 350MB），之后直接复用
 ```
 
+只起一半也行：
+
+```bash
+pnpm dev:backend      # 只起 PostgreSQL + Redis + 后端（不起前端）
+pnpm dev:frontend     # 只起前端（假定后端已在跑，等同 pnpm dev:web）
+```
+
+`pnpm dev` 按 **数据库 → 后端 → 前端** 的顺序推进，后端就绪后才起 vite（否则 `/api` 反代不到，页面白屏）。
+
 打开 http://localhost:3000 ，默认管理员 `admin@local.test` / `admin123456`。
 
 数据库与 Redis 始终用项目自带的版本（固定端口 55432 / 56379），不碰你系统里的 5432 / 6379，
