@@ -1,36 +1,57 @@
 <template>
   <div class="st-root st-grain cc">
-    <aside class="cc__rail">
+    <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
       <div class="cc__rail-head">
-        <BrandMark to="/dashboard" class="cc__brand" />
+        <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? c('nav.overview') : undefined" />
       </div>
 
-      <nav ref="railNavEl" class="cc__rail-nav" aria-label="console">
+      <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
         <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
-        <router-link
-          v-for="item in railLinks"
-          :key="item.to"
-          :to="item.to"
-          :ref="(el: unknown) => setRailItemRef(item.to, el)"
-          class="cc__rail-item"
-          :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
-          @pointerenter="preloadRouteFromEvent(item.to)"
-          @pointerdown="preloadRouteFromEvent(item.to)"
-        >
-          <span class="cc__rail-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
-              <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span class="cc__rail-label">{{ item.label }}</span>
-        </router-link>
+        <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
+          <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+          <router-link
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            :ref="(el: unknown) => setRailItemRef(item.to, el)"
+            class="cc__rail-item"
+            :aria-label="item.label"
+            :title="railCollapsed ? item.label : undefined"
+            :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+            @pointerenter="preloadRouteFromEvent(item.to)"
+            @pointerdown="preloadRouteFromEvent(item.to)"
+          >
+            <span class="cc__rail-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
+                <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="cc__rail-label">{{ item.label }}</span>
+          </router-link>
+        </div>
       </nav>
 
       <div class="cc__rail-prefs">
-        <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
-        <ThemeToggle variant="tabs" class="cc__rail-theme" />
-        <span class="cc__rail-pref-label">{{ c('console.language') }}</span>
-        <LocaleSwitcher block class="cc__rail-lang" />
+        <span v-if="!railCollapsed" class="cc__rail-pref-label">{{ c('console.theme') }}</span>
+        <ThemeToggle :variant="railCollapsed ? 'icon' : 'tabs'" class="cc__rail-theme" />
+        <span v-if="!railCollapsed" class="cc__rail-pref-label">{{ c('console.language') }}</span>
+        <LocaleSwitcher :block="!railCollapsed" class="cc__rail-lang" />
+        <button
+          type="button"
+          class="cc__rail-toggle"
+          aria-controls="cc-rail-nav"
+          :aria-expanded="!railCollapsed"
+          :aria-label="railToggleLabel"
+          :title="railCollapsed ? railToggleLabel : undefined"
+          @click="railCollapsed = !railCollapsed"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+            <path d="M9 5v14" />
+            <path :d="railCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
+          </svg>
+          <span class="cc__rail-toggle-label">{{ railToggleLabel }}</span>
+        </button>
       </div>
     </aside>
 
@@ -101,25 +122,28 @@
           </div>
         </div>
           <transition name="cc-drawer">
-            <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" role="menu" @click.stop>
-              <div class="cc__drawer-links" aria-label="console">
-                <router-link
-                  v-for="item in railLinks"
-                  :key="item.to"
-                  :to="item.to"
-                  class="cc__drawer-item"
-                  :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
-                  @pointerenter="preloadRouteFromEvent(item.to)"
-                  @pointerdown="preloadRouteFromEvent(item.to)"
-                >
-                  <span class="cc__drawer-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
-                      <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </span>
-                  <span class="cc__drawer-label">{{ item.label }}</span>
-                </router-link>
-              </div>
+            <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" @click.stop>
+              <nav class="cc__drawer-links" :aria-label="c('console.navigation')">
+                <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
+                  <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+                  <router-link
+                    v-for="item in group.items"
+                    :key="item.to"
+                    :to="item.to"
+                    class="cc__drawer-item"
+                    :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+                    @pointerenter="preloadRouteFromEvent(item.to)"
+                    @pointerdown="preloadRouteFromEvent(item.to)"
+                  >
+                    <span class="cc__drawer-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
+                        <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                    <span class="cc__drawer-label">{{ item.label }}</span>
+                  </router-link>
+                </div>
+              </nav>
               <div class="cc__drawer-prefs">
                 <div class="cc__drawer-row">
                   <span class="cc__drawer-row-label">{{ c('console.theme') }}</span>
@@ -149,6 +173,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useLocalStorage } from '@vueuse/core'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import BrandMark from './BrandMark.vue'
 import { iconForNav } from './navIcons'
@@ -183,28 +208,41 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + '/')
 }
 
-/* ---- 侧栏导航：用户端固定九项（仪表盘 / API Key / 充值 / 使用记录 / 可用渠道 /
-   渠道状态 / 兑换 / 邀请返利 / 个人资料）。
-   这组入口由产品直接指定，不按后端 feature flags 过滤——功能页自己处理空状态。 */
-interface RailItem {
-  to: string
-  label: string
-}
+// 桌面折叠状态与移动端抽屉状态独立，跨断点时保留桌面偏好。
+const railCollapsed = useLocalStorage('st-console-rail-collapsed', false)
+const railToggleLabel = computed(() => c(railCollapsed.value ? 'console.expand' : 'console.collapse'))
 
-const railLinks = computed<RailItem[]>(() => {
-  const items: RailItem[] = [
-    { to: '/dashboard', label: c('nav.overview') },
-    { to: '/keys', label: c('nav.passes') },
-    { to: '/topup', label: c('nav.recharge') },
-    { to: '/redeem', label: c('account.redeem') },
-    { to: '/usage', label: c('nav.usageRecords') },
-    { to: '/available-channels', label: c('nav.channels') },
-    { to: '/monitor', label: t('nav.channelStatus') },
-    { to: '/affiliate', label: c('account.affiliate') },
-    { to: '/profile', label: c('nav.profile') },
-  ]
-  return items
-})
+// 两种导航共用产品指定的九个入口，功能页自行处理后端功能状态。
+const railGroups = computed(() => [
+  {
+    key: 'workspace',
+    label: c('console.groups.workspace'),
+    items: [
+      { to: '/dashboard', label: c('nav.overview') },
+      { to: '/usage', label: c('nav.usageRecords') },
+    ],
+  },
+  {
+    key: 'models',
+    label: c('console.groups.models'),
+    items: [
+      { to: '/keys', label: c('nav.passes') },
+      { to: '/available-channels', label: c('nav.channels') },
+      { to: '/monitor', label: t('nav.channelStatus') },
+    ],
+  },
+  {
+    key: 'account',
+    label: c('console.groups.account'),
+    items: [
+      { to: '/topup', label: c('nav.recharge') },
+      { to: '/redeem', label: c('account.redeem') },
+      { to: '/affiliate', label: c('account.affiliate') },
+      { to: '/profile', label: c('nav.profile') },
+    ],
+  },
+])
+const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
 const activeItem = computed(() => railLinks.value.find((item) => isActive(item.to)))
 const pageIcon = computed(() => iconFor(activeItem.value?.to ?? route.path))
@@ -263,7 +301,11 @@ async function syncRailSlider() {
   const nav = railNavEl.value
   const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
   // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
-  if (!nav || !el || nav.offsetWidth === 0) return
+  if (!nav || nav.offsetWidth === 0) return
+  if (!el) {
+    railSlider.value = { y: 0, h: 0, ready: false }
+    return
+  }
   const navRect = nav.getBoundingClientRect()
   const rect = el.getBoundingClientRect()
   const to = { y: rect.top - navRect.top + nav.scrollTop, h: rect.height }
@@ -277,7 +319,7 @@ async function syncRailSlider() {
     )
   }
 }
-watch([() => route.path, () => pendingTo.value, () => railLinks.value.length, isDesktop], syncRailSlider, { immediate: true })
+watch([railSliderTarget, railCollapsed, isDesktop], syncRailSlider, { immediate: true })
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -512,7 +554,9 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-2);
   backdrop-filter: blur(22px) saturate(160%);
   user-select: none;
+  transition: width 240ms var(--st-ease);
 }
+.cc__rail--collapsed { width: 72px; }
 .cc__rail-head {
   display: flex;
   flex: 0 0 auto;
@@ -524,6 +568,10 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
   margin-bottom: 2px;
 }
+.cc__brand { flex: 1 1 auto; min-width: 0; }
+.cc__rail--collapsed .cc__rail-head { justify-content: center; padding-inline: 0; }
+.cc__rail--collapsed .cc__brand { flex: none; }
+.cc__rail--collapsed .cc__brand :deep(.bm__name) { display: none; }
 /* ---- 侧栏底部偏好区：和顶部首页工具组区分开 ---- */
 .cc__rail-prefs {
   display: flex;
@@ -573,6 +621,47 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   font-size: 0.8rem;
 }
+.cc__rail-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--st-ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+.cc__rail-toggle svg { flex: none; }
+.cc__rail-toggle-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc__rail-toggle:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.cc__rail-toggle:focus-visible,
+.cc__rail-item:focus-visible,
+.cc__drawer-item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
+.cc__rail-item--on:focus-visible,
+.cc__drawer-item--on:focus-visible { outline-color: var(--st-brand-ink); }
+.cc__rail--collapsed .cc__rail-prefs { align-items: center; }
+.cc__rail--collapsed .cc__rail-theme,
+.cc__rail--collapsed .cc__rail-lang,
+.cc__rail--collapsed .cc__rail-toggle { width: 40px; }
+.cc__rail--collapsed .cc__rail-theme,
+.cc__rail--collapsed .cc__rail-lang :deep(.ls__trigger),
+.cc__rail--collapsed .cc__rail-toggle {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+}
+.cc__rail--collapsed .cc__rail-lang :deep(.ls__trigger) { width: 100%; }
+.cc__rail--collapsed .cc__rail-lang :deep(.ls__cur),
+.cc__rail--collapsed .cc__rail-lang :deep(.ls__chev),
+.cc__rail--collapsed .cc__rail-toggle-label { display: none; }
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
 .cc__rail-nav {
@@ -580,13 +669,36 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 5px;
+  gap: 12px;
   min-height: 0;
-  margin-right: -2px;
-  padding: 2px 2px 2px 2px;
-  overflow-y: auto;
+  padding: 2px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
+.cc__rail-group,
+.cc__drawer-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.cc__nav-caption {
+  padding: 5px 12px 3px;
+  color: var(--st-ink-2);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cc__rail--collapsed .cc__rail-group + .cc__rail-group {
+  padding-top: 8px;
+  border-top: 1px solid var(--st-line);
+}
+.cc__rail--collapsed .cc__rail-nav { gap: 8px; }
+.cc__rail--collapsed .cc__nav-caption,
+.cc__rail--collapsed .cc__rail-label { display: none; }
+.cc__rail--collapsed .cc__rail-item { justify-content: center; padding-inline: 0; }
 .cc__rail-item {
   display: flex;
   position: relative;
@@ -1028,8 +1140,8 @@ onBeforeUnmount(() => {
 .cc__drawer-links {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: 52dvh;
+  gap: 8px;
+  max-height: min(60dvh, max(8rem, calc(100dvh - 220px)));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

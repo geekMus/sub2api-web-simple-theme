@@ -43,8 +43,8 @@ index.html                      Vite 注入 window.__APP_CONFIG__（公开配置
 
 ## 外壳装配
 
-- 用户端：`App.vue` 在路由之外渲染 `ConsoleShell`（桌面侧栏常驻，窄屏抽屉）；
-  页面内 `UserShell` 检测到外层已提供外壳时只输出内容，避免导航重挂载。
+- 用户端的 `App.vue` 在路由之外渲染 `ConsoleShell`。页面内 `UserShell` 检测到外层已提供外壳时只输出内容，避免导航重挂载。
+- 控制台导航按工作台、模型与渠道、账户与余额分组。桌面侧栏默认展开，底部按钮可切换到图标模式，浏览器保存选择。窄屏使用顶栏抽屉，沿用相同的分组。
 - 管理端：页面自带 `AppLayout`，**绝不**套 `ConsoleShell` / `UserShell`，
   否则 `.st-root` 的令牌与 compat 样式会污染管理端。判断在 `App.vue` 的 `consoleChrome`。
 - 共享组件通过 `useUserShell()` 判断是否在用户端外壳内，不用 DOM 选择器猜。
