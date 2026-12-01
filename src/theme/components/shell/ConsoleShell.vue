@@ -249,6 +249,14 @@ const railGroups = computed(() => [
       { to: '/profile', label: c('nav.profile') },
     ],
   },
+  {
+    key: 'other',
+    label: t('dashboard.consoleResources'),
+    items: [
+      { to: '/activities', label: t('dashboard.activityCenter') },
+      { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
+    ],
+  },
 ])
 const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
