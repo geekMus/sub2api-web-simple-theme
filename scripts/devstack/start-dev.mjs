@@ -4,14 +4,13 @@
  * ======================================================
  *
  * `pnpm dev` 实际跑的就是这个脚本：
- *   1. 检测并安装 .devstack（上游仓库 / PostgreSQL / Redis / 后端）——**四件事并行**；
+ *   1. 安装/检测 .devstack（PG、Redis、后端、上游仓库）——**四件事并行**；
  *   2. 启动 PostgreSQL、Redis（**并行**），然后**前后端并行启动**；
  *   3. 前端首屏模块预先编译一遍，打开浏览器就是秒开；
  *   4. Ctrl+C 或前端退出时，把后端 / Redis / PostgreSQL 一起停掉。
  *
- * 为什么前后端可以并行：前端 vite 起来后 `/` 能正常返回 HTML，
- * 只有 `/api` 反代需要后端。首屏渲染本身不依赖后端（配置有 2s 超时兜底），
- * 所以不必等后端就绪再起前端——两边同时跑，整体更快。
+ * 安装与启动流程来自 lifecycle.mjs，和 `pnpm devstack start` 共用一份实现，
+ * 所以两边的并行度、进度条表现完全一致。
  *
  * 参数：
  *   --backend-only   只起后端（数据库 + Redis + 后端），不起前端
@@ -24,12 +23,9 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, ROOT, assertDevstackPath } from './paths.mjs'
-import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase } from './postgres.mjs'
-import { installRedis, startRedis, stopRedis } from './redis.mjs'
-import { installBackend, startBackend, stopBackend } from './backend.mjs'
-import { ensureUpstream } from './upstream.mjs'
+import { DEFAULT_PORTS, ROOT } from './paths.mjs'
 import { createProgress } from './progress.mjs'
+import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
 import {
   abortDownloads,
   isAborted,
@@ -40,8 +36,6 @@ import {
   setLogSink,
   suppressBatchPrompt,
   waitForPort,
-  writeJson,
-  prepareStackDir,
 } from './util.mjs'
 
 const args = parseArgs()
@@ -52,80 +46,9 @@ const onlyBackend = Boolean(args['backend-only'])
 const onlyFrontend = Boolean(args['frontend-only'] || args['skip-devstack'])
 const withBackend = !onlyFrontend && !args['no-backend']
 
-/**
- * 安装阶段：四件事互不依赖，全部并行。
- *
- * initCluster 依赖 installPostgres 的解压结果（要 initdb 二进制），
- * 所以 PG 下完就立刻 initdb——与另外三个下载仍然重叠。
- */
-async function prepareStack(progress, { force = false } = {}) {
-  assertDevstackPath()
-  await prepareStackDir(PATHS.devstack)
-
-  for (const name of ['PostgreSQL', 'Redis', '后端', '上游仓库']) progress.add(name)
-
-  // 任意一个失败都要让整体失败；用 allSettled 拿到全部结果，报第一个错误
-  const tasks = [
-    ['PostgreSQL', () => installPostgres({ force }).then(() => initCluster({ force }))],
-    ['Redis', () => installRedis({ force })],
-    ['后端', () => installBackend({ force })],
-    ['上游仓库', () => ensureUpstream({ force })],
-  ]
-  const results = await Promise.allSettled(
-    tasks.map(async ([name, run]) => {
-      progress.update(name, { detail: '进行中…' })
-      try {
-        await run()
-        progress.done(name, '就绪')
-      } catch (err) {
-        progress.fail(name, err instanceof Error ? err.message : String(err))
-        throw err
-      }
-    }),
-  )
-  const failed = results.find((r) => r.status === 'rejected')
-  if (failed && failed.status === 'rejected') throw failed.reason
-
-  writeJson(PATHS.manifest, {
-    installedAt: new Date().toISOString(),
-    ports: DEFAULT_PORTS,
-    platform: process.platform,
-    arch: process.arch,
-  })
-}
-
-/**
- * 启动阶段：PostgreSQL 与 Redis 并行启动，两者就绪后并行启动后端与前端。
- */
-async function startStack(progress, { withBackend: needBackend = true } = {}) {
-  progress.add('PostgreSQL', '')
-  progress.add('Redis', '')
-  await Promise.all([
-    (async () => {
-      progress.update('PostgreSQL', { detail: '启动中…' })
-      await startPostgres()
-      progress.done('PostgreSQL', '已启动')
-    })(),
-    (async () => {
-      progress.update('Redis', { detail: '启动中…' })
-      await startRedis()
-      progress.done('Redis', '已启动')
-    })(),
-  ])
-  await ensureDatabase()
-  if (needBackend) {
-    progress.add('后端', '')
-    progress.update('后端', { detail: '启动中…' })
-    await startBackend()
-    progress.done('后端', '已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
-  }
-}
-
 async function shutdown() {
   log.step('正在停止开发环境…')
-  await stopBackend()
-  await stopRedis()
-  await stopPostgres()
+  await stopStack()
   log.ok('已全部停止')
 }
 
@@ -244,16 +167,9 @@ function startVite(progress, onReady) {
 async function main() {
   const progress = createProgress({ title: '启动开发环境' })
   progress.start()
-  // 日志走进度条上方，下载进度喂给任务条
-  setLogSink((line) => progress.logAbove(line))
-  setDownloadProgressSink(({ label, percent, detail }) => {
-    // 下载标签形如 "Redis 5.0.14.1"，映射回任务名
-    const name = label.startsWith('Redis') ? 'Redis' : label.startsWith('后端') ? '后端' : label.startsWith('PostgreSQL') ? 'PostgreSQL' : null
-    if (name) progress.update(name, { percent: percent ?? undefined, detail })
-  })
+  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink)
   const stopProgress = () => {
-    setDownloadProgressSink(null)
-    setLogSink(null)
+    detach()
     progress.stop()
   }
 

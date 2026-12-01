@@ -130,6 +130,10 @@ STACK_DIR=D:/devstack/sub2api-web
 > 为什么不用 ora / listr2：`scripts/devstack/**` 的前提是**零依赖**，clone 下来在
 > `pnpm install` 之前就能跑。进度渲染器只有 ANSI 转义序列，Windows 10+ 终端都支持。
 
+**两个入口共用同一套实现**：`pnpm dev`（start-dev.mjs）和 `pnpm devstack start`（index.mjs）
+的安装/启动流程都来自 `lifecycle.mjs`，所以并行度和进度条表现完全一致。
+区别只在于起完栈之后：前者继续起 vite 前端并接管 Ctrl+C 收尾，后者打印服务状态后退出。
+
 ### 顺序：数据库 → 后端 ∥ 前端
 
 ```

@@ -18,58 +18,58 @@
  * 参数：
  *   --no-backend    只起数据库与 Redis，不起后端
  *   --force         强制重新下载/安装
+ *
+ * 安装/启动流程与 `pnpm dev` 共用 lifecycle.mjs，所以同样是**并行**的、
+ * 同样有进度条（首次安装和后续启动都一样）。
  */
 
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS, devstackPathError, assertDevstackPath } from './paths.mjs'
-import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase, isInitialized, isRunning as pgRunning } from './postgres.mjs'
-import { installRedis, startRedis, stopRedis, isRunning as redisRunning } from './redis.mjs'
-import { installBackend, startBackend, stopBackend } from './backend.mjs'
-import { ensureUpstream } from './upstream.mjs'
-import { log, parseArgs, readJson, waitForPort, writeJson, fail, applyEnvFiles, prepareStackDir } from './util.mjs'
+import { startPostgres, stopPostgres, isRunning as pgRunning } from './postgres.mjs'
+import { stopRedis, isRunning as redisRunning } from './redis.mjs'
+import { stopBackend } from './backend.mjs'
+import { createProgress } from './progress.mjs'
+import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
+import { log, parseArgs, waitForPort, fail, applyEnvFiles, setLogSink, setDownloadProgressSink } from './util.mjs'
 
 const args = parseArgs()
 // .env / .env.local 里的 STACK_* 配置要先读进来，检测逻辑才看得到
 applyEnvFiles(PATHS.root)
 
-async function install({ force = false } = {}) {
-  assertDevstackPath()
-  log.step('准备自包含开发栈 → ' + PATHS.devstack)
-  await prepareStackDir(PATHS.devstack)
-  await installPostgres({ force })
-  await initCluster({ force })
-  await installRedis({ force })
-  await installBackend({ force })
-  if (!existsSync(PATHS.lockFile)) log.warn('缺少 upstream.lock.json，跳过上游仓库')
-  else await ensureUpstream({ force })
+/**
+ * 用进度条包住一段流程；结束后收掉进度条。
+ * 非 TTY 时进度条自动降级成逐行日志，所以这里不需要分支。
+ */
+async function withProgress(title, fn) {
+  const progress = createProgress({ title })
+  progress.start()
+  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink)
+  try {
+    return await fn(progress)
+  } finally {
+    detach()
+    progress.stop()
+  }
+}
 
-  writeJson(PATHS.manifest, {
-    installedAt: new Date().toISOString(),
-    ports: DEFAULT_PORTS,
-    platform: process.platform,
-    arch: process.arch,
+async function install({ force = false } = {}) {
+  await withProgress('安装开发栈', async (progress) => {
+    await prepareStack(progress, { force })
+    log.ok('开发栈安装完成')
   })
-  log.ok('开发栈安装完成')
 }
 
 async function start({ withBackend = true } = {}) {
-  await install()
-  await startPostgres()
-  await ensureDatabase()
-  await startRedis()
-  if (withBackend) {
-    // 不要在这里预生成 config.yaml：后端以「config.yaml 不存在」判定首次运行，
-    // 首次运行才会执行 AUTO_SETUP 建表建管理员。startBackend 内部会处理。
-    await startBackend()
-  }
+  await withProgress('启动开发栈', async (progress) => {
+    await prepareStack(progress, {})
+    await startStack(progress, { withBackend })
+  })
   printStatus()
 }
 
 async function stop() {
-  await stopBackend()
-  await stopRedis()
-  await stopPostgres()
+  await stopStack()
   log.ok('全部服务已停止')
 }
 
@@ -91,7 +91,6 @@ async function printStatus() {
  */
 async function doctor() {
   const { postgresBinary, redisBinary, backendBinary } = await import('./registry.mjs')
-  const { existsSync } = await import('node:fs')
 
   const line = (label, value) => console.log('  ' + label.padEnd(12) + value)
   console.log('')
@@ -128,13 +127,22 @@ async function doctor() {
   console.log('')
 }
 
+/**
+ * 重置数据库与数据。
+ *
+ * 关键：必须**连 config.yaml 一起删掉**。后端以「config.yaml 不存在」判定首次运行，
+ * 只删数据目录的话，后端会以为已经初始化过，跳过 AUTO_SETUP，结果库是空的、
+ * 账号也没重建，表现为「登录不上 / 接口全 503」。
+ */
 async function reset() {
   log.step('重置数据库与数据')
   await stop()
   rmSync(PATHS.postgresData, { recursive: true, force: true })
   rmSync(PATHS.redisData, { recursive: true, force: true })
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
-  log.ok('已清空（二进制保留，下次 start 会重新初始化）')
+  rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
+  rmSync(join(PATHS.backend, '.installed'), { force: true })
+  log.ok('已清空（二进制保留，下次 start 会重新初始化并重建开发账号）')
 }
 
 async function clean() {
