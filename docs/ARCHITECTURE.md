@@ -66,7 +66,7 @@ index.html                      Vite 注入 window.__APP_CONFIG__（公开配置
 
 | 形态 | 命令 | 说明 |
 | --- | --- | --- |
-| 静态站点 | `pnpm build` → `dist/` | Nginx 需 `/api`、`/v1`、`/setup` 反代 + SPA 回退 |
+| 静态站点 | `pnpm build` → `dist/` | Nginx 需 `/api`、`/v1`、`/setup` 反代 + SPA 回退 + WebSocket Upgrade（见 [DEPLOYMENT.md](./DEPLOYMENT.md)） |
 | 本地预览 | `pnpm preview` | 用 `dist/` 起服务并代理 API |
 | 自定义产物目录 | `VITE_OUT_DIR=... pnpm build` | 默认 `dist` |
 
