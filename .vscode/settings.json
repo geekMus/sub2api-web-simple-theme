@@ -1,0 +1,7 @@
+{
+  // Red Hat Dependency Analytics（redhat.fabric8-analytics）把任何 GNU LGPL v3
+  // 文本硬编码识别成 "LGPL-3.0-only"——整个扩展里 "LGPL-3.0-or-later" 出现 0 次，
+  // 没有 or-later 分支，因此对本项目必然误报 "License mismatch"。这里关闭该项检查。
+  // 依赖漏洞扫描不受影响。
+  "redHatDependencyAnalytics.licenseCheckEnabled": false
+}

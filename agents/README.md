@@ -50,4 +50,5 @@
 | 内核区 import 了 `@/upstream/**` | 把 UI 常量/样式移出内核，或改由页面注入 |
 | `check-kernel-drift` 报未登记 | 在 `docs/KERNEL-PATCHES.md` 补一行 |
 | 改完页面不刷新 | 只杀 vite 会留孤儿进程，用 `pnpm dev:reset` 按端口清 |
+| VSCode 报 `License mismatch`（manifest 说 or-later，LICENSE 说 only） | `redhat.fabric8-analytics` 扩展的误报：它把任何 LGPL v3 文本硬编码成 `LGPL-3.0-only`，扩展内没有 `or-later` 分支。`.vscode/settings.json` 已关掉该项检查；不要因此改 `package.json` 的 license |
 | 类型报错就想改 `src/types` | 在视图里派生兜底，或登记 UI 需求 |

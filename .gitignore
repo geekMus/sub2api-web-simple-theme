@@ -8,7 +8,9 @@ dist-ssr/
 coverage/
 *.log
 .DS_Store
-.vscode/
+# .vscode 默认忽略，但 workspace 设置要共享（抑制扩展误报等）
+.vscode/*
+!.vscode/settings.json
 .idea/
 
 # 自包含开发栈：上游仓库 / PostgreSQL / Redis / 后端二进制与数据
