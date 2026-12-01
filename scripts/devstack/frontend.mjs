@@ -15,9 +15,21 @@ import { terminateProcessTree } from './process.mjs'
 
 const worker = fileURLToPath(new URL('./vite-worker.mjs', import.meta.url))
 
+/**
+ * vite worker 用 **Node** 跑，不跟着启动器的运行时走（启动器本身是 bun）。
+ * vite 7 + vite-plugin-checker（它会再 spawn vue-tsc）在 Node 下是官方验证过的链路；
+ * bun 跑 vite 能起，但 checker 的 worker 通信偶有兼容问题，不值得冒这个险。
+ * 开发机没装 node 时退回 process.execPath（即 bun），功能一致只是没那层保险。
+ */
+function viteRuntime() {
+  if (process.env.DEVSTACK_VITE_RUNTIME) return process.env.DEVSTACK_VITE_RUNTIME
+  if (!process.execPath.toLowerCase().includes('bun')) return process.execPath
+  return 'node'
+}
+
 export function startFrontend(port, { signal, onOutput, onExit }) {
   signal.throwIfAborted()
-  const child = spawn(process.execPath, [worker, String(port)], {
+  const child = spawn(viteRuntime(), [worker, String(port)], {
     cwd: ROOT,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     detached: process.platform !== 'win32',
