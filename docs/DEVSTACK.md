@@ -111,19 +111,35 @@ STACK_DIR=D:/devstack/sub2api-web
 
 ### 进度条
 
-`pnpm dev` 会渲染一个多任务进度条（ANSI，无第三方依赖）：
+`pnpm dev` 的启动阶段渲染一个多任务进度条（ANSI，无第三方依赖），
+风格参考 bun：小写、对齐、耗时放右列，不堆框线和感叹号。
 
 ```
-▸ 启动开发环境
-  ✔ PostgreSQL  就绪
-  ✔ Redis       就绪
-  ⠹ 后端        ███████░░░░░░░░░ 12.4 / 39.2MB · 6.8MB/s
-  ✔ 上游仓库    就绪
-  · 前端
+devstack
+  ✓ postgres  port 55432  2.9s
+  ✓ redis     port 56379  1.6s
+  ✓ backend   port 8080  2.9s
+  ✓ upstream
+  ⠿ frontend  ██████░░░░  warmup 4/5
+```
+
+启动完成后进度条收掉，打印一段对齐的地址与账号信息：
+
+```
+  ✓ ready in 5.7s
+
+  frontend  http://localhost:3000
+  backend   http://127.0.0.1:8080
+  postgres  127.0.0.1:55432
+  redis     127.0.0.1:56379
+
+  admin     admin@local.test / admin123456
+  user      user@local.test  / user123456
 ```
 
 - 并行任务各占一行，能同时看到谁在跑、谁完成了；
-- 下载显示真实字节数与速度（由 `util.mjs` 的进度回调提供）；
+- 下载信息（字节数、速度、换源提示）显示在对应任务行右侧，不单独占行；
+- 耗时只在任务结束时显示，进行中不跳变；
 - 非 TTY（输出重定向到文件 / CI）自动降级成逐行日志；
 - `NO_COLOR=1` 只关颜色，进度条仍在；`STACK_NO_PROGRESS=1` 才彻底关掉进度条。
 

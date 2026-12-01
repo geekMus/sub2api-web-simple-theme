@@ -50,20 +50,20 @@ export async function prepareStack(progress, { force = false } = {}) {
   // 静音会让整个安装过程没有任何输出。
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
 
-  for (const name of ['PostgreSQL', 'Redis', '后端', '上游仓库']) progress.add(name)
+  for (const name of ['postgres', 'redis', 'backend', 'upstream']) progress.add(name)
 
   const tasks = [
-    ['PostgreSQL', () => installPostgres({ force }).then(() => initCluster({ force }))],
-    ['Redis', () => installRedis({ force })],
-    ['后端', () => installBackend({ force })],
-    ['上游仓库', () => ensureUpstream({ force })],
+    ['postgres', () => installPostgres({ force }).then(() => initCluster({ force }))],
+    ['redis', () => installRedis({ force })],
+    ['backend', () => installBackend({ force })],
+    ['upstream', () => ensureUpstream({ force })],
   ]
   const results = await Promise.allSettled(
     tasks.map(async ([name, run]) => {
-      progress.update(name, { detail: '进行中…' })
+      progress.update(name, {})
       try {
         await run()
-        progress.done(name, '就绪')
+        progress.done(name)
       } catch (err) {
         progress.fail(name, err instanceof Error ? err.message : String(err))
         throw err
@@ -89,26 +89,26 @@ export async function prepareStack(progress, { force = false } = {}) {
 export async function startStack(progress, { withBackend: needBackend = true } = {}) {
   // 同上：只有进度条在渲染时才静音模块日志
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
-  progress.add('PostgreSQL', '')
-  progress.add('Redis', '')
+  progress.add('postgres')
+  progress.add('redis')
   await Promise.all([
     (async () => {
-      progress.update('PostgreSQL', { detail: '启动中…' })
+      progress.update('postgres', {})
       await startPostgres()
-      progress.done('PostgreSQL', '已启动')
+      progress.done('postgres', 'port ' + DEFAULT_PORTS.postgres)
     })(),
     (async () => {
-      progress.update('Redis', { detail: '启动中…' })
+      progress.update('redis', {})
       await startRedis()
-      progress.done('Redis', '已启动')
+      progress.done('redis', 'port ' + DEFAULT_PORTS.redis)
     })(),
   ])
   await ensureDatabase()
   if (needBackend) {
-    progress.add('后端', '')
-    progress.update('后端', { detail: '启动中…' })
+    progress.add('backend')
+    progress.update('backend', {})
     await startBackend()
-    progress.done('后端', '已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
+    progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
   }
   unmute()
 }
@@ -129,11 +129,11 @@ export function attachProgress(progress, setLogSink, setDownloadProgressSink) {
   setDownloadProgressSink(({ label, percent, detail }) => {
     // 下载标签形如 "Redis 5.0.14.1" / "后端 v0.2.26"，映射回任务名
     const name = label.startsWith('Redis')
-      ? 'Redis'
+      ? 'redis'
       : label.startsWith('后端')
-        ? '后端'
+        ? 'backend'
         : label.startsWith('PostgreSQL')
-          ? 'PostgreSQL'
+          ? 'postgres'
           : null
     if (name) progress.update(name, { percent: percent ?? undefined, detail })
   })

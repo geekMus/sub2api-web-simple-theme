@@ -98,8 +98,8 @@ async function warmupFrontend(progress, port) {
   const startedAt = Date.now()
   let ok = 0
   for (let i = 0; i < urls.length; i += 1) {
-    progress.update('前端', {
-      detail: '预编译首屏 ' + (i + 1) + '/' + urls.length,
+    progress.update('frontend', {
+      detail: 'warmup ' + (i + 1) + '/' + urls.length,
       percent: Math.round((i / urls.length) * 100),
     })
     try {
@@ -132,8 +132,8 @@ function startVite(progress) {
   // 进度条是否还在接管输出。ready() 之后置 false，vite 输出恢复原样。
   let progressActive = true
 
-  progress.add('前端', '')
-  progress.update('前端', { detail: '启动 vite…' })
+  progress.add('frontend')
+  progress.update('frontend', {})
 
   return new Promise((resolvePromise) => {
     const vite = spawn(
@@ -157,27 +157,25 @@ function startVite(progress) {
     vite.stderr.on('data', handle)
 
     vite.on('error', (err) => {
-      progress.fail('前端', err.message)
+      progress.fail('frontend', err.message)
       resolvePromise(1)
     })
 
     // 端口就绪 → 预热首屏 → 收掉进度条 → 后续输出恢复正常
     void (async () => {
       if (!(await waitForPort(vitePort, { timeoutMs: 60000, quiet: true }))) {
-        progress.fail('前端', '端口 ' + vitePort + ' 未就绪')
+        progress.fail('frontend', 'port ' + vitePort + ' not ready')
         progress.stop()
         progressActive = false
         return
       }
-      const { ok, total, ms } = await warmupFrontend(progress, vitePort)
-      progress.done(
-        '前端',
-        '就绪 → http://localhost:' + vitePort + '（首屏已预热 ' + ok + '/' + total + '，' + ms + 'ms）',
-      )
+      const { ok, total } = await warmupFrontend(progress, vitePort)
+      progress.done('frontend', 'port ' + vitePort + '  ' + ok + '/' + total + ' warm')
+      const totalMs = progress.elapsed()
       // 收掉进度条并打印一次「启动完成」，之后 vite 输出恢复正常
       progress.stop()
       progressActive = false
-      printReadyBanner(vitePort)
+      printReadyBanner(vitePort, totalMs)
     })()
 
     vite.on('close', (code, signal) => {
@@ -188,31 +186,37 @@ function startVite(progress) {
 }
 
 /** 进度条收掉后的启动完成提示 */
-function printReadyBanner(vitePort) {
-  const lines = [
-    '',
-    '  ✔ 开发环境已就绪',
-    '',
-    '    前端  http://localhost:' + vitePort,
-    '    后端  http://127.0.0.1:' + DEFAULT_PORTS.backend,
-    '    数据库 127.0.0.1:' + DEFAULT_PORTS.postgres + '   Redis 127.0.0.1:' + DEFAULT_PORTS.redis,
-    '',
-    '    管理员 admin@local.test / ' + 'admin123456',
-    '    用户   user@local.test  / ' + 'user123456',
-    '',
-    '    启动日志 .devstack/logs/dev-start.log（每次启动覆盖）',
-    '',
-    '  Ctrl+C 停止全部服务',
-    '',
+/** 进度条收掉后的就绪提示：bun 风格，小写、对齐、信息紧凑 */
+function printReadyBanner(vitePort, totalMs) {
+  const dim = (t) => (process.env.NO_COLOR ? t : '\x1b[2m' + t + '\x1b[0m')
+  const green = (t) => (process.env.NO_COLOR ? t : '\x1b[32m' + t + '\x1b[0m')
+  const bold = (t) => (process.env.NO_COLOR ? t : '\x1b[1m' + t + '\x1b[0m')
+
+  const rows = [
+    ['frontend', 'http://localhost:' + vitePort],
+    ['backend', 'http://127.0.0.1:' + DEFAULT_PORTS.backend],
+    ['postgres', '127.0.0.1:' + DEFAULT_PORTS.postgres],
+    ['redis', '127.0.0.1:' + DEFAULT_PORTS.redis],
   ]
-  console.log(lines.join('\n'))
+  const w = Math.max(...rows.map((r) => r[0].length))
+  const out = ['']
+  out.push('  ' + green('✓') + ' ' + bold('ready') + ' in ' + (totalMs / 1000).toFixed(1) + 's')
+  out.push('')
+  for (const [k, v] of rows) out.push('  ' + dim(k.padEnd(w)) + '  ' + v)
+  out.push('')
+  out.push('  ' + dim('admin'.padEnd(w)) + '  admin@local.test / ' + 'admin123456')
+  out.push('  ' + dim('user'.padEnd(w)) + '  user@local.test  / ' + 'user123456')
+  out.push('')
+  out.push('  ' + dim('log'.padEnd(w)) + '  .devstack/logs/dev-start.log')
+  out.push('')
+  console.log(out.join('\n'))
 }
 
 async function main() {
   // 本次启动的完整输出写文件：终端里进度条只留最后一屏，出问题时需要全文
   const runLog = startRunLog(args['_'] || '')
   const progress = createProgress({
-    title: '启动开发环境',
+    title: 'devstack',
     // 进度条的每一帧状态都记下来（写文件用，去掉重绘控制符）
     onRender: (text) => runLog.write(text + '\n'),
   })
