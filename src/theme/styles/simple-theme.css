@@ -85,24 +85,24 @@
  * 这里改成「深灰画布 + 抬起一层的卡片 + 更亮的悬停」，用明度差而不是描边来表达层级。
  */
 .dark {
-  /* 中性灰，不带蓝：原版暗色是纯中性灰，之前每个值 B 通道都比 R 高 10~15，整页泛蓝。 */
-  --st-canvas: #0b0b0c;
-  --st-bg: #171718;
-  --st-bg-soft: #222224;
-  --st-bg-sink: #101011;
-  --st-overlay: rgba(4, 4, 5, 0.72);
+  /* 表面、描边和文字使用中性灰阶，靠明度区分层级。 */
+  --st-canvas: #101010;
+  --st-bg: #181818;
+  --st-bg-soft: #232323;
+  --st-bg-sink: #131313;
+  --st-overlay: rgb(0 0 0 / 72%);
 
-  --st-ink: #f4f4f5;
-  --st-ink-2: #a8a8ad;
-  --st-ink-3: #77777e;
-  --st-ink-inv: #08080a;
+  --st-ink: #f2f2f2;
+  --st-ink-2: #b2b2b2;
+  --st-ink-3: #909090;
+  --st-ink-inv: #080808;
 
-  --st-line: #2a2a2e;
-  --st-line-2: #3b3b41;
+  --st-line: #303030;
+  --st-line-2: #414141;
 
   --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
-  --st-brand-soft: rgba(201, 242, 74, 0.12);
+  --st-brand-soft: color-mix(in srgb, var(--st-brand) var(--st-palette-soft-strength), transparent);
   --st-brand-line: rgba(201, 242, 74, 0.32);
   --st-brand-text: #c9f24a;
 
@@ -120,8 +120,7 @@
   --st-shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 16px 40px -22px rgba(0, 0, 0, 0.8);
   --st-shadow-3: 0 8px 24px rgba(0, 0, 0, 0.55), 0 48px 96px -48px rgba(0, 0, 0, 0.95);
 
-  /* 暗色只留右上角一盏品牌光：其余三面留黑，给页面一个「地面」 */
-  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 16%, transparent);
+  --st-atmos-brand: color-mix(in srgb, var(--st-ink) 5%, transparent);
   --st-atmos-noise: 0.045;
 }
 
@@ -145,8 +144,8 @@
   --st-palette-iris-text: #cbb8ff;
   --st-palette-blue-ink: #061a29;
   --st-palette-iris-ink: #21163b;
-  --st-palette-soft-strength: 17%;
-  --st-palette-line-strength: 44%;
+  --st-palette-soft-strength: 10%;
+  --st-palette-line-strength: 32%;
 }
 
 :root:not(.st-palette-lime):has(.st-root.cc) {
@@ -207,7 +206,7 @@ body:has(.st-root) {
 
 /* 全局背景：一层「打光」+ 一层细噪点。
    亮色：右上品牌光 + 左侧/右下冷光，保持通透；
-   暗色：只留右上角一盏品牌光，其余三面留黑——四个角都发光会显脏。
+   暗色：公开页仅保留一层低亮度灰色背景光，控制台使用实色画布。
    强度全部走 --st-atmos-* 变量（见 :root / .dark），调色只改那几行。 */
 .st-root::before {
   content: "";

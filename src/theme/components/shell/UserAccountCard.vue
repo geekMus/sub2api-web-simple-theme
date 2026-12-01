@@ -236,6 +236,7 @@ function selectPalette(option: ConsolePalette) {
   border-radius: 14px;
   background: linear-gradient(135deg, var(--st-brand-soft), var(--st-bg-soft));
 }
+.dark .uac__balance { background: var(--st-bg-soft); }
 .uac__balance-label { color: var(--st-ink-3); font-size: 0.7rem; letter-spacing: 0.04em; }
 .uac__balance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .uac__balance-num {

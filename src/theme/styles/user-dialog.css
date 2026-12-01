@@ -17,8 +17,8 @@ body:has(.st-root) .modal-content--simple {
   overflow: hidden;
 }
 
-/* 顶部一道极细的品牌渐变，作为「这是本项目弹窗」的识别线 */
-body:has(.st-root) .modal-content--simple::before {
+/* 亮色弹窗保留顶部识别线。 */
+html:not(.dark) body:has(.st-root) .modal-content--simple::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
