@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { devAgentImport } from './scripts/dev-agent-import'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -134,6 +135,159 @@ function injectDevSession(env: Record<string, string>): Plugin {
   }
 }
 
+const DEV_AUTH_STORAGE_KEYS = ['auth_token', 'refresh_token', 'auth_user', 'token_expires_at']
+
+/**
+ * 开发模式专用：把 beichenapi.com 已登录的 localStorage 登录态导入本地预览页。
+ * 仅由 dev server 提供，不会进入生产构建产物。
+ */
+function devAuthBridge(): Plugin {
+  const snippet = `(() => {
+  const keys = ${JSON.stringify(DEV_AUTH_STORAGE_KEYS)};
+  const data = {};
+  keys.forEach((key) => {
+    const value = localStorage.getItem(key);
+    if (value !== null) data[key] = value;
+  });
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  let payload = btoa(binary).split('+').join('-').split('/').join('_');
+  while (payload.endsWith('=')) payload = payload.slice(0, -1);
+  location.href = '__LOCAL_ORIGIN__/__dev/import-auth#' + payload;
+})();`
+
+  return {
+    name: 'dev-auth-bridge',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__dev/import-auth', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(`<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>导入线上登录态 - 北辰 API 本地预览</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f7fb; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#dbe3ef; --brand:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0b1220; --card:#111a2c; --text:#e5edf9; --muted:#94a3b8; --line:#243149; --brand:#60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:32px 20px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .card { width:100%; max-width:760px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:28px; box-shadow:0 18px 50px rgba(15,23,42,.08); }
+  h1 { margin:0 0 8px; font-size:22px; }
+  p { margin:8px 0; color:var(--muted); line-height:1.7; font-size:14px; }
+  ol { color:var(--muted); line-height:1.9; font-size:14px; padding-left:22px; }
+  pre { white-space:pre-wrap; word-break:break-all; background:rgba(37,99,235,.06); border:1px dashed var(--line); border-radius:12px; padding:14px; font-size:12px; line-height:1.65; color:var(--text); }
+  textarea { width:100%; min-height:110px; margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:transparent; color:var(--text); font-size:13px; font-family:ui-monospace,Consolas,monospace; }
+  .actions { display:flex; gap:12px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  button, a.btn { appearance:none; border:0; border-radius:10px; padding:10px 16px; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
+  .primary { background:var(--brand); color:#fff; }
+  .ghost { background:transparent; color:var(--muted); border:1px solid var(--line); }
+  .status { margin-top:14px; font-size:14px; }
+  .status.ok { color:#15803d; }
+  .status.err { color:#dc2626; }
+  code { font-family:ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>导入 beichenapi.com 登录态</h1>
+  <p>本地预览页使用独立域名，无法直接读取线上的 localStorage。先在已登录的线上站点导出登录态，再导入本地即可跳过本地 Turnstile 验证。</p>
+  <ol>
+    <li>确认 Chrome 已登录 <a href="https://beichenapi.com/login" target="_blank" rel="noreferrer">https://beichenapi.com</a>。</li>
+    <li>在该页面按 F12 打开 Console，粘贴并执行下面的脚本。</li>
+    <li>脚本会自动跳回本页并完成导入，然后进入本地控制台。</li>
+  </ol>
+  <p><strong>更省事：</strong>把下面的「一键导入」按钮拖到 Chrome 书签栏。之后只要在已登录的 beichenapi.com 页面点一下该书签，就会自动带着登录态跳回本地控制台，不用打开 F12。</p>
+  <p><a class="btn primary" id="bookmarklet" href="#" draggable="true">一键导入本地预览（拖到书签栏）</a></p>
+  <p>如果 DevTools 首次提示“不要粘贴代码”，先在 Console 输入 <code>allow pasting</code> 回车，再粘贴脚本。</p>
+  <pre id="snippet"></pre>
+  <p>如果自动跳转失败，也可以在线上页面 Console 执行 <code>copy(JSON.stringify({ auth_token: localStorage.getItem('auth_token'), refresh_token: localStorage.getItem('refresh_token'), auth_user: localStorage.getItem('auth_user'), token_expires_at: localStorage.getItem('token_expires_at') }))</code>，再把剪贴板内容粘贴到下方。</p>
+  <textarea id="payload" placeholder="粘贴登录态 JSON..."></textarea>
+  <div class="actions">
+    <button class="primary" id="import">导入并进入控制台</button>
+    <button class="ghost" id="copy">复制导入脚本</button>
+    <a class="btn ghost" href="/dashboard">进入本地控制台</a>
+    <a class="btn ghost" href="https://beichenapi.com/login" target="_blank" rel="noreferrer">打开线上登录页</a>
+    <button class="ghost" id="clear">清除本地登录态</button>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<script>
+  const ALLOWED_KEYS = ${JSON.stringify(DEV_AUTH_STORAGE_KEYS)};
+  const SNIPPET = ${JSON.stringify(snippet)}.split('__LOCAL_ORIGIN__').join(location.origin);
+  const statusEl = document.getElementById('status');
+  const payloadEl = document.getElementById('payload');
+  document.getElementById('snippet').textContent = SNIPPET;
+  document.getElementById('bookmarklet').href = 'javascript:' + encodeURIComponent(SNIPPET);
+
+  function setStatus(message, type) {
+    statusEl.textContent = message;
+    statusEl.className = 'status' + (type ? ' ' + type : '');
+  }
+
+  function decode(value) {
+    const raw = value.trim();
+    if (!raw) throw new Error('登录态内容为空');
+    if (raw.startsWith('{')) return JSON.parse(raw);
+    let base64 = raw.split('-').join('+').split('_').join('/');
+    while (base64.length % 4) base64 += '=';
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function apply(data) {
+    if (!data || typeof data !== 'object') throw new Error('登录态格式不正确');
+    if (!data.auth_token || !data.auth_user) throw new Error('缺少 auth_token 或 auth_user');
+    localStorage.setItem('auth_token', String(data.auth_token));
+    localStorage.setItem('auth_user', typeof data.auth_user === 'string' ? data.auth_user : JSON.stringify(data.auth_user));
+    if (data.refresh_token) localStorage.setItem('refresh_token', String(data.refresh_token));
+    else localStorage.removeItem('refresh_token');
+    if (data.token_expires_at) localStorage.setItem('token_expires_at', String(data.token_expires_at));
+    else localStorage.removeItem('token_expires_at');
+  }
+
+  function importFrom(value) {
+    try {
+      apply(decode(value));
+      history.replaceState(null, '', location.pathname);
+      setStatus('导入成功，正在进入控制台...', 'ok');
+      location.replace('/dashboard');
+    } catch (error) {
+      setStatus('导入失败：' + (error && error.message ? error.message : String(error)), 'err');
+    }
+  }
+
+  document.getElementById('import').addEventListener('click', () => importFrom(payloadEl.value));
+  document.getElementById('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(SNIPPET);
+      setStatus('脚本已复制。请到 beichenapi.com 的 Console 粘贴执行。', 'ok');
+    } catch (error) {
+      setStatus('复制失败，请手动选中脚本复制。', 'err');
+    }
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    ALLOWED_KEYS.forEach((key) => localStorage.removeItem(key));
+    setStatus('已清除本地登录态。', 'ok');
+  });
+
+  if (location.hash.length > 1) {
+    importFrom(location.hash.slice(1));
+  }
+</script>
+</body>
+</html>`)
+      })
+    }
+  }
+}
+
 /**
  * Vite 插件：开发模式下注入公开配置到 index.html
  * 与生产模式的后端注入行为保持一致，消除闪烁
@@ -195,7 +349,9 @@ export default defineConfig(({ mode }) => {
         overlay: process.env.VITE_CHECKER_OVERLAY !== 'off',
       }),
       injectPublicSettings(backendUrl),
-      injectDevSession(env)
+      injectDevSession(env),
+      devAuthBridge(),
+      devAgentImport()
     ],
   resolve: {
     alias: {

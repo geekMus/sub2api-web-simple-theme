@@ -163,6 +163,10 @@
     </template>
   </AuthLayout>
 
+  <a v-if="isDev" href="/__dev/import-auth" class="auth-dev-bridge">
+    本地预览：导入 beichenapi.com 登录态
+  </a>
+
   <TotpLoginModal
     v-if="show2FAModal"
     ref="totpModalRef"
@@ -214,6 +218,7 @@ const LOGIN_AGREEMENT_STORAGE_KEY = 'sub2api_login_agreement_consent'
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const isDev = import.meta.env.DEV
 
 // ==================== State ====================
 
@@ -697,5 +702,22 @@ function handle2FACancel(): void {
 .fade-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+.auth-dev-bridge {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  font-size: 12px;
+  color: #64748b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.75;
+}
+
+.auth-dev-bridge:hover {
+  opacity: 1;
 }
 </style>
