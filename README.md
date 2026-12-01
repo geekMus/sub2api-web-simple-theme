@@ -68,8 +68,6 @@ location /v1    { proxy_pass http://127.0.0.1:8080; }
 location /setup { proxy_pass http://127.0.0.1:8080; }
 ```
 
-产物目录用 `VITE_OUT_DIR` 覆盖。
-
 ## 项目结构
 
 ```

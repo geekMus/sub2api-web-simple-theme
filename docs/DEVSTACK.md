@@ -65,8 +65,6 @@ Turnstile 的 sitekey 绑定线上域名，`localhost` 渲染不出验证码，�
 ```bash
 # .env（token 等同凭据，不要提交）
 VITE_DEV_SESSION_TOKEN=<从线上浏览器 localStorage.auth_token 取的 token>
-VITE_DEV_SESSION_USER={"id":1,"username":"你","email":"你@example.com","role":"admin"}
-VITE_DEV_SESSION_TTL_HOURS=400          # 可选，默认 400 小时
 ```
 
 dev server 会把它预置进 `localStorage`（`auth_token` / `auth_user` / `token_expires_at`），

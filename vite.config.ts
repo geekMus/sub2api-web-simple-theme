@@ -68,9 +68,6 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
 /** 缺省用户：auth store 要求 auth_token 与 auth_user 同时存在才恢复登录态，真实信息随后由 /auth/me 覆盖 */
 const DEV_SESSION_STUB_USER = { id: 0, username: 'dev-session', email: 'dev@example.invalid', role: 'user' }
 
-/** token 默认有效期（小时），与 scripts/dev/shot.mjs 一致 */
-const DEV_SESSION_TTL_HOURS = 400
-
 /**
  * 请求级标记：transformIndexHtml 拿不到当前 HTTP 请求，而 dev server 多请求并发，
  * 用 server 上的布尔标记会互相覆盖，可能把 token 发给远端请求。用 AsyncLocalStorage
@@ -89,17 +86,9 @@ function isLocalRequest(req: Connect.IncomingMessage): boolean {
 
 function injectDevSession(env: Record<string, string | undefined>): Plugin {
   const token = (env.VITE_DEV_SESSION_TOKEN || '').trim()
-  let user: unknown = DEV_SESSION_STUB_USER
-  const rawUser = (env.VITE_DEV_SESSION_USER || '').trim()
-  if (rawUser) {
-    try {
-      user = JSON.parse(rawUser)
-    } catch {
-      console.warn('[vite] VITE_DEV_SESSION_USER 不是合法 JSON，已回退到占位用户')
-    }
-  }
-  const ttl = Number((env.VITE_DEV_SESSION_TTL_HOURS || '').trim())
-  const ttlHours = Number.isFinite(ttl) && ttl > 0 ? ttl : DEV_SESSION_TTL_HOURS
+  const user: unknown = DEV_SESSION_STUB_USER
+  /** token 有效期（小时），与 scripts/dev/shot.mjs 一致 */
+  const ttlHours = 400
 
   return {
     name: 'inject-dev-session',
@@ -166,21 +155,6 @@ export default defineConfig(() => {
   )
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
   const devPort = Number(env.VITE_DEV_PORT || 3000)
-  const previewPort = Number(env.VITE_PREVIEW_PORT || 4173)
-  // 构建产物目录：默认 dist；可用 VITE_OUT_DIR 指定（例如指向后端 embed 目录）
-  const outDir = env.VITE_OUT_DIR || 'dist'
-
-  /**
-   * dev server 允许的 Host 白名单（反代/自定义域名用）。
-   * Vite 5 默认只允许 localhost 与 IP，走反向代理会报
-   * "This host is not allowed"；可用 VITE_ALLOWED_HOSTS 逗号分隔追加。
-   */
-  const defaultAllowedHosts: string[] = []
-  const envAllowedHosts = (env.VITE_ALLOWED_HOSTS || '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-  const allowedHosts = [...new Set([...defaultAllowedHosts, ...envAllowedHosts])]
 
   return {
     // 由项目加载根目录 .env，关闭 Vite 的多文件加载与自动变量暴露。
@@ -191,8 +165,6 @@ export default defineConfig(() => {
       vue(),
       checker({
         vueTsc: true,
-        // 并行开发时可用 VITE_CHECKER_OVERLAY=off 关掉全屏错误遮罩，便于截图验收
-        overlay: env.VITE_CHECKER_OVERLAY !== 'off',
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env)
@@ -206,7 +178,7 @@ export default defineConfig(() => {
     }
   },
   build: {
-    outDir,
+    outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
       output: {
@@ -259,7 +231,6 @@ export default defineConfig(() => {
     server: {
       host: '0.0.0.0',
       port: devPort,
-      allowedHosts,
       /**
        * 启动时就预编译首屏要用的模块，避免「打开页面后干等好几秒」。
        *
@@ -315,8 +286,7 @@ export default defineConfig(() => {
     // 预览本地构建产物时同样把 API 转发到后端，便于验证“独立项目 + 真实后端”的联调
     preview: {
       host: '0.0.0.0',
-      port: previewPort,
-      allowedHosts,
+      port: 4173,
       proxy: {
         '/api': { target: backendUrl, changeOrigin: true, ws: true },
         '/v1': { target: backendUrl, changeOrigin: true },
