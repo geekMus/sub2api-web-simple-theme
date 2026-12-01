@@ -123,8 +123,16 @@ export async function startBackend({ timeoutMs = 180000 } = {}) {
     }
     throw new Error('后端启动超时')
   }
-  if (firstRun) log.ok('后端已启动（首次初始化完成），管理员：' + DEFAULT_ADMIN.email)
-  else log.ok('后端已启动 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
+  if (firstRun) {
+    log.ok('后端已启动（首次初始化完成）')
+    // AUTO_SETUP 只建管理员，这里再补一个普通用户，方便直接登录用户端调试
+    const { seedDevUsers, printSeedAccounts } = await import('./seed-users.mjs')
+    await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + DEFAULT_PORTS.backend })
+    log.step('开发账号（首次初始化已写入数据库）：')
+    printSeedAccounts()
+  } else {
+    log.ok('后端已启动 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
+  }
 }
 
 export async function stopBackend() {

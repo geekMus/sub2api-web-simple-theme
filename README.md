@@ -25,7 +25,12 @@ pnpm dev:frontend     # 只起前端（假定后端已在跑，等同 pnpm dev:w
 
 `pnpm dev` 按 **数据库 → 后端 → 前端** 的顺序推进，后端就绪后才起 vite（否则 `/api` 反代不到，页面白屏）。
 
-打开 http://localhost:3000 ，默认管理员 `admin@local.test` / `admin123456`。
+打开 http://localhost:3000 。首次启动会自动建好两个账号：
+
+| 角色 | 账号 | 密码 |
+| --- | --- | --- |
+| 超级管理员 | `admin@local.test` | `{{SECRET_z4tnqjs2}}` |
+| 普通用户（余额 $100） | `user@local.test` | `{{SECRET_9nqqkbjx}}` |
 
 数据库与 Redis 始终用项目自带的版本（固定端口 55432 / 56379），不碰你系统里的 5432 / 6379，
 所以装没装、以后装或卸都不影响。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。

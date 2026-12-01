@@ -12,13 +12,19 @@ pnpm install
 pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Redis/后端/前端
 ```
 
-打开 http://localhost:3000 ，用默认管理员登录：
+打开 http://localhost:3000 。首次启动会自动建好两个账号，直接登录即可：
 
-| 账号 | 密码 |
-| --- | --- |
-| `admin@local.test` | `admin123456` |
+| 角色 | 账号 | 密码 | 说明 |
+| --- | --- | --- | --- |
+| 超级管理员 | `admin@local.test` | `{{SECRET_z4tnqjs2}}` | 能看到管理端（上游原版界面） |
+| 普通用户 | `user@local.test` | `{{SECRET_9nqqkbjx}}` | 余额 $100，用来看用户端界面 |
 
-可用 `.env` 里的 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` 覆盖（**只在首次初始化生效**）。
+> 后端 AUTO_SETUP 本身只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 在首次初始化后
+> 通过管理接口补建，并**代签本地合规声明**（否则管理接口一律 423，界面会被合规弹窗挡住）。
+> 代签只作用于本机 `.devstack` 的数据库，不影响任何线上实例。
+
+账号可用 `.env` 里的 `STACK_ADMIN_*` / `STACK_USER_*` 覆盖，**只在首次初始化建库时生效**；
+已经初始化过想换账号，用 `pnpm devstack reset`（清库保留二进制）后重跑。
 
 ## 命令
 
