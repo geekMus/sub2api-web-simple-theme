@@ -1,13 +1,13 @@
 # sub2api-web-simple-theme
 
 在 `sub2api` 后端契约之上的一层纯前端。普通用户看 simple-theme 界面，超级管理员看上游原版界面。
-Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
+Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，Bun 1.3。
 
 后端契约未改，页面仍走 `/api/v1/...`：开发时 Vite 代理到本地后端，部署时把 `dist/` 交给静态服务器。
 
 ## 开发账号
 
-首次 `pnpm dev` 自动创建三个账号，无需注册：
+首次 `bun dev` 自动创建三个账号，无需注册：
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |
@@ -16,30 +16,30 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
 | USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，**每个页面都预置了数据** |
 
 账号写死在 `scripts/devstack/seed-users.mjs` 与 `scripts/devstack/seed-data.mjs`，不读环境变量。
-改账号：改这两个文件，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
+改账号：改这两个文件，然后 `bun devstack reset && bun dev`（只在首次建库时生效）。
 
 不想让脚本建号、要验证真实首次安装流程：在 `.env` 设 `STACK_SETUP=1`，然后
-`pnpm devstack reset && pnpm dev`，打开 http://127.0.0.1:8080/setup，使用 PostgreSQL
+`bun devstack reset && bun dev`，打开 http://127.0.0.1:8080/setup，使用 PostgreSQL
 `127.0.0.1:55432`（用户、密码、库分别为 `sub2api`、`sub2api`、`postgres`）和 Redis `127.0.0.1:56379`。
 安装完成后命令会重启后端（不会自动创建任何账号）。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 ## 快速开始
 
-只需 **Node 20.19+ 或 22.12+**。PostgreSQL、Redis、后端二进制全在 `.devstack/`（已 gitignore）；
-上游源码按需拉取（`sync:upstream` / `check:kernel`），日常 `pnpm dev` 用不到它。
+只需 **Bun 1.3+**。PostgreSQL、Redis、后端二进制全在 `.devstack/`（已 gitignore）；
+上游源码按需拉取（`sync:upstream` / `check:kernel`），日常 `bun dev` 用不到它。
 
 ```bash
-pnpm install
-pnpm dev              # 首次下载约 350MB，之后复用
+bun install
+bun dev              # 首次下载约 350MB，之后复用
 ```
 
 启动命令只有三条：
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 同时启动前端与后端（PostgreSQL、Redis、sub2api） |
-| `pnpm dev:web` | 只启动前端，可在后端未运行时使用 |
-| `pnpm dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
+| `bun dev` | 同时启动前端与后端（PostgreSQL、Redis、sub2api） |
+| `bun dev:web` | 只启动前端，可在后端未运行时使用 |
+| `bun dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
 
 启动流程：先做一次本地检测（端口 / 路径 / 组件），缺组件时**并行下载**、全部就绪后再启动；
 第二次及以后检测到组件齐全就直接启动。是否走安装向导由 `.env` 的 `STACK_SETUP` 决定，不是单独的命令。
@@ -54,15 +54,15 @@ pnpm dev              # 首次下载约 350MB，之后复用
 开发栈、Vite 开发、构建和预览统一读取项目根目录的 `.env`。将 [.env.example](./.env.example) 复制为 `.env` 即可开始配置。
 
 要在本地前端调试**别人已部署的 sub2api 中转站**，在 `.env` 设
-`VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `pnpm dev:web`。前端开发服务器会把 `/api`、
+`VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `bun dev:web`。前端开发服务器会把 `/api`、
 `/v1`、`/setup` 反代过去。
 对方开了 Cloudflare Turnstile 时另需 `VITE_DEV_SESSION_TOKEN` 注入登录态。
 
 ## 构建与部署
 
 ```bash
-pnpm build     # vue-tsc + vite build → dist/
-pnpm preview   # 用 dist/ 起服务并代理 API
+bun build     # vue-tsc + vite build → dist/
+bun preview   # 用 dist/ 起服务并代理 API
 ```
 
 Nginx 需要 SPA 回退，否则刷新子路由 404：
@@ -91,11 +91,11 @@ src/
 ## 校验
 
 ```bash
-pnpm lint:check                      # eslint
-pnpm typecheck                       # vue-tsc
-node scripts/check-boundaries.mjs    # 四区 import 方向
-node scripts/check-kernel-drift.mjs  # 内核补丁登记
-node scripts/check-theme-surface.mjs # 用户端底色与高度
+bun lint:check                      # eslint
+bun typecheck                       # vue-tsc
+bun scripts/check-boundaries.mjs    # 四区 import 方向
+bun scripts/check-kernel-drift.mjs  # 内核补丁登记
+bun scripts/check-theme-surface.mjs # 用户端底色与高度
 ```
 
 不写单元测试；界面改动用真实截图验收（见 [agents/verify.md](./agents/verify.md)）。
@@ -115,8 +115,8 @@ push 到 `dev` 与 PR 会触发 `.github/workflows/quality-checks.yml`（ESLint�
 `upstream.lock.json` 记录仓库、版本、commit、同步时间。
 
 ```bash
-pnpm upstream:info                   # 当前版本 + 上游最新 tag
-pnpm sync:upstream --ref <tag|sha>   # 升级并重新生成 src/upstream/**
+bun upstream:info                   # 当前版本 + 上游最新 tag
+bun sync:upstream --ref <tag|sha>   # 升级并重新生成 src/upstream/**
 ```
 
 ## 文档

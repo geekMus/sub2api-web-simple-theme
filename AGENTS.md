@@ -32,12 +32,12 @@
 ## 3. 写完代码必须跑
 
 ```bash
-pnpm lint:check     # eslint
-pnpm typecheck      # vue-tsc --noEmit
+bun lint:check     # eslint
+bun typecheck      # vue-tsc --noEmit
 ```
 
-按改动追加：改 import → `node scripts/check-boundaries.mjs`；动内核 → `node scripts/check-kernel-drift.mjs`；
-改用户端样式或高度 → `node scripts/check-theme-surface.mjs`。
+按改动追加：改 import → `bun scripts/check-boundaries.mjs`；动内核 → `bun scripts/check-kernel-drift.mjs`；
+改用户端样式或高度 → `bun scripts/check-theme-surface.mjs`。
 
 本项目**不写单元测试**，不要引入测试框架。
 
@@ -79,7 +79,7 @@ CI（`.github/workflows/quality-checks.yml`）在 push 到 `dev` 与 PR 时跑�
 ## 7. 构建
 
 ```bash
-pnpm build    # 产物 dist/
+bun build    # 产物 dist/
 ```
 
 详见 [README.md](./README.md)。

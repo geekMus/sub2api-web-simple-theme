@@ -24,7 +24,7 @@
 | --- | --- |
 | 管理端页面 / 组件 | **不改**，上游原版 |
 | 给管理端加扩展 | `src/upstream-ext/**` + `src/router/index.ts`（参考 `AdminModelPlazaView.vue`） |
-| 上游同步 | `node scripts/sync-upstream.mjs --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
+| 上游同步 | `bun scripts/sync-upstream.mjs --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
 
 ## 内核区（改动必须登记）
 

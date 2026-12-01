@@ -15,7 +15,7 @@
 1. **定位**：在 [tasks.md](./tasks.md) 找落点。为空或在只读目录 → 停下说明原因。
 2. **确认边界**：[structure.md](./structure.md) 的四区表，跨区 import 先查再写。
 3. **动手**：只改落点文件；需要新字段时登记 [../docs/UI-REQUESTS.md](../docs/UI-REQUESTS.md)。
-4. **跑闸门**：`pnpm lint:check`、`pnpm typecheck`；按改动追加 `check-boundaries` / `check-kernel-drift`。
+4. **跑闸门**：`bun lint:check`、`bun typecheck`；按改动追加 `check-boundaries` / `check-kernel-drift`。
 5. **出证据**：视觉改动附真实截图（暗/亮 × 中/英），见 [verify.md](./verify.md)。
 6. **同步文档**：行为变了改对应文档，与代码同提交。
 7. **提交并推送**：闸门全绿后 `git commit`（一个提交只做一件事），本次会话的
@@ -50,5 +50,5 @@
 | 管理端样式被用户端污染 | 管理端必须走 `AppLayout`，不套 `ConsoleShell`/`UserShell` |
 | 内核区 import 了 `@/upstream/**` | 把 UI 常量/样式移出内核，或改由页面注入 |
 | `check-kernel-drift` 报未登记 | 在 `docs/KERNEL-PATCHES.md` 补一行 |
-| 要重启开发服务 | 在启动终端按 `Ctrl+C`，退出后重跑原命令（`pnpm dev` / `dev:web` / `dev:backend`）。独立前端也可用 `pnpm dev:reset`，端口顺延时用 `--port` 指定实际端口 |
+| 要重启开发服务 | 在启动终端按 `Ctrl+C`，退出后重跑原命令（`bun dev` / `dev:web` / `dev:backend`）。独立前端也可用 `bun dev:reset`，端口顺延时用 `--port` 指定实际端口 |
 | 类型报错就想改 `src/types` | 在视图里派生兜底，或登记 UI 需求 |

@@ -1,18 +1,18 @@
 # 自包含开发栈（.devstack）
 
-PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `pnpm dev` 自动安装。
-开发者电脑只需 **Node 20.19+ 或 22.12+**（不需要 git、不需要预装数据库或后端）。
+PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `bun dev` 自动安装。
+开发者电脑只需 **Bun 1.3+**（不需要 git、不需要预装数据库或后端）。
 
 上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
-只有 `pnpm sync:upstream` 与 `pnpm check:kernel` 会按需拉取。
+只有 `bun sync:upstream` 与 `bun check:kernel` 会按需拉取。
 
 ## 启动命令（只有三条）
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 同时启动前端与后端栈（PostgreSQL、Redis、sub2api） |
-| `pnpm dev:web` | 只启动前端，可在后端未运行时使用 |
-| `pnpm dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
+| `bun dev` | 同时启动前端与后端栈（PostgreSQL、Redis、sub2api） |
+| `bun dev:web` | 只启动前端，可在后端未运行时使用 |
+| `bun dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
 
 三条命令都在当前终端前台运行，按 `Ctrl+C` 停止本次会话启动的服务。
 入口统一是 `scripts/devstack/run.mjs`；是否走安装向导由 `.env` 的 `STACK_SETUP` 决定（见下），不是单独的命令。
@@ -30,8 +30,8 @@ PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 git
 ## 快速开始
 
 ```bash
-pnpm install
-pnpm dev          # 首次下载约 350MB，之后复用
+bun install
+bun dev          # 首次下载约 350MB，之后复用
 ```
 
 前端默认地址为 http://localhost:3000。若端口顺延，以终端打印的地址为准。
@@ -45,13 +45,13 @@ pnpm dev          # 首次下载约 350MB，之后复用
 | USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，每个页面都预置了数据 |
 
 账号**写死在 `scripts/devstack/seed-users.mjs` 与 `scripts/devstack/seed-data.mjs`**，
-不读任何环境变量。要换账号就改这两个文件，然后 `pnpm devstack reset && pnpm dev`。
+不读任何环境变量。要换账号就改这两个文件，然后 `bun devstack reset && bun dev`。
 
 > 后端 AUTO_SETUP 只建管理员；普通用户与 USD 演示用户由 seed 脚本通过管理接口补建，
 > 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
 > USD 用户的数据铺设幂等：重复执行不会堆重复数据。
 
-登录不上 → 多半是 `.devstack` 是旧版本初始化的，`pnpm devstack reset` 后重跑。
+登录不上 → 多半是 `.devstack` 是旧版本初始化的，`bun devstack reset` 后重跑。
 
 ## Setup 模式（安装向导，不自动建号）
 
@@ -64,8 +64,8 @@ STACK_SETUP=1
 然后：
 
 ```bash
-pnpm devstack reset     # 清掉 config.yaml / .installed / 数据库，回到未初始化状态
-pnpm dev                # 或 pnpm dev:backend
+bun devstack reset     # 清掉 config.yaml / .installed / 数据库，回到未初始化状态
+bun dev                # 或 bun dev:backend
 ```
 
 - 启动时读取 `.env`：`STACK_SETUP=1` **且后端尚未初始化**时进入 Setup 模式——
@@ -102,7 +102,7 @@ pnpm dev                # 或 pnpm dev:backend
 VITE_DEV_PROXY_TARGET=https://别人的中转站域名
 ```
 
-运行 `pnpm dev:web`。前端开发服务器会把以下路径转到该后端。
+运行 `bun dev:web`。前端开发服务器会把以下路径转到该后端。
 
 | 路径 | 用途 |
 | --- | --- |
@@ -153,11 +153,11 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm devstack stop` | 向当前开发栈的运行会话请求优雅停止 |
-| `pnpm devstack status` | 服务状态 + 组件检测（会复用还是下载）+ 下载源 |
-| `pnpm devstack reset` | 清空数据库与数据（二进制保留，下次启动重新初始化并重建账号） |
-| `pnpm devstack clean` | 删除整个 `.devstack/` |
-| `pnpm dev:reset [--port <端口>]` | 重启匹配端口的独立前端会话 |
+| `bun devstack stop` | 向当前开发栈的运行会话请求优雅停止 |
+| `bun devstack status` | 服务状态 + 组件检测（会复用还是下载）+ 下载源 |
+| `bun devstack reset` | 清空数据库与数据（二进制保留，下次启动重新初始化并重建账号） |
+| `bun devstack clean` | 删除整个 `.devstack/` |
+| `bun dev:reset [--port <端口>]` | 重启匹配端口的独立前端会话 |
 
 ## 目录
 
@@ -181,7 +181,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 `NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
 
 默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
-需要同时看后端日志时：`pnpm dev --backend-logs`（或 `--verbose`），所有服务日志带
+需要同时看后端日志时：`bun dev --backend-logs`（或 `--verbose`），所有服务日志带
 `[前端]` / `[后端]` / `[数据库]` / `[缓存]` 前缀。
 
 | 文件（.devstack/logs/） | 内容 |
@@ -206,13 +206,13 @@ vite dev 按需编译，首次访问要转换 180+ 个模块（实测 4~5s）。
 | Redis | `56379` | 启动失败 |
 
 固定端口被占时命令报告冲突，外部进程继续运行，开发栈不接管。
-仍在运行的本项目会话可在原终端 `Ctrl+C`，或 `pnpm devstack stop`。
+仍在运行的本项目会话可在原终端 `Ctrl+C`，或 `bun devstack stop`。
 
 ## 路径含非 ASCII 字符
 
 PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte sequence for encoding "UTF8"`。
 开发栈**不会自动换目录**，直接拒绝启动并说明原因。目录固定为 `<项目根>/.devstack`，
-唯一解决办法是把项目移到纯 ASCII 路径。`pnpm devstack status` 会做路径检查。
+唯一解决办法是把项目移到纯 ASCII 路径。`bun devstack status` 会做路径检查。
 
 ## 下载源
 
@@ -228,7 +228,7 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 配置了镜像时**镜像优先、官方兜底**。连不上、非 200、或超时内一个字节都没收到即换源；
 **不做速度评判**。填 `off`（或留空）走官方源；地址必须以 `http(s)://` 开头；
-**填多个直接报错**。`pnpm devstack status` 打印当前生效的源。
+**填多个直接报错**。`bun devstack status` 打印当前生效的源。
 
 ## Ctrl+C
 
@@ -239,7 +239,7 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 `Ctrl+C` 直接强制退出（退出码 130）；另有 20s 看门狗兜底。停止信号只走标准信号
 （`SIGINT` / `SIGTERM` / `SIGHUP`，Windows 加 `SIGBREAK`），**绝不碰 stdin / raw 模式**。
 
-也可在另一个终端 `pnpm devstack stop`。该会话内的前端随会话退出，独立前端会话继续运行。
+也可在另一个终端 `bun devstack stop`。该会话内的前端随会话退出，独立前端会话继续运行。
 
 ## 上游源码快照
 
@@ -248,11 +248,11 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 约 14MB 下载 / 13MB 落盘，不需要 git）。是否重拉看 `.snapshot.json` 的 ref 与 digest 比对。
 
 ```bash
-node scripts/devstack/upstream.mjs          # 手动拉取/校验
-node scripts/devstack/upstream.mjs --force  # 强制重下
-pnpm sync:upstream --ref <sha>              # 重新生成 src/upstream/**
-pnpm check:kernel                           # 内核区差异
-pnpm upstream:info                          # 当前版本 + 上游最新 tag
+bun scripts/devstack/upstream.mjs          # 手动拉取/校验
+bun scripts/devstack/upstream.mjs --force  # 强制重下
+bun sync:upstream --ref <sha>              # 重新生成 src/upstream/**
+bun check:kernel                           # 内核区差异
+bun upstream:info                          # 当前版本 + 上游最新 tag
 ```
 
 ## 跨平台
@@ -284,8 +284,8 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 ## 重置与排查
 
 - 数据库：`.devstack/postgres-data/`；后端配置与上传：`.devstack/backend/`
-- 回到全新状态：`pnpm devstack reset`（保留二进制）或 `pnpm devstack clean`（全删）
-- 固定端口被占：先确认占用者，当前会话可 `pnpm devstack stop`
-- 重启独立前端：原终端退出重跑，或 `pnpm dev:reset`（顺延时 `--port <实际端口>`）
-- 初始化失败：看 `.devstack/logs/backend.log`，再 `pnpm devstack reset && pnpm dev`
+- 回到全新状态：`bun devstack reset`（保留二进制）或 `bun devstack clean`（全删）
+- 固定端口被占：先确认占用者，当前会话可 `bun devstack stop`
+- 重启独立前端：原终端退出重跑，或 `bun dev:reset`（顺延时 `--port <实际端口>`）
+- 初始化失败：看 `.devstack/logs/backend.log`，再 `bun devstack reset && bun dev`
   （`reset` 会连 `config.yaml` 一起删，后端才会重新初始化）

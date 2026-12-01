@@ -5,16 +5,16 @@
 ## 1. 静态闸门
 
 ```bash
-pnpm lint:check     # eslint
-pnpm typecheck      # vue-tsc --noEmit
+bun lint:check     # eslint
+bun typecheck      # vue-tsc --noEmit
 ```
 
 ## 2. 边界守卫
 
 ```bash
-node scripts/check-boundaries.mjs            # 改 import 后必跑
-node scripts/check-kernel-drift.mjs          # 动内核后必跑
-node scripts/check-theme-surface.mjs         # 改用户端样式/高度后必跑
+bun scripts/check-boundaries.mjs            # 改 import 后必跑
+bun scripts/check-kernel-drift.mjs          # 动内核后必跑
+bun scripts/check-theme-surface.mjs         # 改用户端样式/高度后必跑
 ```
 
 三个脚本都支持 `--json`，有违规 exit 1。
@@ -29,7 +29,7 @@ node scripts/check-theme-surface.mjs         # 改用户端样式/高度后必�
 ### 前置
 
 ```bash
-pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
+bun dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 ```
 
 首次启动自动建三个账号：
@@ -41,7 +41,7 @@ pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 | USD 演示用户 | `usd@local.com` | `pw000000`（每个页面都有预置数据，验收页面效果优先用它） |
 
 要验证**首次安装向导**本身（不建任何账号）：`.env` 设 `STACK_SETUP=1`，然后
-`pnpm devstack reset && pnpm dev`，到 http://127.0.0.1:8080/setup 自己填管理员。
+`bun devstack reset && bun dev`，到 http://127.0.0.1:8080/setup 自己填管理员。
 见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
 
 要 token 直接注入无头浏览器：
@@ -54,16 +54,16 @@ curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
 
 把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.mjs` 会读。
 
-如果浏览器还停在旧前端，先核对当前启动输出里的地址。完整开发栈用 Ctrl+C 结束原会话，再运行 `pnpm dev`。
-独立前端可用 `pnpm dev:reset --port <实际端口>` 重启该会话。
+如果浏览器还停在旧前端，先核对当前启动输出里的地址。完整开发栈用 Ctrl+C 结束原会话，再运行 `bun dev`。
+独立前端可用 `bun dev:reset --port <实际端口>` 重启该会话。
 
 ### 单页截图
 
 ```bash
-node scripts/dev/shot.mjs --url http://localhost:3000/dashboard --out .tmp-shots/dark.png \
+bun scripts/dev/shot.mjs --url http://localhost:3000/dashboard --out .tmp-shots/dark.png \
   --theme dark --width 1440 --height 900 --wait 1200
 
-node scripts/dev/shot-session.mjs --url http://localhost:3000/dashboard --out .tmp-shots/authed.png
+bun scripts/dev/shot-session.mjs --url http://localhost:3000/dashboard --out .tmp-shots/authed.png
 ```
 
 `shot.mjs` 参数：`--theme dark|light`、`--width`、`--height`、`--wait`、`--token`、`--user`。
@@ -72,7 +72,7 @@ node scripts/dev/shot-session.mjs --url http://localhost:3000/dashboard --out .t
 ### 全量巡检
 
 ```bash
-node scripts/dev/verify.mjs "/dashboard,/keys,/usage" --themes=dark,light --sizes=1440x900,390x844
+bun scripts/dev/verify.mjs "/dashboard,/keys,/usage" --themes=dark,light --sizes=1440x900,390x844
 ```
 
 逐页测横向溢出（`scrollWidth > innerWidth`）、正文长度、console 错误，截图写到 `.tmp-shots/verify/`。
@@ -86,7 +86,7 @@ node scripts/dev/verify.mjs "/dashboard,/keys,/usage" --themes=dark,light --size
 
 - [ ] 没改 `src/api/**`、`src/types/**`、`src/upstream/**`
 - [ ] 新增文案 zh / en 同步，key 结构一致
-- [ ] `pnpm lint:check`、`pnpm typecheck` 全绿
+- [ ] `bun lint:check`、`bun typecheck` 全绿
 - [ ] 按改动跑过对应守卫脚本，退出码 0
 - [ ] 附暗/亮、中/英真实截图
 - [ ] 行为变化已同步到 `agents/**` / `docs/**`

@@ -11,7 +11,7 @@
 ├── upstream.lock.json          上游同步锚点
 ├── public/                     静态资源
 ├── .devstack/                  自包含开发栈（gitignore）
-│                               pnpm dev 自动建号；.env 设 STACK_SETUP=1 走安装向导、不建号
+│                               bun dev 自动建号；.env 设 STACK_SETUP=1 走安装向导、不建号
 ├── scripts/
 │   ├── devstack/               开发栈：安装、启停、进度、日志、上游源码快照
 │   ├── sync-upstream.mjs       生成 src/upstream/**
@@ -64,7 +64,7 @@ ext 与 compose 不受限。守卫脚本按 `@/` 别名与相对路径解析真�
 
 1. 改代码；
 2. 在 `docs/KERNEL-PATCHES.md` 补一行（文件 / 改动摘要 / 原因）；
-3. 跑 `node scripts/check-kernel-drift.mjs`，必须 exit 0。
+3. 跑 `bun scripts/check-kernel-drift.mjs`，必须 exit 0。
 
 脚本自动发现父目录里的原版 sub2api 仓库（优先 `../sub2api`），也可用 `--source <dir>` 指定。
 未登记的改动 → exit 1；登记了但无差异的陈旧行也会提示清理。上游没有、我们新增的内核文件不算补丁，
@@ -73,15 +73,15 @@ ext 与 compose 不受限。守卫脚本按 `@/` 别名与相对路径解析真�
 ## 5. 上游同步
 
 ```bash
-node scripts/sync-upstream.mjs --dry-run     # 先看会变什么
-node scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
+bun scripts/sync-upstream.mjs --dry-run     # 先看会变什么
+bun scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
 ```
 
 范围：上游 `frontend/src/{views/admin, views/setup, components, features, assets}` → `src/upstream/`。
 规则：跳过 `__tests__` 与 `*.spec.ts`/`*.test.ts`；把 `@/components|views|features|assets/` 重写为
 `@/upstream/...`；文件头插入 `@generated`；删除上游已不存在的文件。
 
-同步后必须：review diff → `pnpm typecheck` → `check-boundaries` → `check-kernel-drift` → 提交。
+同步后必须：review diff → `bun typecheck` → `check-boundaries` → `check-kernel-drift` → 提交。
 **不要手工拷贝上游文件进 `src/upstream/**`。**
 
 ## 6. 底色与高度口径
@@ -108,9 +108,9 @@ node scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
 ## 7. 守卫脚本
 
 ```bash
-node scripts/check-boundaries.mjs          # 越界 exit 1；加 --json 出机器可读
-node scripts/check-kernel-drift.mjs        # 未登记内核改动 exit 1；加 --json
-node scripts/check-theme-surface.mjs       # 底色/高度不一致 exit 1
+bun scripts/check-boundaries.mjs          # 越界 exit 1；加 --json 出机器可读
+bun scripts/check-kernel-drift.mjs        # 未登记内核改动 exit 1；加 --json
+bun scripts/check-theme-surface.mjs       # 底色/高度不一致 exit 1
 ```
 
-零依赖（Node 内置模块，Node >= 20）。
+零依赖（Bun 内置的 Node 兼容模块，Bun >= 1.3）。
