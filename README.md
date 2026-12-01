@@ -103,6 +103,8 @@ node scripts/check-theme-surface.mjs # 用户端底色与高度
 
 push 到 `dev` 与 PR 会触发 `.github/workflows/quality-checks.yml`（ESLint、类型检查、四区边界、内核漂移、主题口径、生产构建）。
 
+开发完成后**必须提交**到本地 `dev`；**推送不是必须的**，只在用户要求时才 `git push`。
+
 ## 上游版本
 
 `upstream.lock.json` 记录仓库、版本、commit、同步时间。

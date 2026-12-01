@@ -60,12 +60,18 @@ pnpm typecheck      # vue-tsc --noEmit
 
 **日常开发在 `dev`**，不要直接提交 `main`。
 
+**每次开发完成后必须提交**（本地 `git commit`），不要留一堆未提交改动在工作区。
+
+**推送不是必须的**：`git push` 只在用户明确要求时才做。没有要求就停在提交，
+不要自作主张推远端。
+
 提交规范：
 
 - 一个提交只做一件事，按文件范围分组。
 - 提交信息 `type(scope): 中文描述`，例如 `feat(console): 控制台外壳改为侧栏`。
 - 改行为要同步改文档，放同一个提交。
 - 不提交构建产物、`.tmp-shots/` 截图、临时脚本。
+- 提交前跑完第 3 节的闸门，红了不要提交。
 
 CI（`.github/workflows/quality-checks.yml`）在 push 到 `dev` 与 PR 时跑全部闸门，**PR 必须全绿**。
 

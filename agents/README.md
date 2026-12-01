@@ -18,6 +18,8 @@
 4. **跑闸门**：`pnpm lint:check`、`pnpm typecheck`；按改动追加 `check-boundaries` / `check-kernel-drift`。
 5. **出证据**：视觉改动附真实截图（暗/亮 × 中/英），见 [verify.md](./verify.md)。
 6. **同步文档**：行为变了改对应文档，与代码同提交。
+7. **提交**：闸门全绿后 `git commit`（一个提交只做一件事）。
+   **推送要等用户明确要求**，不要自己 `git push`。
 
 ## 文档责任
 
