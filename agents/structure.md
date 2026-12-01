@@ -7,7 +7,7 @@
 ├── index.html                  入口 HTML（Vite 注入公开配置与开发登录态）
 ├── vite.config.ts              别名 @ → src、dev/preview 代理、分包策略
 ├── tailwind.config.js          设计令牌的 Tailwind 侧映射
-├── env.example                 环境变量样例
+├── .env.example                环境变量样例
 ├── upstream.lock.json          上游同步锚点：repo / ref / syncedAt / fileCount
 ├── public/                     原样拷贝的静态资源（logo 等）
 ├── .devstack/                  自包含开发栈（gitignore）：上游仓库 / PG / Redis / 后端 / 数据
