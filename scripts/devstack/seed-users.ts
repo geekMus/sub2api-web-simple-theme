@@ -12,16 +12,63 @@
  * firstRun 为 false，不自动创建任何账号。
  */
 
-import { log } from './util.mjs'
-import { DEFAULT_ADMIN } from './backend.mjs'
-import { DEMO_USER, seedDemoData } from './seed-data.mjs'
+import { log } from './util.ts'
+import { DEFAULT_ADMIN } from './backend.ts'
+import { DEMO_USER, seedDemoData } from './seed-data.ts'
+
+/** 预置账号契约形状（管理员 / 普通用户 / USD 演示用户共用） */
+export interface SeedAccount {
+  email: string
+  password: string
+  role?: string
+  balance?: number
+}
+
+/** api() 的请求选项 */
+interface ApiOptions {
+  method?: string
+  token?: string
+  body?: unknown
+}
+
+/** 后端响应体：多数接口包一层 { data }，错误时带 message / reason / code */
+interface ApiEnvelope {
+  data?: unknown
+  message?: string
+  reason?: string
+  code?: string
+  [key: string]: unknown
+}
+
+/** api() 的返回：data 为解析后的 JSON（按 ApiEnvelope 读字段）或 null */
+interface ApiResponse {
+  status: number
+  data: ApiEnvelope | null
+}
+
+/** 登录响应里的 data 载荷 */
+interface LoginPayload {
+  access_token?: string
+}
+
+/** seedDemoData 的返回形状（见 seed-data.ts） */
+interface SeedSummary {
+  created: number
+  failed: Array<{ step: string; message: string }>
+}
+
+/** seedDevUsers 的返回：created 为「本次是否新建了任何东西」 */
+export interface SeedUsersResult {
+  created: boolean
+  reason?: string
+}
 
 /**
  * 预置账号契约：写死，不读环境变量。任何机器同一套，方便直接登录。
  * 只存在于本机 .devstack 的数据库里。换账号：改这里 + seed-data.mjs，
- * 然后 pnpm devstack reset && pnpm dev。
+ * 然后 bun devstack reset && bun dev。
  */
-export const SEED_USERS = {
+export const SEED_USERS: { admin: SeedAccount; user: SeedAccount; usd: SeedAccount } = {
   admin: { ...DEFAULT_ADMIN, role: 'admin' },
   user: {
     email: 'user@local.com',
@@ -32,7 +79,7 @@ export const SEED_USERS = {
   usd: DEMO_USER,
 }
 
-async function api(baseUrl, path, { method = 'GET', token, body } = {}) {
+async function api(baseUrl: string, path: string, { method = 'GET', token, body }: ApiOptions = {}): Promise<ApiResponse> {
   const res = await fetch(baseUrl + path, {
     method,
     headers: {
@@ -42,32 +89,29 @@ async function api(baseUrl, path, { method = 'GET', token, body } = {}) {
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(15000),
   })
-  let data = null
+  let data: ApiEnvelope | null = null
   try {
-    data = await res.json()
+    data = (await res.json()) as ApiEnvelope
   } catch {
     /* 非 JSON 响应 */
   }
   return { status: res.status, data }
 }
 
-function unwrap(res) {
-  return res.data?.data ?? res.data
-}
-
-async function login(baseUrl, account) {
+async function login(baseUrl: string, account: SeedAccount): Promise<string> {
   const res = await api(baseUrl, '/api/v1/auth/login', {
     method: 'POST',
     body: { email: account.email, password: account.password },
   })
-  if (res.status !== 200 || !res.data?.data?.access_token) {
+  const payload = res.data?.data as LoginPayload | undefined
+  if (res.status !== 200 || !payload?.access_token) {
     throw new Error('登录失败（HTTP ' + res.status + '）：' + (res.data?.message || '检查账号密码'))
   }
-  return res.data.data.access_token
+  return payload.access_token
 }
 
 /** 管理员首次登录须确认合规声明，本地开发直接代签（只影响本机数据库） */
-async function acceptCompliance(baseUrl, token) {
+async function acceptCompliance(baseUrl: string, token: string): Promise<void> {
   const res = await api(baseUrl, '/api/v1/admin/compliance/accept', {
     method: 'POST',
     token,
@@ -82,7 +126,7 @@ async function acceptCompliance(baseUrl, token) {
 }
 
 /** 建用户；已存在（409 / EMAIL_EXISTS）跳过 */
-async function ensureUser(baseUrl, token, account) {
+async function ensureUser(baseUrl: string, token: string, account: SeedAccount): Promise<boolean> {
   const res = await api(baseUrl, '/api/v1/admin/users', {
     method: 'POST',
     token,
@@ -112,8 +156,8 @@ async function ensureUser(baseUrl, token, account) {
  * 确保三个预置账号都存在，并给 USD 演示用户铺好全页面数据。
  * 登录不上管理员时只 warn 不拦启动（.devstack 可能是旧账号初始化的）。
  */
-export async function seedDevUsers({ baseUrl = 'http://127.0.0.1:8080' } = {}) {
-  let token
+export async function seedDevUsers({ baseUrl = 'http://127.0.0.1:8080' }: { baseUrl?: string } = {}): Promise<SeedUsersResult> {
+  let token: string
   try {
     token = await login(baseUrl, SEED_USERS.admin)
   } catch (err) {
@@ -124,7 +168,7 @@ export async function seedDevUsers({ baseUrl = 'http://127.0.0.1:8080' } = {}) {
   await acceptCompliance(baseUrl, token)
   const userCreated = await ensureUser(baseUrl, token, SEED_USERS.user)
 
-  let demo = { created: false }
+  let demo: SeedSummary = { created: 0, failed: [] }
   try {
     demo = await seedDemoData({ baseUrl, adminToken: token, log })
   } catch (error) {
@@ -132,7 +176,8 @@ export async function seedDevUsers({ baseUrl = 'http://127.0.0.1:8080' } = {}) {
   }
 
   // 账号表由启动入口在任务板收掉后统一打印（run.mjs），这里不重复
-  return { created: userCreated || demo.created }
+  // demo.created 是「新增项数」（0 表示没新建任何东西），与 userCreated 合并成布尔结果
+  return { created: userCreated || demo.created > 0 }
 }
 
 /** 打印预置账号（首次初始化后展示） */

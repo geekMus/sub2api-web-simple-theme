@@ -9,18 +9,29 @@
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PATHS, exe, getPort, isAsciiPath } from './paths.mjs'
-import { postgresBinary, postgresSource } from './registry.mjs'
-import { mavenUrls } from './mirrors.mjs'
-import { createService, runControlCommand } from './process.mjs'
-import { capture, download, ensureDir, extract, fileSize, log } from './util.mjs'
+import { PATHS, exe, getPort, isAsciiPath } from './paths.ts'
+import { postgresBinary, postgresSource } from './registry.ts'
+import { mavenUrls } from './mirrors.ts'
+import { createService, runControlCommand } from './process.ts'
+import { capture, download, ensureDir, extract, fileSize, log } from './util.ts'
+import type { ServiceOptions } from './types.ts'
+
+/** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
+type ServiceStartOptions = Pick<ServiceOptions, 'timeoutMs' | 'signal' | 'onOutput' | 'onExit'>
+
+/** capture() 的返回形状（短命令退出码 + 输出） */
+interface CaptureResult {
+  code: number
+  stdout: string
+  stderr: string
+}
 
 const PG_USER = 'sub2api'
 /** zonky 便携包只含 initdb / pg_ctl / postgres，没有 psql / createdb，用自带 postgres 库 */
 const PG_DB = 'postgres'
 const PG_PASSWORD = 'sub2api'
 
-function pgBin(name) {
+function pgBin(name: string): string {
   return join(PATHS.postgres, 'bin', exe(name))
 }
 
@@ -83,7 +94,7 @@ export function isInitialized() {
 }
 
 /** initdb（只改监听地址与端口，其余用默认值，避免部分 Windows 机器的共享内存 1314） */
-export async function initCluster({ force = false, signal } = {}) {
+export async function initCluster({ force = false, signal }: { force?: boolean; signal?: AbortSignal } = {}) {
   if (isInitialized() && !force) return
   signal?.throwIfAborted()
   rmSync(PATHS.postgresData, { recursive: true, force: true })
@@ -91,7 +102,8 @@ export async function initCluster({ force = false, signal } = {}) {
   const pwFile = join(PATHS.cache, '.pg-pw.tmp')
   writeFileSync(pwFile, PG_PASSWORD + '\n')
   try {
-    const result = await capture(pgBin('initdb'), [
+    // capture() 在 util.ts 类型化前返回 unknown；此处按实际形状收窄（断言在运行时为 no-op）
+    const result = (await capture(pgBin('initdb'), [
       '-D', PATHS.postgresData,
       '-U', PG_USER,
       '--pwfile', pwFile,
@@ -99,7 +111,7 @@ export async function initCluster({ force = false, signal } = {}) {
       '--auth-local=trust',
       '--encoding=UTF8',
       '--locale=C',
-    ], { cancelOnShutdown: true })
+    ], { cancelOnShutdown: true })) as CaptureResult
     if (result.code !== 0) {
       const tail = (result.stdout + result.stderr).trim().split(/\r?\n/).filter(Boolean).slice(-6).join('\n')
       const hint = isAsciiPath(PATHS.devstack)
@@ -125,9 +137,9 @@ export async function initCluster({ force = false, signal } = {}) {
 }
 
 /** 数据目录里的进程信息是否表明有集群在运行 */
-export async function isClusterRunning() {
+export async function isClusterRunning(): Promise<boolean> {
   if (!isInitialized()) return false
-  const result = await capture(pgBin('pg_ctl'), ['-D', PATHS.postgresData, 'status'])
+  const result = (await capture(pgBin('pg_ctl'), ['-D', PATHS.postgresData, 'status'])) as CaptureResult
   return result.code === 0
 }
 
@@ -141,7 +153,7 @@ function readPostmaster() {
   }
 }
 
-export async function startPostgres({ timeoutMs = 60000, signal, onOutput, onExit } = {}) {
+export async function startPostgres({ timeoutMs = 60000, signal, onOutput, onExit }: ServiceStartOptions = {}) {
   signal?.throwIfAborted()
   const port = getPort('postgres')
   ensureDir(PATHS.logs)
@@ -153,11 +165,11 @@ export async function startPostgres({ timeoutMs = 60000, signal, onOutput, onExi
     onOutput,
     onExit,
     timeoutMs,
-    isReady({ pid }) {
+    isReady({ pid }: { pid?: number }) {
       const [owner, , , boundPort, , , , status] = readPostmaster()
       return Number(owner) === pid && Number(boundPort) === port && status?.trim() === 'ready'
     },
-    gracefulStop({ pid }) {
+    gracefulStop({ pid }: { pid?: number }) {
       // pg_ctl 从数据目录读 PID；仅允许它向本次启动的子进程发信号
       if (Number(readPostmaster()[0]) !== pid) return false
       return runControlCommand(pgBin('pg_ctl'), ['-D', PATHS.postgresData, '-m', 'fast', '-W', 'stop'])

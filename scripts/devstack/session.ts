@@ -8,28 +8,35 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
+import type { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { PATHS } from './paths.mjs'
+import { PATHS } from './paths.ts'
 
-function address(name) {
+function address(name: string): string {
   const scope = name === 'stack' ? PATHS.devstack : PATHS.root + ':' + name
   const key = process.platform === 'win32' ? scope.toLowerCase() : scope
   const id = createHash('sha256').update(key).digest('hex').slice(0, 24)
   if (process.platform === 'win32') return '\\\\.\\pipe\\sub2api-dev-' + id
-  if (process.platform === 'linux') return '\0sub2api-dev-' + process.getuid() + '-' + id
-  const dir = join(tmpdir(), 'sub2api-' + process.getuid())
+  if (process.platform === 'linux') return '\0sub2api-dev-' + process.getuid!() + '-' + id
+  const dir = join(tmpdir(), 'sub2api-' + process.getuid!())
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   return join(dir, id + '.sock')
 }
 
 /** 独占会话；返回释放函数。已有会话时抛错。 */
-export async function openSession(name, onStop) {
+/** 会话持有者对 status / stop 查询的应答 */
+interface SessionInfo {
+  id: string
+  stopping: boolean
+}
+
+export async function openSession(name: string, onStop?: () => void): Promise<() => Promise<void>> {
   const id = randomUUID()
   const endpoint = address(name)
-  const connections = new Set()
-  const server = createServer((socket) => {
+  const connections = new Set<Socket>()
+  const server = createServer((socket: Socket) => {
     connections.add(socket)
     socket.once('close', () => connections.delete(socket))
     socket.on('error', () => {})
@@ -41,11 +48,12 @@ export async function openSession(name, onStop) {
       if (!request.endsWith('\n')) return
       const stopping = request === 'stop\n' && Boolean(onStop)
       socket.end(JSON.stringify({ id, stopping }) + '\n')
-      if (stopping) onStop()
+      // stopping 只在 onStop 存在时为 true
+      if (stopping) onStop!()
     })
   })
   try {
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(endpoint, () => {
         server.removeListener('error', reject)
@@ -53,15 +61,15 @@ export async function openSession(name, onStop) {
       })
     })
   } catch (error) {
-    if (error.code !== 'EADDRINUSE') throw error
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
     const active = await querySession(endpoint, 'status')
     if (!active && process.platform === 'darwin') {
       throw new Error('发现上次异常退出留下的会话套接字。确认开发服务已结束后，可以删除 ' + endpoint)
     }
-    throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话（pnpm devstack stop）' : '该前端端口已有受管会话')
+    throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话（bun devstack stop）' : '该前端端口已有受管会话')
   }
   // 收尾：先销毁残余连接再 close，兜底超时，绝不拖住退出
-  return () => new Promise((resolve) => {
+  return () => new Promise<void>((resolve) => {
     let settled = false
     const done = () => { if (!settled) { settled = true; resolve() } }
     try {
@@ -75,20 +83,20 @@ export async function openSession(name, onStop) {
   })
 }
 
-async function querySession(endpoint, command) {
-  return new Promise((resolve, reject) => {
+async function querySession(endpoint: string, command: string): Promise<SessionInfo | null> {
+  return new Promise<SessionInfo | null>((resolve, reject) => {
     const socket = createConnection(endpoint)
     let response = ''
     socket.setTimeout(1500, () => socket.destroy(new Error('等待开发会话响应超时')))
     socket.once('connect', () => socket.write(command + '\n'))
     socket.on('data', (chunk) => { response += chunk.toString('utf8') })
-    socket.once('error', (error) => {
+    socket.once('error', (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') resolve(null)
       else reject(error)
     })
     socket.once('end', () => {
       try {
-        resolve(JSON.parse(response))
+        resolve(JSON.parse(response) as SessionInfo)
       } catch {
         reject(new Error('无法确认开发会话状态'))
       }
@@ -97,7 +105,7 @@ async function querySession(endpoint, command) {
 }
 
 /** 请求当前会话停止并等它真的退出；没有会话返回 false */
-export async function requestSessionStop(name) {
+export async function requestSessionStop(name: string): Promise<boolean> {
   const endpoint = address(name)
   const session = await querySession(endpoint, 'stop')
   if (!session) return false

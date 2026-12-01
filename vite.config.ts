@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { loadEnvFile } from './scripts/env.mjs'
+import { loadEnvFile } from './scripts/env'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({

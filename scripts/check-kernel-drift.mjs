@@ -29,8 +29,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PATHS } from './devstack/paths.mjs'
-import { ensureUpstream } from './devstack/upstream.mjs'
+import { PATHS } from './devstack/paths.ts'
+import { ensureUpstream } from './devstack/upstream.ts'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -38,7 +38,7 @@ const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
 /**
- * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `pnpm check:kernel` 按需拉取），
+ * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `bun check:kernel` 按需拉取），
  * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
 function resolveUpstream(root, explicit) {

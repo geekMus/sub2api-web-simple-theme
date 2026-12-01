@@ -1,13 +1,15 @@
 import { createWriteStream, mkdirSync } from 'node:fs'
+import type { WriteStream } from 'node:fs'
 import { join } from 'node:path'
 import { finished } from 'node:stream/promises'
-import { PATHS } from './paths.mjs'
+import { PATHS } from './paths.ts'
+import type { RunLog } from './types.ts'
 
 /** 后端栈独占启动日志；独立前端能同时开多个，各自记录。 */
-export function startRunLog(command, { standaloneFrontend = false } = {}) {
+export function startRunLog(command: string, { standaloneFrontend = false }: { standaloneFrontend?: boolean } = {}): RunLog {
   const path = join(PATHS.logs, standaloneFrontend ? 'dev-frontend-' + process.pid + '.log' : 'dev-start.log')
-  let stream
-  let flushed
+  let stream: WriteStream | undefined
+  let flushed: Promise<void> | undefined
   try {
     mkdirSync(PATHS.logs, { recursive: true })
     stream = createWriteStream(path)

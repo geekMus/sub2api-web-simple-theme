@@ -15,13 +15,17 @@
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { PATHS, exe, getPort } from './paths.mjs'
-import { backendBinary, backendSource } from './registry.mjs'
-import { githubUrls } from './mirrors.mjs'
-import { postgresConn } from './postgres.mjs'
-import { redisConn } from './redis.mjs'
-import { createService } from './process.mjs'
-import { download, ensureDir, extract, fileSize, isPortBusy, log } from './util.mjs'
+import { PATHS, exe, getPort } from './paths.ts'
+import { backendBinary, backendSource } from './registry.ts'
+import { githubUrls } from './mirrors.ts'
+import { postgresConn } from './postgres.ts'
+import { redisConn } from './redis.ts'
+import { createService } from './process.ts'
+import { download, ensureDir, extract, fileSize, isPortBusy, log } from './util.ts'
+import type { ServiceOptions } from './types.ts'
+
+/** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
+type ServiceStartOptions = Pick<ServiceOptions, 'timeoutMs' | 'signal' | 'onOutput' | 'onExit'>
 
 /** 默认管理员（固定值，仅本地开发；只在首次初始化生效） */
 export const DEFAULT_ADMIN = {
@@ -44,7 +48,7 @@ function normalizeLayout() {
   }
 }
 
-export async function installBackend({ force = false } = {}) {
+export async function installBackend({ force = false }: { force?: boolean } = {}) {
   if (!force && existsSync(backendBinary())) return
   const src = backendSource()
   if (!src) throw new Error('当前平台没有可用的后端分发：' + process.platform + '/' + process.arch)
@@ -63,10 +67,10 @@ export async function installBackend({ force = false } = {}) {
 }
 
 /** 后端启动环境：指向项目内 PG / Redis；setup=true 时不带任何自动建号配置 */
-function backendEnv({ setup = false } = {}) {
+function backendEnv({ setup = false }: { setup?: boolean } = {}): NodeJS.ProcessEnv {
   const db = postgresConn()
   const cache = redisConn()
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     DATA_DIR: PATHS.backend,
     DATABASE_HOST: db.host,
@@ -99,7 +103,7 @@ const backend = createService('backend', '后端')
  * 启动后端。首次初始化（非 setup）完成后自动预置开发账号：
  * 管理员（AUTO_SETUP 建的）+ 普通用户 + USD 演示用户（全页面数据）。
  */
-export async function startBackend({ timeoutMs = 180000, setup = false, signal, onOutput, onExit } = {}) {
+export async function startBackend({ timeoutMs = 180000, setup = false, signal, onOutput, onExit }: ServiceStartOptions & { setup?: boolean } = {}) {
   signal?.throwIfAborted()
   const port = getPort('backend')
   if (await isPortBusy(port)) throw new Error('后端固定端口 ' + port + ' 已被占用')
@@ -120,11 +124,11 @@ export async function startBackend({ timeoutMs = 180000, setup = false, signal, 
     timeoutMs,
     readyPattern: /Server started on |Setup wizard available at http:\/\//,
     isReady: () => isPortBusy(port),
-    async afterReady(startupSignal) {
+    async afterReady(startupSignal: AbortSignal) {
       // 后端先打印地址再真正 bind，稍等一拍确认没有 bind 失败
       await delay(100, undefined, { signal: startupSignal })
       if (!firstRun) return
-      const { seedDevUsers } = await import('./seed-users.mjs')
+      const { seedDevUsers } = await import('./seed-users.ts')
       startupSignal.throwIfAborted()
       await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + port })
     },
@@ -152,7 +156,7 @@ export function setupWizardUrl() {
  * 把 config.yaml 的 database / redis / server 端口同步成当前契约端口。
  * 只改那几行 port，其余（jwt.secret 等）原样保留；文件不存在时什么都不做。
  */
-export function syncConfigPorts() {
+export function syncConfigPorts(): boolean {
   const file = join(PATHS.backend, 'config.yaml')
   if (!existsSync(file)) return false
   let text
@@ -161,7 +165,7 @@ export function syncConfigPorts() {
   } catch {
     return false
   }
-  const targets = {
+  const targets: Record<string, number> = {
     database: postgresConn().port,
     redis: redisConn().port,
     server: getPort('backend'),
@@ -193,7 +197,7 @@ export function syncConfigPorts() {
 }
 
 /** 等待开发者完成安装向导（写盘顺序 config.yaml → .installed，后者出现即完整） */
-export async function waitForSetupComplete({ pollMs = 500, signal } = {}) {
+export async function waitForSetupComplete({ pollMs = 500, signal }: { pollMs?: number; signal?: AbortSignal } = {}): Promise<boolean> {
   const lock = join(PATHS.backend, '.installed')
   while (!existsSync(lock)) {
     await delay(pollMs, undefined, { signal })
@@ -207,7 +211,7 @@ export async function waitForSetupComplete({ pollMs = 500, signal } = {}) {
  * 后端 /setup/install 调用的 RestartServiceAsync 只在 systemd 下真的重启；
  * Windows / macOS 上进程仍停在 setup server（没有 /api/v1），由 devstack 代劳。
  */
-export async function restartBackend(options = {}) {
+export async function restartBackend(options: ServiceStartOptions = {}): Promise<void> {
   const { signal } = options
   await delay(1200, undefined, { signal })
   await stopBackend()

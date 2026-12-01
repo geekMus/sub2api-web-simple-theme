@@ -18,16 +18,31 @@
  */
 
 import color from 'picocolors'
+import type {
+  PlanPhase, PlanResult, ProgressStream, Renderer, RunPlanOptions, SetDownloadProgressSink, Task, TaskBoard, TaskStatus,
+} from './types.ts'
 
 const ESC = '\x1b['
 
+/** 任务板里每一行的状态 */
+interface TaskState {
+  status: TaskStatus
+  text: string
+}
+
+/** attachDownloadProgress 的入参 */
+interface AttachDownloadProgressOptions {
+  board?: TaskBoard | null
+  setDownloadProgressSink?: SetDownloadProgressSink | null
+}
+
 /** 是否走原地刷新（TTY 且未显式禁用） */
-export function isInteractive(stream = process.stdout) {
+export function isInteractive(stream: ProgressStream = process.stdout): boolean {
   return Boolean(stream.isTTY) && process.env.STACK_NO_PROGRESS !== '1'
 }
 
 /** 文本进度条（下载/预热用） */
-export function bar(percent, width = 14) {
+export function bar(percent: number | null | undefined, width = 14): string {
   const clamped = Math.max(0, Math.min(100, Math.round(percent ?? 0)))
   const filled = Math.round((clamped / 100) * width)
   return color.dim('█'.repeat(filled) + '░'.repeat(width - filled))
@@ -37,7 +52,7 @@ export function bar(percent, width = 14) {
  * 多行原地刷新渲染器。
  * render(lines) 先擦掉上一次画的行再重画；行数变化安全（按上次实际行数擦）。
  */
-export function createRenderer(stream = process.stdout) {
+export function createRenderer(stream: ProgressStream = process.stdout): Renderer {
   const enabled = isInteractive(stream)
   let painted = 0
   let finished = false
@@ -77,7 +92,7 @@ export function createRenderer(stream = process.stdout) {
   }
 }
 
-const ICON = {
+const ICON: Record<TaskStatus, () => string> = {
   pending: () => color.dim('○'),
   running: () => color.yellow('◐'),
   ok: () => color.green('✔'),
@@ -86,13 +101,14 @@ const ICON = {
 }
 
 /** 任务板：登记任务、维护每行状态、驱动重绘 */
-export function createTaskBoard(renderer) {
-  const order = []
-  const state = new Map()
+export function createTaskBoard(renderer: Renderer): TaskBoard {
+  const order: string[] = []
+  const state = new Map<string, TaskState>()
 
-  function redraw() {
+  function redraw(): void {
     renderer.render(order.map((name) => {
-      const t = state.get(name)
+      // order 里的名字都由 add() 同时登记进 state，必然查得到
+      const t = state.get(name)!
       return ICON[t.status]() + ' ' + t.text
     }))
   }
@@ -129,11 +145,11 @@ export function createTaskBoard(renderer) {
 
 /**
  * 按阶段执行任务。
- * @returns {Promise<{ failed: boolean, errors: Error[] }>}
+ * @returns {Promise<{ failed: boolean, errors: unknown[] }>}  errors 是任务原样抛出的值
  */
-export async function runPlan(phases, { stream = process.stdout, renderer = createRenderer(stream), keep = false, onBoard } = {}) {
+export async function runPlan(phases: PlanPhase[], { stream = process.stdout, renderer = createRenderer(stream), keep = false, onBoard }: RunPlanOptions = {}): Promise<PlanResult> {
   const board = createTaskBoard(renderer)
-  const resolvePhase = (phase) => (typeof phase === 'function' ? phase() : phase)
+  const resolvePhase = (phase: PlanPhase): Task[] | null => (typeof phase === 'function' ? phase() : phase)
   for (const phase of phases) {
     // 惰性阶段（函数）在执行时才展开，检测结果决定它是否存在
     if (typeof phase === 'function') continue
@@ -142,12 +158,12 @@ export async function runPlan(phases, { stream = process.stdout, renderer = crea
   board.redraw()
   onBoard?.(board)
 
-  const errors = []
+  const errors: unknown[] = []
   for (const rawPhase of phases) {
     const phase = resolvePhase(rawPhase) ?? []
     for (const task of phase) board.add(task.name, task.title)
     if (phase.length) board.redraw()
-    await Promise.all(phase.map(async (task) => {
+    await Promise.all(phase.map(async (task: Task) => {
       if (errors.length) {
         board.setStatus(task.name, 'skip', task.title + '  已跳过')
         return
@@ -162,7 +178,7 @@ export async function runPlan(phases, { stream = process.stdout, renderer = crea
         board.finishOk(task.name)
       } catch (error) {
         errors.push(error)
-        board.setStatus(task.name, 'fail', task.title + '  ' + (error?.message ?? String(error)))
+        board.setStatus(task.name, 'fail', task.title + '  ' + (error instanceof Error ? error.message : String(error)))
       }
     }))
     if (errors.length) break
@@ -180,7 +196,7 @@ const ROW_LABEL = { 'dl-postgres': '下载 PostgreSQL', 'dl-redis': '下载 Redi
  * 下载标签形如「PostgreSQL 16.9.0」「Redis …」「后端 v0.2.26」，映射到 dl-* 任务。
  * @returns {() => void} 还原函数
  */
-export function attachDownloadProgress({ board, setDownloadProgressSink }) {
+export function attachDownloadProgress({ board, setDownloadProgressSink }: AttachDownloadProgressOptions): () => void {
   setDownloadProgressSink?.(({ label, percent, detail, done }) => {
     const name = label.startsWith('Redis')
       ? 'dl-redis'

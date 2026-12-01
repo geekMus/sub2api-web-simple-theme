@@ -28,9 +28,70 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PATHS } from './paths.mjs'
-import { githubUrls } from './mirrors.mjs'
-import { capture, download, ensureDir, extract, fileSize, log, readJson, writeJson } from './util.mjs'
+import { PATHS } from './paths.ts'
+import { githubUrls } from './mirrors.ts'
+import { capture, download, ensureDir, extract, fileSize, log, readJson, writeJson } from './util.ts'
+
+/** upstream.lock.json 的形状（repo / ref 为必需；readVersionInfo 写回的 version 等字段原样保留） */
+export interface UpstreamLock {
+  repo: string
+  ref: string
+  [key: string]: unknown
+}
+
+/** .snapshot.json 的形状（computeDigest 的产物 + repo / ref / fetchedAt） */
+export interface UpstreamSnapshot {
+  repo: string
+  ref: string
+  fileCount: number
+  digest: string
+  fetchedAt: string
+}
+
+/** computeDigest 的返回 */
+export interface DirDigest {
+  digest: string
+  fileCount: number
+}
+
+/** 写进 upstream.lock.json 供人查看的版本信息（查不到的项为 null） */
+export interface VersionInfo {
+  version: string
+  versionBase: string | null
+  commitsAhead: number | null
+  commitDate: string | null
+  commitSubject: string | null
+}
+
+/** capture()（util.ts）的返回：外部命令退出码与输出 */
+interface CaptureResult {
+  code: number
+  stdout: string
+  stderr: string
+}
+
+/** GitHub REST 调用结果（失败不抛） */
+type GitHubResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; error?: undefined }
+  | { ok: false; status?: undefined; error: string }
+
+/** GET /repos/{owner}/{repo}/commits/{ref} 用到的字段子集 */
+interface GithubCommit {
+  sha?: string
+  commit?: { message?: string; committer?: { date?: string } }
+}
+
+/** GET /repos/{owner}/{repo}/releases/latest 用到的字段子集 */
+interface GithubRelease {
+  tag_name?: string
+}
+
+/** GET /repos/{owner}/{repo}/compare/{base}...{ref} 用到的字段子集 */
+interface GithubCompare {
+  status?: string
+  ahead_by?: number
+}
 
 const SNAPSHOT_FILE = '.snapshot.json'
 const SOURCE_PREFIX = 'frontend/src'
@@ -38,21 +99,21 @@ const SOURCE_PREFIX = 'frontend/src'
 const ARCHIVE_STRIP = 1
 
 /** 读取 lock：{ repo, ref } */
-export function readLock() {
-  const lock = readJson(PATHS.lockFile)
+export function readLock(): UpstreamLock {
+  const lock = readJson(PATHS.lockFile) as Partial<UpstreamLock> | null
   if (!lock || !lock.repo || !lock.ref) {
     throw new Error('upstream.lock.json 缺少 repo / ref 字段')
   }
-  return lock
+  return lock as UpstreamLock
 }
 
 /** 快照元信息（不存在返回 null） */
-export function snapshotMeta() {
-  return readJson(join(PATHS.upstream, SNAPSHOT_FILE), null)
+export function snapshotMeta(): UpstreamSnapshot | null {
+  return readJson(join(PATHS.upstream, SNAPSHOT_FILE), null) as UpstreamSnapshot | null
 }
 
 /** 递归列出目录下的文件（相对路径，统一用 / 分隔，已排序） */
-function listFiles(dir, base = dir, out = []) {
+function listFiles(dir: string, base: string = dir, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
@@ -68,7 +129,7 @@ function listFiles(dir, base = dir, out = []) {
  * 用来判断快照是否完好——比逐个文件比对便宜，也比只看 ref 可靠
  * （能发现「解压到一半中断」「被人手改过」这类情况）。
  */
-export function computeDigest(dir) {
+export function computeDigest(dir: string): DirDigest {
   const files = listFiles(dir)
   const hash = createHash('sha256')
   for (const rel of files) {
@@ -81,12 +142,12 @@ export function computeDigest(dir) {
 }
 
 /** 上游仓库里的前端源码目录（供 sync-upstream / check-kernel-drift 使用） */
-export function upstreamFrontendDir() {
+export function upstreamFrontendDir(): string {
   return join(PATHS.upstream, 'frontend')
 }
 
 /** 判断快照是否已就绪且属于 lock 指定的 ref（不联网、不下载） */
-export function isUpstreamReady() {
+export function isUpstreamReady(): boolean {
   const meta = snapshotMeta()
   if (!meta || !meta.ref) return false
   try {
@@ -99,19 +160,19 @@ export function isUpstreamReady() {
 }
 
 /** 从 lock 的仓库地址取出 owner/repo */
-function repoSlug(repo) {
+function repoSlug(repo: string | null | undefined): string {
   const match = String(repo || '').match(/github\.com[/:]([^/]+)\/([^/#?]+?)(?:\.git)?$/i)
   if (!match) throw new Error('upstream.lock.json 的 repo 不是 GitHub 仓库地址：' + repo)
   return match[1] + '/' + match[2]
 }
 
 /** codeload 的 commit 归档地址（对 tag / sha 都有效） */
-export function codeloadUrl(repo, ref) {
+export function codeloadUrl(repo: string, ref: string): string {
   return 'https://codeload.github.com/' + repoSlug(repo) + '/tar.gz/' + ref
 }
 
 /** 归档缓存文件名（按 ref 区分，可安全删除） */
-function archivePath(ref) {
+function archivePath(ref: string): string {
   return join(PATHS.cache, 'upstream-' + ref.slice(0, 12) + '.tar.gz')
 }
 
@@ -122,7 +183,7 @@ function archivePath(ref) {
  * 模式匹配不到就退回整包解压再搬（1.1s，但任何 tar 都能用）。
  * 不直接假定 tar 的通配语义：Windows 是 bsdtar，CI 是 GNU tar，两者不一样。
  */
-async function extractFrontend(archive, staging) {
+async function extractFrontend(archive: string, staging: string): Promise<boolean> {
   const members = ['*/' + SOURCE_PREFIX, '*/' + SOURCE_PREFIX + '/*']
   try {
     await extract(archive, staging, { strip: ARCHIVE_STRIP, members })
@@ -151,7 +212,7 @@ async function extractFrontend(archive, staging) {
  * 按指定 ref 拉取并解出上游前端源码，替换整个快照目录。
  * @returns {Promise<string>} 快照目录
  */
-async function fetchSnapshot({ repo, ref, force = false }) {
+async function fetchSnapshot({ repo, ref, force = false }: { repo: string; ref: string; force?: boolean }): Promise<string> {
   const archive = archivePath(ref)
   const staging = PATHS.upstream + '.tmp'
   rmSync(staging, { recursive: true, force: true })
@@ -202,12 +263,13 @@ async function fetchSnapshot({ repo, ref, force = false }) {
  *   force  忽略缓存重新下载
  *   ref    覆盖 lock.ref（升级上游时用，会解析成完整 sha）
  */
-export async function ensureUpstream({ force = false, ref = null } = {}) {
+export async function ensureUpstream({ force = false, ref = null }: { force?: boolean; ref?: string | null } = {}): Promise<string> {
   const lock = readLock()
   const target = ref ? await resolveRef(ref, lock.repo) : lock.ref
 
   if (!force && target === lock.ref && isUpstreamReady()) {
-    const meta = snapshotMeta()
+    // isUpstreamReady() 已确认快照元信息存在，这里 non-null 断言只是补上跨函数无法保留的收窄
+    const meta = snapshotMeta()!
     const actual = computeDigest(join(PATHS.upstream, SOURCE_PREFIX))
     if (actual.digest === meta.digest && actual.fileCount === meta.fileCount) {
       log.ok('上游源码快照已在 ' + target.slice(0, 8))
@@ -221,10 +283,10 @@ export async function ensureUpstream({ force = false, ref = null } = {}) {
 }
 
 /** 解析 "sha	refs/..." 输出，取 tag（优先解引用）或分支 */
-function parseLsRemote(stdout, wanted) {
-  const tags = new Map()
-  const deref = new Map()
-  const heads = new Map()
+function parseLsRemote(stdout: string, wanted: string): string | null {
+  const tags = new Map<string, string>()
+  const deref = new Map<string, string>()
+  const heads = new Map<string, string>()
   for (const line of String(stdout || '').split(/\r?\n/)) {
     const match = line.match(/^([0-9a-f]{40})\t(.+)$/)
     if (!match) continue
@@ -242,14 +304,14 @@ function parseLsRemote(stdout, wanted) {
 }
 
 /** GitHub REST 请求（失败不抛，返回 { ok: false }） */
-async function githubApi(path) {
+async function githubApi<T = unknown>(path: string): Promise<GitHubResult<T>> {
   try {
     const res = await fetch('https://api.github.com' + path, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'sub2api-devstack/1.0' },
       signal: AbortSignal.timeout(10000),
     })
     if (!res.ok) return { ok: false, status: res.status }
-    return { ok: true, data: await res.json() }
+    return { ok: true, data: (await res.json()) as T }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -260,21 +322,21 @@ async function githubApi(path) {
  *
  * 优先 `git ls-remote`（0.6s，不克隆仓库）；机器上没有 git 时退回 GitHub API。
  */
-export async function resolveRef(ref, repo = null) {
+export async function resolveRef(ref: string, repo: string | null = null): Promise<string> {
   const raw = String(ref || '').trim()
   if (!raw) throw new Error('缺少 ref')
   if (/^[0-9a-f]{40}$/i.test(raw)) return raw.toLowerCase()
 
   const target = repo || readLock().repo
 
-  const listed = await capture('git', ['ls-remote', target])
+  const listed = (await capture('git', ['ls-remote', target])) as CaptureResult
   if (listed.code === 0) {
     const sha = parseLsRemote(listed.stdout, raw)
     if (sha) return sha
     throw new Error('上游没有这个 ref：' + raw)
   }
 
-  const api = await githubApi('/repos/' + repoSlug(target) + '/commits/' + encodeURIComponent(raw))
+  const api = await githubApi<GithubCommit>('/repos/' + repoSlug(target) + '/commits/' + encodeURIComponent(raw))
   if (api.ok && api.data?.sha) return api.data.sha
   throw new Error('无法解析 ref（git 不可用，GitHub API 也没查到）：' + raw)
 }
@@ -285,9 +347,9 @@ export async function resolveRef(ref, repo = null) {
  * 原来用 `git describe --tags --long`，现在用 GitHub API 还原同样的语义：
  * `<最近 release tag>-<领先提交数>-g<短 sha>`。查不到就退化成短 sha。
  */
-export async function readVersionInfo(ref, repo = null) {
+export async function readVersionInfo(ref: string, repo: string | null = null): Promise<VersionInfo> {
   const target = repo || readLock().repo
-  const info = {
+  const info: VersionInfo = {
     version: ref.slice(0, 8),
     versionBase: null,
     commitsAhead: null,
@@ -295,18 +357,18 @@ export async function readVersionInfo(ref, repo = null) {
     commitSubject: null,
   }
 
-  const commit = await githubApi('/repos/' + repoSlug(target) + '/commits/' + ref)
+  const commit = await githubApi<GithubCommit>('/repos/' + repoSlug(target) + '/commits/' + ref)
   if (commit.ok && commit.data) {
     info.commitDate = commit.data.commit?.committer?.date || null
     const message = String(commit.data.commit?.message || '')
     info.commitSubject = message.split('\n')[0].trim() || null
   }
 
-  const latest = await githubApi('/repos/' + repoSlug(target) + '/releases/latest')
+  const latest = await githubApi<GithubRelease>('/repos/' + repoSlug(target) + '/releases/latest')
   const tag = latest.ok ? latest.data?.tag_name : null
   if (!tag) return info
 
-  const cmp = await githubApi('/repos/' + repoSlug(target) + '/compare/' + tag + '...' + ref)
+  const cmp = await githubApi<GithubCompare>('/repos/' + repoSlug(target) + '/compare/' + tag + '...' + ref)
   if (!cmp.ok || !cmp.data) return info
   if (cmp.data.status !== 'ahead' && cmp.data.status !== 'identical') return info
 
@@ -320,15 +382,15 @@ export async function readVersionInfo(ref, repo = null) {
 }
 
 /** 最近一个 release tag（查不到返回 null） */
-export async function latestReleaseTag(repo = null) {
+export async function latestReleaseTag(repo: string | null = null): Promise<string | null> {
   const target = repo || readLock().repo
-  const latest = await githubApi('/repos/' + repoSlug(target) + '/releases/latest')
+  const latest = await githubApi<GithubRelease>('/repos/' + repoSlug(target) + '/releases/latest')
   if (latest.ok && latest.data?.tag_name) return latest.data.tag_name
 
   // API 不可用：用 ls-remote 兜底，按版本号排序取最大
-  const listed = await capture('git', ['ls-remote', '--tags', '--refs', target])
+  const listed = (await capture('git', ['ls-remote', '--tags', '--refs', target])) as CaptureResult
   if (listed.code !== 0) return null
-  const tags = []
+  const tags: string[] = []
   for (const line of String(listed.stdout || '').split(/\r?\n/)) {
     const match = line.match(/^[0-9a-f]{40}\trefs\/tags\/(.+)$/)
     if (match) tags.push(match[1])
@@ -338,15 +400,15 @@ export async function latestReleaseTag(repo = null) {
 }
 
 /** 从 base 到 ref 之间的提交数（用于「落后多少」提示） */
-export async function commitsBetween(base, ref, repo = null) {
+export async function commitsBetween(base: string, ref: string, repo: string | null = null): Promise<number | null> {
   const target = repo || readLock().repo
-  const cmp = await githubApi('/repos/' + repoSlug(target) + '/compare/' + base + '...' + ref)
+  const cmp = await githubApi<GithubCompare>('/repos/' + repoSlug(target) + '/compare/' + base + '...' + ref)
   if (cmp.ok && cmp.data && typeof cmp.data.ahead_by === 'number') return cmp.data.ahead_by
   return null
 }
 
 // 直接运行：node scripts/devstack/upstream.mjs [--ref <sha|tag>] [--force]
-// CI 与 `pnpm sync:upstream` 都靠它把快照准备好（不需要 git）。
+// CI 与 `bun sync:upstream` 都靠它把快照准备好（不需要 git）。
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2)
   const refIndex = argv.indexOf('--ref')

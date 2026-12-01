@@ -25,10 +25,218 @@
  * - /custom/:id 自定义页：正文来自 GET /pages/<slug>，src/api 里没有对应的
  *   管理端上传契约，不猜接口。
  * - /batch-image 为静态教程页，无需数据。
- */
+*/
+
+import type { Logger } from './types.ts'
+
+/** seed-data 只用到 log 的四个方法（normalizeLog 的回退也只提供这四个） */
+type SeedLogger = Pick<Logger, 'ok' | 'warn' | 'dim' | 'step'>
 
 /** 演示账号（本机 .devstack 固定契约，勿用于任何线上实例） */
 export const DEMO_USER = { email: 'usd@local.com', password: 'pw000000', role: 'user', balance: 888 }
+
+/** 松散的 JSON 对象：后端各接口字段很多，只按名读取用到的 */
+type JsonObject = Record<string, unknown>
+
+/** 后端返回的实体 id（接口层按 number|string 都能接受，这里不猜后端具体类型） */
+type EntityId = number | string
+
+/** api() 的请求选项；token 可为 null（演示用户尚未登录时） */
+interface ApiOptions {
+  method?: string
+  token?: string | null
+  body?: unknown
+}
+
+/** 后端响应体：多数接口包一层 { data }，错误时带 message / error / reason / code */
+interface ApiEnvelope {
+  data?: unknown
+  message?: string
+  error?: string
+  reason?: string
+  code?: string
+  [key: string]: unknown
+}
+
+/** api() 的返回：data 为解析后的 JSON 或 null（非 JSON 响应） */
+interface ApiResponse {
+  status: number
+  data: ApiEnvelope | null
+}
+
+/** 用户列表项（/admin/users）用到的字段 */
+interface UserRow {
+  id?: EntityId
+  email?: string
+  [key: string]: unknown
+}
+
+/** 用户详情（/admin/users/:id、/user/profile）用到的字段 */
+interface UserDetail {
+  id?: EntityId
+  balance?: number | string
+  username?: string
+  [key: string]: unknown
+}
+
+/** 登录响应里的 data 载荷 */
+interface LoginPayload {
+  access_token?: string
+}
+
+/** 分组列表项（/admin/groups）用到的字段 */
+interface GroupRow {
+  id?: EntityId
+  name?: string
+  [key: string]: unknown
+}
+
+/** 我的订阅列表项用到的字段 */
+interface SubscriptionRow {
+  group_id?: EntityId
+  status?: string
+  [key: string]: unknown
+}
+
+/** API Key 列表项用到的字段 */
+interface KeyRow {
+  id?: EntityId
+  name?: string
+  status?: string
+  [key: string]: unknown
+}
+
+/** 待创建的 Key 规格（body 为创建请求体，inactive 表示建完后要再停用） */
+interface KeySpec {
+  name: string
+  body: JsonObject
+  inactive?: boolean
+}
+
+/** 渠道列表项用到的字段 */
+interface ChannelRow {
+  name?: string
+  [key: string]: unknown
+}
+
+/** 支付套餐列表项用到的字段 */
+interface PlanRow {
+  name?: string
+  [key: string]: unknown
+}
+
+/** 兑换码列表项用到的字段 */
+interface RedeemCodeRow {
+  code?: string
+  type?: string
+  value?: number
+  status?: string
+  used_by?: EntityId | null
+  group_id?: EntityId
+  [key: string]: unknown
+}
+
+/** 待生成的兑换码规格 */
+interface RedeemSpec {
+  type: string
+  value: number
+  count: number
+  groupId?: EntityId
+  body: JsonObject
+}
+
+/** 兑换记录列表项用到的字段 */
+interface RedeemHistoryRow {
+  type?: string
+  [key: string]: unknown
+}
+
+/** 公告列表项用到的字段 */
+interface AnnouncementRow {
+  title?: string
+  [key: string]: unknown
+}
+
+/** 推广概览（/admin/affiliates/users/:id/overview）用到的字段 */
+interface AffiliateOverview {
+  rebate_rate_percent?: number
+  aff_code?: string
+  [key: string]: unknown
+}
+
+/** 推广信息（/user/aff）用到的字段 */
+interface AffiliateInfo {
+  aff_code?: string
+  invitees?: unknown[]
+  [key: string]: unknown
+}
+
+/** 公开设置（/settings/public）用到的字段 */
+interface PublicSettings {
+  registration_enabled?: boolean
+  turnstile_enabled?: boolean
+  tencent_captcha_enabled?: boolean
+  aliyun_captcha_enabled?: boolean
+  email_verify_enabled?: boolean
+  invitation_code_enabled?: boolean
+  [key: string]: unknown
+}
+
+/** 自定义菜单项（settings.custom_menu_items）用到的字段 */
+interface CustomMenuItem {
+  id?: string
+  label?: string
+  icon_svg?: string
+  url?: string
+  visibility?: string
+  sort_order?: number
+  [key: string]: unknown
+}
+
+/** 系统设置（/admin/settings）：按功能开关名读取，其余字段不枚举 */
+interface SystemSettings {
+  subscription_enabled?: boolean
+  model_plaza_enabled?: boolean
+  available_channels_enabled?: boolean
+  affiliate_enabled?: boolean
+  channel_monitor_enabled?: boolean
+  channel_monitor_mode?: string
+  model_plaza_description?: string
+  custom_menu_items?: CustomMenuItem[]
+  [key: string]: unknown
+}
+
+/** 支付配置（/admin/payment/config）用到的字段 */
+interface PaymentConfig {
+  enabled?: boolean
+  [key: string]: unknown
+}
+
+/** 渠道监控列表项用到的字段 */
+interface MonitorRow {
+  id?: EntityId
+  name?: string
+  [key: string]: unknown
+}
+
+/** 子步骤失败记录 */
+export interface SeedFailure {
+  step: string
+  message: string
+}
+
+/** seedDemoData 的汇总 */
+export interface SeedSummary {
+  created: number
+  failed: SeedFailure[]
+}
+
+/** seedDemoData 的入参 */
+export interface SeedDemoOptions {
+  baseUrl: string
+  adminToken: string
+  log?: Logger | null
+}
 
 /** 被邀请人（推广返佣页的邀请记录来源；注册失败只 warn） */
 const INVITEE = { email: 'usd-invitee@local.com', password: 'pw000000' }
@@ -64,24 +272,25 @@ function demoModelPricing() {
 }
 
 /** log 缺省回退 console；只要求 { ok, warn, dim, step } 形状 */
-function normalizeLog(log) {
-  const fallback = {
+function normalizeLog(log: unknown): SeedLogger {
+  const fallback: SeedLogger = {
     ok: (m) => console.log(m),
     warn: (m) => console.warn(m),
     dim: (m) => console.log(m),
     step: (m) => console.log(m),
   }
   if (!log || typeof log !== 'object') return fallback
-  return {
-    ok: typeof log.ok === 'function' ? log.ok.bind(log) : fallback.ok,
-    warn: typeof log.warn === 'function' ? log.warn.bind(log) : fallback.warn,
-    dim: typeof log.dim === 'function' ? log.dim.bind(log) : fallback.dim,
-    step: typeof log.step === 'function' ? log.step.bind(log) : fallback.step,
+  const candidate = log as Partial<Record<keyof SeedLogger, unknown>>
+  // 逐个检查是否为可调用对象，是则绑定 this（保持原对象的 this 语义）
+  const pick = (key: keyof SeedLogger): SeedLogger[typeof key] => {
+    const fn = candidate[key]
+    return typeof fn === 'function' ? (fn as SeedLogger[typeof key]).bind(log) : fallback[key]
   }
+  return { ok: pick('ok'), warn: pick('warn'), dim: pick('dim'), step: pick('step') }
 }
 
 /** 统一请求：15s 超时；返回 { status, data }（data 为解析后的 JSON 或 null） */
-async function api(baseUrl, path, { method = 'GET', token, body } = {}) {
+async function api(baseUrl: string, path: string, { method = 'GET', token, body }: ApiOptions = {}): Promise<ApiResponse> {
   const res = await fetch(baseUrl + path, {
     method,
     headers: {
@@ -91,9 +300,9 @@ async function api(baseUrl, path, { method = 'GET', token, body } = {}) {
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(15000),
   })
-  let data = null
+  let data: ApiEnvelope | null = null
   try {
-    data = await res.json()
+    data = (await res.json()) as ApiEnvelope
   } catch {
     /* 非 JSON 响应 */
   }
@@ -101,37 +310,37 @@ async function api(baseUrl, path, { method = 'GET', token, body } = {}) {
 }
 
 /** 后端多数接口包一层 { data: ... }，个别直接返回 */
-function unwrap(res) {
+function unwrap(res: ApiResponse): unknown {
   return res.data?.data ?? res.data
 }
 
-function okStatus(res) {
+function okStatus(res: ApiResponse): boolean {
   return res.status >= 200 && res.status < 300
 }
 
-function errMsg(res) {
+function errMsg(res: ApiResponse): string {
   return res.data?.message || res.data?.error || 'HTTP ' + res.status
 }
 
-function listOf(res) {
-  const body = unwrap(res)
+/** 列表载荷：数组或 { items | list }；元素形状由调用处按 T 指定 */
+function listOf<T extends object = JsonObject>(res: ApiResponse): T[] {
+  const body = unwrap(res) as T[] | { items?: T[]; list?: T[] } | null | undefined
   if (Array.isArray(body)) return body
   return body?.items || body?.list || []
 }
 
 /**
  * 给演示用户铺满各页面数据。
- * @param {{ baseUrl: string, adminToken: string, log?: { ok: Function, warn: Function, dim: Function, step: Function } }} opts
- * @returns {Promise<{ created: number, failed: Array<{ step: string, message: string }> }>}
+ * @returns {Promise<SeedSummary>}
  */
-export async function seedDemoData({ baseUrl, adminToken, log }) {
+export async function seedDemoData({ baseUrl, adminToken, log }: SeedDemoOptions): Promise<SeedSummary> {
   const L = normalizeLog(log)
   const base = String(baseUrl || '').replace(/\/+$/, '')
-  const summary = { created: 0, failed: [] }
+  const summary: SeedSummary = { created: 0, failed: [] }
 
   /** 管理端请求：423（未签合规声明）时代签一次并重试 */
   let complianceAccepted = false
-  async function adminApi(path, opts = {}) {
+  async function adminApi(path: string, opts: ApiOptions = {}): Promise<ApiResponse> {
     let res = await api(base, path, { ...opts, token: adminToken })
     if (res.status === 423 && !complianceAccepted) {
       const accept = await api(base, '/api/v1/admin/compliance/accept', {
@@ -149,7 +358,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   }
 
   /** 子步骤包装：失败只 warn + 汇总，不中断后续步骤 */
-  async function step(name, fn) {
+  async function step(name: string, fn: () => Promise<void>): Promise<void> {
     try {
       return await fn()
     } catch (error) {
@@ -160,14 +369,14 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     }
   }
 
-  function fail(name, res) {
+  function fail(name: string, res: ApiResponse): void {
     const message = errMsg(res)
     L.warn(name + ' 失败：' + message)
     summary.failed.push({ step: name, message })
   }
 
   // ---------- 1. 确保演示用户存在 ----------
-  let userId = null
+  let userId: EntityId | null = null
   await step('创建演示用户', async () => {
     const res = await adminApi('/api/v1/admin/users', {
       method: 'POST',
@@ -180,7 +389,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
       },
     })
     if (okStatus(res)) {
-      userId = unwrap(res)?.id ?? null
+      userId = (unwrap(res) as UserDetail | null)?.id ?? null
       summary.created += 1
       L.ok('已创建演示用户：' + DEMO_USER.email)
       return
@@ -188,7 +397,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     const code = res.data?.reason || res.data?.code
     if (res.status === 409 || code === 'EMAIL_EXISTS' || /already exists/i.test(String(res.data?.message || ''))) {
       const found = await adminApi('/api/v1/admin/users?page=1&page_size=50&search=' + encodeURIComponent(DEMO_USER.email))
-      userId = listOf(found).find((u) => u.email === DEMO_USER.email)?.id ?? null
+      userId = listOf<UserRow>(found).find((u) => u.email === DEMO_USER.email)?.id ?? null
       if (userId == null) throw new Error('用户已存在但按邮箱查不到 id')
       L.dim('演示用户已存在，跳过：' + DEMO_USER.email)
       return
@@ -197,26 +406,26 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   })
 
   // ---------- 2. 登录演示用户 ----------
-  let userToken = null
+  let userToken: string | null = null
   await step('登录演示用户', async () => {
     const res = await api(base, '/api/v1/auth/login', {
       method: 'POST',
       body: { email: DEMO_USER.email, password: DEMO_USER.password },
     })
-    const token = unwrap(res)?.access_token
+    const token = (unwrap(res) as LoginPayload | null)?.access_token
     if (!okStatus(res) || !token) throw new Error(errMsg(res))
     userToken = token
     L.dim('演示用户登录成功')
   })
 
-  const userApi = (path, opts = {}) => api(base, path, { ...opts, token: userToken })
+  const userApi = (path: string, opts: ApiOptions = {}): Promise<ApiResponse> => api(base, path, { ...opts, token: userToken })
 
   // ---------- 3. 余额对齐（订阅 / 账单相关页面有余额与变动记录） ----------
   await step('对齐演示余额', async () => {
     if (userId == null) throw new Error('缺少用户 id')
     const detail = await adminApi('/api/v1/admin/users/' + userId)
     if (!okStatus(detail)) return fail('读取用户详情', detail)
-    const balance = Number(unwrap(detail)?.balance ?? 0)
+    const balance = Number((unwrap(detail) as UserDetail | null)?.balance ?? 0)
     if (balance === DEMO_USER.balance) {
       L.dim('余额已是 $' + DEMO_USER.balance + '，跳过')
       return
@@ -231,12 +440,12 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   })
 
   // ---------- 4. 打开用户端功能开关（只补当前关闭的，幂等） ----------
-  let settings = null
+  let settings: SystemSettings | null = null
   await step('功能开关', async () => {
     const res = await adminApi('/api/v1/admin/settings')
     if (!okStatus(res)) return fail('读取系统设置', res)
-    settings = unwrap(res) || {}
-    const patch = {}
+    settings = (unwrap(res) as SystemSettings | null) || {}
+    const patch: SystemSettings = {}
     for (const flag of [
       'subscription_enabled',
       'model_plaza_enabled',
@@ -247,10 +456,10 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
       if (settings[flag] === false) patch[flag] = true
     }
     // 渠道监控铺的是 v1 主动探活数据；v2 是被动聚合（无用量时为空）
-    if (settings.channel_monitor_mode && settings.channel_monitor_mode !== 'v1') {
+    if (settings!.channel_monitor_mode && settings!.channel_monitor_mode !== 'v1') {
       patch.channel_monitor_mode = 'v1'
     }
-    if (!settings.model_plaza_description) {
+    if (!settings!.model_plaza_description) {
       patch.model_plaza_description = '开发栈演示价目：以下分组与模型定价由 seed-data 自动创建，仅供本机演示。'
     }
     if (Object.keys(patch).length === 0) {
@@ -265,13 +474,14 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   })
 
   // ---------- 5. 分组（模型广场 / 可用渠道 / 订阅 / Key 绑定都依赖） ----------
-  let stdGroupId = null
-  let subGroupId = null
+  // 命中已有分组时直接取其 id（接口没返回 id 时会是 undefined，与 null 同样走「缺少分组」分支）
+  let stdGroupId: EntityId | null | undefined = null
+  let subGroupId: EntityId | null | undefined = null
   await step('创建演示分组', async () => {
     const all = await adminApi('/api/v1/admin/groups/all?include_inactive=true')
     if (!okStatus(all)) return fail('读取分组列表', all)
-    const groups = listOf(all)
-    const wanted = [
+    const groups = listOf<GroupRow>(all)
+    const wanted: Array<{ name: string; body: JsonObject }> = [
       {
         name: STD_GROUP,
         body: {
@@ -313,7 +523,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
         fail('创建分组 ' + item.name, res)
         continue
       }
-      const id = unwrap(res)?.id ?? null
+      const id = (unwrap(res) as GroupRow | null)?.id ?? null
       if (item.name === STD_GROUP) stdGroupId = id
       else subGroupId = id
       summary.created += 1
@@ -325,7 +535,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('发放演示订阅', async () => {
     if (userId == null || subGroupId == null) throw new Error('缺少用户 id 或订阅分组')
     const mine = await adminApi('/api/v1/admin/users/' + userId + '/subscriptions?page=1&page_size=100')
-    if (okStatus(mine) && listOf(mine).some((s) => s.group_id === subGroupId && s.status === 'active')) {
+    if (okStatus(mine) && listOf<SubscriptionRow>(mine).some((s) => s.group_id === subGroupId && s.status === 'active')) {
       L.dim('演示订阅已存在，跳过')
       return
     }
@@ -343,8 +553,8 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (!userToken) throw new Error('演示用户未登录')
     const existing = await userApi('/api/v1/keys?page=1&page_size=100')
     if (!okStatus(existing)) return fail('读取 Key 列表', existing)
-    const have = new Map(listOf(existing).map((k) => [k.name, k]))
-    const wanted = [
+    const have = new Map(listOf<KeyRow>(existing).map((k) => [k.name, k]))
+    const wanted: KeySpec[] = [
       { name: '演示-默认', body: {} },
       { name: '演示-有额度', body: { quota: 50 } },
       { name: '演示-限速', body: { rate_limit_5h: 100, rate_limit_1d: 500, rate_limit_7d: 2000 } },
@@ -373,7 +583,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
       summary.created += 1
       L.ok('已创建 Key：' + item.name)
       if (item.inactive) {
-        const id = unwrap(res)?.id
+        const id = (unwrap(res) as KeyRow | null)?.id
         if (id != null) {
           const off = await userApi('/api/v1/keys/' + id, { method: 'PUT', body: { status: 'inactive' } })
           if (!okStatus(off)) fail('停用 Key ' + item.name, off)
@@ -387,7 +597,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     const groupIds = [stdGroupId, subGroupId].filter((id) => id != null)
     if (groupIds.length === 0) throw new Error('没有可绑定的分组')
     const list = await adminApi('/api/v1/admin/channels?page=1&page_size=100&search=' + encodeURIComponent(CHANNEL_NAME))
-    if (okStatus(list) && listOf(list).some((c) => c.name === CHANNEL_NAME)) {
+    if (okStatus(list) && listOf<ChannelRow>(list).some((c) => c.name === CHANNEL_NAME)) {
       L.dim('演示渠道已存在，跳过')
       return
     }
@@ -410,12 +620,12 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('创建演示订阅套餐', async () => {
     if (subGroupId == null) throw new Error('缺少订阅分组')
     const cfg = await adminApi('/api/v1/admin/payment/config')
-    if (okStatus(cfg) && unwrap(cfg)?.enabled === false) {
+    if (okStatus(cfg) && (unwrap(cfg) as PaymentConfig | null)?.enabled === false) {
       const on = await adminApi('/api/v1/admin/payment/config', { method: 'PUT', body: { enabled: true } })
       if (!okStatus(on)) fail('打开支付开关', on)
     }
     const plans = await adminApi('/api/v1/admin/payment/plans')
-    if (okStatus(plans) && listOf(plans).some((p) => p.name === PLAN_NAME)) {
+    if (okStatus(plans) && listOf<PlanRow>(plans).some((p) => p.name === PLAN_NAME)) {
       L.dim('演示套餐已存在，跳过')
       return
     }
@@ -444,12 +654,12 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('铺设兑换码', async () => {
     const list = await adminApi('/api/v1/admin/redeem-codes?page=1&page_size=100')
     if (!okStatus(list)) return fail('读取兑换码列表', list)
-    let codes = listOf(list)
-    const unused = (type, value, groupId) =>
+    let codes = listOf<RedeemCodeRow>(list)
+    const unused = (type: string, value: number | undefined, groupId: EntityId | undefined): RedeemCodeRow[] =>
       codes.filter((c) => c.type === type && !c.used_by && (c.status === 'unused' || c.status === 'active') &&
         (value === undefined || c.value === value) && (groupId === undefined || c.group_id === groupId))
 
-    const wanted = [
+    const wanted: RedeemSpec[] = [
       { type: 'balance', value: 10, count: 2, body: { count: 2, type: 'balance', value: 10 } },
       { type: 'concurrency', value: 2, count: 1, body: { count: 1, type: 'concurrency', value: 2 } },
     ]
@@ -473,7 +683,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
         fail('生成兑换码 ' + item.type, res)
         continue
       }
-      const generated = unwrap(res)
+      const generated = unwrap(res) as RedeemCodeRow[] | null
       if (Array.isArray(generated)) codes = codes.concat(generated)
       summary.created += missing
       L.ok('已生成兑换码 ' + item.type + ' x' + missing)
@@ -483,7 +693,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (!userToken) return
     const history = await userApi('/api/v1/redeem/history?page=1&page_size=100')
     if (!okStatus(history)) return fail('读取兑换记录', history)
-    const redeemedTypes = new Set(listOf(history).map((h) => h.type))
+    const redeemedTypes = new Set(listOf<RedeemHistoryRow>(history).map((h) => h.type))
     for (const type of ['balance', 'subscription']) {
       if (redeemedTypes.has(type)) continue
       const candidate = codes.find((c) => c.type === type && !c.used_by && (c.status === 'unused' || c.status === 'active'))
@@ -503,7 +713,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('发布演示公告', async () => {
     const list = await adminApi('/api/v1/admin/announcements?page=1&page_size=100')
     if (!okStatus(list)) return fail('读取公告列表', list)
-    const titles = new Set(listOf(list).map((a) => a.title))
+    const titles = new Set(listOf<AnnouncementRow>(list).map((a) => a.title))
     const wanted = [
       {
         title: '开发栈演示公告（弹窗）',
@@ -539,8 +749,8 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (userId == null) throw new Error('缺少用户 id')
     const overview = await adminApi('/api/v1/admin/affiliates/users/' + userId + '/overview')
     if (okStatus(overview)) {
-      const info = unwrap(overview) || {}
-      const patch = {}
+      const info: AffiliateOverview = (unwrap(overview) as AffiliateOverview | null) || {}
+      const patch: JsonObject = {}
       if (info.rebate_rate_percent !== 20) patch.aff_rebate_rate_percent = 20
       if (info.aff_code !== 'USDDEMO') patch.aff_code = 'USDDEMO'
       if (Object.keys(patch).length > 0) {
@@ -561,13 +771,13 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (!userToken) return
     const aff = await userApi('/api/v1/user/aff')
     if (!okStatus(aff)) return fail('读取推广信息', aff)
-    const detail = unwrap(aff) || {}
+    const detail: AffiliateInfo = (unwrap(aff) as AffiliateInfo | null) || {}
     if (Array.isArray(detail.invitees) && detail.invitees.length > 0) {
       L.dim('已有邀请记录，跳过注册被邀请人')
       return
     }
     const pub = await api(base, '/api/v1/settings/public')
-    const pubSettings = unwrap(pub) || {}
+    const pubSettings: PublicSettings = (unwrap(pub) as PublicSettings | null) || {}
     if (pubSettings.registration_enabled === false) {
       L.warn('注册已关闭，跳过被邀请人注册（推广页邀请记录为空）')
       return
@@ -576,13 +786,13 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
       L.warn('注册需要验证码 / 邮箱校验，跳过被邀请人注册（推广页邀请记录为空）')
       return
     }
-    const body = { email: INVITEE.email, password: INVITEE.password, aff_code: detail.aff_code || 'USDDEMO' }
+    const body: JsonObject & { email: string; password: string; aff_code: string } = { email: INVITEE.email, password: INVITEE.password, aff_code: detail.aff_code || 'USDDEMO' }
     if (pubSettings.invitation_code_enabled) {
       const inv = await adminApi('/api/v1/admin/redeem-codes/generate', {
         method: 'POST',
         body: { count: 1, type: 'invitation', value: 0 },
       })
-      const code = okStatus(inv) ? unwrap(inv)?.[0]?.code : null
+      const code = okStatus(inv) ? (unwrap(inv) as RedeemCodeRow[] | null)?.[0]?.code : null
       if (!code) return fail('生成邀请码', inv)
       body.invitation_code = code
     }
@@ -601,7 +811,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('创建演示渠道监控', async () => {
     const list = await adminApi('/api/v1/admin/channel-monitors?page=1&page_size=100')
     if (!okStatus(list)) return fail('读取监控列表', list)
-    const hit = listOf(list).find((m) => m.name === MONITOR_NAME)
+    const hit = listOf<MonitorRow>(list).find((m) => m.name === MONITOR_NAME)
     if (hit) {
       L.dim('演示监控已存在，跳过')
       return
@@ -624,7 +834,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (!okStatus(res)) return fail('创建监控', res)
     summary.created += 1
     L.ok('已创建渠道监控：' + MONITOR_NAME)
-    const id = unwrap(res)?.id
+    const id = (unwrap(res) as MonitorRow | null)?.id
     if (id != null) {
       const run = await adminApi('/api/v1/admin/channel-monitors/' + id + '/run', { method: 'POST' })
       if (!okStatus(run)) L.warn('监控立即探活失败（稍后由调度器重试）：' + errMsg(run))
@@ -635,8 +845,8 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
   await step('铺设充值入口', async () => {
     const res = await adminApi('/api/v1/admin/settings')
     if (!okStatus(res)) return fail('读取系统设置', res)
-    const current = unwrap(res) || {}
-    const items = Array.isArray(current.custom_menu_items) ? current.custom_menu_items : []
+    const current: SystemSettings = (unwrap(res) as SystemSettings | null) || {}
+    const items: CustomMenuItem[] = Array.isArray(current.custom_menu_items) ? current.custom_menu_items : []
     const hasShop = items.some((item) => {
       if (item.visibility === 'admin' || !item.url) return false
       try {
@@ -668,7 +878,7 @@ export async function seedDemoData({ baseUrl, adminToken, log }) {
     if (!userToken) throw new Error('演示用户未登录')
     const profile = await userApi('/api/v1/user/profile')
     if (!okStatus(profile)) return fail('读取个人资料', profile)
-    if (unwrap(profile)?.username) {
+    if ((unwrap(profile) as UserDetail | null)?.username) {
       L.dim('用户名已设置，跳过')
       return
     }

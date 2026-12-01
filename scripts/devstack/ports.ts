@@ -6,17 +6,19 @@
  */
 
 import { createServer } from 'node:net'
-import { PORTS } from './paths.mjs'
-import { isClusterRunning } from './postgres.mjs'
-import { isPortBusy } from './util.mjs'
+import { PORTS } from './paths.ts'
+import type { PortName } from './paths.ts'
+import { isClusterRunning } from './postgres.ts'
+import { isPortBusy } from './util.ts'
 
 const SERVICES = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端' }
 
-async function assertPortFree(port, service) {
+async function assertPortFree(port: number, service: string): Promise<void> {
   if (await isPortBusy(port)) throw new Error(service + ' 固定端口 ' + port + ' 已被占用，请先关闭占用该端口的服务')
   const probe = createServer((socket) => socket.destroy())
-  await new Promise((resolve, reject) => {
-    probe.once('error', (error) => {
+  // 只关心完成：close 的回调成功时无参、失败时带 Error，原样 resolve
+  await new Promise<unknown>((resolve, reject) => {
+    probe.once('error', (error: NodeJS.ErrnoException) => {
       reject(new Error(service + ' 固定端口 ' + port + ' 无法监听：' + (error.code === 'EADDRINUSE' ? '端口已被占用' : error.message)))
     })
     probe.listen({ host: '127.0.0.1', port, exclusive: true }, () => probe.close(resolve))
@@ -24,17 +26,19 @@ async function assertPortFree(port, service) {
 }
 
 /** 后端栈启动前的端口检查（含数据目录里仍在运行的旧集群） */
-export async function assertStackPortsFree({ backend = true } = {}) {
+export async function assertStackPortsFree({ backend = true }: { backend?: boolean } = {}): Promise<void> {
   const checks = await Promise.allSettled(Object.entries(SERVICES)
     .filter(([name]) => backend || name !== 'backend')
-    .map(([name, label]) => assertPortFree(PORTS[name], label)))
-  const failures = checks.filter((result) => result.status === 'rejected')
+    // SERVICES 的键就是 PORTS 的键（Object.entries 会把键放宽成 string）
+    .map(([name, label]) => assertPortFree(PORTS[name as PortName], label)))
+  const failures = checks.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
   if (failures.length) throw new Error(failures.map((result) => result.reason.message).join('；'))
-  if (await isClusterRunning()) throw new Error('当前开发栈的 PostgreSQL 集群仍在运行，请先关闭该实例（pnpm devstack stop）')
+  if (await isClusterRunning()) throw new Error('当前开发栈的 PostgreSQL 集群仍在运行，请先关闭该实例（bun devstack stop）')
 }
 
 /** 前端起始端口（CLI --port 可覆盖；vite 自行顺延） */
-export function getFrontendPort(override) {
+/** override 原样来自 CLI（mri 的值可能是 string / boolean / string[]），这里用 Number() 归一并校验 */
+export function getFrontendPort(override?: unknown): number {
   const value = override || PORTS.frontend
   const port = Number(value)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {

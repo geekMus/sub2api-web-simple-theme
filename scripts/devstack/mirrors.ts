@@ -10,7 +10,7 @@
  * 留空或写 off 表示官方源；配多个（逗号分隔）视为配置错误直接报错。
  */
 
-function readMirror(name, validate) {
+function readMirror(name: string, validate?: (value: string) => string): string | null {
   const raw = String(process.env[name] || '').trim()
   if (!raw) return null
   const items = raw.split(',').map((item) => item.trim()).filter(Boolean)
@@ -26,7 +26,7 @@ function readMirror(name, validate) {
   return validate ? validate(value) : value
 }
 
-function asUrlPrefix(value) {
+function asUrlPrefix(value: string): string {
   const trimmed = value.replace(/\/+$/, '')
   if (!/^https?:\/\//i.test(trimmed)) {
     throw new Error('镜像地址必须以 http:// 或 https:// 开头，当前为：' + value)
@@ -34,40 +34,40 @@ function asUrlPrefix(value) {
   return trimmed
 }
 
-function joinProxy(prefix, url) {
+function joinProxy(prefix: string, url: string): string {
   return prefix + '/' + url
 }
 
 /** GitHub 资源候选地址：配置了镜像则镜像优先、官方兜底 */
-export function githubUrls(url) {
+export function githubUrls(url: string): string[] {
   const proxy = readMirror('STACK_MIRROR_GITHUB', asUrlPrefix)
   return proxy ? [joinProxy(proxy, url), url] : [url]
 }
 
 /** Maven Central 构件候选地址（镜像仓库路径结构与 Central 相同） */
-export function mavenUrls(url) {
+export function mavenUrls(url: string): string[] {
   const mirror = readMirror('STACK_MIRROR_MAVEN', asUrlPrefix)
   if (!mirror) return [url]
   return [url.replace(/^https:\/\/repo1\.maven\.org\/maven2/, mirror), url]
 }
 
 /** 上游 git 仓库候选地址 */
-export function gitUrls(url) {
+export function gitUrls(url: string): string[] {
   const proxy = readMirror('STACK_MIRROR_GIT', asUrlPrefix)
   return proxy ? [joinProxy(proxy, url), url] : [url]
 }
 
-function describeOne(name, directLabel) {
+function describeOne(name: string, directLabel: string): string {
   try {
     const value = readMirror(name, asUrlPrefix)
     return value ? value + ' → ' + directLabel : directLabel
   } catch (error) {
-    return '配置错误（' + error.message.split('\n')[0] + '）'
+    return '配置错误（' + (error instanceof Error ? error.message : String(error)).split('\n')[0] + '）'
   }
 }
 
 /** 供 status 展示当前生效的下载源配置 */
-export function describeMirrors() {
+export function describeMirrors(): string[] {
   return [
     'GitHub：' + describeOne('STACK_MIRROR_GITHUB', '官方直连'),
     'Maven ：' + describeOne('STACK_MIRROR_MAVEN', 'Maven Central'),

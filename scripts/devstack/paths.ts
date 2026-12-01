@@ -14,7 +14,7 @@
 
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadEnvFile } from '../env.mjs'
+import { loadEnvFile } from '../env.ts'
 
 export const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(SCRIPT_DIR, '..', '..')
@@ -28,7 +28,7 @@ for (const [key, value] of Object.entries(fileEnv)) {
 export const isWindows = process.platform === 'win32'
 export const isMac = process.platform === 'darwin'
 export const isLinux = process.platform === 'linux'
-export const exe = (name) => (isWindows ? name + '.exe' : name)
+export const exe = (name: string): string => (isWindows ? name + '.exe' : name)
 
 /**
  * 开发栈根目录，固定为 <项目根>/.devstack，不读环境变量。
@@ -37,7 +37,7 @@ export const exe = (name) => (isWindows ? name + '.exe' : name)
 export const DEVSTACK_DIR = join(ROOT, '.devstack')
 
 /** 路径是否全部由 ASCII 字符组成（PostgreSQL initdb 的硬要求） */
-export function isAsciiPath(value) {
+export function isAsciiPath(value: string): boolean {
   return !/[^\x20-\x7E]/.test(value)
 }
 
@@ -48,7 +48,7 @@ export function isAsciiPath(value) {
  * `FATAL: invalid byte sequence for encoding "UTF8"`。与其装一半失败，
  * 不如启动前直接告诉用户把项目移到纯 ASCII 路径。
  */
-export function devstackPathError() {
+export function devstackPathError(): string {
   if (isAsciiPath(DEVSTACK_DIR)) return ''
   return (
     '开发栈目录含非 ASCII 字符，PostgreSQL 无法在该路径初始化，已停止启动：\n' +
@@ -57,7 +57,7 @@ export function devstackPathError() {
   )
 }
 
-export function assertDevstackPath() {
+export function assertDevstackPath(): void {
   const message = devstackPathError()
   if (message) throw new Error(message)
 }
@@ -69,7 +69,7 @@ export function assertDevstackPath() {
  * 后端停在 /setup 等开发者自己完成初始化；已初始化的库不受影响。
  * 接受 1 / true / yes / on（大小写不敏感），其余一律视为关闭。
  */
-export function wantsSetup() {
+export function wantsSetup(): boolean {
   const raw = String(process.env.STACK_SETUP || '').trim().toLowerCase()
   return ['1', 'true', 'yes', 'on'].includes(raw)
 }
@@ -97,6 +97,8 @@ export const PORTS = {
   redis: 56379,
 }
 
-export function getPort(name) {
+export type PortName = keyof typeof PORTS
+
+export function getPort(name: PortName): number {
   return PORTS[name]
 }

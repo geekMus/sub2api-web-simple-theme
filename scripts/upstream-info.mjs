@@ -5,7 +5,7 @@
  *
  * 用法：
  *   node scripts/upstream-info.mjs
- *   pnpm upstream:info
+ *   bun upstream:info
  *
  * 输出：
  *   - upstream.lock.json 记录的仓库 / 版本 / 提交时间 / 同步时间；
@@ -18,8 +18,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { commitsBetween, latestReleaseTag } from './devstack/upstream.mjs'
-import { PATHS } from './devstack/paths.mjs'
+import { commitsBetween, latestReleaseTag } from './devstack/upstream.ts'
+import { PATHS } from './devstack/paths.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCK = join(ROOT, 'upstream.lock.json')
@@ -60,7 +60,7 @@ if (existsSync(snapshotFile)) {
     /* 快照文件坏了：当作没有 */
   }
 } else {
-  console.log('  本地快照    未拉取（pnpm sync:upstream / pnpm check:kernel 会按需拉取）')
+  console.log('  本地快照    未拉取（bun sync:upstream / bun check:kernel 会按需拉取）')
   console.log('')
 }
 

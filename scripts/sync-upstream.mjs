@@ -30,8 +30,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ensureUpstream, isUpstreamReady, readVersionInfo } from './devstack/upstream.mjs'
-import { PATHS } from './devstack/paths.mjs'
+import { ensureUpstream, isUpstreamReady, readVersionInfo } from './devstack/upstream.ts'
+import { PATHS } from './devstack/paths.ts'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -41,7 +41,7 @@ const LOCK_FILE = join(ROOT, 'upstream.lock.json')
 const UPSTREAM_SRC_PREFIX = 'frontend/src'
 
 /**
- * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `pnpm devstack` 按需拉取），
+ * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `bun devstack` 按需拉取），
  * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
 function resolveUpstream(root, explicit) {
@@ -356,7 +356,7 @@ async function main() {
 
   console.log('\n✓ 已写入 ' + desired.size + ' 个文件 → ' + relative(ROOT, OUT_DIR))
   console.log('✓ 已更新 upstream.lock.json（' + version.version + '）')
-  console.log('下一步：pnpm typecheck && node scripts/check-boundaries.mjs')
+  console.log('下一步：bun typecheck && node scripts/check-boundaries.mjs')
 }
 
 main().catch((error) => {

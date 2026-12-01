@@ -9,11 +9,15 @@
 
 import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PATHS, exe, getPort } from './paths.mjs'
-import { redisBinary, redisSource } from './registry.mjs'
-import { githubUrls } from './mirrors.mjs'
-import { createService } from './process.mjs'
-import { download, ensureDir, extract, fileSize, log } from './util.mjs'
+import { PATHS, exe, getPort } from './paths.ts'
+import { redisBinary, redisSource } from './registry.ts'
+import { githubUrls } from './mirrors.ts'
+import { createService } from './process.ts'
+import { download, ensureDir, extract, fileSize, log } from './util.ts'
+import type { ServiceOptions } from './types.ts'
+
+/** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
+type ServiceStartOptions = Pick<ServiceOptions, 'timeoutMs' | 'signal' | 'onOutput' | 'onExit'>
 
 function normalizeLayout() {
   if (existsSync(redisBinary())) return
@@ -30,7 +34,7 @@ function normalizeLayout() {
   }
 }
 
-export async function installRedis({ force = false } = {}) {
+export async function installRedis({ force = false }: { force?: boolean } = {}) {
   if (!force && existsSync(redisBinary())) return
   const src = redisSource()
   if (!src) {
@@ -55,7 +59,7 @@ export async function installRedis({ force = false } = {}) {
   if (!existsSync(redisBinary())) throw new Error('解压后找不到 redis-server')
 }
 
-function findSystemRedis() {
+function findSystemRedis(): string | null {
   const pathDirs = (process.env.PATH || '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean)
   for (const dir of pathDirs) {
     if (existsSync(join(dir, exe('redis-server')))) return join(dir, exe('redis-server'))
@@ -63,7 +67,7 @@ function findSystemRedis() {
   return null
 }
 
-function redisServerBin() {
+function redisServerBin(): string {
   if (existsSync(redisBinary())) return redisBinary()
   const sys = findSystemRedis()
   if (sys) return sys
@@ -72,7 +76,7 @@ function redisServerBin() {
 
 const redis = createService('redis', 'Redis')
 
-export async function startRedis({ timeoutMs = 30000, signal, onOutput, onExit } = {}) {
+export async function startRedis({ timeoutMs = 30000, signal, onOutput, onExit }: ServiceStartOptions = {}) {
   signal?.throwIfAborted()
   ensureDir(PATHS.redisData)
   ensureDir(PATHS.logs)
@@ -107,6 +111,6 @@ export async function stopRedis() {
   await redis.stop()
 }
 
-export function redisConn() {
+export function redisConn(): { host: string; port: number; db: number } {
   return { host: '127.0.0.1', port: getPort('redis'), db: 0 }
 }

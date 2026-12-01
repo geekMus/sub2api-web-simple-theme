@@ -4,9 +4,9 @@
  * ============================================
  *
  * 三条命令共用这里：
- *   pnpm dev          前端 + 后端栈
- *   pnpm dev:web      只前端
- *   pnpm dev:backend  只后端栈（PG + Redis + 后端）
+ *   bun dev          前端 + 后端栈
+ *   bun dev:web      只前端
+ *   bun dev:backend  只后端栈（PG + Redis + 后端）
  *
  * 启动流程（后端栈）：
  *   1. 检测：端口 / 路径 / 组件是否已就位（纯本地，不联网）；
@@ -21,35 +21,58 @@
 
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { assertDevstackPath, getPort, wantsSetup } from './paths.mjs'
-import { assertStackPortsFree, getFrontendPort } from './ports.mjs'
-import { detectComponents } from './registry.mjs'
-import { attachDownloadProgress, bar, isInteractive, runPlan } from './progress.mjs'
-import { startRunLog } from './run-log.mjs'
-import { openSession } from './session.mjs'
-import { startFrontend } from './frontend.mjs'
-import { installPostgres, initCluster, startPostgres, stopPostgres } from './postgres.mjs'
-import { installRedis, startRedis, stopRedis } from './redis.mjs'
-import { installBackend, startBackend, stopBackend, isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.mjs'
-import { prepareStackDir } from './util.mjs'
+import { assertDevstackPath, getPort, wantsSetup } from './paths.ts'
+import { assertStackPortsFree, getFrontendPort } from './ports.ts'
+import { detectComponents } from './registry.ts'
+import { attachDownloadProgress, bar, isInteractive, runPlan } from './progress.ts'
+import { startRunLog } from './run-log.ts'
+import { openSession } from './session.ts'
+import { startFrontend } from './frontend.ts'
+import { installPostgres, initCluster, startPostgres, stopPostgres } from './postgres.ts'
+import { installRedis, startRedis, stopRedis } from './redis.ts'
+import { installBackend, startBackend, stopBackend, isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.ts'
+import { prepareStackDir } from './util.ts'
 import {
   abortAll, log, muteModuleLogs, parseArgs, setChildOutputSink, setDownloadProgressSink,
   setLogSink, writeJson,
-} from './util.mjs'
-import { PATHS, PORTS } from './paths.mjs'
+} from './util.ts'
+import { PATHS, PORTS } from './paths.ts'
+import type { PlanPhase, ServiceName, ServiceOptions, Task, TaskBoard, TaskContext } from './types.ts'
+
+/** runDev 的入参 */
+export interface RunDevOptions {
+  /** 启动前端（dev / dev:web） */
+  frontend?: boolean
+  /** 启动后端栈（dev / dev:backend） */
+  stack?: boolean
+  /** Setup 模式（由 .env STACK_SETUP 决定，不是命令行参数） */
+  setup?: boolean
+  /** 强制重新下载组件 */
+  force?: boolean
+  /** 前端起始端口（vite 自行顺延）；CLI --port 不带值时为空串 */
+  port?: string | number
+  showBackendLogs?: boolean
+  command?: string
+}
+
+/**
+ * 传给各服务 start() 的钩子：取消信号 + 输出/退出回调。
+ * startFrontend 要求三者必填，backend / postgres / redis 只取其中一部分。
+ */
+type ServiceHooks = Required<Pick<ServiceOptions, 'signal' | 'onOutput' | 'onExit'>>
 
 /** 收到停止信号后最多等这么久，超时强制退出（防收尾卡死占住终端） */
 const SHUTDOWN_TIMEOUT_MS = 20000
 
 const START_TIME = performance.now()
 
-function trace(message) {
+function trace(message: string): void {
   if (!process.env.STACK_DEBUG) return
   process.stderr.write('[trace +' + Math.round(performance.now() - START_TIME) + 'ms] ' + message + '\n')
 }
 
 /** 恢复终端光标（子进程可能藏过；重复发送无害） */
-function restoreCursor(stream = process.stdout) {
+function restoreCursor(stream: NodeJS.WriteStream = process.stdout): void {
   if (!stream.isTTY) return
   try {
     stream.write('\x1b[?25h')
@@ -63,8 +86,8 @@ function restoreCursor(stream = process.stdout) {
  * （那会让 Windows 终端进入异常状态）。第二次触发直接硬退出；
  * 看门狗兜底：收尾卡住时 20s 后强杀，不把用户终端锁死。
  */
-function handleInterrupt(interrupt) {
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
+function handleInterrupt(interrupt: () => void): () => void {
+  const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP']
   if (process.platform === 'win32') signals.push('SIGBREAK')
   let handled = false
   const onSignal = () => {
@@ -89,7 +112,7 @@ function handleInterrupt(interrupt) {
 }
 
 /** 首屏预热：vite 按需编译，先请求关键模块，首次访问从 ~5s 降到 ~0.4s */
-async function warmupFrontend({ status, port, signal }) {
+async function warmupFrontend({ status, port, signal }: { status: TaskContext['status']; port: number; signal: AbortSignal }): Promise<void> {
   const urls = ['/', '/src/main.ts', '/src/App.vue', '/src/style.css', '/src/router/index.ts']
   let warmed = 0
   for (const [i, path] of urls.entries()) {
@@ -109,7 +132,7 @@ async function warmupFrontend({ status, port, signal }) {
   status('ok', '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length)
 }
 
-const SERVICE_LABEL = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端', frontend: '前端' }
+const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端', frontend: '前端' }
 
 /**
  * @param {object} options
@@ -118,41 +141,43 @@ const SERVICE_LABEL = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端
  *   setup     Setup 模式（由 .env STACK_SETUP 决定，不是命令行参数）
  *   force     强制重新下载组件
  */
-export async function runDev({ frontend = true, stack = true, setup = false, force = false, port, showBackendLogs = false, command = 'pnpm dev' } = {}) {
+export async function runDev({ frontend = true, stack = true, setup = false, force = false, port, showBackendLogs = false, command = 'bun dev' }: RunDevOptions = {}): Promise<number> {
   const controller = new AbortController()
   const { signal } = controller
-  function cancel(reason = new DOMException('已收到停止请求', 'AbortError')) {
+  function cancel(reason: Error = new DOMException('已收到停止请求', 'AbortError')): void {
     if (signal.aborted) return
     controller.abort(reason)
     abortAll(reason.message)
   }
   const restoreTerminal = handleInterrupt(() => cancel())
-  let releaseSession
-  let runLog
-  let vite
+  let releaseSession: (() => Promise<void>) | undefined
+  let runLog: ReturnType<typeof startRunLog> | undefined
+  let vite: ReturnType<typeof startFrontend> | undefined
   let stackStarted = false
   let exitCode = 0
-  let detachProgress = () => {}
-  let unmute = () => {}
+  let detachProgress: () => void = () => {}
+  let unmute: () => void = () => {}
   // 任务板渲染期间，服务日志只落盘不上屏（否则会冲掉原地刷新的任务区）
   let boardActive = false
 
-  function write(line, stream = process.stdout) {
+  function write(line: string, stream: NodeJS.WriteStream = process.stdout): void {
     runLog?.write(line + '\n')
     stream.write(line + '\n')
   }
 
-  const serviceOptions = {
+  // name 在运行时只会是 createService / startFrontend 传入的服务名，这里按 ServiceName 读取标签表
+  const labelOf = (name: string): string => SERVICE_LABEL[name as ServiceName] || name
+  const serviceOptions: ServiceHooks = {
     signal,
     onOutput(name, text, stream) {
       const isFrontend = name === 'frontend'
       if (!showBackendLogs && !isFrontend) return
-      const line = showBackendLogs ? '[' + (SERVICE_LABEL[name] || name) + '] ' + text : text
+      const line = showBackendLogs ? '[' + labelOf(name) + '] ' + text : text
       if (boardActive) runLog?.write(line + '\n')
       else write(line, stream === 'stderr' ? process.stderr : process.stdout)
     },
     onExit(name, code, exitSignal, error) {
-      cancel(new Error((SERVICE_LABEL[name] || name) + ' 意外退出（' + (error?.message ?? exitSignal ?? code ?? '未知原因') + '）'))
+      cancel(new Error(labelOf(name) + ' 意外退出（' + (error?.message ?? exitSignal ?? code ?? '未知原因') + '）'))
     },
   }
 
@@ -161,16 +186,18 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     if (stack) releaseSession = await openSession('stack', () => cancel())
     signal.throwIfAborted()
     const started = Date.now()
-    let actualPort
-    let detected = null
+    let actualPort: number | undefined
+    let detected: ReturnType<typeof detectComponents> | null = null
     // 首次初始化（非 Setup 模式）会在后端就绪后预置账号；结束后把账号表打给开发者
     const willSeed = stack && !setup && isSetupPending()
 
-    const phases = []
+    const phases: PlanPhase[] = []
+    // 阶段 1 的任务数组：stack 时先装检测任务，frontend 再把前端任务并进来（两者全程并行）
+    const detectPhase: Task[] = []
 
     if (stack) {
       // 阶段 1：检测（端口 / 路径 / 目录 / 组件），纯本地不联网
-      const detectTask = {
+      const detectTask: Task = {
         name: 'detect',
         title: '环境检测',
         run: async ({ status }) => {
@@ -179,17 +206,19 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
           runLog = startRunLog(command)
           await prepareStackDir(PATHS.devstack)
           detected = detectComponents()
-          const missing = ['postgres', 'redis', 'backend'].filter((name) => !detected[name])
+          // 上一行刚赋值；filter 回调是新的函数边界，TS 不保留 let 的收窄，这里 non-null 断言补上
+          const missing = (['postgres', 'redis', 'backend'] as const).filter((name) => !detected![name])
           status('ok', missing.length || force
             ? '环境检测  需下载：' + (force ? '全部（--force）' : missing.map((n) => SERVICE_LABEL[n]).join('、'))
             : '环境检测  组件已就绪，直接启动')
         },
       }
-      phases.push([detectTask])
+      detectPhase.push(detectTask)
+      phases.push(detectPhase)
 
       // 阶段 2：仅当需要下载时才存在；三个组件并行，PG 下完立刻 initdb
-      const needInstall = () => force || !detected || detected.needDownload
-      const installPhase = [
+      const needInstall = (): boolean => force || !detected || detected.needDownload
+      const installPhase: Task[] = [
         {
           name: 'dl-postgres',
           title: '下载 PostgreSQL',
@@ -222,7 +251,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       ]
 
       // 阶段 3：PG 与 Redis 并行启动
-      const startTask = (name, run) => ({
+      const startTask = (name: ServiceName, run: (options: ServiceHooks) => Promise<void>): Task => ({
         name,
         title: SERVICE_LABEL[name],
         run: async ({ status }) => {
@@ -235,7 +264,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
 
       // 阶段 4：后端（依赖 PG/Redis；首次初始化自动预置账号，Setup 模式除外）
       const setupMode = setup && isSetupPending()
-      const backendPhase = [startTask('backend', (options) => startBackend({ ...options, setup: setupMode }))]
+      const backendPhase: Task[] = [startTask('backend', (options) => startBackend({ ...options, setup: setupMode }))]
 
       // detect 之后才知道要不要下载：用惰性阶段（runPlan 支持函数返回任务数组）
       phases.push(() => (needInstall() ? installPhase : []), corePhase, backendPhase)
@@ -246,11 +275,12 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     if (!stack) runLog = startRunLog(command, { standaloneFrontend: true })
 
     if (frontend) {
-      const frontendTask = {
+      const frontendTask: Task = {
         name: 'frontend',
         title: '前端',
         run: async ({ status }) => {
-          vite = startFrontend(preferredPort, serviceOptions)
+          // frontendTask 只在 frontend 为 true 时进入，此时 preferredPort 一定已算出
+          vite = startFrontend(preferredPort!, serviceOptions)
           actualPort = await vite.ready
           signal.throwIfAborted()
           if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
@@ -258,7 +288,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         },
       }
       // 前端不依赖后端栈：与检测/下载/初始化全程并行
-      if (stack) phases[0].push(frontendTask)
+      if (stack) detectPhase.push(frontendTask)
       else phases.push([frontendTask])
     }
 
@@ -266,11 +296,11 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     unmute = isInteractive() ? muteModuleLogs() : () => {}
     boardActive = true
     // 渲染期间模块日志/子进程输出只落盘：上屏会冲掉原地刷新的任务区
-    setLogSink((line) => { if (boardActive) runLog?.write(line + '\n'); else write(line) })
-    setChildOutputSink((text) => { if (boardActive) runLog?.write(text + '\n'); else write(text) })
+    setLogSink((line: string) => { if (boardActive) runLog?.write(line + '\n'); else write(line) })
+    setChildOutputSink((text: string) => { if (boardActive) runLog?.write(text + '\n'); else write(text) })
     try {
       const result = await runPlan(phases, {
-        onBoard: (board) => { detachProgress = attachDownloadProgress({ board, setDownloadProgressSink }) },
+        onBoard: (board: TaskBoard) => { detachProgress = attachDownloadProgress({ board, setDownloadProgressSink }) },
       })
       if (result.failed) throw result.errors[0]
       signal.throwIfAborted()
@@ -292,8 +322,8 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     }
 
     if (willSeed) {
-      const { printSeedAccounts } = await import('./seed-users.mjs')
-      setLogSink((line) => write(line))
+      const { printSeedAccounts } = await import('./seed-users.ts')
+      setLogSink((line: string) => write(line))
       try {
         printSeedAccounts()
       } finally {
@@ -324,8 +354,10 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     await new Promise((resolveWait) => signal.addEventListener('abort', resolveWait, { once: true }))
     signal.throwIfAborted()
   } catch (error) {
-    if (error.name !== 'AbortError') {
-      write('✘ ' + error.message, process.stderr)
+    // 原代码直接按 Error 读 name / message（取消信号抛的是 name 为 AbortError 的 DOMException）
+    const err = error as Error
+    if (err.name !== 'AbortError') {
+      write('✘ ' + err.message, process.stderr)
       if (runLog) write('  日志  ' + runLog.path, process.stderr)
       exitCode = 1
     }
@@ -336,13 +368,13 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     // 收尾结果只进日志，进程尽快退出。
     restoreTerminal()
     detachProgress()
-    const quiet = (line) => runLog?.write(line + '\n')
+    const quiet = (line: string) => runLog?.write(line + '\n')
     try {
       const ownsStack = stack && Boolean(releaseSession)
       if (vite || stackStarted || ownsStack) {
-        const stopped = []
-        const failed = []
-        const stopOne = async (label, stop) => {
+        const stopped: string[] = []
+        const failed: string[] = []
+        const stopOne = async (label: string, stop: () => Promise<void>): Promise<void> => {
           const t = performance.now()
           try {
             await stop()
@@ -350,14 +382,15 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
             trace(label + ' 已停止，耗时 ' + Math.round(performance.now() - t) + 'ms')
             quiet('  ' + label + '  已停止')
           } catch (error) {
-            failed.push(label + '：' + (error?.message ?? String(error)))
-            quiet('  ' + label + '  停止失败：' + (error?.message ?? String(error)))
+            const message = (error as { message?: string } | null | undefined)?.message ?? String(error)
+            failed.push(label + '：' + message)
+            quiet('  ' + label + '  停止失败：' + message)
           }
         }
         // 四个服务**全部并发**停。vite 的 stop 走 IPC 让 worker 自己 server.close()，
         // 不需要等后端；后端 / Redis / PostgreSQL 彼此独立。
-        const all = []
-        if (vite) all.push(stopOne('前端', () => vite.stop()))
+        const all: Array<Promise<void>> = []
+        if (vite) all.push(stopOne('前端', () => vite!.stop()))
         if (stackStarted || ownsStack) {
           all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres))
         }
@@ -374,16 +407,16 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         await runLog?.close()
         await releaseSession?.()
       } catch (error) {
-        log.warn('收尾失败：' + error.message)
+        log.warn('收尾失败：' + (error as Error).message)
       }
     }
   }
   return exitCode
 }
 
-async function waitForSetupAndRestart({ signal, serviceOptions }) {
+async function waitForSetupAndRestart({ signal, serviceOptions }: { signal: AbortSignal; serviceOptions: ServiceHooks }): Promise<void> {
   await waitForSetupComplete({ signal })
-  const result = await runPlan([[{
+  const restartTask: Task = {
     name: 'backend-restart',
     title: '重启后端',
     run: async ({ status }) => {
@@ -391,7 +424,8 @@ async function waitForSetupAndRestart({ signal, serviceOptions }) {
       await restartBackend(serviceOptions)
       status('ok', '后端  端口 ' + getPort('backend'))
     },
-  }]])
+  }
+  const result = await runPlan([[restartTask]])
   if (result.failed) throw result.errors[0]
 }
 
@@ -400,7 +434,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const frontendOnly = Boolean(args['frontend-only'])
   const backendOnly = Boolean(args['backend-only'])
   const port = args.port
-  const command = frontendOnly ? 'pnpm dev:web' : backendOnly ? 'pnpm dev:backend' : 'pnpm dev'
+  const command = frontendOnly ? 'bun dev:web' : backendOnly ? 'bun dev:backend' : 'bun dev'
   try {
     process.exitCode = await runDev({
       frontend: frontendOnly || !backendOnly,

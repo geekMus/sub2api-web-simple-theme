@@ -7,26 +7,49 @@
  */
 
 import { spawn } from 'node:child_process'
+import type { ChildProcess, ChildProcessByStdio } from 'node:child_process'
 import { closeSync, createWriteStream, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import type { Interface as ReadlineInterface } from 'node:readline'
+import type { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
-import { log } from './util.mjs'
+import type { ServiceName, ServiceOptions } from './types.ts'
+import { log } from './util.ts'
 
 const windows = process.platform === 'win32'
+
+/** 子进程退出结果 */
+interface ExitResult {
+  code: number | null
+  exitSignal: NodeJS.Signals | null
+  error?: Error
+}
+
+/** createService() 返回的服务句柄：一个服务同时只允许一个受管实例 */
+export interface Service {
+  start(options: ServiceOptions): Promise<void>
+  stop(): Promise<void>
+}
+
+/** 一个已启动的受管子进程实例 */
+interface OwnedService {
+  waitForStartup(options: Pick<ServiceOptions, 'timeoutMs' | 'isReady' | 'afterReady'>): Promise<void>
+  stop(): Promise<void>
+}
 
 /** 优雅停止（pg_ctl stop 之类的外部命令）最多等这么久，超时改走强杀 */
 const GRACEFUL_STOP_TIMEOUT_MS = 8000
 
-function isAlive(child) {
+function isAlive(child: ChildProcess): boolean {
   return child.pid !== undefined && child.exitCode === null && child.signalCode === null
 }
 
 /** 短命控制命令（pg_ctl / taskkill）：带超时，不继承控制台句柄 */
-export function runControlCommand(command, args, timeoutMs = 4000) {
-  return new Promise((resolve) => {
+export function runControlCommand(command: string, args: string[], timeoutMs = 4000): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
     const child = spawn(command, args, { stdio: 'ignore', windowsHide: true })
-    const done = (ok) => {
+    const done = (ok: boolean) => {
       clearTimeout(timer)
       resolve(ok)
     }
@@ -46,7 +69,7 @@ export function runControlCommand(command, args, timeoutMs = 4000) {
  * taskkill /T /F 只用来兜底扫掉它可能留下的子进程——那是外部进程，光启动就要
  * 120ms+，早期把它当主手段，三个服务串起来就是十几秒，Ctrl+C 后终端「卡一会儿」。
  */
-export async function terminateProcessTree(child, signal = 'SIGKILL', { tree = false } = {}) {
+export async function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals = 'SIGKILL', { tree = false }: { tree?: boolean } = {}): Promise<void> {
   if (!child.pid) return
   if (windows) {
     if (isAlive(child)) child.kill('SIGKILL')
@@ -58,26 +81,26 @@ export async function terminateProcessTree(child, signal = 'SIGKILL', { tree = f
   try {
     process.kill(-child.pid, signal)
   } catch (error) {
-    if (error.code !== 'ESRCH') throw error
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
   }
 }
 
-async function completedWithin(promise, timeoutMs) {
-  let timer
+async function completedWithin(promise: Promise<unknown>, timeoutMs: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined
   try {
     return await Promise.race([
       promise.then(() => true),
-      new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs, false) }),
+      new Promise<boolean>((resolve) => { timer = setTimeout(resolve, timeoutMs, false) }),
     ])
   } finally {
     clearTimeout(timer)
   }
 }
 
-function spawnOwnedService(name, label, options) {
+function spawnOwnedService(name: ServiceName, label: string, options: ServiceOptions): OwnedService {
   const { command, args = [], cwd, env, logFile, signal, onOutput, onExit, readyPattern, gracefulStop } = options
   const fd = openSync(logFile, 'a')
-  let child
+  let child: ChildProcessByStdio<null, Readable, Readable>
   try {
     child = spawn(command, args, {
       cwd,
@@ -93,8 +116,8 @@ function spawnOwnedService(name, label, options) {
 
   const output = createWriteStream(logFile, { fd })
   let sawReadyOutput = !readyPattern
-  const readers = []
-  for (const stream of ['stdout', 'stderr']) {
+  const readers: ReadlineInterface[] = []
+  for (const stream of ['stdout', 'stderr'] as const) {
     const pipe = child[stream]
     pipe.on('data', (chunk) => {
       if (!output.destroyed && !output.write(chunk)) {
@@ -105,33 +128,33 @@ function spawnOwnedService(name, label, options) {
     const lines = createInterface({ input: pipe, crlfDelay: Infinity })
     readers.push(lines)
     lines.on('line', (text) => {
-      if (!sawReadyOutput) sawReadyOutput = readyPattern.test(text)
+      if (!sawReadyOutput) sawReadyOutput = readyPattern!.test(text)
       onOutput?.(name, text, stream)
     })
-    lines.on('error', (error) => log.warn(label + ' 日志读取失败：' + error.message))
+    lines.on('error', (error: Error) => log.warn(label + ' 日志读取失败：' + error.message))
   }
-  output.once('error', (error) => {
+  output.once('error', (error: Error) => {
     log.warn(label + ' 日志写入失败：' + error.message)
     child.stdout.resume()
     child.stderr.resume()
   })
 
   let ready = false
-  let stopping
-  let exitResult
-  const exited = new Promise((resolve) => {
-    const recordExit = (code, exitSignal, error) => {
+  let stopping: Promise<void> | undefined
+  let exitResult: ExitResult | undefined
+  const exited = new Promise<ExitResult>((resolve) => {
+    const recordExit = (code: number | null, exitSignal: NodeJS.Signals | null, error?: Error) => {
       exitResult = { code, exitSignal, error }
       resolve(exitResult)
-      if (ready && !stopping && !signal?.aborted) onExit?.(name, code, exitSignal)
+      if (ready && !stopping && !signal?.aborted) onExit?.(name, code, exitSignal, error ?? undefined)
     }
     child.once('exit', recordExit)
     child.on('error', (error) => {
       if (!child.pid) recordExit(null, null, error)
     })
   })
-  const logClosed = new Promise((resolve) => output.once('close', resolve))
-  const closed = new Promise((resolve) => {
+  const logClosed = new Promise<void>((resolve) => output.once('close', resolve))
+  const closed = new Promise<void>((resolve) => {
     child.once('exit', () => {
       // 进程已退出：主动关掉 readline 接口并销毁管道，让 'close' 立刻触发。
       // Windows 上 readline 挂着的管道会拖住 close 事件整整 3 秒（实测），
@@ -149,17 +172,17 @@ function spawnOwnedService(name, label, options) {
     })
   })
 
-  function startupError({ code, exitSignal, error }) {
+  function startupError({ code, exitSignal, error }: ExitResult): Error {
     return new Error(label + ' 启动失败：' + (error?.message || '进程提前退出（' + (exitSignal ?? code) + '）') + '，见 ' + logFile, { cause: error })
   }
 
-  async function waitForStartup({ timeoutMs, isReady = () => true, afterReady }) {
+  async function waitForStartup({ timeoutMs, isReady = () => true, afterReady }: Pick<ServiceOptions, 'timeoutMs' | 'isReady' | 'afterReady'>): Promise<void> {
     const startup = new AbortController()
-    const abort = () => startup.abort(signal.reason)
+    const abort = () => startup.abort(signal!.reason)
     signal?.addEventListener('abort', abort, { once: true })
     if (signal?.aborted) abort()
     const timer = setTimeout(() => startup.abort(new Error(label + ' 启动超时，见 ' + logFile)), timeoutMs)
-    const interrupted = new Promise((_, reject) => {
+    const interrupted = new Promise<never>((_, reject) => {
       if (startup.signal.aborted) reject(startup.signal.reason)
       else startup.signal.addEventListener('abort', () => reject(startup.signal.reason), { once: true })
     })
@@ -187,7 +210,7 @@ function spawnOwnedService(name, label, options) {
 
   async function stopChild() {
     const T0 = performance.now()
-    const dbg = (m) => { if (process.env.STACK_DEBUG) process.stderr.write('[stop ' + label + ' +' + Math.round(performance.now() - T0) + 'ms] ' + m + '\n') }
+    const dbg = (m: string) => { if (process.env.STACK_DEBUG) process.stderr.write('[stop ' + label + ' +' + Math.round(performance.now() - T0) + 'ms] ' + m + '\n') }
     dbg('begin alive=' + isAlive(child) + ' graceful=' + Boolean(gracefulStop))
     if (isAlive(child)) {
       // 有优雅停止手段（pg_ctl stop）就先用它。注意：没有 gracefulStop 的服务
@@ -218,7 +241,7 @@ function spawnOwnedService(name, label, options) {
   return {
     waitForStartup,
     stop() {
-      stopping ??= stopChild().catch((error) => {
+      stopping ??= stopChild().catch((error: unknown) => {
         stopping = undefined
         throw error
       })
@@ -228,14 +251,14 @@ function spawnOwnedService(name, label, options) {
 }
 
 /** 一个服务同时只允许一个受管实例（含启动中 / 停止中） */
-export function createService(name, label) {
-  let current
-  async function stopRun(run) {
+export function createService(name: ServiceName, label: string): Service {
+  let current: OwnedService | undefined
+  async function stopRun(run: OwnedService): Promise<void> {
     await run.stop()
     if (run === current) current = undefined
   }
   return {
-    async start(options) {
+    async start(options: ServiceOptions): Promise<void> {
       options.signal?.throwIfAborted()
       if (current) throw new Error(label + ' 已由当前开发栈启动')
       const run = spawnOwnedService(name, label, options)
@@ -246,12 +269,15 @@ export function createService(name, label) {
         try {
           await stopRun(run)
         } catch (stopError) {
-          throw new AggregateError([error, stopError], error.message + '\n' + stopError.message)
+          throw new AggregateError(
+            [error, stopError],
+            (error instanceof Error ? error.message : String(error)) + '\n' + (stopError instanceof Error ? stopError.message : String(stopError)),
+          )
         }
         throw error
       }
     },
-    async stop() {
+    async stop(): Promise<void> {
       if (current) await stopRun(current)
     },
   }

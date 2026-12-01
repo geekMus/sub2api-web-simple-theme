@@ -7,6 +7,7 @@
  */
 
 import { spawn } from 'node:child_process'
+import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
@@ -14,10 +15,33 @@ import { pipeline } from 'node:stream/promises'
 import mri from 'mri'
 import color from 'picocolors'
 import { Agent, interceptors, request } from 'undici'
+import type { DownloadProgressSink, Logger } from './types.ts'
+
+/** 单行文本输出口（日志 / 子进程输出） */
+type TextSink = (text: string) => void
+
+/** 运行外部命令并捕获输出的结果 */
+export interface CaptureResult {
+  code: number
+  stdout: string
+  stderr: string
+}
+
+/** capture() 的选项：cancelOnShutdown 时 Ctrl+C 一并杀掉该命令，其余透传 spawn */
+interface CaptureOptions extends SpawnOptions {
+  cancelOnShutdown?: boolean
+}
+
+/** extract() 的选项 */
+interface ExtractOptions {
+  strip?: number
+  members?: string[] | null
+  quiet?: boolean
+}
 
 /** 日志输出口。默认写 stdout；进度渲染期间可挂 sink 转发。 */
-let logSink = null
-export function setLogSink(sink) {
+let logSink: TextSink | null = null
+export function setLogSink(sink: TextSink | null): void {
   logSink = sink
 }
 
@@ -31,14 +55,14 @@ export function muteModuleLogs() {
   return () => { muteDepth = Math.max(0, muteDepth - 1) }
 }
 
-const emit = (colorFn, prefix, msg, fallback, { allowWhenMuted = false } = {}) => {
+const emit = (colorFn: (text: string) => string, prefix: string, msg: string, fallback: (line: string) => void, { allowWhenMuted = false }: { allowWhenMuted?: boolean } = {}): void => {
   if (muteDepth > 0 && !allowWhenMuted) return
   const line = colorFn(prefix) + msg
   if (logSink) logSink(line)
   else fallback(line)
 }
 
-export const log = {
+export const log: Logger = {
   step: (msg) => emit(color.cyan, '▸ ', msg, console.log),
   ok: (msg) => emit(color.green, '✔ ', msg, console.log),
   warn: (msg) => emit(color.yellow, '! ', msg, console.warn, { allowWhenMuted: true }),
@@ -46,22 +70,23 @@ export const log = {
   dim: (msg) => emit(color.dim, '  ', msg, console.log),
 }
 
-export function fail(message, code = 1) {
+export function fail(message: string, code = 1): void {
   log.err(message)
   process.exit(code)
 }
 
 /** 下载进度回调：{ label, received, total, percent, detail, done } */
-let downloadProgressSink = null
-export function setDownloadProgressSink(sink) {
+let downloadProgressSink: DownloadProgressSink | null = null
+export function setDownloadProgressSink(sink: DownloadProgressSink | null): void {
   downloadProgressSink = sink
 }
 
-export function ensureDir(dir) {
+export function ensureDir(dir: string): void {
   mkdirSync(dir, { recursive: true })
 }
 
-export function readJson(path, fallback = null) {
+/** 读 JSON 文件；不存在或解析失败返回 fallback。形状由调用方断言 */
+export function readJson(path: string, fallback: unknown = null): unknown {
   try {
     return JSON.parse(readFileSync(path, 'utf8'))
   } catch {
@@ -69,12 +94,12 @@ export function readJson(path, fallback = null) {
   }
 }
 
-export function writeJson(path, value) {
+export function writeJson(path: string, value: unknown): void {
   ensureDir(dirname(path))
   writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
 }
 
-export function fileSize(path) {
+export function fileSize(path: string): number {
   try {
     return statSync(path).size
   } catch {
@@ -82,11 +107,11 @@ export function fileSize(path) {
   }
 }
 
-export function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms))
+export function sleep(ms: number): Promise<void> {
+  return new Promise<void>((r) => setTimeout(r, ms))
 }
 
-export function parseArgs(argv = process.argv.slice(2)) {
+export function parseArgs(argv: string[] = process.argv.slice(2)) {
   return mri(argv)
 }
 
@@ -95,14 +120,14 @@ export function parseArgs(argv = process.argv.slice(2)) {
  * 登记过的外部命令一并杀掉，不留孤儿进程。
  */
 const abortController = new AbortController()
-const activeChildren = new Set()
+const activeChildren = new Set<ChildProcess>()
 
-export function abortAll(reason = '已取消') {
+export function abortAll(reason = '已取消'): void {
   if (abortController.signal.aborted) return
   abortController.abort(new Error(reason))
   const children = [...activeChildren]
   if (children.length) {
-    void import('./process.mjs').then(({ terminateProcessTree }) =>
+    void import('./process.ts').then(({ terminateProcessTree }) =>
       Promise.allSettled(children.map((child) => terminateProcessTree(child))),
     )
   }
@@ -121,7 +146,7 @@ export const abortDownloads = abortAll
  */
 const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 60000)
 
-function buildDispatcher(maxRedirections) {
+function buildDispatcher(maxRedirections: number) {
   return new Agent().compose(interceptors.redirect({ maxRedirections }))
 }
 
@@ -133,7 +158,7 @@ function buildDispatcher(maxRedirections) {
  * 卡死检测用**本次尝试专属**的 controller——绝不能 abort 全局取消开关，
  * 否则一次卡死会让后续所有下载永远抛 AbortError。
  */
-export async function download(url, destPath, { label = basename(destPath) } = {}) {
+export async function download(url: string | string[], destPath: string, { label = basename(destPath) }: { label?: string } = {}): Promise<string> {
   ensureDir(dirname(destPath))
   const tmp = destPath + '.part'
   const candidates = Array.isArray(url) ? url : [url]
@@ -150,12 +175,12 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     }
   }
 
-  const notify = (detail) => {
+  const notify = (detail: string) => {
     if (downloadProgressSink) downloadProgressSink({ label, detail, percent: null, total: 0, received: 0 })
     else log.dim('  ' + label + ' ' + detail)
   }
 
-  const downloadFrom = async (currentUrl) => {
+  const downloadFrom = async (currentUrl: string): Promise<'ok' | 'stall'> => {
     let stalled = false
     let lastChunkAt = Date.now()
     const startedAt = Date.now()
@@ -203,7 +228,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       // 同时挂 'data' 又交给 pipeline，等于两个消费者抢同一个流，
       // 数据会被分流、速度掉到几乎不前进（实测 22MB 的文件卡在 29%）。
       const counted = new Transform({
-        transform(chunk, _encoding, callback) {
+        transform(chunk: Buffer, _encoding, callback) {
           received += chunk.length
           lastChunkAt = Date.now()
           const now = Date.now()
@@ -232,7 +257,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     }
   }
 
-  let lastError = null
+  let lastError: unknown = null
   for (let i = 0; i < candidates.length; i += 1) {
     throwIfAborted()
     if (candidates.length > 1 && i > 0) notify('换源 ' + (i + 1) + '/' + candidates.length + '…')
@@ -264,15 +289,15 @@ export async function download(url, destPath, { label = basename(destPath) } = {
  * 子进程输出接收器。进度渲染期间外部命令不能直接继承 stdio
  * （会把光标挪走导致任务区错位），改为捕获：成功丢弃，失败透出尾部。
  */
-let childOutputSink = null
-export function setChildOutputSink(sink) {
+let childOutputSink: TextSink | null = null
+export function setChildOutputSink(sink: TextSink | null): void {
   childOutputSink = sink
 }
 
 /** 运行外部命令，返回退出码 */
-export function run(cmd, args, options = {}) {
+export function run(cmd: string, args: string[], options: SpawnOptions = {}): Promise<number> {
   abortController.signal.throwIfAborted()
-  return new Promise((resolvePromise) => {
+  return new Promise<number>((resolvePromise) => {
     const captureOutput = Boolean(childOutputSink)
     const child = spawn(cmd, args, {
       shell: false,
@@ -305,9 +330,9 @@ export function run(cmd, args, options = {}) {
 }
 
 /** 运行外部命令并捕获输出（initdb / git ls-remote 等短命令） */
-export function capture(cmd, args, { cancelOnShutdown = false, ...options } = {}) {
+export function capture(cmd: string, args: string[], { cancelOnShutdown = false, ...options }: CaptureOptions = {}): Promise<CaptureResult> {
   if (cancelOnShutdown) abortController.signal.throwIfAborted()
-  return new Promise((resolvePromise) => {
+  return new Promise<CaptureResult>((resolvePromise) => {
     const child = spawn(cmd, args, {
       shell: false,
       detached: cancelOnShutdown && process.platform !== 'win32',
@@ -318,7 +343,7 @@ export function capture(cmd, args, { cancelOnShutdown = false, ...options } = {}
     if (cancelOnShutdown) activeChildren.add(child)
     let stdout = ''
     let stderr = ''
-    let spawnError
+    let spawnError: Error | undefined
     child.stdout?.on('data', (d) => (stdout += d.toString()))
     child.stderr?.on('data', (d) => (stderr += d.toString()))
     child.on('error', (error) => { if (!child.pid) spawnError = error })
@@ -334,7 +359,7 @@ export function capture(cmd, args, { cancelOnShutdown = false, ...options } = {}
  * Windows 固定用系统 bsdtar（%SystemRoot%\System32\tar.exe）：
  * Git Bash 的 GNU tar 会把 D:\ 当远程主机，且不支持 zip。
  */
-export async function extract(archivePath, destDir, { strip = 0, members = null, quiet = false } = {}) {
+export async function extract(archivePath: string, destDir: string, { strip = 0, members = null, quiet = false }: ExtractOptions = {}): Promise<void> {
   ensureDir(destDir)
   const args = ['-xf', archivePath, '-C', destDir]
   if (strip > 0) args.push('--strip-components=' + strip)
@@ -353,11 +378,11 @@ function tarBinary() {
 }
 
 /** 端口是否被占用 */
-export async function isPortBusy(port, host = '127.0.0.1') {
+export async function isPortBusy(port: number, host = '127.0.0.1'): Promise<boolean> {
   const net = await import('node:net')
-  return new Promise((resolvePromise) => {
+  return new Promise<boolean>((resolvePromise) => {
     const socket = net.createConnection({ port, host })
-    const done = (busy) => {
+    const done = (busy: boolean) => {
       socket.destroy()
       resolvePromise(busy)
     }
@@ -375,18 +400,18 @@ export async function isPortBusy(port, host = '127.0.0.1') {
  * .devstack 继承后 PostgreSQL 无法工作（initdb 权限失败 / 共享内存 1314）。
  * 只修 .devstack 这一层；先零成本检测（看目录自身有无 (I)/DENY），修过就跳过。
  */
-export async function prepareStackDir(dir) {
+export async function prepareStackDir(dir: string): Promise<void> {
   ensureDir(dir)
   if (process.platform !== 'win32') return
 
-  const icacls = (args) =>
-    new Promise((resolvePromise) => {
+  const icacls = (args: string[]) =>
+    new Promise<void>((resolvePromise) => {
       const child = spawn('icacls', args, { stdio: 'ignore', shell: false })
       child.on('error', () => resolvePromise())
       child.on('close', () => resolvePromise())
     })
-  const icaclsRead = (args) =>
-    new Promise((resolvePromise) => {
+  const icaclsRead = (args: string[]) =>
+    new Promise<string>((resolvePromise) => {
       const child = spawn('icacls', args, { stdio: ['ignore', 'pipe', 'ignore'], shell: false })
       let out = ''
       child.stdout?.on('data', (d) => (out += d.toString()))
