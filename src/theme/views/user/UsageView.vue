@@ -4,10 +4,6 @@
       <div class="st-shell usage__wrap">
         <!-- 时间范围：整页共用的筛选条件，独立成卡放在最上面 -->
         <div class="st-card st-card--pad usage-range st-reveal" style="--i: 3">
-          <div class="usage-range__head">
-            <span class="usage-range__label">{{ t('usage.timeRange') }}</span>
-            <span class="usage-range__value st-num">{{ startDate }} → {{ endDate }}</span>
-          </div>
           <div class="usage-range__row">
             <div class="st-seg" role="tablist">
               <button
@@ -21,14 +17,17 @@
                 {{ preset.label }}
               </button>
             </div>
-            <!-- 日期选择只在「自定义」下出现：选预设时区间已定，不需要再挑日期 -->
-            <UserDateRangePicker
-              v-if="usageRangePreset === 'custom'"
-              v-model:start-date="startDate"
-              v-model:end-date="endDate"
-              :active-preset="usageRangePreset"
-              @change="onDateRangeChange"
-            />
+            <div class="usage-range__interval">
+              <span class="sr-only">{{ t('usage.timeRange') }}</span>
+              <UserDateRangePicker
+                v-if="usageRangePreset === 'custom'"
+                v-model:start-date="startDate"
+                v-model:end-date="endDate"
+                :active-preset="usageRangePreset"
+                @change="onDateRangeChange"
+              />
+              <span v-else class="usage-range__value st-num">{{ startDate }} → {{ endDate }}</span>
+            </div>
             <div class="usage-range__granularity">
               <div class="st-seg">
                 <button
@@ -77,10 +76,7 @@
           <article class="st-card st-card--pad chart chart--trend">
             <header class="chart__head">
               <span class="chart__idx">01</span>
-              <div class="chart__copy">
-                <h2 class="st-display-4">{{ c('usage.trend.title') }}</h2>
-                <p class="st-body">{{ c('usage.trend.lede') }}</p>
-              </div>
+              <h2 class="st-display-4">{{ c('usage.trend.title') }}</h2>
             </header>
             <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
           </article>
@@ -88,10 +84,7 @@
           <article class="st-card st-card--pad chart chart--model">
             <header class="chart__head">
               <span class="chart__idx">02</span>
-              <div class="chart__copy">
-                <h2 class="st-display-4">{{ c('usage.models.title') }}</h2>
-                <p class="st-body">{{ c('usage.models.lede') }}</p>
-              </div>
+              <h2 class="st-display-4">{{ c('usage.models.title') }}</h2>
             </header>
             <ModelDistributionChart
               v-model:metric="modelDistributionMetric"
@@ -109,10 +102,7 @@
           <article class="st-card st-card--pad chart chart--group">
             <header class="chart__head">
               <span class="chart__idx">03</span>
-              <div class="chart__copy">
-                <h2 class="st-display-4">{{ c('usage.groups.title') }}</h2>
-                <p class="st-body">{{ c('usage.groups.lede') }}</p>
-              </div>
+              <h2 class="st-display-4">{{ c('usage.groups.title') }}</h2>
             </header>
             <GroupDistributionChart
               v-model:metric="groupDistributionMetric"
@@ -131,60 +121,92 @@
     </section>
 
     <!-- 明细 -->
-    <section class="st-section--tight logs-sec">
+    <section class="st-section--tight logs-sec" :aria-label="c('usage.logs.title')">
       <div class="st-shell">
-        <header class="logs__head">
-          <div>
-            <h2 class="st-display-3">{{ c('usage.logs.title') }}</h2>
-            <p class="st-body">{{ c('usage.logs.lede') }}</p>
-          </div>
-          <div class="logs__actions">
-            <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
-              {{ t('common.refresh') }}
-            </button>
-            <button type="button" class="st-btn st-btn--ghost st-btn--sm" @click="resetFilters">
-              {{ t('common.reset') }}
-            </button>
-            <button
-              v-if="activeTab !== 'errors'"
-              type="button"
-              class="st-btn st-btn--primary st-btn--sm"
-              @click="exportToCSV"
-              :disabled="exporting"
-            >
-              {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
-            </button>
-          </div>
-        </header>
-
-        <div class="usage-tabs">
+        <header v-if="errorViewEnabled" class="logs__head">
           <div class="st-seg">
             <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'usage' }" @click="activeTab = 'usage'">
               {{ t('usage.tabs.usage') }}
             </button>
-            <button v-if="errorViewEnabled" type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'errors' }" @click="switchToErrors">
+            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'errors' }" @click="switchToErrors">
               {{ t('usage.tabs.errors') }}
             </button>
           </div>
-          <div class="tabs__tools">
-            <div v-if="activeTab !== 'errors'" class="st-seg">
-              <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_order === 'desc' }" @click="handleSort('created_at', 'desc')">
-                {{ c('usage.logs.newest') }}
-              </button>
-              <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_order === 'asc' }" @click="handleSort('created_at', 'asc')">
-                {{ c('usage.logs.oldest') }}
-              </button>
+        </header>
+
+        <div class="st-card st-card--pad filters" role="group" :aria-label="c('usage.filters.title')">
+          <div v-if="activeTab === 'usage'" class="filters__grid">
+            <div>
+              <label class="st-label" for="usage-filter-key">{{ t('usage.apiKeyFilter') }}</label>
+              <Select id="usage-filter-key" v-model="filters.api_key_id" :aria-label="t('usage.apiKeyFilter')" :options="apiKeyOptions" @change="applyFilters" />
             </div>
+            <div>
+              <label class="st-label" for="usage-filter-model">{{ t('usage.model') }}</label>
+              <Select id="usage-filter-model" v-model="filters.model" :aria-label="t('usage.model')" :options="modelOptions" searchable @change="applyFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-filter-group">{{ t('admin.usage.group') }}</label>
+              <Select id="usage-filter-group" v-model="filters.group_id" :aria-label="t('admin.usage.group')" :options="groupOptions" searchable @change="applyFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-filter-type">{{ t('usage.type') }}</label>
+              <Select id="usage-filter-type" v-model="filters.request_type" :aria-label="t('usage.type')" :options="requestTypeOptions" @change="applyFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-filter-kind">{{ t('usage.compactionFilter') }}</label>
+              <Select id="usage-filter-kind" v-model="filters.native_compaction_v2" :aria-label="t('usage.compactionFilter')" :options="compactionOptions" @change="applyFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-filter-billing-mode">{{ t('admin.usage.billingMode') }}</label>
+              <Select id="usage-filter-billing-mode" v-model="filters.billing_mode" :aria-label="t('admin.usage.billingMode')" :options="billingModeOptions" @change="applyFilters" />
+            </div>
+          </div>
+          <div v-else-if="errorViewEnabled" class="filters__grid">
+            <div>
+              <label class="st-label" for="usage-error-filter-key">{{ t('usage.errors.keyName') }}</label>
+              <Select id="usage-error-filter-key" v-model="errorFilter.api_key_id" :aria-label="t('usage.errors.keyName')" :options="errorKeyOptions" @change="applyErrorFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-error-filter-model">{{ t('usage.errors.model') }}</label>
+              <Select
+                id="usage-error-filter-model"
+                v-model="errorFilter.model"
+                :aria-label="t('usage.errors.model')"
+                :options="errorModelOptions"
+                searchable
+                creatable
+                clearable
+                :placeholder="t('usage.errors.modelPlaceholder')"
+                @change="applyErrorFilters"
+              />
+            </div>
+            <div>
+              <label class="st-label" for="usage-error-filter-category">{{ t('usage.errors.category') }}</label>
+              <Select id="usage-error-filter-category" v-model="errorFilter.category" :aria-label="t('usage.errors.category')" :options="errorCategoryOptions" @change="applyErrorFilters" />
+            </div>
+            <div>
+              <label class="st-label" for="usage-error-filter-status">{{ t('usage.errors.status') }}</label>
+              <Select id="usage-error-filter-status" v-model="errorFilter.status_code" :aria-label="t('usage.errors.status')" :options="errorStatusOptions" @change="applyErrorFilters" />
+            </div>
+          </div>
+
+          <div class="filters__actions">
+            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading">
+              {{ t('common.refresh') }}
+            </button>
+            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
+              {{ t('common.reset') }}
+            </button>
             <div class="st-colset" ref="columnDropdownRef">
               <button
                 type="button"
                 data-testid="usage-column-settings"
                 class="st-btn st-btn--quiet st-btn--sm"
-                :title="t('admin.users.columnSettings')"
+                :aria-expanded="showColumnDropdown"
                 @click="showColumnDropdown = !showColumnDropdown"
               >
                 <Icon name="grid" size="sm" />
-                <span class="st-colset__label">{{ c('usage.logs.colSettings') }}</span>
+                {{ c('usage.logs.colSettings') }}
               </button>
               <div v-if="showColumnDropdown" class="st-colset__menu">
                 <button
@@ -200,82 +222,17 @@
                 </button>
               </div>
             </div>
+            <button
+              v-if="activeTab === 'usage'"
+              type="button"
+              class="st-btn st-btn--primary st-btn--sm"
+              @click="exportToCSV"
+              :disabled="exporting"
+            >
+              {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
+            </button>
           </div>
         </div>
-
-        <details v-if="activeTab === 'usage'" class="st-card st-card--pad filters">
-          <summary class="filters__summary">
-            <span class="st-eyebrow">{{ c('usage.filters.title') }}</span>
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </summary>
-          <div class="filters__grid">
-            <div>
-              <label class="st-label">{{ t('usage.apiKeyFilter') }}</label>
-              <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.model') }}</label>
-              <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('admin.usage.group') }}</label>
-              <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.type') }}</label>
-              <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.compactionFilter') }}</label>
-              <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
-            </div>
-            <div v-if="subscriptionFeatureEnabled">
-              <label class="st-label">{{ t('admin.usage.billingType') }}</label>
-              <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('admin.usage.billingMode') }}</label>
-              <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
-            </div>
-          </div>
-        </details>
-
-        <details v-if="activeTab === 'errors' && errorViewEnabled" class="st-card st-card--pad filters" open>
-          <summary class="filters__summary">
-            <span class="st-eyebrow">{{ c('usage.filters.title') }}</span>
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </summary>
-          <div class="filters__grid">
-            <div>
-              <label class="st-label">{{ t('usage.errors.keyName') }}</label>
-              <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.errors.model') }}</label>
-              <Select
-                v-model="errorFilter.model"
-                :options="errorModelOptions"
-                searchable
-                creatable
-                clearable
-                :placeholder="t('usage.errors.modelPlaceholder')"
-                @change="applyErrorFilters"
-              />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.errors.category') }}</label>
-              <Select v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
-            </div>
-            <div>
-              <label class="st-label">{{ t('usage.errors.status') }}</label>
-              <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
-            </div>
-          </div>
-        </details>
 
         <template v-if="activeTab === 'usage'">
           <div v-if="loadError" class="st-card st-card--pad error-state">
@@ -348,19 +305,23 @@
             <UsageLogsTable
               v-else
               :logs="usageLogs"
-              :columns="visibleColumns"
+              :columns="orderedLogColumns"
+              :time-sort-order="timeSortOrder"
+              @toggle-time-sort="toggleTimeSort"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
-            />
-          </div>
-
-          <div v-if="pagination.total > 0" class="logs__pager">
-            <Pagination
-              :page="pagination.page"
-              :total="pagination.total"
-              :page-size="pagination.page_size"
-              @update:page="handlePageChange"
-              @update:pageSize="handlePageSizeChange"
-            />
+            >
+              <template v-if="pagination.total > 0" #footer>
+                <div class="logs__pager">
+                  <Pagination
+                    :page="pagination.page"
+                    :total="pagination.total"
+                    :page-size="pagination.page_size"
+                    @update:page="handlePageChange"
+                    @update:pageSize="handlePageSizeChange"
+                  />
+                </div>
+              </template>
+            </UsageLogsTable>
           </div>
         </template>
 
@@ -387,7 +348,6 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
@@ -425,14 +385,13 @@ const appStore = useAppStore()
 const { c } = useBillingCopy()
 
 // ── 展示层：账单摘要 / 区间预设 / 行式明细（只影响渲染，不改变任何请求参数） ──
-type UsageRangePreset = 'today' | '24h' | '7d' | '30d' | 'custom'
+type UsageRangePreset = 'today' | '24h' | '7d' | 'custom'
 const usageRangePreset = ref<UsageRangePreset>('24h')
 
 const usageRangePresets = computed(() => [
   { key: 'today' as const, label: c('usage.range.today') },
   { key: '24h' as const, label: c('usage.range.24h') },
   { key: '7d' as const, label: c('usage.range.7d') },
-  { key: '30d' as const, label: c('usage.range.30d') },
   { key: 'custom' as const, label: c('usage.range.custom') },
 ])
 
@@ -440,7 +399,7 @@ function applyUsageRangePreset(key: UsageRangePreset) {
   usageRangePreset.value = key
   if (key === 'custom') return
   const end = new Date()
-  const days = key === 'today' ? 0 : key === '24h' ? 1 : key === '7d' ? 7 : 30
+  const days = key === 'today' ? 0 : key === '24h' ? 1 : 7
   const start = new Date(end.getTime() - days * 86400000)
   onDateRangeChange({ startDate: formatLocalDate(start), endDate: formatLocalDate(end), preset: key })
 }
@@ -472,15 +431,14 @@ const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value
 /** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
 const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length === 0)
 
-/** 骨架表头要与 UsageLogsTable 的列顺序完全一致，否则表头文字会跳位 */
+/** 使用同一列顺序渲染骨架和明细表 */
 const LOG_COLUMN_ORDER = [
-  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
-  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
+  'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
+  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent', 'created_at',
 ]
 const orderedLogColumns = computed(() =>
   visibleColumns.value
     .filter((col) => LOG_COLUMN_ORDER.includes(col.key))
-    .slice()
     .sort((a, b) => LOG_COLUMN_ORDER.indexOf(a.key) - LOG_COLUMN_ORDER.indexOf(b.key)),
 )
 
@@ -634,7 +592,6 @@ const filters = ref<UsageQueryParams>({
   end_date: endDate.value,
   request_type: undefined,
   native_compaction_v2: null,
-  billing_type: null,
   billing_mode: null,
 })
 
@@ -643,10 +600,7 @@ const pagination = reactive({
   page_size: getPersistedPageSize(),
   total: 0,
 })
-const sortState = reactive({
-  sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc',
-})
+const timeSortOrder = ref<'asc' | 'desc'>('desc')
 
 const granularityOptions = computed<SelectOption[]>(() => [
   { value: 'day', label: t('admin.dashboard.day') },
@@ -662,13 +616,6 @@ const requestTypeOptions = computed<SelectOption[]>(() => [
 const compactionOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('usage.allCompactionTypes') },
   { value: true, label: t('usage.compactionOnly') },
-])
-// 订阅功能关闭后只剩余额计费，「计费类型」筛选（余额/订阅）失去意义，整块隐藏。
-const subscriptionFeatureEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
-const billingTypeOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('admin.usage.allBillingTypes') },
-  { value: 0, label: t('admin.usage.billingTypeBalance') },
-  { value: 1, label: t('admin.usage.billingTypeSubscription') },
 ])
 const billingModeOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allBillingModes') },
@@ -710,8 +657,8 @@ const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams 
   page,
   page_size: pageSize,
   ...normalizedFilters.value,
-  sort_by: sortState.sort_by,
-  sort_order: sortState.sort_order,
+  sort_by: 'created_at',
+  sort_order: timeSortOrder.value,
 })
 
 const loadLogs = async () => {
@@ -843,7 +790,6 @@ const resetFilters = () => {
     end_date: range.end,
     request_type: undefined,
     native_compaction_v2: null,
-    billing_type: null,
     billing_mode: null,
   }
   granularity.value = getGranularityForRange(range.start, range.end)
@@ -857,17 +803,15 @@ const resetFilters = () => {
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
   // 预设 key 必须与本页 usageRangePresets 对齐；未命中任何预设才归为 custom，
   // 否则自定义日期选择器会在选了预设之后仍然留在页面上。
-  const PRESET_KEYS = ['today', '24h', '7d', '30d', 'custom'] as const
-  type PresetKey = (typeof PRESET_KEYS)[number]
   const raw = range.preset ?? ''
-  const alias: Record<string, PresetKey> = {
+  const alias: Record<string, UsageRangePreset> = {
     today: 'today',
     '24h': '24h',
     last24Hours: '24h',
     '7d': '7d',
     '7days': '7d',
-    '30d': '30d',
-    '30days': '30d',
+    last24h: '24h',
+    last7: '7d',
     custom: 'custom',
   }
   usageRangePreset.value = alias[raw] ?? 'custom'
@@ -890,9 +834,8 @@ const handlePageSizeChange = (pageSize: number) => {
   void loadLogs()
 }
 
-const handleSort = (key: string, order: 'asc' | 'desc') => {
-  sortState.sort_by = key
-  sortState.sort_order = order
+const toggleTimeSort = () => {
+  timeSortOrder.value = timeSortOrder.value === 'desc' ? 'asc' : 'desc'
   pagination.page = 1
   void loadLogs()
 }
@@ -1026,7 +969,7 @@ const exportToCSV = async () => {
 const ALWAYS_VISIBLE = ['created_at']
 /* 默认只显示一眼要看的：时间 / 模型 / Key / 端点 / Token / 延迟 / 费用。
    分组、IP、流式、计费模式、User-Agent 属于排查时才关心的，默认收起，
-   在「显示字段」里按需打开——避免每行堆成一大串。 */
+   在「列设置」里按需打开——避免每行堆成一大串。 */
 /* IP 与归属地是排查的核心信息，默认展示；只有真正冗长的字段才默认收起。 */
 const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'endpoint']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
@@ -1243,13 +1186,11 @@ onUnmounted(() => {
 .usage-head__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
 
 /* ---- 时间范围卡片 ---- */
-.usage-range { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
-.usage-range__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.usage-range__label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--st-ink-3); }
-.usage-range__value { font-size: 0.78rem; color: var(--st-ink-2); }
+.usage-range { margin-bottom: 14px; padding-block: 12px; }
+.usage-range__interval { min-width: 0; }
+.usage-range__value { font-size: 0.78rem; color: var(--st-ink-2); white-space: nowrap; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .usage-range__granularity { margin-left: auto; }
-.logs__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 .usage-controls { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 /* 页头已移除，工具条就是首屏第一行——不再需要顶部那条分隔线 */
@@ -1321,6 +1262,7 @@ onUnmounted(() => {
 }
 .ulog-sk__th--tokens,
 .ulog-sk__th--latency,
+.ulog-sk__th--created_at,
 .ulog-sk__th--cost { text-align: right; }
 
 /* 行高按真实行量出来：真实 td 内边距 11px + 内容 38px = 60px（首行无上边框，其余 +1px） */
@@ -1335,6 +1277,7 @@ onUnmounted(() => {
 .ulog-sk__cell { display: flex; align-items: center; height: 37.2px; line-height: 1; }
 .ulog-sk__row:first-child .ulog-sk__td { border-top: 0; }
 .ulog-sk__td--created_at { white-space: nowrap; }
+.ulog-sk__td--created_at .ulog-sk__cell { justify-content: flex-end; }
 .ulog-sk__th--created_at, .ulog-sk__td--created_at { min-width: 78px; }
 .ulog-sk__th--api_key, .ulog-sk__td--api_key { min-width: 118px; }
 .ulog-sk__th--model, .ulog-sk__td--model { min-width: 160px; }
@@ -1366,7 +1309,7 @@ onUnmounted(() => {
 .ulog-sk__bar--endpoint { width: 110px; }
 .ulog-sk__bar--user_agent { width: 130px; }
 /* 时间列是上下两行（日期 + 时刻），骨架也照两行排，总高锁在真实内容的 38px */
-.ulog-sk__time { display: flex; flex-direction: column; justify-content: center; gap: 4px; line-height: 1; }
+.ulog-sk__time { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; line-height: 1; }
 .ulog-sk__bar--date { width: 44px; height: 11px; }
 .ulog-sk__bar--clock { width: 32px; height: 9px; }
 
@@ -1380,22 +1323,15 @@ onUnmounted(() => {
 .chart--trend, .chart--model, .chart--group, .chart--endpoint { grid-column: span 6; }
 .chart__head { display: flex; align-items: flex-start; gap: 12px; }
 .chart__idx { padding-top: 3px; font-family: var(--st-font-display); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; color: var(--st-ink-3); }
-.chart__copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.chart__copy .st-body { font-size: 0.83rem; }
 .chart :deep(.chart-box) { padding: 0; border: 0; background: transparent; min-height: 0; }
 .chart :deep(.chart-box__title) { display: none !important; }
 .chart :deep(.chart-box__head) { justify-content: flex-end; }
 .chart :deep(.chart-line) { height: 244px; }
 .chart :deep(.chart-doughnut) { width: 168px; height: 168px; max-width: 168px; }
 
-.logs__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
-.logs__head h2 { margin: 0 0 4px; }
-.logs__head .st-body { max-width: 52ch; }
-.usage-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
-.tabs__tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.logs__head { margin-bottom: 12px; }
 
 .st-colset { position: relative; }
-.st-colset__label { display: none; }
 .st-colset__menu {
   position: absolute;
   right: 0;
@@ -1432,13 +1368,19 @@ onUnmounted(() => {
 }
 .st-colset__item:hover { background: var(--st-bg-soft); color: var(--st-ink); }
 
-.filters { margin-bottom: 16px; }
-.filters__summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; cursor: pointer; list-style: none; }
-.filters__summary::-webkit-details-marker { display: none; }
-.filters__summary:hover { color: var(--st-ink); }
-.filters__summary svg { color: var(--st-ink-3); transition: transform var(--st-t) var(--st-ease); }
-.filters[open] .filters__summary svg { transform: rotate(180deg); }
-.filters__grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
+.filters__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  flex: 1 1 768px;
+  min-width: 0;
+  gap: 12px;
+}
+.filters__grid > div { min-width: 0; }
+.filters__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.filters__actions .st-btn { height: 40px; border-radius: var(--st-r-sm); }
+.filters__grid :deep(.select-trigger) { height: 40px; gap: 6px; padding-inline: 9px; }
+.filters__grid :deep(.select-icon svg) { display: block; width: 16px; height: 16px; }
 
 .logs { display: flex; flex-direction: column; gap: 26px; }
 /* 明细行是可点击按钮（打开详情），清掉按钮默认样式 */
@@ -1467,7 +1409,7 @@ onUnmounted(() => {
 .log__tok--cache { color: var(--st-ink-3); }
 .log__cost { text-align: right; font-size: 0.92rem; font-weight: 600; color: var(--st-ink); }
 
-.logs__pager { margin-top: 14px; }
+.logs__pager :deep(.st-pagination) { padding-inline: 14px !important; }
 /* 移动端分页按钮跟随 simple theme（桌面 nav 由全局 .st-pagination 接管） */
 .logs__pager :deep(.st-pagination > div:first-child button) {
   border: 1px solid var(--st-line) !important;
@@ -1493,8 +1435,6 @@ onUnmounted(() => {
 
 @media (min-width: 720px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-colset__label { display: inline; }
 }
 @media (min-width: 1024px) {
   .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1504,10 +1444,6 @@ onUnmounted(() => {
   .chart--model { grid-column: span 3; }
   .chart--group, .chart--endpoint { grid-column: span 3; }
   .logs { gap: 30px; }
-  .filters__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (min-width: 1200px) {
-  .filters__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 18px; }
 }
 @media (max-width: 639px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1515,7 +1451,6 @@ onUnmounted(() => {
   .usage-range__row > .st-seg .st-seg__item { flex: 1 1 0; padding-inline: 5px; font-size: 0.75rem; white-space: nowrap; }
   .usage-range__granularity { margin-left: 0; width: 100%; }
   .usage-range__granularity .st-seg { width: 100%; }
-  .logs__actions { width: 100%; justify-content: flex-end; }
   .toolbar { align-items: stretch; }
   .toolbar > .st-seg { display: flex; width: 100%; }
   .toolbar > .st-seg .st-seg__item { flex: 1 1 0; padding-inline: 5px; font-size: 0.75rem; white-space: nowrap; }
@@ -1529,12 +1464,12 @@ onUnmounted(() => {
   .log__cost { grid-column: 3 / 4; grid-row: 1 / 2; }
   .log__time { grid-row: 1 / 2; }
   .log__main { grid-column: 2 / 3; }
-  .logs__head { align-items: flex-start; }
-  .tabs__tools { width: 100%; margin-left: 0; justify-content: space-between; }
+  .filters__actions { position: relative; }
+  .filters__actions .st-colset { position: static; }
+  .filters__grid :deep(.select-trigger) { min-height: 44px; }
   .st-seg__item { min-height: 44px; }
   .st-btn { min-height: 44px; }
   .st-colset__item { min-height: 44px; }
-  .filters__summary { min-height: 44px; }
   .toolbar__range :deep(.date-picker-trigger) { min-height: 44px; }
   .logs__pager :deep(button), .logs__pager :deep(select) { min-height: 44px; }
   .usage-head__pills { padding-bottom: 0; }

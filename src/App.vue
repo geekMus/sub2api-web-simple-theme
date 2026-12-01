@@ -12,6 +12,7 @@ import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import ConsoleShell from '@/theme/components/shell/ConsoleShell.vue'
+import { consoleBrand } from '@/theme/components/shell/consoleBrand'
 
 const router = useRouter()
 const route = useRoute()
@@ -46,18 +47,17 @@ function updateDocumentTitle() {
     ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
     ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
   ]
-  document.title = resolveRouteDocumentTitle(route, appStore.siteName, customMenuItems, {
+  const siteName = consoleChrome.value ? consoleBrand.name : appStore.siteName
+  document.title = resolveRouteDocumentTitle(route, siteName, customMenuItems, {
     billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings),
   })
 }
 
-// Watch for site settings changes and update favicon/title
 watch(
-  () => appStore.siteLogo,
-  (newLogo) => {
-    if (newLogo) {
-      updateFavicon(newLogo)
-    }
+  [consoleChrome, () => appStore.siteLogo],
+  ([inConsole, siteLogo], previous) => {
+    if (inConsole) updateFavicon(consoleBrand.favicon)
+    else if (siteLogo || previous?.[0]) updateFavicon(siteLogo || '/logo.svg')
   },
   { immediate: true }
 )
@@ -67,6 +67,7 @@ watch(
     () => route.fullPath,
     () => route.meta.title,
     () => route.meta.titleKey,
+    consoleChrome,
     () => appStore.siteName,
     () => appStore.cachedPublicSettings?.custom_menu_items,
     () => appStore.cachedPublicSettings?.subscription_enabled,
@@ -76,7 +77,7 @@ watch(
     () => adminSettingsStore.customMenuItems,
   ],
   updateDocumentTitle,
-  { deep: true }
+  { deep: true, immediate: true }
 )
 
 // Watch for authentication state and manage subscription data + announcements

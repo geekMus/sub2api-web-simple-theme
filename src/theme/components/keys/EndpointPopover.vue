@@ -83,6 +83,7 @@ onBeforeUnmount(() => {
           class="keys-ep__code"
           role="button"
           tabindex="0"
+          :title="item.endpoint"
           @click="copy(item.endpoint)"
           @keydown.enter.prevent="copy(item.endpoint)"
           @keydown.space.prevent="copy(item.endpoint)"
@@ -95,10 +96,10 @@ onBeforeUnmount(() => {
           :aria-label="tooltipHint(item.endpoint)"
           @click="copy(item.endpoint)"
         >
-          <svg v-if="copiedEndpoint === item.endpoint" class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <svg v-if="copiedEndpoint === item.endpoint" class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
           </svg>
-          <svg v-else class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg v-else class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
         </button>
@@ -109,8 +110,9 @@ onBeforeUnmount(() => {
           rel="noopener noreferrer"
           class="keys-ep__icon keys-ep__icon--test"
           :title="t('keys.endpoints.speedTest')"
+          :aria-label="t('keys.endpoints.speedTest')"
         >
-          <svg class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
         </a>
@@ -122,18 +124,18 @@ onBeforeUnmount(() => {
 <style scoped>
 .keys-ep { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .keys-ep__chip {
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-  max-width: 100%; padding: 5px 9px;
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  max-width: 100%; padding: 6px 12px;
   border-radius: var(--st-r-sm); border: 1px solid var(--st-line);
-  background: var(--st-bg); font-size: 0.76rem;
+  background: var(--st-bg); font-size: 0.85rem;
   transition: border-color var(--st-t) var(--st-ease);
 }
 .keys-ep__chip:hover { border-color: var(--st-line-2); }
-.keys-ep__name { color: var(--st-ink-2); font-weight: 500; white-space: nowrap; }
+.keys-ep__name { color: var(--st-ink); font-weight: 550; overflow-wrap: anywhere; }
 .keys-ep__tag {
-  padding: 0 5px; border-radius: 5px;
+  padding: 1px 6px; border-radius: 5px;
   background: var(--st-brand-soft); color: var(--st-brand-text);
-  font-size: 0.66rem; font-weight: 600; white-space: nowrap;
+  font-size: 0.72rem; font-weight: 600; white-space: nowrap;
 }
 .keys-ep__div { color: var(--st-ink-3); }
 .keys-ep__value { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -158,19 +160,26 @@ onBeforeUnmount(() => {
 .keys-ep__code {
   min-width: 0; max-width: 46vw;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--st-font-mono); font-size: 0.74rem; color: var(--st-ink-3);
-  text-decoration: underline dashed; text-underline-offset: 2px;
-  cursor: pointer; outline: none;
+  font-family: var(--st-font-mono); font-size: 0.82rem; color: var(--st-ink-2);
+  cursor: pointer;
 }
 .keys-ep__code:hover, .keys-ep__code:focus { color: var(--st-ink); }
 .keys-ep__icon {
   display: inline-grid; place-items: center; flex: none;
-  width: 18px; height: 18px; padding: 0;
-  border: 0; background: none; cursor: pointer;
+  width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--st-r-xs); background: none; cursor: pointer;
   color: var(--st-ink-3); transition: color var(--st-t) var(--st-ease);
 }
-.keys-ep__icon:hover { color: var(--st-ink); }
+.keys-ep__icon:hover { color: var(--st-ink); background: var(--st-bg-soft); }
 .keys-ep__icon--done { color: var(--st-ok); }
 .keys-ep__icon--test:hover { color: var(--st-warn); }
-.keys-ep__glyph { width: 13px; height: 13px; }
+.keys-ep__glyph { width: 15px; height: 15px; }
+
+@media (max-width: 639px) {
+  .keys-ep__chip { width: 100%; flex-wrap: wrap; row-gap: 2px; }
+  .keys-ep__div { display: none; }
+  .keys-ep__value { flex: 1 1 100%; }
+  .keys-ep__code { flex: 1 1 auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .keys-ep__icon { width: 44px; height: 44px; }
+}
 </style>

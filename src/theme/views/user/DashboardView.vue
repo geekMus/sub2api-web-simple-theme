@@ -2,36 +2,63 @@
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
+        <div class="dash__notice-row">
+          <button
+            type="button"
+            class="dash__ann"
+            :disabled="!latestAnnouncement"
+            :aria-haspopup="latestAnnouncement ? 'dialog' : undefined"
+            @click="announcementOpen = true"
+          >
+            <span class="dash__ann-label"><Icon name="bell" size="sm" aria-hidden="true" />{{ t('announcements.title') }}</span>
+            <span class="dash__ann-dot" aria-hidden="true"></span>
+            <span class="dash__ann-copy">
+              <strong v-if="latestAnnouncement">{{ latestAnnouncement.title }}</strong>
+              <template v-else>{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</template>
+              <span v-if="announcementExcerpt">{{ announcementExcerpt }}</span>
+            </span>
+            <Icon v-if="latestAnnouncement" name="chevronRight" size="sm" class="dash__ann-arrow" aria-hidden="true" />
+          </button>
+          <QqGroupCard class="dash__qq" />
+        </div>
+        <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
+
         <!-- 加载态：按真实结构铺骨架（统计区 + 底部双栏），避免加载完成时整页重排 -->
         <div v-if="loading && !stats" class="dash__skeleton" aria-busy="true" aria-live="polite">
-          <div class="dash__sk-stats">
-            <article v-for="i in 4" :key="i" class="st-card st-card--pad dash__sk-stat">
-              <span class="st-skeleton dash__sk dash__sk--label"></span>
-              <span class="st-skeleton dash__sk dash__sk--value"></span>
-              <span class="st-skeleton dash__sk dash__sk--hint"></span>
-            </article>
-          </div>
-          <!-- 关键指标条：真实内容里统计卡下方还有这一条 -->
-          <article class="st-card st-card--pad dash__sk-metrics">
-            <span class="st-skeleton dash__sk dash__sk--title"></span>
-            <div class="dash__sk-metric-row">
-              <div v-for="i in 4" :key="i" class="dash__sk-metric">
-                <span class="st-skeleton dash__sk dash__sk--metric-icon"></span>
-                <div class="dash__sk-metric-copy">
-                  <span class="st-skeleton dash__sk dash__sk--metric-label"></span>
-                  <span class="st-skeleton dash__sk dash__sk--metric-value"></span>
+          <div class="dash__overview">
+            <article class="st-card st-card--pad dash__sk-overview">
+              <div class="dash__sk-stats">
+                <div v-for="(count, index) in [2, 2, 4]" :key="index" class="dash__sk-column">
+                  <div v-for="i in count" :key="i" class="dash__sk-stat">
+                    <span class="st-skeleton dash__sk dash__sk--stat-icon"></span>
+                    <div class="dash__sk-stat-copy">
+                      <span class="st-skeleton dash__sk dash__sk--label"></span>
+                      <span class="st-skeleton dash__sk dash__sk--value"></span>
+                      <span class="st-skeleton dash__sk dash__sk--hint"></span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </article>
+            </article>
+            <article class="st-card st-card--pad dash__sk-overview">
+              <div class="dash__sk-actions">
+                <span v-for="i in 6" :key="i" class="st-skeleton dash__sk dash__sk--action"></span>
+              </div>
+            </article>
+          </div>
+          <div class="dash__chart-skeleton">
+            <article v-for="i in 2" :key="i" class="st-card st-card--pad dash__sk-chart">
+              <span class="st-skeleton dash__sk dash__sk--title"></span>
+              <span class="st-skeleton dash__sk dash__sk--panel-body"></span>
+            </article>
+          </div>
           <div class="dash__bottom">
             <article class="st-card st-card--pad dash__sk-panel">
               <span class="st-skeleton dash__sk dash__sk--title"></span>
               <span class="st-skeleton dash__sk dash__sk--panel-body"></span>
             </article>
-            <article class="st-card st-card--pad dash__sk-panel">
-              <span class="st-skeleton dash__sk dash__sk--title"></span>
-              <span v-for="i in 4" :key="i" class="st-skeleton dash__sk dash__sk--row"></span>
+            <article class="st-card st-card--pad dash__sk-overview">
+              <span class="st-skeleton dash__sk dash__sk--service"></span>
             </article>
           </div>
         </div>
@@ -47,49 +74,26 @@
         </div>
 
         <template v-else-if="stats">
-          <!-- 最新公告放第一块：进页面先看到站点在说什么，完整列表在顶栏铃铛里 -->
-          <article
-            v-if="latestAnnouncement"
-            class="st-card st-card--pad dash__ann st-reveal"
-            style="--i: 1"
-            role="button"
-            tabindex="0"
-            @click="announcementOpen = true"
-            @keydown.enter.prevent="announcementOpen = true"
-            @keydown.space.prevent="announcementOpen = true"
-          >
-            <header class="dash__ann-head">
-              <span class="dash__ann-dot" aria-hidden="true"></span>
-              <span class="dash__ann-label">{{ t('announcements.title') }}</span>
-              <span class="dash__ann-date st-num">{{ announcementDate }}</span>
-              <span class="dash__ann-more">
-                {{ t('announcements.detail') }}
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M6 3.5l5 4.5-5 4.5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </span>
-            </header>
-            <h3 class="dash__ann-title">{{ latestAnnouncement.title }}</h3>
-            <p class="dash__ann-body">{{ announcementExcerpt }}</p>
-          </article>
-
-          <AnnouncementDetailDialog
-            :show="announcementOpen"
-            :item="latestAnnouncement"
-            @close="announcementOpen = false"
-          />
-
-          <UserDashboardStats
-            class="st-reveal"
-            style="--i: 2"
-            :stats="stats"
-            :balance="user?.balance || 0"
-            :is-simple="authStore.isSimpleMode"
-          />
-
-          <div class="dash__bottom st-reveal" style="--i: 3">
-            <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" />
+          <div class="dash__overview st-reveal" style="--i: 2">
+            <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" />
             <UserDashboardQuickActions />
+          </div>
+
+          <UserDashboardCharts
+            v-model:range="chartRange"
+            v-model:granularity="chartGranularity"
+            class="st-reveal"
+            style="--i: 3"
+            :loading="loadingCharts"
+            :failed="chartsFailed"
+            :models="models"
+            :trend="trend"
+            @refresh="loadCharts"
+          />
+
+          <div class="dash__bottom st-reveal" style="--i: 4">
+            <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" />
+            <UserDashboardServiceStatus />
           </div>
         </template>
       </div>
@@ -98,16 +102,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
+import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
+import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
+import UserDashboardCharts from '@/theme/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardQuickActions from '@/theme/components/user/dashboard/UserDashboardQuickActions.vue'
 import { useAnnouncementStore } from '@/stores/announcements'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
-import type { UsageLog } from '@/types'
+import QqGroupCard from '@/theme/components/user/common/QqGroupCard.vue'
+import type { ModelStat, TrendDataPoint, UsageLog } from '@/types'
+import { formatDateLocalInput } from '@/utils/format'
 import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 
@@ -120,13 +129,6 @@ const user = computed(() => authStore.user)
 /* ---- 最新公告：仪表盘只放一条摘要，点击看全文 ---- */
 const announcementOpen = ref(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
-const announcementDate = computed(() => {
-  const value = latestAnnouncement.value?.created_at
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
-})
 const announcementExcerpt = computed(() => {
   const text = String(latestAnnouncement.value?.content || '').replace(/\s+/g, ' ').trim()
   return text.length > 160 ? text.slice(0, 160) + '…' : text
@@ -135,8 +137,23 @@ const announcementExcerpt = computed(() => {
 const stats = ref<UserStatsType | null>(null)
 const loading = ref(false)
 const loadingUsage = ref(false)
+const loadingCharts = ref(false)
+const chartsFailed = ref(false)
 const error = ref(false)
 const recentUsage = ref<UsageLog[]>([])
+const models = ref<ModelStat[]>([])
+const trend = ref<TrendDataPoint[]>([])
+const chartRange = ref<'today' | 'yesterday' | 'last7Days'>('today')
+const chartGranularity = ref<'day' | 'hour'>('day')
+let chartRequest = 0
+
+function getDateRange(period: typeof chartRange.value = 'last7Days') {
+  const end = new Date()
+  if (period === 'yesterday') end.setDate(end.getDate() - 1)
+  const start = new Date(end)
+  if (period === 'last7Days') start.setDate(start.getDate() - 6)
+  return { start_date: formatDateLocalInput(start), end_date: formatDateLocalInput(end) }
+}
 
 const loadStats = async () => {
   loading.value = true
@@ -152,10 +169,10 @@ const loadStats = async () => {
   }
 }
 
-const loadRecent = async () => {
+const loadRecent = async (range: ReturnType<typeof getDateRange>) => {
   loadingUsage.value = true
   try {
-    const res = await usageAPI.list(1, 12)
+    const res = await usageAPI.query({ ...range, page: 1, page_size: 50, sort_by: 'created_at', sort_order: 'desc' })
     recentUsage.value = res.items ?? []
   } catch (e) {
     console.error(e)
@@ -164,9 +181,35 @@ const loadRecent = async () => {
   }
 }
 
-const refreshAll = async () => {
-  await Promise.all([loadStats(), loadRecent()])
+const loadCharts = async () => {
+  const request = ++chartRequest
+  loadingCharts.value = true
+  chartsFailed.value = false
+  try {
+    const snapshot = await usageAPI.getDashboardSnapshotV2({
+      ...getDateRange(chartRange.value),
+      granularity: chartGranularity.value,
+      include_trend: true,
+      include_model_stats: true,
+      include_group_stats: false,
+    })
+    if (request !== chartRequest) return
+    trend.value = snapshot.trend ?? []
+    models.value = snapshot.models ?? []
+  } catch (e) {
+    if (request !== chartRequest) return
+    console.error(e)
+    chartsFailed.value = true
+  } finally {
+    if (request === chartRequest) loadingCharts.value = false
+  }
 }
+
+const refreshAll = async () => {
+  await Promise.all([loadStats(), loadCharts(), loadRecent(getDateRange())])
+}
+
+watch([chartRange, chartGranularity], loadCharts)
 
 onMounted(() => {
   void refreshAll()
@@ -175,57 +218,76 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.dash { padding-top: clamp(16px, 2vw, 24px); }
+.dash { padding-top: 6px; }
 .dash__inner { display: flex; flex-direction: column; gap: 16px; }
-/* 加载态：一个居中的转圈卡片，不再铺满骨架 */
+.dash__overview { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(268px, 1fr); gap: 12px; }
 .dash__skeleton { display: flex; flex-direction: column; gap: 16px; }
-.dash__sk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.dash__sk-stat { display: flex; flex-direction: column; gap: 8px; min-height: 118px; }
+.dash__sk-overview { display: flex; flex-direction: column; gap: 14px; min-width: 0; container-type: inline-size; }
+.dash__sk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(14px, 2.5cqi, 28px); }
+.dash__sk-column { display: grid; grid-auto-rows: 1fr; }
+.dash__sk-column:last-child .dash__sk-stat { min-height: 54px; padding-inline-start: 34px; }
+.dash__sk-column:last-child .dash__sk--stat-icon { inset-inline: 0 auto; }
+.dash__sk-column:last-child .dash__sk--value { position: absolute; top: 12px; right: 0; width: 24%; }
+.dash__sk-stat { position: relative; min-height: 96px; padding: 10px 0 12px; }
+.dash__sk-stat-copy { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.dash__chart-skeleton { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dash__sk-chart { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dash__sk-panel { display: flex; flex-direction: column; gap: 12px; min-height: 442px; }
-.dash__sk-metrics { display: flex; flex-direction: column; gap: 14px; }
-.dash__sk-metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.dash__sk-metric { display: flex; align-items: center; gap: 12px; padding-inline: 22px; border-left: 1px solid var(--st-line); }
-.dash__sk-metric:first-child { padding-left: 0; border-left: 0; }
-.dash__sk-metric-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.dash__sk--metric-icon { width: 34px; height: 34px; border-radius: 11px; flex: none; }
-.dash__sk--metric-label { width: 58px; height: 11px; }
-.dash__sk--metric-value { width: 76px; height: 18px; }
 .dash__sk--panel-body { width: 100%; height: 240px; }
 .dash__sk { display: block; border-radius: 6px; }
-.dash__sk--label { width: 64px; height: 12px; }
-.dash__sk--value { width: 112px; height: 30px; }
-.dash__sk--hint { width: 88px; height: 11px; margin-top: auto; }
+.dash__sk--stat-icon { position: absolute; inset: 10px 0 auto auto; width: 28px; height: 28px; border-radius: 9px; }
+.dash__sk--service { width: 100%; min-height: 120px; }
+.dash__sk--label { width: 64px; max-width: 100%; height: 12px; }
+.dash__sk--value { width: 88px; max-width: 100%; height: 24px; }
+.dash__sk--hint { width: 76px; max-width: 100%; height: 11px; }
 .dash__sk--title { width: 96px; height: 14px; }
-.dash__sk--row { width: 100%; height: 38px; }
-@media (max-width: 1023px) {
+.dash__sk-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); gap: 8px; }
+.dash__sk--action { height: 64px; }
+@container (max-width: 620px) {
   .dash__sk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash__sk-column:last-child { grid-column: 1 / -1; }
 }
+@container (max-width: 330px) { .dash__sk-stats { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1279px) { .dash__overview { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1199px) { .dash__chart-skeleton { grid-template-columns: minmax(0, 1fr); } }
 
-/* 最近调用为主，常用入口为辅；窄屏纵向堆叠 */
-.dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+/* 最近使用与服务状态；窄屏纵向堆叠 */
+.dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; }
 
-/* 最新公告：一条摘要卡，不抢指标卡的视觉重量 */
+@media (min-width: 1024px) {
+  /* 扣除桌面顶栏、页面上下留白，剩余空间交给底部双栏。 */
+  .dash__inner { min-height: calc(100dvh - 88px); }
+  .dash__inner > .dash__bottom { flex: 1 0 19rem; grid-template-rows: minmax(0, 1fr); height: 0; }
+}
+.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+@media (max-width: 600px) {
+  .dash__notice-row { grid-template-columns: minmax(0, 1fr); }
+  .dash__qq { justify-self: start; }
+}
 .dash__ann {
-  display: flex; flex-direction: column; gap: 6px;
-  border-color: var(--st-brand-line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px clamp(12px, 1.5vw, 22px);
+  border: 1px solid var(--st-line);
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--st-brand-soft), transparent 240px), var(--st-bg);
+  color: var(--st-brand-text);
+  text-align: start;
   cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
 }
-.dash__ann:hover { background: var(--st-bg-soft); border-color: var(--st-brand); }
-.dash__ann:active { transform: scale(0.997); }
+.dash__ann:enabled:hover { border-color: var(--st-brand-line); }
+.dash__ann:disabled { cursor: default; opacity: 1; }
+.dash__ann:disabled .dash__ann-copy { color: var(--st-ink-2); }
 .dash__ann:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.dash__ann-more {
-  display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;
-  font-size: 0.7rem; color: var(--st-ink-3);
-  transition: color var(--st-t-fast) var(--st-ease);
-}
-.dash__ann:hover .dash__ann-more { color: var(--st-brand-text); }
-.dash__ann-head { display: flex; align-items: center; gap: 7px; }
-.dash__ann-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.dash__ann-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.dash__ann-date { margin-left: auto; font-size: 0.7rem; color: var(--st-ink-3); }
-.dash__ann-title { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
-.dash__ann-body { margin: 0; font-size: 0.8rem; line-height: 1.6; color: var(--st-ink-3); }
+.dash__ann-label { display: inline-flex; flex: none; align-items: center; gap: 7px; font-size: 0.87rem; font-weight: 600; }
+.dash__ann-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; }
+.dash__ann-copy { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; color: var(--st-ink); }
+.dash__ann-copy strong { font-weight: 600; }
+.dash__ann-copy span { margin-inline-start: 0.65em; color: var(--st-ink-2); }
+.dash__ann-arrow { flex: none; }
 
 .dash__error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .dash__error-icon { color: var(--st-danger); }

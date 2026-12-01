@@ -1,5 +1,5 @@
 <template>
-  <UserShell :show-footer="false">
+  <UserShell>
     <section class="st-section--tight page">
       <div class="st-shell">
         <div class="st-card page__panel" :class="{ 'page__panel--state': loading || !menuItem || (!isMarkdownMode && !isValidUrl) }">

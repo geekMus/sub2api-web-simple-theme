@@ -1,5 +1,5 @@
 <template>
-  <UserShell :show-footer="false" :tab-bar="false">
+  <UserShell :tab-bar="false">
     <section class="st-section consent" aria-labelledby="mcp-consent-title" :aria-busy="loading || submitting">
       <div class="st-shell consent__wrap">
         <header class="consent__head">

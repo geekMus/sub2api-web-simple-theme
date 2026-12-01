@@ -1,22 +1,25 @@
 <template>
   <!-- 用户端模型广场：只走用户端外壳。管理端内嵌形态见 views/admin/ModelPlazaView.vue -->
   <UserShell>
-    <section class="st-section plaza-page">
+    <section class="st-section plaza-page" :class="{ 'plaza-page--console': consoleShellActive }">
       <div class="st-shell">
-        <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
+        <PlazaCatalog v-if="consoleShellActive" :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
+        <ModelPlazaContent v-else :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
       </div>
     </section>
   </UserShell>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import ModelPlazaContent from '@/theme/components/modelPlaza/ModelPlazaContent.vue'
+import PlazaCatalog from '@/theme/components/modelPlaza/PlazaCatalog.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAppStore } from '@/stores/app'
 
 const appStore = useAppStore()
+const consoleShellActive = inject('consoleShellActive', false)
 
 const data = ref<ModelPlazaResponse | null>(null)
 const loading = ref(true)
@@ -44,4 +47,5 @@ onMounted(() => {
 
 <style scoped>
 .plaza-page { padding-top: clamp(36px, 5vw, 72px); }
+.plaza-page--console { padding-top: 0; }
 </style>

@@ -116,7 +116,6 @@ const presets = computed(() => [
   { value: 'today', label: lc('今天', 'Today'), get: () => ({ start: todayStr(), end: todayStr() }) },
   { value: 'last24h', label: lc('近 24 小时', 'Last 24h'), get: () => ({ start: shiftDays(1), end: todayStr() }) },
   { value: 'last7', label: lc('近 7 天', 'Last 7 days'), get: () => ({ start: shiftDays(6), end: todayStr() }) },
-  { value: 'last30', label: lc('近 30 天', 'Last 30 days'), get: () => ({ start: shiftDays(29), end: todayStr() }) },
 ])
 
 const displayValue = computed(() => {

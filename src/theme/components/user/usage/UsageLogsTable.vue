@@ -11,6 +11,10 @@
     <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
          这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
     <div class="ulog__cards">
+      <button type="button" class="st-btn st-btn--quiet st-btn--sm ulog__card-sort" :title="nextTimeSortLabel" @click="emit('toggleTimeSort')">
+        {{ t('usage.time') }} · {{ timeSortLabel }}
+        <Icon :name="timeSortOrder === 'asc' ? 'arrowUp' : 'arrowDown'" size="sm" aria-hidden="true" />
+      </button>
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
         <header class="ulog__card-head">
           <span class="ulog__card-time st-num">
@@ -77,14 +81,24 @@
       <table class="ulog__table">
         <thead>
           <tr>
-            <th v-for="col in orderedColumns" :key="col.key" :class="'ulog__th ulog__th--' + col.key">
-              {{ col.label }}
+            <th
+              v-for="col in columns"
+              :key="col.key"
+              scope="col"
+              :class="'ulog__th ulog__th--' + col.key"
+              :aria-sort="col.key === 'created_at' ? (timeSortOrder === 'asc' ? 'ascending' : 'descending') : undefined"
+            >
+              <button v-if="col.key === 'created_at'" type="button" class="ulog__sort" :title="nextTimeSortLabel" @click="emit('toggleTimeSort')">
+                {{ col.label }}
+                <Icon :name="timeSortOrder === 'asc' ? 'arrowUp' : 'arrowDown'" size="sm" aria-hidden="true" />
+              </button>
+              <template v-else>{{ col.label }}</template>
             </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="log in logs" :key="log.id" class="ulog__row">
-            <td v-for="col in orderedColumns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+            <td v-for="col in columns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
                   <b class="st-num">{{ fmtDate(log.created_at) }}</b>
@@ -179,6 +193,10 @@
         </tbody>
       </table>
     </div>
+
+    <div v-if="$slots.footer" class="ulog__footer">
+      <slot name="footer" />
+    </div>
   </div>
 </template>
 
@@ -189,6 +207,7 @@ import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 
 interface Column { key: string; label: string }
@@ -196,22 +215,21 @@ interface Column { key: string; label: string }
 const props = defineProps<{
   logs: UsageLog[]
   columns: Column[]
+  timeSortOrder: 'asc' | 'desc'
   /** 移动端隐藏次要列，只保留核心信息 */
   compact?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'ipGeoBatchFailed'): void
+  (e: 'toggleTimeSort'): void
 }>()
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
 
-/** 表格列顺序：时间在最前，UA 最后；其余按「看数据的视线」排 */
-const COLUMN_ORDER = [
-  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
-  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
-]
+const timeSortLabel = computed(() => c(props.timeSortOrder === 'asc' ? 'usage.logs.oldest' : 'usage.logs.newest'))
+const nextTimeSortLabel = computed(() => c(props.timeSortOrder === 'asc' ? 'usage.logs.newest' : 'usage.logs.oldest'))
 
 /** 移动端卡片里是否展示某个字段（跟随用户的列设置） */
 function isShown(key: string): boolean {
@@ -222,12 +240,6 @@ function isShown(key: string): boolean {
 function colLabel(key: string): string {
   return props.columns.find((col) => col.key === key)?.label ?? key
 }
-
-const orderedColumns = computed(() =>
-  props.columns
-    .filter((col) => COLUMN_ORDER.includes(col.key))
-    .sort((a, b) => COLUMN_ORDER.indexOf(a.key) - COLUMN_ORDER.indexOf(b.key)),
-)
 
 const geoIps = computed(() =>
   Array.from(new Set(props.logs.map((log) => log.ip_address).filter((ip): ip is string => Boolean(ip)))),
@@ -312,12 +324,7 @@ function fmtCompact(value: number | null | undefined): string {
 /* 表格容器 */
 .ulog__scroll {
   overflow-x: auto;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-lg);
-  background: var(--st-bg);
-  box-shadow: var(--st-shadow-1);
 }
-.ulog__geo + .ulog__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
 
 .ulog__table {
   width: 100%;
@@ -345,7 +352,11 @@ function fmtCompact(value: number | null | undefined): string {
 }
 .ulog__th--tokens,
 .ulog__th--latency,
+.ulog__th--created_at,
 .ulog__th--cost { text-align: right; }
+.ulog__sort { display: inline-flex; align-items: center; gap: 4px; color: var(--st-ink-2); cursor: pointer; }
+.ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
+.ulog__sort:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
 .ulog__row { transition: background-color var(--st-t) var(--st-ease); }
@@ -359,7 +370,7 @@ function fmtCompact(value: number | null | undefined): string {
 }
 .ulog__row:first-child .ulog__td { border-top: 0; }
 
-.ulog__td--created_at { white-space: nowrap; }
+.ulog__td--created_at { text-align: right; white-space: nowrap; }
 .ulog__th--created_at, .ulog__td--created_at { min-width: 78px; }
 .ulog__th--api_key, .ulog__td--api_key { min-width: 118px; }
 .ulog__th--model, .ulog__td--model { min-width: 160px; }
@@ -438,6 +449,7 @@ function fmtCompact(value: number | null | undefined): string {
 
 /* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
 .ulog__cards { display: none; flex-direction: column; gap: 10px; }
+.ulog__card-sort { align-self: flex-end; min-height: 44px; }
 .ulog__card {
   display: flex; flex-direction: column; gap: 10px;
   padding: 13px 14px;
@@ -470,8 +482,32 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__card-fact dd .ulog__mono,
 .ulog__card-fact dd .ulog__ua { max-width: 100%; font-size: 0.78rem; }
 
+@media (min-width: 720px) {
+  .ulog {
+    overflow: clip;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-lg);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog__geo { border: 0; border-bottom: 1px solid var(--st-line); border-radius: 0; }
+}
+
 @media (max-width: 719px) {
   .ulog__cards { display: flex; }
   .ulog__scroll { display: none; }
+  .ulog__cards:has(~ .ulog__footer) .ulog__card:last-child {
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    box-shadow: none;
+  }
+  .ulog__footer {
+    border: 1px solid var(--st-line);
+    border-top: 0;
+    border-radius: 0 0 var(--st-r-md) var(--st-r-md);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
 }
 </style>

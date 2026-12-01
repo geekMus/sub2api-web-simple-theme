@@ -5,13 +5,18 @@
       <p class="st-body">{{ t('profile.authBindings.description') }}</p>
     </header>
 
-    <div :class="props.embedded ? 'profile-embed' : 'profile-providers'">
+    <div :class="[props.embedded ? 'profile-embed' : 'profile-providers', { 'profile-providers--grid': props.embedded && compact }]">
       <div v-if="props.embedded && !compact" class="profile-block__head profile-block__head--tight">
         <p class="st-display-4">{{ t('profile.authBindings.title') }}</p>
         <p class="st-body">{{ t('profile.authBindings.description') }}</p>
       </div>
 
-      <div v-for="item in providerItems" :key="item.provider" :class="rowClass">
+      <div
+        v-for="item in providerItems"
+        :key="item.provider"
+        class="profile-bind"
+        :class="{ 'profile-bind--expanded': item.provider === 'email' && showEmailForm }"
+      >
         <div class="profile-bind__row">
           <div class="profile-bind__main">
             <div :class="providerIconClass(item.provider)" class="profile-bind__icon">
@@ -104,6 +109,7 @@
               data-testid="profile-binding-email-toggle"
               type="button"
               class="st-btn st-btn--quiet st-btn--sm"
+              :aria-expanded="showEmailForm"
               @click="toggleEmailForm"
             >
               {{ showEmailForm ? t('profile.authBindings.hideEmailFormAction') : t('profile.authBindings.manageEmailAction') }}
@@ -230,7 +236,6 @@ watch(
 
 const currentUser = computed(() => localUser.value ?? props.user)
 const compact = computed(() => props.compact)
-const rowClass = computed(() => (props.embedded ? 'profile-bind' : 'profile-bind'))
 const emailBound = computed(() => getBindingStatus('email'))
 const showEmailForm = computed(() => !compact.value || isEmailFormExpanded.value)
 const emailPasswordPlaceholder = computed(() =>
@@ -622,8 +627,18 @@ async function bindEmail(): Promise<void> {
 .profile-bind__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
 .profile-bind__submit { grid-column: 1 / -1; }
 .profile-bind__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.profile-providers--grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.profile-providers--grid .profile-bind { min-width: 0; padding: 12px; border: 1px solid var(--st-line); border-radius: var(--st-r-sm); background: var(--st-bg-soft); }
+.profile-providers--grid .profile-bind--expanded { grid-column: 1 / -1; }
+.profile-providers--grid .profile-bind__actions:empty { display: none; }
+.profile-providers--grid .profile-bind__form { max-width: 36rem; }
 @media (min-width: 640px) {
   .profile-bind__row { flex-direction: row; align-items: flex-start; justify-content: space-between; }
   .profile-bind__form { grid-template-columns: minmax(0, 1.4fr) auto; }
+  .profile-providers--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-providers--grid .profile-bind:not(.profile-bind--expanded) .profile-bind__row { flex-wrap: wrap; gap: 8px; }
+}
+@media (min-width: 1120px) {
+  .profile-providers--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>

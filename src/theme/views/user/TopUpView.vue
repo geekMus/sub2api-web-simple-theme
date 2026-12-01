@@ -1,5 +1,5 @@
 <template>
-  <UserShell :show-footer="false">
+  <UserShell>
     <section class="st-section--tight topup">
       <div class="st-shell topup__wrap">
         <!-- 渠道切换：来自后端 custom_menu_items，不写死在代码里 -->

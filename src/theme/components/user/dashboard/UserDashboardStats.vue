@@ -1,126 +1,143 @@
 <template>
-  <div class="dash-stats">
+  <section class="dash-stats st-card st-card--pad" :aria-label="c('usercore.dash.more')">
     <div class="dash-stats__grid">
-      <article class="st-card st-card--pad st-card--lift dash-stats__tile dash-stats__tile--balance">
-        <p class="st-stat__label">{{ c('usercore.dash.balance') }}</p>
-        <p class="st-stat__value st-num">${{ formatBalance(balance) }}</p>
-        <p class="dash-stats__tile-meta">{{ c('usercore.available') }}</p>
-      </article>
-      <article class="st-card st-card--pad st-card--lift dash-stats__tile">
-        <p class="st-stat__label">{{ c('usercore.dash.todayCalls') }}</p>
-        <p class="st-stat__value st-num">{{ formatNumber(stats?.today_requests || 0) }}</p>
-        <p class="dash-stats__tile-meta">{{ c('usercore.total') }} <span class="st-num">{{ formatNumber(stats?.total_requests || 0) }}</span></p>
-      </article>
-      <article class="st-card st-card--pad st-card--lift dash-stats__tile">
-        <p class="st-stat__label">{{ c('usercore.dash.todayTokens') }}</p>
-        <p class="st-stat__value st-num">{{ formatTokens(stats?.today_tokens || 0) }}</p>
-        <p class="dash-stats__tile-meta">{{ c('usercore.dash.tokensInOut', { input: formatTokens(stats?.today_input_tokens || 0), output: formatTokens(stats?.today_output_tokens || 0) }) }}</p>
-      </article>
-      <article class="st-card st-card--pad st-card--lift dash-stats__tile">
-        <p class="st-stat__label">{{ c('usercore.dash.totalSpend') }}</p>
-        <p class="st-stat__value st-num">${{ formatCost(stats?.total_actual_cost || 0) }}</p>
-        <p class="dash-stats__tile-meta">{{ c('usercore.today') }} <span class="st-num">${{ formatCost(stats?.today_actual_cost || 0) }}</span></p>
-      </article>
-    </div>
+      <div class="dash-stats__pair">
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('common.availableBalance') }}</p>
+            <p class="st-stat__value dash-stats__emphasis st-num">${{ formatBalance(balance) }}</p>
+          </div>
+        </article>
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('usage.costDetails') }}</p>
+            <table class="dash-stats__cost st-num" :aria-label="t('usage.costDetails')">
+              <thead><tr>
+                <td></td>
+                <th scope="col">{{ t('dashboard.actual') }}</th>
+                <th scope="col">{{ t('dashboard.standard') }}</th>
+              </tr></thead>
+              <tbody>
+                <tr>
+                  <th scope="row">{{ t('common.today') }}</th>
+                  <td class="dash-stats__billed">${{ formatCostFixed(stats.today_actual_cost ?? 0) }}</td>
+                  <td>${{ formatCostFixed(stats.today_cost ?? 0) }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{{ t('common.total') }}</th>
+                  <td>${{ formatCostFixed(stats.total_actual_cost ?? 0) }}</td>
+                  <td>${{ formatCostFixed(stats.total_cost ?? 0) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
 
-    <section class="st-card st-card--pad dash-stats__strip">
-      <p class="dash-stats__strip-title">{{ c('usercore.dash.more') }}</p>
-      <dl class="dash-stats__strip-body">
-        <div class="dash-stats__cell">
-          <span class="dash-stats__cell-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M14.5 4.5l5 5-3 3-1.5-1.5M7.5 9.5l-3 3 2 2 3-3" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M9.5 3.5l3 3M3.5 12.5l3 3" stroke-linecap="round" />
-            </svg>
-          </span>
-          <div class="dash-stats__cell-copy">
-            <dt>{{ c('usercore.dash.keysTitle') }}</dt>
-            <dd class="st-num">{{ stats?.active_api_keys || 0 }}<span class="dash-stats__cell-sub">/{{ stats?.total_api_keys || 0 }}</span></dd>
+      <div class="dash-stats__pair dash-stats__tokens">
+        <article v-for="card in tokenCards" :key="card.label" class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t(card.label) }}</p>
+            <p class="st-stat__value st-num">{{ formatTokensK(card.total) }}</p>
+            <div v-if="card.parts.some(part => part.value > 0)" class="dash-stats__bar" aria-hidden="true">
+              <span v-for="part in card.parts" :key="part.label" :class="part.color" :style="{ flexGrow: part.value }"></span>
+            </div>
+            <p class="dash-stats__meta dash-stats__numbers">
+              <span v-for="part in card.parts" :key="part.label">
+                <i :class="part.color" aria-hidden="true"></i>{{ t(part.label) }}: <span class="st-num">{{ formatTokensK(part.value) }}</span>
+              </span>
+            </p>
           </div>
-        </div>
-        <div class="dash-stats__cell">
-          <span class="dash-stats__cell-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z" stroke-linejoin="round" />
-              <path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <div class="dash-stats__cell-copy">
-            <dt>{{ c('usercore.dash.totalTokens') }}</dt>
-            <dd class="st-num">{{ formatTokens(stats?.total_tokens || 0) }}</dd>
+        </article>
+      </div>
+
+      <div class="dash-stats__summary">
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('dashboard.todayRequests') }}</p>
+            <p class="st-stat__value st-num">{{ formatNumber(stats.today_requests) }}</p>
+            <p class="dash-stats__meta">{{ t('common.total') }}: <span class="st-num">{{ formatNumber(stats.total_requests) }}</span></p>
           </div>
-        </div>
-        <div class="dash-stats__cell">
-          <span class="dash-stats__cell-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <div class="dash-stats__cell-copy">
-            <dt>{{ c('usercore.dash.speed') }}</dt>
-            <dd class="st-num">{{ formatTokens(stats?.rpm || 0) }}<span class="dash-stats__cell-sub">RPM</span></dd>
+        </article>
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('dashboard.apiKeys') }}</p>
+            <p class="st-stat__value st-num">{{ formatNumber(stats.total_api_keys) }}</p>
+            <p class="dash-stats__meta dash-stats__active">{{ formatNumber(stats.active_api_keys) }} {{ t('common.active') }}</p>
           </div>
-        </div>
-        <div class="dash-stats__cell">
-          <span class="dash-stats__cell-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="12" cy="12" r="8.5" />
-              <path d="M12 7.5V12l3 2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <div class="dash-stats__cell-copy">
-            <dt>{{ c('usercore.dash.latency') }}</dt>
-            <dd class="st-num">{{ formatDuration(stats?.average_duration_ms || 0) }}</dd>
+        </article>
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('dashboard.performance') }}</p>
+            <p class="st-stat__value st-num">{{ formatTokensK(stats.rpm ?? 0) }} <span class="st-stat__unit">RPM</span></p>
+            <p class="dash-stats__meta st-num"><span class="dash-stats__emphasis">{{ formatTokensK(stats.tpm ?? 0) }}</span> TPM</p>
           </div>
-        </div>
-      </dl>
-    </section>
-  </div>
+        </article>
+        <article class="dash-stats__tile">
+          <div class="dash-stats__copy">
+            <p class="st-stat__label">{{ t('dashboard.avgResponse') }}</p>
+            <p class="st-stat__value st-num">{{ formatDuration(stats.average_duration_ms) }}</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
+import { formatCostFixed, formatTokensK } from '@/utils/format'
 
-defineProps<{
+const props = defineProps<{
   stats: UserStatsType
   balance: number
   isSimple: boolean
   platformQuotas?: PlatformQuotaItem[] | null
 }>()
 
+const { t } = useI18n()
 const { c } = useUserCoreCopy()
+const tokenCards = computed(() => {
+  const { stats } = props
+  return [
+    {
+      label: 'dashboard.todayTokens',
+      total: stats.today_tokens ?? 0,
+      parts: [
+        { label: 'dashboard.input', color: 'dash-stats__input', value: stats.today_input_tokens ?? 0 },
+        { label: 'dashboard.output', color: 'dash-stats__output', value: stats.today_output_tokens ?? 0 },
+        { label: 'dashboard.cache', color: 'dash-stats__cache', value: (stats.today_cache_creation_tokens ?? 0) + (stats.today_cache_read_tokens ?? 0) },
+      ],
+    },
+    {
+      label: 'dashboard.totalTokens',
+      total: stats.total_tokens ?? 0,
+      parts: [
+        { label: 'dashboard.input', color: 'dash-stats__input', value: stats.total_input_tokens ?? 0 },
+        { label: 'dashboard.output', color: 'dash-stats__output', value: stats.total_output_tokens ?? 0 },
+        { label: 'dashboard.cache', color: 'dash-stats__cache', value: (stats.total_cache_creation_tokens ?? 0) + (stats.total_cache_read_tokens ?? 0) },
+      ],
+    },
+  ]
+})
 
-function formatBalance(value: number | null | undefined): string {
+function formatBalance(value: number): string {
   const amount = Number(value ?? 0)
-  return (Number.isFinite(amount) ? amount : 0).toFixed(2)
+  return (Number.isFinite(amount) ? amount : 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 }
 
-function formatNumber(value: number | null | undefined): string {
-  return Number(value ?? 0).toLocaleString('en-US')
+function formatNumber(value: number): string {
+  return (value ?? 0).toLocaleString('en-US')
 }
 
-function formatTokens(value: number | null | undefined): string {
-  const amount = Number(value ?? 0)
-  if (!Number.isFinite(amount) || amount <= 0) return '0'
-  if (amount >= 1000000000) return trim((amount / 1000000000).toFixed(1)) + 'B'
-  if (amount >= 1000000) return trim((amount / 1000000).toFixed(1)) + 'M'
-  if (amount >= 1000) return trim((amount / 1000).toFixed(1)) + 'K'
-  return String(Math.round(amount))
-}
-
-function trim(value: string): string {
-  return value.endsWith('.0') ? value.slice(0, -2) : value
-}
-
-function formatCost(value: number | null | undefined): string {
-  const amount = Number(value ?? 0)
-  if (!Number.isFinite(amount) || amount <= 0) return '0.0000'
-  return amount.toFixed(4)
-}
-
-function formatDuration(ms: number | null | undefined): string {
+function formatDuration(ms: number): string {
   const value = Number(ms ?? 0)
   if (!Number.isFinite(value) || value <= 0) return '—'
   if (value < 1000) return Math.round(value) + ' ms'
@@ -129,61 +146,101 @@ function formatDuration(ms: number | null | undefined): string {
 </script>
 
 <style scoped>
-.dash-stats { display: flex; flex-direction: column; gap: 12px; }
-.dash-stats__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.dash-stats__tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.dash-stats__tile-meta { margin-top: auto; font-size: 0.76rem; color: var(--st-ink-3); }
-.dash-stats__tile--balance { border-color: var(--st-brand-line); background: linear-gradient(150deg, var(--st-brand-soft), transparent 65%), var(--st-bg); }
-.dash-stats__tile--balance .st-stat__value { color: var(--st-brand-text); }
-/* ---- 关键指标：四条并列指标，图标 + 标签 + 数值，用竖线分隔 ---- */
-.dash-stats__strip { display: flex; flex-direction: column; gap: 14px; }
-.dash-stats__strip-title {
-  margin: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--st-ink-3);
-}
-.dash-stats__strip-body {
+.dash-stats { display: flex; min-width: 0; container-type: inline-size; }
+.dash-stats__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-}
-.dash-stats__cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(14px, 2cqi, 24px);
   min-width: 0;
-  padding-inline: 22px;
-  border-left: 1px solid var(--st-line);
 }
-.dash-stats__cell:first-child { padding-left: 0; border-left: 0; }
-.dash-stats__cell-mark {
+.dash-stats__pair {
   display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 11px;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-sink);
-  color: var(--st-brand-text);
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
 }
-.dash-stats__cell-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dash-stats__cell dt { font-size: 0.72rem; color: var(--st-ink-3); }
-.dash-stats__cell dd {
-  margin: 0;
-  font-family: var(--st-font-display);
-  font-size: 1.18rem;
+.dash-stats__tile {
+  min-width: 0;
+  padding-block: 4px 6px;
+}
+.dash-stats__pair > article + article { padding-top: 10px; }
+.dash-stats__tokens { grid-template-rows: auto auto; align-content: center; row-gap: 14px; }
+.dash-stats__tokens > .dash-stats__tile { padding-block: 0; }
+.dash-stats__grid > div + div { border-inline-start: 1px solid var(--st-line); padding-inline-start: clamp(14px, 2cqi, 24px); }
+.dash-stats__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dash-stats__copy .st-stat__label {
+  line-height: 1.4;
+  color: var(--st-ink-2);
+}
+.dash-stats__copy .st-stat__value {
+  font-size: clamp(1.35rem, 2.75cqi, 1.72rem);
   font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--st-ink);
 }
-.dash-stats__cell-sub { margin-left: 3px; font-size: 0.72rem; font-weight: 500; color: var(--st-ink-3); }
-@media (max-width: 1023px) {
+.dash-stats__copy .st-stat__value.dash-stats__emphasis {
+  font-size: clamp(1.85rem, 4cqi, 2.65rem);
+  line-height: 1.15;
+}
+.dash-stats__meta { font-size: 0.76rem; font-weight: 400; color: var(--st-ink-2); }
+.dash-stats__emphasis { color: var(--st-brand-text); }
+.dash-stats__active { color: var(--st-ok); }
+.dash-stats__numbers { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+
+.dash-stats__cost { width: 100%; border-collapse: collapse; font-size: 0.78rem; color: var(--st-ink-2); }
+.dash-stats__cost th { font-weight: 500; letter-spacing: normal; text-transform: none; }
+.dash-stats__cost th, .dash-stats__cost td { padding: 3px 0; text-align: end; vertical-align: baseline; }
+.dash-stats__cost th[scope="row"] { text-align: start; }
+.dash-stats__cost .dash-stats__billed { font-weight: 650; color: var(--st-ink); }
+.dash-stats__bar { display: flex; height: 5px; border-radius: 4px; overflow: hidden; }
+.dash-stats__bar span { flex-basis: 0; }
+.dash-stats__input { background: var(--st-chart-1); }
+.dash-stats__output { background: var(--st-ok); }
+.dash-stats__cache { background: var(--st-ink-3); }
+.dash-stats__numbers > span { white-space: nowrap; }
+.dash-stats__numbers i { display: inline-block; width: 6px; height: 6px; margin-inline-end: 4px; vertical-align: middle; border-radius: 50%; }
+
+.dash-stats__summary {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: repeat(4, 1fr);
+  min-width: 0;
+}
+.dash-stats__summary .dash-stats__tile { display: grid; align-content: center; padding-block: 4px; }
+.dash-stats__summary .dash-stats__tile + .dash-stats__tile { border-top: 1px solid var(--st-line); }
+.dash-stats__summary .dash-stats__copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: center;
+}
+.dash-stats__summary .st-stat__label { grid-row: 1 / span 2; }
+.dash-stats__summary .st-stat__value { text-align: end; font-size: clamp(1rem, 2cqi, 1.25rem); }
+.dash-stats__summary .dash-stats__meta { grid-column: 2; text-align: end; }
+
+@container (max-width: 620px) {
   .dash-stats__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-stats__strip-body { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
-  .dash-stats__cell { padding-inline: 0; border-left: 0; }
+  .dash-stats__grid > .dash-stats__summary {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    grid-template: auto auto / repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--st-line);
+    padding-inline-start: 0;
+  }
+  .dash-stats__summary .dash-stats__tile:nth-child(2) { border-top: 0; }
+}
+@container (max-width: 330px) {
+  .dash-stats__grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-stats__grid > .dash-stats__pair { border-inline-start: 0; padding-inline-start: 0; }
+  .dash-stats__pair + .dash-stats__pair { border-top: 1px solid var(--st-line); }
+  .dash-stats__grid > .dash-stats__summary { grid-template-columns: minmax(0, 1fr); }
+  .dash-stats__summary .dash-stats__tile:nth-child(2) { border-top: 1px solid var(--st-line); }
 }
 </style>

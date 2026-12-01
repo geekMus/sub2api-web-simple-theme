@@ -3,7 +3,10 @@
     <span class="bm__mark">
       <img :src="logo" alt="" />
     </span>
-    <span class="bm__name">{{ name }}</span>
+    <span class="bm__copy">
+      <span class="bm__name">{{ name }}</span>
+      <span v-if="brand?.subtitle" class="bm__subtitle" lang="en">{{ brand.subtitle }}</span>
+    </span>
   </router-link>
 </template>
 
@@ -12,22 +15,28 @@ import { computed } from 'vue'
 import { useAppStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 
-withDefaults(defineProps<{ size?: 'md' | 'lg'; to?: string }>(), { size: 'md', to: '/home' })
+const props = withDefaults(defineProps<{
+  size?: 'md' | 'lg'
+  to?: string
+  brand?: { name: string; logo: string; subtitle?: string }
+}>(), { size: 'md', to: '/home' })
 const appStore = useAppStore()
-const name = computed(() => appStore.siteName || 'Sub2API')
-// 默认使用项目原本的 Sub2API 图标；后端提供 site_logo 时优先使用后端设置
-const logo = computed(() => sanitizeUrl(appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }))
+const name = computed(() => props.brand?.name ?? (appStore.siteName || 'Sub2API'))
+const logo = computed(() => sanitizeUrl(props.brand?.logo ?? (appStore.siteLogo || '/logo.svg'), { allowRelative: true, allowDataUrl: true }))
 </script>
 
 <style scoped>
 .bm { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--st-ink); flex-shrink: 0; }
 .bm__mark {
   display: grid; place-items: center;
+  flex: none;
   width: 30px; height: 30px; overflow: hidden; border-radius: 9px;
   background: transparent;
 }
 .bm--lg .bm__mark { width: 32px; height: 32px; border-radius: 9px; }
 .bm__mark img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.bm__copy { display: flex; flex-direction: column; min-width: 0; }
+.bm__copy:has(.bm__subtitle) { gap: 2px; line-height: 1.2; }
 .bm__name {
   overflow: hidden;
   font-family: var(--st-font-display);
@@ -38,4 +47,5 @@ const logo = computed(() => sanitizeUrl(appStore.siteLogo || '/logo.svg', { allo
   white-space: nowrap;
 }
 .bm--lg .bm__name { font-size: 1.04rem; }
+.bm__subtitle { overflow: hidden; color: var(--st-ink-2); font-size: 0.72rem; text-overflow: ellipsis; white-space: nowrap; }
 </style>

@@ -99,7 +99,10 @@
                 <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage <= 1" @click="fetchHistory(historyPage - 1)">
                   {{ t('pagination.previous') }}
                 </button>
-                <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal" @click="fetchHistory(historyPage + 1)">
+                <span v-if="historyPageCount > 0" class="hist__page st-num" role="status">
+                  {{ t('pagination.pageOf', { page: historyPage, total: historyPageCount }) }}
+                </span>
+                <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage >= historyPageCount" @click="fetchHistory(historyPage + 1)">
                   {{ t('pagination.next') }}
                 </button>
               </div>
@@ -147,11 +150,9 @@
             <ul class="redeem__notes-list">
               <li>{{ t('redeem.codeRule1') }}</li>
               <li>{{ t('redeem.codeRule2') }}</li>
+              <li>{{ cf('redeem.support', { number: '1130040804' }) }}</li>
+              <li>{{ t('redeem.codeRule4') }}</li>
             </ul>
-            <p v-if="contactInfo" class="redeem__notes-contact">
-              {{ t('common.contactSupport') }}
-              <span>{{ contactInfo }}</span>
-            </p>
           </div>
         </aside>
       </div>
@@ -165,14 +166,14 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
-import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { redeemAPI, type RedeemHistoryItem } from '@/api'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
-const { c } = useBillingCopy()
+const { c, cf } = useBillingCopy()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
@@ -199,9 +200,9 @@ const loadingHistory = ref(false)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
 const historyTotal = ref(0)
+const loadedHistoryPageSize = ref(historyPageSize.value)
+const historyPageCount = computed(() => Math.ceil(historyTotal.value / loadedHistoryPageSize.value))
 let historyRequest = 0
-let loadedHistoryPageSize = 20
-const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
@@ -266,11 +267,11 @@ const fetchHistory = async (page = 1) => {
     historyTotal.value = result.total
     historyPage.value = page
     historyPageSize.value = pageSize
-    loadedHistoryPageSize = pageSize
+    loadedHistoryPageSize.value = pageSize
   } catch (error) {
     if (request !== historyRequest) return
     historyError.value = true
-    historyPageSize.value = loadedHistoryPageSize
+    historyPageSize.value = loadedHistoryPageSize.value
     appStore.showError(t('redeem.historyLoadFailed'))
     console.error('Failed to fetch history:', error)
   } finally {
@@ -330,14 +331,8 @@ const handleRedeem = async () => {
   }
 }
 
-onMounted(async () => {
-  fetchHistory()
-  try {
-    const settings = await authAPI.getPublicSettings()
-    contactInfo.value = settings.contact_info || ''
-  } catch (error) {
-    console.error('Failed to load contact info:', error)
-  }
+onMounted(() => {
+  void fetchHistory()
 })
 </script>
 
@@ -355,6 +350,8 @@ onMounted(async () => {
 }
 @media (min-width: 960px) {
   .redeem__wrap { grid-template-columns: minmax(0, 1fr) 300px; }
+  .redeem__wrap > .redeem__main { display: contents; }
+  .redeem__wrap > .redeem__side { grid-area: 1 / 2; align-self: stretch; display: grid; }
 }
 .redeem__main { display: flex; flex-direction: column; gap: clamp(12px, 1.4vw, 18px); min-width: 0; }
 
@@ -446,6 +443,7 @@ onMounted(async () => {
 .hist__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hist__size { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--st-ink-3); }
 .hist__select { width: auto; padding: 6px 9px; font-size: 0.78rem; }
+.hist__page { color: var(--st-ink-2); font-size: 0.78rem; white-space: nowrap; }
 
 .hist__body { display: block; }
 .hist__error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--st-danger); font-size: 0.84rem; }
@@ -489,12 +487,10 @@ onMounted(async () => {
 /* ---- 侧栏说明 ---- */
 .redeem__side { min-width: 0; }
 .redeem__notes { display: flex; flex-direction: column; gap: 10px; }
-.redeem__notes-title { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
+.redeem__notes-title { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink); }
 .redeem__notes-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.redeem__notes-list li { position: relative; padding-left: 15px; font-size: 0.82rem; line-height: 1.6; color: var(--st-ink-2); }
+.redeem__notes-list li { position: relative; padding-left: 15px; font-size: 0.82rem; line-height: 1.6; color: color-mix(in srgb, var(--st-ink) 62%, var(--st-ink-2)); }
 .redeem__notes-list li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand-line); }
-.redeem__notes-contact { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--st-line); font-size: 0.76rem; color: var(--st-ink-3); overflow-wrap: anywhere; }
-.redeem__notes-contact span { display: block; margin-top: 2px; color: var(--st-ink-2); font-family: var(--st-font-mono); }
 
 .fade-enter-active, .fade-leave-active { transition: opacity var(--st-t) var(--st-ease), transform var(--st-t) var(--st-ease); }
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-6px); }

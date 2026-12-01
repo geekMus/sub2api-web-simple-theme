@@ -33,6 +33,7 @@
   /* 数据图形（图表线/进度条）：亮色下荧光绿在白底几乎看不见，改用可读的深绿 */
   --st-chart-1: #5c7a00;
   --st-chart-1-soft: rgba(92, 122, 0, 0.14);
+  --st-dashboard-model-colors: #477dea #259879 #825ac8 #238fab #5364aa #487e5e #a084d4 #6f8fa6;
 
   /* 语义 */
   --st-ok: #16a34a;
@@ -123,6 +124,31 @@
   /* 暗色只留右上角一盏品牌光：其余三面留黑，给页面一个「地面」 */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 16%, transparent);
   --st-atmos-noise: 0.045;
+}
+
+/* 用户控制台配色，供页面、图表与挂载到 body 的弹层统一读取。 */
+:root:has(.st-root.cc) {
+  --st-brand: #0961e8;
+  --st-brand-ink: #ffffff;
+  --st-brand-soft: rgba(9, 97, 232, 0.13);
+  --st-brand-line: rgba(9, 97, 232, 0.42);
+  --st-brand-text: #0755c8;
+  --st-chart-1: var(--st-brand);
+  --st-chart-1-soft: rgba(9, 97, 232, 0.16);
+}
+
+:root.dark:has(.st-root.cc) {
+  --st-canvas: #0A0B0D;
+  --st-bg: #111315;
+  --st-brand: #36b9ff;
+  --st-brand-ink: #061a29;
+  --st-brand-soft: rgba(54, 185, 255, 0.17);
+  --st-brand-line: rgba(54, 185, 255, 0.44);
+  --st-brand-text: #75d2ff;
+  --st-chart-1: var(--st-brand);
+  --st-chart-1-soft: rgba(54, 185, 255, 0.18);
+  --st-atmos-brand: transparent;
+  --st-atmos-noise: 0;
 }
 
 /* ------------------------------------------------------------------ 骨架 */

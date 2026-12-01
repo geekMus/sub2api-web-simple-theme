@@ -204,6 +204,23 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/faq',
+    name: 'UserFaq',
+    component: () => import('@/theme/views/user/FaqView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Getting Started', titleKey: 'dashboard.faq.tutorialTitle' }
+  },
+  {
+    path: '/activities',
+    name: 'ActivityCenter',
+    component: () => import('@/theme/views/user/ActivityCenterView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Activity Center',
+      titleKey: 'dashboard.activityCenter'
+    }
+  },
+  {
     path: '/keys',
     name: 'Keys',
     component: () => import('@/theme/views/user/KeysView.vue'),

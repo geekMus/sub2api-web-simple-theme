@@ -109,7 +109,7 @@ onMounted(() => {
   /* 桌面端保持固定高度：登录/注册来回切不跳动；手机端由媒体查询放开 */
   min-height: 452px;
   padding: clamp(22px, 3vw, 32px);
-  box-shadow: var(--st-shadow-3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--st-shadow-3);
   display: flex;
   flex-direction: column;
   transition: min-height 220ms var(--st-ease);
