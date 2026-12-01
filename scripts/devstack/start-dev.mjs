@@ -9,7 +9,7 @@ import { openSession } from './session-control.mjs'
 import { startFrontend } from './frontend.mjs'
 import { beginPrepare, finishInstall, installTasks, serviceLabel, startServiceTasks, stopTasks } from './lifecycle.mjs'
 import { isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.mjs'
-import { abortDownloads, log, parseArgs, setChildOutputSink, setDownloadProgressSink, setLogSink } from './util.mjs'
+import { abortDownloads, log, parseArgs, setChildOutputSink, setDownloadProgressSink, setLogSink, suppressBatchPrompt } from './util.mjs'
 
 /**
  * 收到停止信号后最多等这么久，超时强制退出。
@@ -43,7 +43,10 @@ function handleInterrupt(interrupt) {
   let handled = false
   const onSignal = () => {
     // 收尾是异步的（要停整套服务），第二次按键不再排队，直接放弃清理退出。
-    if (handled) process.exit(130)
+    if (handled) {
+      suppressBatchPrompt()
+      process.exit(130)
+    }
     handled = true
     // 看门狗：注册了 SIGINT 处理器后 Node 不再走默认终止流程，一旦收尾卡住
     // （某个服务不响应、日志流没关、会话套接字没释放），进程会一直挂着，
@@ -159,9 +162,12 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
     const started = Date.now()
     let actualPort
 
-    // 整段启动流程 = 一组 listr2 任务；进度、spinner、非 TTY 降级都由库负责。
-    // PG/Redis 可并行；后端要等它们就绪；前端只依赖端口检查。
-    const startupTasks = []
+    // 启动流程按阶段推进：每个阶段内部用 listr2 并行跑自己的任务，
+    // 阶段之间严格串行。这样既满足「initdb 必须先于 startPostgres」的顺序要求，
+    // 又让每个服务在界面上独占一行，不会被折叠成一句「启动后端栈」。
+    const phases = []
+    const ctx = {}
+    let frontendTask = null
     let unmute = () => {}
 
     if (stack) {
@@ -181,61 +187,65 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
       const { coreTasks, backendTask, ensureDatabase: ensureDb, signal: serviceSignal } =
         startServiceTasks({ withBackend: backend, setup, ...serviceOptions })
 
-      // 真实依赖链：端口检查 → 准备目录 → 安装组件 → 起 PG/Redis → 建库 → 起后端。
+      // 依赖链：端口检查 → 准备目录 → 安装组件 → 起 PG/Redis → 建库 → 起后端。
       //
-      // 之前把所有任务塞进一个 concurrent:true 的列表，结果是 initdb 还没跑完
-      // startPostgres 就去拉进程，报「进程提前退出（2）」。子任务嵌套（newListr）
-      // 才能表达「这一组内部并行、组与组之间串行」。
-      const stackFlow = {
-        title: '启动后端栈',
-        task: async (_ctx, task) => {
-          await task.newListr([portsTask, prepareTask], { concurrent: false })
-          await task.newListr(installTasks({ force, signal }), { concurrent: true })
-          await task.newListr(coreTasks, { concurrent: true })
+      // 这里用【分阶段顺序执行】而不是 listr2 的嵌套子任务来表达先后关系。
+      // 嵌套有个致命问题：listr2 会把子任务折叠进父任务，界面上只剩一行
+      // 「启动后端栈」，用户看不到数据库 / 缓存 / 后端各自的状态——而这三个
+      // 恰恰是最需要看清楚的。非 TTY 的 simple 渲染器更是连子任务都不输出。
+      // 拆成扁平任务后，每个服务天然占一行，启动和停止都一目了然。
+      phases.push(
+        async () => runTasks([portsTask, prepareTask], { concurrent: false }),
+        async () => runTasks(installTasks({ force, signal }), { concurrent: true }),
+        async () => runTasks(coreTasks, { concurrent: true }),
+        async () => {
           serviceSignal.throwIfAborted()
-          if (backendTask) {
-            await task.newListr(
-              [
-                taskOf('backend', async () => {
-                  await ensureDb()
-                  await backendTask.task({}, _ctx)
-                }, '后端'),
-              ],
-              { concurrent: false },
-            )
-          }
+          if (!backendTask) return
+          await runTasks(
+            [
+              taskOf('backend', async () => {
+                await ensureDb()
+                await backendTask.task({}, ctx)
+              }, '后端'),
+            ],
+          )
         },
-      }
-      startupTasks.push(stackFlow)
+      )
     }
 
     // 只起前端（dev:frontend / dev:web）时没有 prepare 任务，日志要在这里单独建
     if (!stack) runLog = startRunLog(command, { standaloneFrontend: true })
 
     if (frontend) {
-      startupTasks.push(
-        taskOf('frontend', async ({ task }) => {
-          task.title = '前端  启动 Vite'
-          vite = startFrontend(preferredPort, serviceOptions)
-          actualPort = await vite.ready
-          signal.throwIfAborted()
-          if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
-          await warmupFrontend({ task, port: actualPort, signal })
-        }, '前端'),
-      )
+      frontendTask = taskOf('frontend', async ({ task }) => {
+        task.title = '前端  启动 Vite'
+        vite = startFrontend(preferredPort, serviceOptions)
+        actualPort = await vite.ready
+        signal.throwIfAborted()
+        if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
+        await warmupFrontend({ task, port: actualPort, signal })
+      }, '前端')
     }
 
     attachUi()
     try {
-      // 前端与后端栈互不依赖，可以并行；后端栈内部靠 newListr 保证顺序
-      await runTasks(startupTasks, { concurrent: true })
-      if (stack) {
-        finishInstall()
-        // 服务已经起来了，收尾时必须把它们停掉。漏掉这一句会让 PG / Redis /
-        // 后端在按 Ctrl+C 后变成孤儿进程：它们继承着同一个控制台，主进程退出后
-        // 仍占着进程组，导致终端里的输入被吞掉（表现为新 shell 敲不进字）。
-        stackStarted = true
-      }
+      // 后端栈各阶段串行推进；前端不依赖后端，和整条后端链并行跑，
+      // 这样 vite 预热和数据库初始化能重叠，就绪时间不增加。
+      const frontendPhase = frontendTask ? runTasks([frontendTask]) : Promise.resolve()
+      const stackPhase = (async () => {
+        for (const phase of phases) {
+          signal.throwIfAborted()
+          await phase()
+        }
+        if (stack) {
+          finishInstall()
+          // 服务已经起来了，收尾时必须把它们停掉。漏掉这一句会让 PG / Redis /
+          // 后端在按 Ctrl+C 后变成孤儿进程：它们继承着同一个控制台，主进程退出后
+          // 仍占着进程组，导致终端里的输入被吞掉（表现为新 shell 敲不进字）。
+          stackStarted = true
+        }
+      })()
+      await Promise.all([stackPhase, frontendPhase])
     } finally {
       detachUi()
       unmute()
@@ -334,6 +344,9 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
         // 收尾阶段的失败不应该盖掉真正的退出原因
         log.warn('收尾失败：' + error.message)
       }
+      // 服务全部停完之后，结束承载我们的 cmd.exe：它在 Ctrl+C 时正阻塞在
+      // 「终止批处理操作吗(Y/N)?」上，不结束它终端就一直卡着不回 shell。
+      suppressBatchPrompt()
     }
   }
   return exitCode
