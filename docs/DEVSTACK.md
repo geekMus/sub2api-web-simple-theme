@@ -240,30 +240,28 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 开发栈目录固定为 `<项目根>/.devstack`，**不读环境变量**：唯一解决办法是把项目移到纯 ASCII 路径。
 `pnpm devstack doctor` 会做路径检查。
 
-## 下载加速
+## 下载源
 
-默认**加速站优先、直连兜底**（国内直连 GitHub 常见「连得上但几十 KB/s」，只按失败换源永远轮不到镜像）。
+**默认只连官方源**：PostgreSQL 走 Maven Central，Redis / 后端 / 上游源码归档走 github.com。
+第三方加速站的可用性、带宽和内容完整性都不受我们控制，默认依赖它们等于把构建前提交给
+别人的服务器，所以默认一个都不用。
 
-| 组件 | 顺序 |
-| --- | --- |
-| PostgreSQL | 阿里云 Maven → 华为云 Maven → Maven Central |
-| Redis / 后端 | `github.geekmus.com` → `gh-proxy.com` → `ghfast.top` → 直连 |
-| 上游源码归档 | 同 GitHub 文件（`github.geekmus.com` → `gh-proxy.com` → `ghfast.top` → 直连） |
-
-> `github.geekmus.com` 只代理单文件（release / archive / raw / blob），**不支持 git 协议**。
-> 上游源码改用 codeload 归档后不再需要 git 协议，自建站因此也能用上了。
-
-换源条件：连不上、非 200、重定向过多、或 `STACK_DOWNLOAD_STALL_MS`（默认 20s）内一个字节都没收到。
-**不做速度评判**——按平均速度换源会把下到一半的连接掐掉重来，反而更慢。
+想加速就自己配，**每项只能配 1 个**：
 
 | 变量 | 作用 |
 | --- | --- |
-| `STACK_MIRROR_GITHUB` | GitHub 文件加速前缀，逗号分隔 |
-| `STACK_MIRROR_MAVEN` | Maven 镜像 |
-| `STACK_MIRROR_GIT` | 解析 ref 时的 `git ls-remote` 加速前缀（需支持 git 协议） |
+| `STACK_MIRROR_GITHUB` | GitHub 文件加速前缀（release / archive / raw / blob） |
+| `STACK_MIRROR_MAVEN` | Maven 仓库地址，形如 `https://maven.aliyun.com/repository/public` |
+| `STACK_MIRROR_GIT` | 解析 ref 时 `git ls-remote` 的加速前缀（需支持 git 协议） |
 | `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死 |
 
-填 `off` 表示只用官方直连。`pnpm devstack doctor` 打印当前生效的源。
+配置了镜像时**镜像优先、官方兜底**：镜像连不上会自动回落到官方源，不会让启动失败。
+连不上、非 200、重定向过多、或 `STACK_DOWNLOAD_STALL_MS`（默认 20s）内一个字节都没收到即换源。
+**不做速度评判**——按平均速度换源会把下到一半的连接掐掉重来，反而更慢。
+
+填 `off`（或留空）等同于不配置，走官方源。地址必须以 `http://` 或 `https://` 开头。
+**填多个会被当作配置错误直接报错**，不会静默忽略——列表式的多镜像回退既难排查，
+又会让每次下载都先去撞已知不通的站点。`pnpm devstack doctor` 打印当前生效的源。
 
 ## Ctrl+C
 
