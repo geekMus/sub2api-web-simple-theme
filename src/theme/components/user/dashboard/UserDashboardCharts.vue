@@ -1,42 +1,39 @@
 <template>
   <div class="dash-charts">
+    <div class="dash-charts__controls">
+      <div class="st-seg" role="group" :aria-label="t('dashboard.timeRange')">
+        <button
+          v-for="option in rangeOptions"
+          :key="option.value"
+          type="button"
+          class="st-seg__item"
+          :class="{ 'st-seg__item--active': range === option.value }"
+          :aria-pressed="range === option.value"
+          @click="emit('update:range', option.value)"
+        >{{ t(option.label) }}</button>
+      </div>
+      <div class="st-seg" role="group" :aria-label="t('dashboard.granularity')">
+        <button
+          v-for="option in granularityOptions"
+          :key="option.value"
+          type="button"
+          class="st-seg__item"
+          :class="{ 'st-seg__item--active': granularity === option.value }"
+          :aria-pressed="granularity === option.value"
+          @click="emit('update:granularity', option.value)"
+        >{{ t(option.label) }}</button>
+      </div>
+      <button type="button" class="st-icon-btn" :aria-label="t('common.refresh')" :title="t('common.refresh')" :disabled="loading" @click="emit('refresh')">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'dash-charts__spin': loading }" aria-hidden="true">
+          <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
     <!-- 趋势卡 -->
     <article class="st-card st-card--pad dash-charts__trend">
-      <header class="dash-charts__head">
-        <div class="dash-charts__head-copy">
-          <p class="st-eyebrow">{{ c('usercore.dash.rangeLabel') }}</p>
-          <h2 class="st-display-3">{{ c('usercore.dash.trendTitle') }}</h2>
-          <p class="st-body dash-charts__lede">{{ c('usercore.dash.trendLede') }}</p>
-        </div>
-        <div class="dash-charts__controls">
-          <DateRangePicker
-            :start-date="startDate"
-            :end-date="endDate"
-            @update:startDate="$emit('update:startDate', $event)"
-            @update:endDate="$emit('update:endDate', $event)"
-            @change="$emit('dateRangeChange', $event)"
-          />
-          <div class="st-seg" role="group" :aria-label="c('usercore.dash.granularity')">
-            <button
-              v-for="option in granularityOptions"
-              :key="option.value"
-              type="button"
-              class="st-seg__item"
-              :class="{ 'st-seg__item--active': granularity === option.value }"
-              @click="pickGranularity(option.value)"
-            >
-              {{ option.label }}
-            </button>
-          </div>
-          <button type="button" class="st-icon-btn" :title="c('usercore.dash.refresh')" :disabled="loading" @click="$emit('refresh')">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'dash-charts__spin': loading }">
-              <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-        </div>
-      </header>
+      <h2 class="st-display-3">{{ t('dashboard.tokenUsageTrend') }}</h2>
 
-      <div class="dash-charts__summary">
+      <div v-if="!loading && !failed && trend.length" class="dash-charts__summary">
         <p class="dash-charts__summary-value st-num">{{ formatTokens(trendTotalTokens) }}<span class="dash-charts__summary-unit">tokens</span></p>
         <p class="dash-charts__summary-meta">
           {{ c('usercore.dash.spendInWindow') }} <span class="st-num">${{ formatCost(trendTotalCost) }}</span>
@@ -44,26 +41,26 @@
         </p>
       </div>
 
-      <ul class="dash-charts__legend" aria-hidden="true">
+      <ul v-if="!loading && !failed && trend.length" class="dash-charts__legend">
         <li v-for="item in legend" :key="item.label">
           <span class="dash-charts__swatch" :style="{ background: item.color, opacity: item.dashed ? 0.9 : 1 }" :class="{ 'dash-charts__swatch--dash': item.dashed }"></span>
           {{ item.label }}
         </li>
       </ul>
 
-      <div class="dash-charts__canvas">
+      <div class="dash-charts__canvas" :aria-busy="loading">
         <div v-if="loading" class="dash-charts__skeleton">
           <div v-for="i in 6" :key="i" class="st-skeleton dash-charts__bar" :style="{ height: 22 + i * 8 + '%' }"></div>
         </div>
-        <Line v-else-if="trend.length > 0 && chartData" :data="chartData" :options="lineOptions" />
+        <Line v-else-if="!failed && chartData" :data="chartData" :options="lineOptions" />
         <div v-else class="dash-charts__empty-state">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
             <path d="M4 19V5M4 20h16" stroke-linecap="round" />
             <path d="M7.5 15.5l3.5-4 3 2.5 4-6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3" />
           </svg>
-          <p class="dash-charts__empty-title">{{ c('usercore.dash.trendEmpty') }}</p>
-          <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="$emit('refresh')">
-            {{ c('usercore.dash.refresh') }}
+          <p class="dash-charts__empty-title" role="status">{{ c(failed ? 'usercore.errorTitle' : 'usercore.dash.trendEmpty') }}</p>
+          <button v-if="failed" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('refresh')">
+            {{ c('usercore.retry') }}
           </button>
         </div>
       </div>
@@ -71,22 +68,16 @@
 
     <!-- 模型用量 -->
     <article class="st-card st-card--pad dash-charts__models">
-      <header class="dash-charts__head">
-        <div class="dash-charts__head-copy">
-          <p class="st-eyebrow">{{ t('dashboard.model') }}</p>
-          <h2 class="st-display-3">{{ c('usercore.dash.modelsTitle') }}</h2>
-          <p class="st-body dash-charts__lede">{{ c('usercore.dash.modelsLede') }}</p>
-        </div>
-      </header>
+      <h2 class="st-display-3">{{ c('usercore.dash.modelsTitle') }}</h2>
 
       <div v-if="loading" class="dash-charts__model-skeleton">
         <div v-for="i in 4" :key="i" class="st-skeleton dash-charts__model-line"></div>
       </div>
-      <div v-else-if="!models.length" class="dash-charts__empty-state dash-charts__empty-state--inline">
-        <p class="dash-charts__empty-title">{{ c('usercore.dash.modelEmpty') }}</p>
+      <div v-else-if="failed || !models.length" class="dash-charts__empty-state dash-charts__empty-state--inline">
+        <p class="dash-charts__empty-title">{{ c(failed ? 'usercore.errorTitle' : 'usercore.dash.modelEmpty') }}</p>
       </div>
       <ul v-else class="dash-charts__model-list">
-        <li v-for="model in models" :key="model.model" class="dash-charts__model">
+        <li v-for="model in sortedModels" :key="model.model" class="dash-charts__model">
           <div class="dash-charts__model-top">
             <span class="dash-charts__model-name" :title="model.model">{{ model.model }}</span>
             <span class="dash-charts__model-cost st-num">${{ formatCost(model.actual_cost) }}</span>
@@ -108,7 +99,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DateRangePicker from '@/theme/components/common/DateRangePicker.vue'
+import type { DashboardChartGranularity, DashboardChartRange } from './useDashboardCharts'
 import { Line } from 'vue-chartjs'
 import type { TrendDataPoint, ModelStat } from '@/types'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
@@ -116,21 +107,31 @@ import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler)
 
-const props = defineProps<{ loading: boolean, startDate: string, endDate: string, granularity: string, trend: TrendDataPoint[], models: ModelStat[] }>()
-const emit = defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
+const props = defineProps<{
+  loading: boolean
+  failed: boolean
+  range: DashboardChartRange
+  granularity: DashboardChartGranularity
+  trend: TrendDataPoint[]
+  models: ModelStat[]
+}>()
+const emit = defineEmits<{
+  'update:range': [value: DashboardChartRange]
+  'update:granularity': [value: DashboardChartGranularity]
+  refresh: []
+}>()
 const { t } = useI18n()
 const { c } = useUserCoreCopy()
 
-const granularityOptions = computed(() => [
-  { value: 'day', label: c('usercore.dash.day') },
-  { value: 'hour', label: c('usercore.dash.hour') },
-])
-
-const pickGranularity = (value: string) => {
-  if (value === props.granularity) return
-  emit('update:granularity', value)
-  emit('granularityChange', value)
-}
+const rangeOptions = [
+  { value: 'today', label: 'dates.today' },
+  { value: 'yesterday', label: 'dates.yesterday' },
+  { value: 'last7Days', label: 'dashboard.last7Days' },
+] as const
+const granularityOptions = [
+  { value: 'day', label: 'dashboard.day' },
+  { value: 'hour', label: 'dashboard.hour' },
+] as const
 
 /* ---------- 主题色：从 CSS 变量读出来喂给 chart.js ---------- */
 const darkTick = ref(0)
@@ -271,7 +272,7 @@ const lineOptions = computed(() => {
             const index = items[0]?.dataIndex
             const point = index === undefined ? null : props.trend[index]
             if (!point) return ''
-            return `Actual: $${formatCost(point.actual_cost)} | Standard: $${formatCost(point.cost)}`
+            return `${t('dashboard.actual')}: $${formatCost(point.actual_cost)} | ${t('dashboard.standard')}: $${formatCost(point.cost)}`
           },
         },
       },
@@ -304,19 +305,15 @@ const trendTotalTokens = computed(() => props.trend.reduce((sum, d) => sum + (d.
 const trendTotalCost = computed(() => props.trend.reduce((sum, d) => sum + (d.actual_cost ?? 0), 0))
 const trendTotalRequests = computed(() => props.trend.reduce((sum, d) => sum + (d.requests ?? 0), 0))
 
-const maxModelTokens = computed(() => Math.max(1, ...props.models.map((m) => m.total_tokens)))
-const modelPercent = (model: ModelStat) => Math.max(2, Math.round((model.total_tokens / maxModelTokens.value) * 100))
+const sortedModels = computed(() => [...props.models].sort((a, b) => b.total_tokens - a.total_tokens))
+const maxModelTokens = computed(() => Math.max(1, sortedModels.value[0]?.total_tokens ?? 0))
+const modelPercent = (model: ModelStat) => Math.round((model.total_tokens / maxModelTokens.value) * 100)
 </script>
 
 <style scoped>
-.dash-charts { display: flex; flex-direction: column; gap: clamp(24px, 3.6vw, 48px); }
-.dash-charts__trend, .dash-charts__models { box-shadow: var(--st-shadow-2); }
-
-.dash-charts__head { display: flex; flex-direction: column; gap: 14px; }
-.dash-charts__head-copy { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.dash-charts__head-copy .st-display-3 { margin-top: 2px; }
-.dash-charts__lede { font-size: 0.88rem; max-width: 52ch; }
-.dash-charts__controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.dash-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.dash-charts__trend, .dash-charts__models { min-width: 0; }
+.dash-charts__controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .dash-charts__spin { animation: dash-charts-spin 900ms linear infinite; }
 @keyframes dash-charts-spin { to { transform: rotate(360deg); } }
 
@@ -370,9 +367,10 @@ const modelPercent = (model: ModelStat) => Math.max(2, Math.round((model.total_t
 .dash-charts__models { display: flex; flex-direction: column; gap: 16px; }
 .dash-charts__model-skeleton { display: flex; flex-direction: column; gap: 12px; }
 .dash-charts__model-line { height: 18px; }
-.dash-charts__model-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.dash-charts__model-list { display: flex; flex-direction: column; gap: 2px; max-height: 18rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .dash-charts__model {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex;
+  flex: none; flex-direction: column; gap: 6px;
   min-height: 44px; padding: 10px 12px;
   border-radius: var(--st-r-sm);
   transition: background-color var(--st-t) var(--st-ease);
@@ -398,9 +396,10 @@ const modelPercent = (model: ModelStat) => Math.max(2, Math.round((model.total_t
 .dash-charts__model-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: var(--st-ink-3); }
 .dash-charts__model-standard { margin-left: auto; }
 
-@media (min-width: 900px) {
-  .dash-charts__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
-  .dash-charts__controls { justify-content: flex-end; }
-  .dash-charts__canvas { height: 300px; }
+@container (min-width: 740px) {
+  .dash-charts { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .dash-charts__controls { grid-column: 1 / -1; }
+  .dash-charts__canvas { height: 248px; }
 }
+@media (prefers-reduced-motion: reduce) { .dash-charts__spin { animation: none; } }
 </style>
