@@ -168,6 +168,9 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
       }
     }
 
+    // 只起前端（dev:frontend / dev:web）时没有 prepare 任务，日志要在这里单独建
+    if (!stack) runLog = startRunLog(command, { standaloneFrontend: true })
+
     if (frontend) {
       startupTasks.push(
         taskOf('frontend', async ({ task }) => {
@@ -218,7 +221,7 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
       write('  数据库    127.0.0.1:' + getPort('postgres'))
       write('  缓存      127.0.0.1:' + getPort('redis'))
     }
-    write('  日志      ' + runLog.path)
+    if (runLog) write('  日志      ' + runLog.path)
     write('  Ctrl+C    停止本次会话')
 
     signal.throwIfAborted()
