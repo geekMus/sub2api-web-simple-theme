@@ -51,6 +51,7 @@ export default {
     quickActions: 'Quick Actions',
     consoleResources: 'Resources',
     activityCenter: 'Activity Center',
+    activityEmpty: 'No activities yet',
     noActivities: 'No activity announcements yet',
     faq: {
       tutorialTitle: 'Getting Started',

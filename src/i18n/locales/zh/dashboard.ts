@@ -51,6 +51,7 @@ export default {
     quickActions: '快捷操作',
     consoleResources: '其他',
     activityCenter: '活动中心',
+    activityEmpty: '暂无活动',
     noActivities: '暂无活动公告',
     faq: {
       tutorialTitle: '新手教程',
