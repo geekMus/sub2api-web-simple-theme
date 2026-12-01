@@ -17,8 +17,8 @@ pnpm dev          # 首次下载约 350MB，之后复用
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |
-| 超级管理员 | `admin@local.test` | `admin123456` | 管理端 `/admin/**` |
-| 普通用户 | `user@local.test` | `user123456` | 用户端，余额 $100 |
+| 超级管理员 | `admin@local.com` | `pw000000` | 管理端 `/admin/**` |
+| 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
 
 改账号：在 `.env` 设 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` / `STACK_USER_EMAIL` /
 `STACK_USER_PASSWORD` / `STACK_USER_BALANCE`，然后 `pnpm devstack reset && pnpm dev`。
@@ -102,7 +102,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 
 ## 安装向导模式（`pnpm dev:setup`）
 
-默认 `pnpm dev` 用 `AUTO_SETUP` 自动建表并写入 `admin@local.test` / `user@local.test`，
+默认 `pnpm dev` 用 `AUTO_SETUP` 自动建表并写入 `admin@local.com` / `user@local.com`，
 方便直接登录调试。想验证**真实首次安装流程**时用：
 
 ```bash

@@ -36,8 +36,8 @@ pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
-| 超级管理员 | `admin@local.test` | `admin123456` |
-| 普通用户 | `user@local.test` | `user123456` |
+| 超级管理员 | `admin@local.com` | `pw000000` |
+| 普通用户 | `user@local.com` | `pw000000` |
 
 要验证**首次安装向导**本身（不建任何账号）：`pnpm devstack reset && pnpm dev:setup`，
 到 http://127.0.0.1:8080/setup 自己填管理员。见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
@@ -47,7 +47,7 @@ pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 ```bash
 curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@local.test","password":"admin123456"}'
+  -d '{"email":"admin@local.com","password":"pw000000"}'
 ```
 
 把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.mjs` 会读。

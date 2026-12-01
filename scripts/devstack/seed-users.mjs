@@ -26,13 +26,13 @@ import { log } from './util.mjs'
  */
 export const SEED_USERS = {
   admin: {
-    email: process.env.STACK_ADMIN_EMAIL || 'admin@local.test',
-    password: process.env.STACK_ADMIN_PASSWORD || 'admin123456',
+    email: process.env.STACK_ADMIN_EMAIL || 'admin@local.com',
+    password: process.env.STACK_ADMIN_PASSWORD || 'pw000000',
     role: 'admin',
   },
   user: {
-    email: process.env.STACK_USER_EMAIL || 'user@local.test',
-    password: process.env.STACK_USER_PASSWORD || 'user123456',
+    email: process.env.STACK_USER_EMAIL || 'user@local.com',
+    password: process.env.STACK_USER_PASSWORD || 'pw000000',
     role: 'user',
     /** 普通用户的初始余额（USD），方便直接调接口 */
     balance: Number(process.env.STACK_USER_BALANCE || 100),

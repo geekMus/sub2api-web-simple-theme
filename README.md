@@ -11,8 +11,8 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |
-| 超级管理员 | `admin@local.test` | `admin123456` | 管理端 `/admin/**` |
-| 普通用户 | `user@local.test` | `user123456` | 用户端，余额 $100 |
+| 超级管理员 | `admin@local.com` | `pw000000` | 管理端 `/admin/**` |
+| 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
 
 改账号：在 `.env` 设 `STACK_ADMIN_*` / `STACK_USER_*`，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
 
