@@ -2,8 +2,7 @@
   <UserShell>
     <section class="st-section keys">
       <div class="st-shell keys__inner">
-        <!-- 直接进内容：只保留数量与创建入口 -->
-        <div class="keys__head-actions keys__head-actions--bar st-reveal">
+        <div class="keys__toolbar st-card" role="group" :aria-label="t('nav.apiKeys')">
           <div class="keys__head-left">
             <!-- 全选：一个方框 + 一句文案。未选中显示「全选」，选中后同一位置变成「已选 N」，不额外插入色块 -->
             <label v-if="apiKeys.length" class="keys__selectall">
@@ -52,15 +51,6 @@
             </template>
             <span v-else class="keys__count">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
           </div>
-          <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-              <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
-            </svg>
-            {{ c('usercore.keys.create') }}
-          </button>
-        </div>
-
-        <div class="keys__toolbar st-reveal" style="--i: 4">
           <div class="keys__search">
             <SearchInput v-model="filterSearch" :placeholder="c('usercore.keys.search')" @search="onFilterChange" />
           </div>
@@ -76,13 +66,8 @@
             <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_by === 'current_concurrency' }" @click="handleSort('current_concurrency', 'asc')">{{ c('usercore.keys.sortConcurrency') }}</button>
           </div>
           <div class="keys__toolbar-end">
-            <EndpointPopover
-              v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
-              :api-base-url="publicSettings?.api_base_url || ''"
-              :custom-endpoints="publicSettings?.custom_endpoints || []"
-            />
             <div ref="columnDropdownRef" class="keys__cols">
-              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" @click="showColumnDropdown = !showColumnDropdown">
+              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                   <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
@@ -94,6 +79,7 @@
                   :key="col.key"
                   type="button"
                   class="keys__cols-item"
+                  :aria-pressed="isColumnVisible(col.key)"
                   @click="toggleColumn(col.key)"
                 >
                   <span>{{ col.label }}</span>
@@ -106,8 +92,20 @@
                 <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
+            <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
+              </svg>
+              {{ c('usercore.keys.create') }}
+            </button>
           </div>
         </div>
+
+        <EndpointPopover
+          v-if="publicSettings?.api_base_url || publicSettings?.custom_endpoints?.length"
+          :api-base-url="publicSettings?.api_base_url || ''"
+          :custom-endpoints="publicSettings?.custom_endpoints || []"
+        />
 
         <!-- 空状态 -->
         <div v-if="!loading && apiKeys.length === 0" class="keys__empty" data-test="keys-empty">
@@ -218,101 +216,100 @@
               </button>
             </div>
 
-            <!-- 详情区：固定高度；SK 与分组之外的内容都在这里滚动 -->
             <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
-            <!-- 指标区：今日消耗 / 限额 / 并发 / 到期 / 时间等统一一套无框网格，
-                 不再「上面是卡片、下面是文字」，也不再卡片里套卡片 -->
-            <dl class="keys__metrics">
-              <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
-                <dt>{{ c('usercore.keys.todaySpend') }}</dt>
-                <dd class="st-num" data-test="usage">
-                  <template v-if="usageLoading && !usageStats[row.id]">
-                    <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
-                  </template>
-                  <template v-else>
-                    ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
-                  </template>
-                </dd>
-              </div>
-              <div class="keys__metric keys__metric--wide">
-                <dt>{{ lc('限额', 'Limit') }}</dt>
-                <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
-                  <template v-if="row.quota > 0">
-                    ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
-                  </template>
-                  <template v-else>{{ lc('不限', 'Unlimited') }}</template>
-                </dd>
-              </div>
-              <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
-                <dt>{{ c('usercore.keys.concurrency') }}</dt>
-                <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
-              </div>
-              <div v-if="isColumnVisible('expires_at')" class="keys__metric">
-                <dt>{{ c('usercore.keys.expires') }}</dt>
-                <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
-                  {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
-                </dd>
-              </div>
-              <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
-                <dt>{{ t('keys.lastUsedAt') }}</dt>
-                <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
-              </div>
-              <div v-if="isColumnVisible('created_at')" class="keys__metric">
-                <dt>{{ t('keys.created') }}</dt>
-                <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
-              </div>
-              <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
-                <dt>{{ t('keys.lastUsedIP') }}</dt>
-                <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '-' }}</dd>
-              </div>
-            </dl>
-
-            <div
-              v-if="isColumnVisible('rate_limit')"
-              class="keys__ratelimit"
-              :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
-              :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
-            >
-              <div class="keys__rl-head">
-                <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                <span class="keys__rl-side">
-                  <button
-                    v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
-                    type="button"
-                    class="keys__textbtn"
-                    :title="t('keys.resetRateLimitUsage')"
-                    @click.stop="confirmResetRateLimitFromTable(row)"
-                  >
-                    {{ t('keys.resetUsage') }}
-                  </button>
-                  <span
-                    class="keys__rl-state"
-                    :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                  >
-                    {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
-                  </span>
-                </span>
-              </div>
-
-              <template v-if="hasRateLimits(row)">
-                <!-- 三个窗口并排成小格：比逐条堆叠省一半高度 -->
-                <div class="keys__rl-grid">
-                  <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
-                    <span class="keys__rl-w">{{ w.key }}</span>
-                    <span class="keys__rl-amt st-num">
-                      ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
-                    </span>
-                    <span class="keys__bar">
-                      <span
-                        class="keys__bar-fill"
-                        :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
-                      ></span>
-                    </span>
-                    <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
-                  </div>
+              <dl class="keys__metrics">
+                <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
+                  <dt>{{ c('usercore.keys.todaySpend') }}</dt>
+                  <dd class="st-num" data-test="usage">
+                    <template v-if="usageLoading && !usageStats[row.id]">
+                      <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
+                    </template>
+                    <template v-else>
+                      ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
+                    </template>
+                  </dd>
                 </div>
-              </template>
-            </div>
+                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
+                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
+                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
+                </div>
+                <div class="keys__metric keys__metric--wide">
+                  <dt>{{ lc('限额', 'Limit') }}</dt>
+                  <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
+                    <template v-if="row.quota > 0">
+                      ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
+                    </template>
+                    <template v-else>{{ lc('不限', 'Unlimited') }}</template>
+                  </dd>
+                </div>
+                <div v-if="isColumnVisible('expires_at')" class="keys__metric">
+                  <dt>{{ c('usercore.keys.expires') }}</dt>
+                  <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
+                    {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
+                  </dd>
+                </div>
+                <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
+                  <dt>{{ t('keys.lastUsedAt') }}</dt>
+                  <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
+                </div>
+                <div v-if="isColumnVisible('created_at')" class="keys__metric">
+                  <dt>{{ t('keys.created') }}</dt>
+                  <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
+                </div>
+              </dl>
+
+              <div v-if="isColumnVisible('last_used_ip') || isColumnVisible('rate_limit')" class="keys__extras">
+                <dl v-if="isColumnVisible('last_used_ip')" class="keys__metric">
+                  <dt>{{ t('keys.lastUsedIP') }}</dt>
+                  <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
+                </dl>
+                <div
+                  v-if="isColumnVisible('rate_limit')"
+                  class="keys__ratelimit"
+                  :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
+                  :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
+                >
+                  <div class="keys__rl-head">
+                    <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
+                    <span class="keys__rl-side">
+                      <button
+                        v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
+                        type="button"
+                        class="keys__textbtn"
+                        :title="t('keys.resetRateLimitUsage')"
+                        @click.stop="confirmResetRateLimitFromTable(row)"
+                      >
+                        {{ t('keys.resetUsage') }}
+                      </button>
+                      <span
+                        class="keys__rl-state"
+                        :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
+                      >
+                        {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                      </span>
+                    </span>
+                  </div>
+
+                  <template v-if="hasRateLimits(row)">
+                    <!-- 三个窗口并排成小格：比逐条堆叠省一半高度 -->
+                    <div class="keys__rl-grid">
+                      <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
+                        <span class="keys__rl-w">{{ w.key }}</span>
+                        <span class="keys__rl-amt st-num">
+                          ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
+                        </span>
+                        <span class="keys__bar">
+                          <span
+                            class="keys__bar-fill"
+                            :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
+                          ></span>
+                        </span>
+                        <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
             </OverlayScrollbars>
 
             <footer class="keys__card-foot">
@@ -337,6 +334,10 @@
                 </svg>
               </button>
               <div class="keys__actions">
+                <button type="button" class="keys__action keys__action--use" :title="t('keys.useKey')" @click="usageKey = row">
+                  <Icon name="terminal" size="sm" aria-hidden="true" />
+                  <span class="keys__action-text">{{ t('keys.useKey') }}</span>
+                </button>
                 <button
                   type="button"
                   class="keys__action"
@@ -391,6 +392,17 @@
       </div>
     </section>
 
+
+    <UseKeyModal
+      v-if="usageKey"
+      :show="true"
+      :api-key="usageKey.key"
+      :base-url="endpointBaseUrl"
+      :platform="usageKey.group?.platform ?? null"
+      :claude-code-only="usageKey.group?.claude_code_only"
+      :allow-messages-dispatch="usageKey.group?.allow_messages_dispatch"
+      @close="usageKey = null"
+    />
 
     <!-- Create/Edit Modal -->
     <BaseDialog
@@ -1052,6 +1064,7 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/ap
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
+import UseKeyModal from '@/theme/components/keys/UseKeyModal.vue'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
@@ -1407,6 +1420,8 @@ const groupSelectorKeyId = ref<number | null>(null)
 const openDropdownWidth = ref(0)
 let dropdownEstWidth = 0
 const publicSettings = ref<PublicSettings | null>(null)
+const endpointBaseUrl = computed(() => publicSettings.value?.api_base_url?.trim() || window.location.origin)
+const usageKey = ref<ApiKey | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
@@ -2256,9 +2271,7 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__head-actions--bar { justify-content: flex-end; margin-bottom: 0; }
-/* 页内节奏：标题行 → 工具条 → 卡片网格，前两段收紧，网格前保留呼吸感 */
-.keys__inner { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); min-width: 0; }
+.keys__inner { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); min-width: 0; container: key-list / inline-size; }
 .keys__grid { margin-top: 6px; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -2267,9 +2280,9 @@ onUnmounted(() => {
 .keys__lede { font-size: clamp(0.95rem, 1.2vw, 1.05rem); }
 .keys__head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.keys__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.keys__search { width: 100%; max-width: 280px; min-width: 0; }
-.keys__filter { width: 150px; max-width: 100%; }
+.keys__toolbar { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+.keys__search { flex: 1 1 150px; max-width: 280px; min-width: 0; }
+.keys__filter { flex: 0 1 120px; min-width: 110px; }
 .keys__sortseg { flex-wrap: wrap; }
 .keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
 .keys__cols { position: relative; }
@@ -2277,7 +2290,7 @@ onUnmounted(() => {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
   min-width: 210px; max-width: calc(100vw - 24px);
   /* 字段多时在手机上一屏放不下：给上限并在菜单内滚动 */
-  max-height: min(60vh, 420px);
+  max-height: min(60dvh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px;
@@ -2327,10 +2340,13 @@ onUnmounted(() => {
 /* 网格自动填充：每列 300~420px，卡片自身再限最大宽度，避免一张卡横向铺满 */
 .keys__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 420px));
+  grid-template-columns: minmax(0, 1fr);
   justify-content: start;
   gap: 14px;
   min-width: 0;
+}
+@container key-list (min-width: 620px) {
+  .keys__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -2360,13 +2376,11 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 事实区：与上方统计框共用同一条左侧基线（统计框内边距 12px），避免两套坐标系错位 */
-/* ---- 指标区：一套无框网格，不再卡片里套卡片 ----
-   两列等宽，靠对齐与留白分组；行与行之间只有极淡的细分隔线。 */
+/* 卡片内按可用宽度排列指标组。窄卡片两列，宽卡片尽量并排。 */
 .keys__metrics {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 30%)), 1fr));
+  column-gap: 12px;
   margin: 0;
   border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
 }
@@ -2375,24 +2389,12 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 11px 0;
+  padding: 9px 0;
 }
-/* 分隔线画在「下一行」的顶边，而不是每行的底边：
-   这样行与行之间仍有细分隔线，但最后一行（如「最近使用 IP」）下面不会再拖一条，
-   避免和下方「速率限制」自己的顶线叠成双线。 */
-.keys__metric:nth-child(n + 3) {
-  border-top: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent);
-}
-/* 最后一行只剩一个指标时（如「最近使用 IP」），让它横跨两列：
-   否则它的顶部分隔线只有左半行，看起来像一条断掉的线。 */
-.keys__metric:last-child:nth-child(odd):not(:first-child) {
-  grid-column: 1 / -1;
-  padding-right: 0;
-}
-/* 两列之间留竖缝：右列整体右移，文字左缘对齐成一条线 */
-.keys__metric:nth-child(even) { padding-left: 18px; }
-.keys__metric:nth-child(odd) { padding-right: 18px; }
-/* 第一行（今日消耗 / 限额）数值更重，作为本区的主信息 */
+.keys__extras { display: grid; gap: 10px; padding-block: 10px 4px; }
+.keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
+.keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); column-gap: 12px; }
+/* 金额优先显示，详情继续在卡片中央滚动。 */
 .keys__metric--wide dd { font-size: 1rem; }
 .keys__metric dt { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
 .keys__metric dd {
@@ -2425,7 +2427,7 @@ onUnmounted(() => {
 .keys__rl-w { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .keys__rl-amt {
   font-size: 0.78rem; font-weight: 600; color: var(--st-ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .keys__rl-amt i { font-style: normal; font-weight: 400; color: var(--st-ink-3); }
 .keys__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2783,10 +2785,8 @@ onUnmounted(() => {
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .keys__head-actions { padding-bottom: 0; }
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 420px)); }
 }
 @media (min-width: 1100px) {
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 420px)); gap: 18px; }
   .keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; }
   .keys__card { min-height: 0; }
 }
@@ -2822,6 +2822,10 @@ onUnmounted(() => {
 
   .keys__card-head { flex-wrap: wrap; }
   .keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
+  .keys__toolbar .keys__search { order: -1; flex-basis: 100%; max-width: none; }
+  .keys__toolbar .keys__head-left { flex-basis: 100%; }
+  .keys__toolbar .keys__filter { flex: 1 1 110px; }
+  .keys__toolbar-end { width: 100%; justify-content: flex-end; }
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
@@ -2868,6 +2872,7 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
+.keys__action--use { margin-inline-end: auto; }
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;
