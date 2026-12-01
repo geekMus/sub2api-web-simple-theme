@@ -17,8 +17,9 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
 改账号：在 `.env` 设 `STACK_ADMIN_*` / `STACK_USER_*`，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
 
 不想让脚本建号、要验证真实首次安装流程：`pnpm devstack reset && pnpm dev:setup`，
-然后到 http://127.0.0.1:8080/setup 自己填（数据库 `127.0.0.1:55432`，用户/密码/库 `sub2api`/`sub2api`/`postgres`；
-Redis `127.0.0.1:56379`）。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+然后打开 http://127.0.0.1:8080/setup，使用 PostgreSQL `127.0.0.1:55432`（用户、密码、库分别为
+`sub2api`、`sub2api`、`postgres`）和 Redis `127.0.0.1:56379`。安装完成后命令会重启后端并启动前端。
+详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 ## 快速开始
 
@@ -32,19 +33,23 @@ pnpm dev              # 首次下载约 350MB，之后复用
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 完整环境（后端 + 前端），Ctrl+C 一起停 |
-| `pnpm dev:setup` | 安装向导模式：不创建任何账号，自己在 `/setup` 走一遍初始化 |
-| `pnpm dev:backend` | 只起 PostgreSQL + Redis + 后端 |
-| `pnpm dev:frontend` | 只起前端（后端需已在跑） |
+| `pnpm dev` | 启动 PostgreSQL、Redis、后端与前端 |
+| `pnpm dev:setup` | 先启动后端栈并等待手动完成安装向导，再重启后端、启动前端 |
+| `pnpm dev:backend` | 启动 PostgreSQL、Redis 与后端 |
+| `pnpm dev:frontend` 或 `pnpm dev:web` | 独立启动前端，可在后端未运行时使用 |
 
-打开 http://localhost:3000 。数据库与 Redis 用项目自带版本（55432 / 56379），不碰系统的 5432 / 6379。
-端口被别的程序占用时会自动顺延，以启动输出里打印的地址为准。
-详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+四种模式都在当前终端前台运行。启动时显示进度，就绪后显示运行日志。按 `Ctrl+C` 会停止本次
+命令启动的服务，在 Windows 交互终端中无需回复批处理的 `Y/N` 提示。
+
+后端、PostgreSQL 与 Redis 分别固定使用 `8080`、`55432` 和 `56379`。所需端口已被占用时启动失败，
+已有进程继续运行。前端从 `VITE_DEV_PORT` 指定的端口（默认 `3000`）开始找空闲端口，访问启动输出
+中的前端地址。维护命令和日志位置见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 开发栈、Vite 开发、构建和预览统一读取项目根目录的 `.env`。将 [.env.example](./.env.example) 复制为 `.env` 即可开始配置。
 
-要在本地前端上调试**别人已部署的 sub2api 中转站**（不起本地后端）：在 `.env` 设
-`VITE_DEV_PROXY_TARGET=https://对方域名`，dev server 会把 `/api`、`/v1`、`/setup` 反代过去。
+要在本地前端调试**别人已部署的 sub2api 中转站**，在 `.env` 设
+`VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `pnpm dev:frontend`。前端开发服务器会把 `/api`、
+`/v1`、`/setup` 反代过去。
 对方开了 Cloudflare Turnstile 时另需 `VITE_DEV_SESSION_TOKEN` 注入登录态。
 
 ## 构建与部署

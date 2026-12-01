@@ -11,10 +11,11 @@
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, exe, getPort, isAsciiPath } from './paths.mjs'
+import { PATHS, exe, getPort, isAsciiPath } from './paths.mjs'
 import { postgresBinary, postgresSource } from './registry.mjs'
 import { mavenUrls } from './mirrors.mjs'
-import { capture, ensureDir, extract, fileSize, log, runQuiet, waitForPort } from './util.mjs'
+import { createService, runControlCommand } from './service-process.mjs'
+import { capture, ensureDir, extract, fileSize, log } from './util.mjs'
 
 const PG_USER = 'sub2api'
 /**
@@ -106,103 +107,95 @@ export async function initCluster({ force = false } = {}) {
   ensureDir(PATHS.cache)
   const pwFile = join(PATHS.cache, '.pg-pw.tmp')
   writeFileSync(pwFile, PG_PASSWORD + '\n')
-  const result = await capture(pgBin('initdb'), [
-    '-D', PATHS.postgresData,
-    '-U', PG_USER,
-    '--pwfile', pwFile,
-    '--auth-host=scram-sha-256',
-    '--auth-local=trust',
-    '--encoding=UTF8',
-    '--locale=C',
-  ])
-  rmSync(pwFile, { force: true })
-  if (result.code !== 0) {
-    const tail = (result.stdout + result.stderr)
-      .trim()
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .slice(-6)
-      .join('\n')
-    const hint = isAsciiPath(PATHS.devstack)
-      ? ''
-      : '\n提示：开发栈目录含非 ASCII 字符，PostgreSQL 无法在此初始化；' +
-        '请把项目放到纯 ASCII 路径，或用 STACK_DIR 指定一个纯 ASCII 目录。'
-    throw new Error('initdb 失败' + (tail ? '：\n' + tail : '') + hint)
-  }
+  try {
+    const result = await capture(pgBin('initdb'), [
+      '-D', PATHS.postgresData,
+      '-U', PG_USER,
+      '--pwfile', pwFile,
+      '--auth-host=scram-sha-256',
+      '--auth-local=trust',
+      '--encoding=UTF8',
+      '--locale=C',
+    ], { cancelOnShutdown: true })
+    if (result.code !== 0) {
+      const tail = (result.stdout + result.stderr)
+        .trim()
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .slice(-6)
+        .join('\n')
+      const hint = isAsciiPath(PATHS.devstack)
+        ? ''
+        : '\n提示：开发栈目录含非 ASCII 字符，PostgreSQL 无法在此初始化；' +
+          '请把项目放到纯 ASCII 路径，或用 STACK_DIR 指定一个纯 ASCII 目录。'
+      throw new Error('initdb 失败' + (tail ? '：\n' + tail : '') + hint)
+    }
 
-  // 只加最小必要配置：监听本机 + 我们的端口。其余保持默认，
-  // 额外调 shared_buffers / fsync 等参数在部分 Windows 机器上会触发共享内存错误 1314。
-  const conf = [
-    '',
-    '# ---- devstack 自动生成 ----',
-    "listen_addresses = '127.0.0.1'",
-    'port = ' + getPort('postgres'),
-    "unix_socket_directories = ''",
-  ].join('\n')
-  writeFileSync(join(PATHS.postgresData, 'postgresql.conf'), conf, { flag: 'a' })
+    // 只加最小必要配置：监听本机 + 我们的端口。其余保持默认，
+    // 额外调 shared_buffers / fsync 等参数在部分 Windows 机器上会触发共享内存错误 1314。
+    const conf = [
+      '',
+      '# ---- devstack 自动生成 ----',
+      "listen_addresses = '127.0.0.1'",
+      'port = ' + getPort('postgres'),
+      "unix_socket_directories = ''",
+    ].join('\n')
+    writeFileSync(join(PATHS.postgresData, 'postgresql.conf'), conf, { flag: 'a' })
+  } catch (error) {
+    // initdb 会提前写入 PG_VERSION，清掉本次未完成的数据目录后才能重试。
+    rmSync(PATHS.postgresData, { recursive: true, force: true, maxRetries: 3 })
+    throw error
+  } finally {
+    rmSync(pwFile, { force: true })
+  }
   log.ok('数据库集群初始化完成')
 }
 
-export async function isRunning() {
-  return waitForPort(getPort('postgres'), { timeoutMs: 800, quiet: true })
-}
-
-/**
- * 这个集群（.devstack/postgres-data）自己是否在运行。
- *
- * 和 `isRunning()` 的区别：isRunning 只看端口通不通，端口上可能是别人的 PostgreSQL；
- * 这里问 pg_ctl status，它读数据目录里的 postmaster.pid，能准确回答「我们这份在不在跑」。
- */
+/** 用数据目录里的进程信息检查旧版 PostgreSQL 集群是否仍在运行。 */
 export async function isClusterRunning() {
   if (!isInitialized()) return false
   const result = await capture(pgBin('pg_ctl'), ['-D', PATHS.postgresData, 'status'])
   return result.code === 0
 }
 
-/** 从 postgresql.conf 读集群真正监听的端口（没有就返回首选值） */
-export function readClusterPort() {
+const postgres = createService('postgres', 'PostgreSQL')
+
+function readPostmaster() {
   try {
-    const conf = readFileSync(join(PATHS.postgresData, 'postgresql.conf'), 'utf8')
-    // 后写的覆盖前面的：取最后一次出现的 port
-    const matches = [...conf.matchAll(/^\s*port\s*=\s*(\d+)\s*$/gm)]
-    if (matches.length) return Number(matches[matches.length - 1][1])
+    return readFileSync(join(PATHS.postgresData, 'postmaster.pid'), 'utf8').split(/\r?\n/)
   } catch {
-    /* 配置还没生成 */
+    return []
   }
-  return DEFAULT_PORTS.postgres
 }
 
-export async function startPostgres({ timeoutMs = 60000 } = {}) {
-  if (await isRunning()) {
-    log.ok('PostgreSQL 已在运行（端口 ' + getPort('postgres') + '）')
-    return
-  }
+export async function startPostgres({ timeoutMs = 60000, signal, onOutput, onExit } = {}) {
+  signal?.throwIfAborted()
+  const port = getPort('postgres')
   ensureDir(PATHS.logs)
-  const logFile = join(PATHS.logs, 'postgres.log')
-  log.step('启动 PostgreSQL（端口 ' + getPort('postgres') + '）')
-
-  const code = await runQuiet(pgBin('pg_ctl'), [
-    '-D', PATHS.postgresData,
-    '-l', logFile,
-    '-o', '-p ' + getPort('postgres'),
-    'start',
-  ])
-  if (code !== 0) throw new Error('pg_ctl start 失败，见 ' + logFile)
-
-  const ready = await waitForPort(getPort('postgres'), { timeoutMs, label: 'PostgreSQL' })
-  if (!ready) throw new Error('PostgreSQL 启动超时，见 ' + logFile)
+  log.step('启动 PostgreSQL（端口 ' + port + '）')
+  await postgres.start({
+    command: pgBin('postgres'),
+    args: ['-D', PATHS.postgresData, '-h', '127.0.0.1', '-p', String(port)],
+    logFile: join(PATHS.logs, 'postgres.log'),
+    signal,
+    onOutput,
+    onExit,
+    timeoutMs,
+    isReady({ pid }) {
+      const [owner, , , boundPort, , , , status] = readPostmaster()
+      return Number(owner) === pid && Number(boundPort) === port && status?.trim() === 'ready'
+    },
+    gracefulStop({ pid }) {
+      // pg_ctl 从数据目录读取 PID；仅允许它向本次启动的子进程发信号。
+      if (Number(readPostmaster()[0]) !== pid) return false
+      return runControlCommand(pgBin('pg_ctl'), ['-D', PATHS.postgresData, '-m', 'fast', '-W', 'stop'])
+    },
+  })
   log.ok('PostgreSQL 已启动')
 }
 
 export async function stopPostgres() {
-  if (!(await isRunning())) {
-    log.dim('PostgreSQL 未运行')
-    return
-  }
-  log.step('停止 PostgreSQL')
-  const code = await runQuiet(pgBin('pg_ctl'), ['-D', PATHS.postgresData, '-m', 'fast', 'stop'])
-  if (code !== 0) log.warn('pg_ctl stop 返回非 0，可能已停止')
-  else log.ok('PostgreSQL 已停止')
+  await postgres.stop()
 }
 
 /** 使用 initdb 自带的 postgres 库，无需建库 */

@@ -79,6 +79,8 @@ function bar(percent) {
  */
 export function createProgress({ title = 'devstack', stream = process.stdout, onRender = null } = {}) {
   const interactive = Boolean(stream.isTTY) && process.env.STACK_NO_PROGRESS !== '1'
+  // Windows 控制台按阶段输出进度条，保留终端历史。
+  const redraw = interactive && process.platform !== 'win32'
 
   const tasks = new Map()
   const order = []
@@ -86,8 +88,8 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
   let timer = null
   let frame = 0
   let stopped = false
-  let titleDrawn = false
   let lastLines = new Map()
+  const printedStates = new Map()
   const startedAt = Date.now()
 
   const write = (text) => stream.write(text)
@@ -138,21 +140,29 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
     return '  ' + icon(task) + ' ' + name + '  ' + right
   }
 
+  function clearProgress() {
+    return renderedLines > 0 ? C.up(renderedLines) + C.clearDown : ''
+  }
+
   function draw() {
     if (stopped) return
     const lines = []
-    // 只有第一次绘制时才打标题：停止阶段复用同一个渲染器，
-    // 再打一遍会在启动横幅下面多出一段「devstack」，看起来像卡了两次。
-    if (title && !titleDrawn) {
-      lines.push(paint(C.dim, title))
-      titleDrawn = true
-    }
+    if (title) lines.push(paint(C.dim, title))
     for (const name of order) lines.push(formatTask(tasks.get(name)))
 
-    if (interactive) {
-      if (renderedLines > 0) write(C.up(renderedLines) + C.clearDown)
-      if (lines.length > 0) write(lines.join('\n') + '\n')
+    if (redraw) {
+      write(clearProgress() + (lines.length ? lines.join('\n') + '\n' : ''))
       renderedLines = lines.length
+    } else {
+      for (const name of order) {
+        const task = tasks.get(name)
+        if (task.status === 'pending') continue
+        const step = interactive && task.status === 'running' && task.percent !== null ? Math.floor(task.percent / 20) : ''
+        const state = task.status + ':' + step
+        if (printedStates.get(name) === state) continue
+        printedStates.set(name, state)
+        write(formatTask(task).replace(ANSI_PATTERN, '') + '\n')
+      }
     }
 
     // 日志文件：只上报变化的行，且把 spinner 帧过滤掉（否则每 90ms 刷一行）
@@ -173,7 +183,7 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
   }
 
   function tick() {
-    if (stopped || !interactive) return
+    if (stopped || !redraw || stream.writableNeedDrain) return
     frame += 1
     draw()
   }
@@ -185,12 +195,12 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
     },
 
     start() {
-      if (!interactive) return api
+      if (!redraw) return api
       write(C.hideCursor)
       renderedLines = 0
       draw()
       timer = setInterval(tick, 90)
-      if (timer.unref) timer.unref()
+      timer.unref()
       return api
     },
 
@@ -249,11 +259,12 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
 
     /** 在任务块上方打印一行（vite 输出等） */
     logAbove(text) {
-      if (!interactive) {
+      if (!redraw) {
         stream.write(text + '\n')
+        onRender?.(text)
         return
       }
-      if (renderedLines > 0) write(C.up(renderedLines) + C.clearDown)
+      write(clearProgress())
       renderedLines = 0
       stream.write(text + '\n')
       if (onRender) onRender(text)
@@ -263,12 +274,10 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
     /** 收尾：画出最终状态、恢复光标 */
     stop() {
       if (stopped) return
-      const wasInteractive = interactive
-      stopped = false
-      if (wasInteractive) draw()
+      if (redraw) draw()
       stopped = true
       if (timer) clearInterval(timer)
-      if (wasInteractive) write(C.showCursor)
+      if (redraw) write(C.showCursor)
     },
 
     /** 总耗时（用于最后的 ready 提示） */

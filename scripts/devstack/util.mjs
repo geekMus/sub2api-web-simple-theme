@@ -7,7 +7,6 @@
  * macOS / Linux 用系统 tar；都通过 child_process 调用，参数与路径处理保持跨平台。
  */
 
-import * as childProcess from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { get as httpGet } from 'node:http'
@@ -146,20 +145,12 @@ export function abortDownloads(reason = '已取消') {
     }
   }
   activeRequests.clear()
-  // 外部命令（git clone 等）也一起停：否则 Ctrl+C 后它还在后台跑
-  for (const child of activeChildren) {
-    try {
-      child.kill()
-    } catch {
-      /* 已结束 */
-    }
+  const children = [...activeChildren]
+  if (children.length) {
+    void import('./service-process.mjs').then(({ terminateProcessTree }) =>
+      Promise.allSettled(children.map((child) => terminateProcessTree(child))),
+    )
   }
-  activeChildren.clear()
-}
-
-/** 是否已被取消（供启动脚本判断要不要继续） */
-export function isAborted() {
-  return abortController.signal.aborted
 }
 
 /** 卡死判定：这么多毫秒没收到任何字节就换源（只防真卡死，不做速度评判） */
@@ -345,12 +336,15 @@ export function setChildOutputSink(sink) {
 
 /** 运行外部命令，返回退出码。进度条激活时捕获输出，否则直接继承 stdio */
 export function run(cmd, args, options = {}) {
+  abortController.signal.throwIfAborted()
   return new Promise((resolvePromise) => {
     const captureOutput = Boolean(childOutputSink)
     const child = spawn(cmd, args, {
       shell: false,
+      detached: process.platform !== 'win32',
+      windowsHide: true,
       ...options,
-      stdio: captureOutput ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+      stdio: captureOutput ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     })
     activeChildren.add(child)
     const forget = () => activeChildren.delete(child)
@@ -377,29 +371,28 @@ export function run(cmd, args, options = {}) {
   })
 }
 
-/**
- * 运行外部命令，忽略其 stdio。
- * 用于 pg_ctl 这类会「派生常驻子进程」的命令：如果继承 stdout/stderr 管道，
- * 常驻的 postgres 会一直持有管道，导致调用方的命令迟迟不返回（看起来像卡死）。
- */
-export function runQuiet(cmd, args, options = {}) {
+/** 运行外部命令并捕获输出。安装命令可随启动一起取消。 */
+export function capture(cmd, args, { cancelOnShutdown = false, ...options } = {}) {
+  if (cancelOnShutdown) abortController.signal.throwIfAborted()
   return new Promise((resolvePromise) => {
-    const child = spawn(cmd, args, { stdio: 'ignore', shell: false, ...options })
-    child.on('error', () => resolvePromise(127))
-    child.on('close', (code) => resolvePromise(code ?? 1))
-  })
-}
-
-/** 运行外部命令并捕获输出 */
-export function capture(cmd, args, options = {}) {
-  return new Promise((resolvePromise) => {
-    const child = spawn(cmd, args, { shell: false, ...options })
+    const child = spawn(cmd, args, {
+      shell: false,
+      detached: cancelOnShutdown && process.platform !== 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...options,
+    })
+    if (cancelOnShutdown) activeChildren.add(child)
     let stdout = ''
     let stderr = ''
+    let spawnError
     child.stdout?.on('data', (d) => (stdout += d.toString()))
     child.stderr?.on('data', (d) => (stderr += d.toString()))
-    child.on('error', () => resolvePromise({ code: 127, stdout: '', stderr: 'spawn failed' }))
-    child.on('close', (code) => resolvePromise({ code: code ?? 1, stdout, stderr }))
+    child.on('error', (error) => { if (!child.pid) spawnError = error })
+    child.once('close', (code) => {
+      activeChildren.delete(child)
+      resolvePromise({ code: code ?? (spawnError ? 127 : 1), stdout, stderr: stderr || spawnError?.message || '' })
+    })
   })
 }
 
@@ -455,23 +448,6 @@ export async function isPortBusy(port, host = '127.0.0.1') {
     socket.on('timeout', () => done(false))
     socket.on('error', () => done(false))
   })
-}
-
-/** 等待端口可用（服务起来） */
-/**
- * 等待端口就绪。
- *
- * quiet: true 用于「探测一下在不在」的场景（例如 startPostgres 先看服务是否已运行）——
- * 那种情况下「端口还没起来」是正常的，不该报警告。只有真正在等服务起来时才报警。
- */
-export async function waitForPort(port, { host = '127.0.0.1', timeoutMs = 60000, label = '', quiet = false } = {}) {
-  const started = Date.now()
-  while (Date.now() - started < timeoutMs) {
-    if (await isPortBusy(port, host)) return true
-    await sleep(500)
-  }
-  if (!quiet) log.warn((label || '端口 ' + port) + ' 在 ' + Math.round(timeoutMs / 1000) + 's 内未就绪')
-  return false
 }
 
 export function sleep(ms) {
@@ -545,56 +521,6 @@ export async function prepareStackDir(dir) {
   // 3) 给当前用户完全控制
   const user = process.env.USERNAME || ''
   if (user) await icacls([dir, '/grant', user + ':(OI)(CI)F', '/T', '/C'])
-}
-
-/**
- * 终止承载我们的 cmd.exe 批处理宿主，避免它弹出「终止批处理操作吗(Y/N)?」把终端卡住。
- *
- * 背景：Windows 上 pnpm 的 script 是由 cmd.exe 通过一个临时 .cmd 批处理跑的。
- * 用户按 Ctrl+C 时，cmd.exe 和我们的 Node 进程**同时**收到 CTRL_C_EVENT：
- * - 我们开始优雅停止（停后端 / Redis / PostgreSQL，实测约 250ms）；
- * - cmd.exe 同时在终端上打印「终止批处理操作吗(Y/N)?」并**阻塞等待用户输入**。
- *
- * 结果就是：服务其实已经停干净了，但终端看起来卡住，必须手动按 Y 才回到 shell。
- * 这里在收尾完成、退出之前，顺着父进程链找到那个 cmd.exe 并结束它——
- * 提示还没被读到，进程就没了，终端直接回到 shell。
- *
- * 只结束「命令行里带我们脚本路径、或是某个 .cmd/.bat 批处理宿主」的 cmd.exe，
- * 绝不误杀用户自己开的其它 cmd 窗口。
- */
-export function suppressBatchPrompt() {
-  if (process.platform !== 'win32') return
-  try {
-    // 用 PowerShell 一次性拿到整条祖先链（比逐层 WMIC 快，且不依赖 wmic）
-    const { execFileSync } = childProcess
-    // 注意：$pid 是 PowerShell 的只读内置变量，这里必须换个名字
-    const ps = [
-      '$cur = ' + process.pid,
-      '$rows = @()',
-      'for ($i = 0; $i -lt 8; $i++) {',
-      '  $p = Get-CimInstance Win32_Process -Filter "ProcessId=$cur" -ErrorAction SilentlyContinue',
-      '  if (-not $p) { break }',
-      '  $rows += [pscustomobject]@{ pid = $p.ProcessId; ppid = $p.ParentProcessId; name = $p.Name; cmd = $p.CommandLine }',
-      '  $cur = $p.ParentProcessId',
-      '  if (-not $cur -or $cur -eq 0) { break }',
-      '}',
-      '$rows | ConvertTo-Json -Compress',
-    ].join('; ')
-    const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
-      encoding: 'utf8',
-      timeout: 5000,
-      windowsHide: true,
-    })
-    const parsed = JSON.parse(raw)
-    const rows = Array.isArray(parsed) ? parsed : [parsed]
-    // 找到最近的 cmd.exe 祖先。只结束它：它就是我们这个批处理的宿主。
-    // 不递归往上找，避免误伤用户自己的终端/其它 cmd 窗口。
-    const cmdRow = rows.find((r) => (r.name || '').toLowerCase() === 'cmd.exe')
-    if (!cmdRow) return
-    process.kill(cmdRow.pid)
-  } catch {
-    // 拿不到进程链就安静放弃：功能退化为「和以前一样」，不会让启动失败
-  }
 }
 
 export { basename, dirname, join, fileURLToPath }

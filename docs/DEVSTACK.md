@@ -13,7 +13,7 @@ pnpm install
 pnpm dev          # 首次下载约 350MB，之后复用
 ```
 
-打开 http://localhost:3000 ，首次启动自动建好两个账号：
+前端默认地址为 http://localhost:3000。若端口顺延，以终端打印的地址为准。首次启动会自动建好两个账号：
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |
@@ -36,8 +36,8 @@ pnpm dev          # 首次下载约 350MB，之后复用
 
 ## 反代到别人的中转站（本地开发）
 
-默认 `pnpm dev` 连本机 devstack 后端（`http://localhost:8080`）。有时需要在本地前端
-上调试**别人已经部署好的 sub2api 中转站**——这时不用起本地后端，把 `/api` 反代过去即可。
+前端默认连接本机开发栈后端 `http://localhost:8080`。要调试**别人已经部署好的 sub2api 中转站**，
+可以独立启动本地前端，把 API 请求反代给该后端。
 
 ### 用法
 
@@ -47,7 +47,7 @@ pnpm dev          # 首次下载约 350MB，之后复用
 VITE_DEV_PROXY_TARGET=https://别人的中转站域名
 ```
 
-然后正常 `pnpm dev`。dev server 会把下面三条路径转到该后端：
+运行 `pnpm dev:frontend` 或 `pnpm dev:web`。前端开发服务器会把以下路径转到该后端。
 
 | 路径 | 用途 |
 | --- | --- |
@@ -110,12 +110,11 @@ pnpm devstack reset     # 清掉 config.yaml / .installed / 数据库，回到�
 pnpm dev:setup
 ```
 
-这个模式做三件事：
-
-1. 启动后端时**不带** `AUTO_SETUP` / `ADMIN_EMAIL` / `ADMIN_PASSWORD`（也清掉外部 shell 里的残留），
-   后端因此停在 setup server，只暴露 `/setup/*`；
-2. 打印向导地址并等你填完，**不预置任何账号**（普通用户也不会建）；
-3. 检测到 `.installed` 出现后，**替后端重启到正常模式**。
+1. 先启动 PostgreSQL、Redis 和后端。后端在未初始化时进入安装模式，启动时清除继承的
+   `AUTO_SETUP`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`，由你在向导里创建管理员。普通用户需自行创建。
+2. 打印向导地址，等待你完成安装。等待期间终端切换到运行日志，可查看后端实时输出。
+3. 检测到 `.installed` 后，再次显示进度并重启后端进入正常模式。`pnpm dev:setup` 随后启动前端，
+   `pnpm devstack start --setup` 继续在前台运行后端栈。
 
 > 为什么需要第 3 步：`/setup/install` 结尾调用的 `sysutil.RestartServiceAsync()`
 > 只在 systemd（Linux）下真的退出重启；Windows / macOS 上只打一行日志，进程仍停在
@@ -130,8 +129,6 @@ pnpm dev:setup
 | --- | --- |
 | PostgreSQL | `127.0.0.1:55432`，用户 / 密码 / 库 `sub2api` / `sub2api` / `postgres` |
 | Redis | `127.0.0.1:56379`，无密码，db `0` |
-
-> 端口被占用时会自动顺延，启动输出里打印的才是实际端口，照着它填。
 | SSL 模式 | `disable` |
 
 管理员账号由你自己填，devstack 不参与。
@@ -140,8 +137,8 @@ pnpm dev:setup
 
 | 组件 | 内容 | 为什么这样 |
 | --- | --- | --- |
-| PostgreSQL | zonky 便携包（约 22MB），解压到 `.devstack/postgres` | 免安装、版本固定、端口 55432 不冲突 |
-| Redis | Windows 便携版（约 12MB）；macOS / Linux 用系统 `redis-server` | 同上 |
+| PostgreSQL | zonky 便携包（约 22MB），解压到 `.devstack/postgres` | 免安装、版本固定、使用开发端口 `55432` |
+| Redis | Windows 便携版（约 12MB），macOS / Linux 用系统 `redis-server` | 使用开发端口 `56379` |
 | 后端 | **Go 预编译二进制**（压缩包约 39MB，解压后约 125MB） | 见下 |
 
 **后端为什么不从源码编译**：上游后端是 **Go 项目**（`go.mod` 声明 Go 1.27.4，211 个模块依赖，
@@ -155,14 +152,16 @@ pnpm dev:setup
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 完整环境：后端与前端并行，Ctrl+C 一起停（含下载） |
-| `pnpm dev:setup` | 安装向导模式：**不创建任何账号**，先自己在 `/setup` 走一遍初始化 |
-| `pnpm dev:backend` | 只起 PostgreSQL + Redis + 后端 |
-| `pnpm dev:frontend` | 只起前端（等同 `pnpm dev:web`） |
-| `pnpm dev:reset` | 按端口清残留进程后重启前端 |
-| `pnpm devstack install` | 只安装（下载 PG / Redis / 后端 + 初始化数据库） |
-| `pnpm devstack start` | 起数据库 / Redis / 后端（不含前端） |
-| `pnpm devstack stop` | 停全部服务 |
+| `pnpm dev` | 在前台运行 PostgreSQL、Redis、后端与前端 |
+| `pnpm dev:setup` | 在前台启动后端栈，完成 `/setup` 后重启后端并启动前端 |
+| `pnpm dev:backend` | 在前台运行 PostgreSQL、Redis 与后端 |
+| `pnpm dev:frontend` 或 `pnpm dev:web` | 在前台独立运行前端，启动无须后端 |
+| `pnpm dev:reset [--port <端口>]` | 请求停止匹配端口的本项目独立前端会话，再以前台模式启动独立前端 |
+| `pnpm devstack install` | 下载 PostgreSQL、Redis 及后端，初始化数据库 |
+| `pnpm devstack start` 或 `pnpm devstack:start` | 等同 `pnpm dev:backend` |
+| `pnpm devstack start --setup` | 在前台运行后端栈的安装向导模式，完成后重启后端 |
+| `pnpm devstack start --no-backend` | 在前台只运行 PostgreSQL 与 Redis |
+| `pnpm devstack stop` 或 `pnpm devstack:stop` | 向当前开发栈的运行会话请求停止 |
 | `pnpm devstack status` | 看服务状态 |
 | `pnpm devstack doctor` | 诊断：会复用还是下载 |
 | `pnpm devstack reset` | 清空数据库与数据（二进制保留） |
@@ -180,53 +179,28 @@ pnpm dev:setup
 ├── redis/              Redis 二进制
 ├── redis-data/         Redis 持久化
 ├── backend/            后端二进制 + config.yaml + data/
-└── logs/               各服务日志 + dev-start.log
+└── logs/               启动会话日志与服务日志
 ```
 
-## 启动输出
+## 启动输出与日志
 
-启动阶段是 bun 风格的多任务进度条（ANSI，零依赖）：
+启动时，交互终端显示当前模式的任务进度。Windows 会分段打印进度条，终端历史可以回看。非交互终端逐行输出。
+服务就绪后，终端打印实际访问地址，再实时显示服务日志，包括 Vite 的热更新与报错。安装向导等待期间也会实时显示运行日志。
+`NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
 
-```
-devstack
-  ✓ postgres  port 55432  2.9s
-  ✓ redis     port 56379  1.6s
-  ✓ backend   port 8080  2.9s
-  ✓ upstream
-  ⠿ frontend  ██████░░░░  warmup 4/5
-```
+日志默认写入 `.devstack/logs/`。配置了 `STACK_DIR` 时，日志在该目录下的 `logs/` 中。
 
-完成后进度条收掉，打印对齐的地址与账号，之后 vite 输出（地址、HMR、报错）原样透传：
-
-```
-  ✓ ready in 5.7s
-
-  frontend  http://localhost:3000
-  backend   http://127.0.0.1:8080
-  postgres  127.0.0.1:55432
-  redis     127.0.0.1:56379
-
-  admin     admin@local.test / admin123456
-  user      user@local.test  / user123456
-```
-
-- 下载信息（字节数、速度、换源）显示在任务行右侧，不单独占行；
-- 耗时只在任务结束时显示；
-- 非 TTY（重定向到文件）降级成逐行日志；
-- `NO_COLOR=1` 只关颜色；`STACK_NO_PROGRESS=1` 关掉进度条。
-
-本次启动的完整输出写在 `.devstack/logs/dev-start.log`，**每次启动覆盖**，不会无限增长。
+| 文件名 | 内容 |
+| --- | --- |
+| `dev-start.log` | 最近一次完整环境或后端栈会话的输出 |
+| `dev-frontend-<PID>.log` | 独立前端会话的输出，按进程 ID 单独保存 |
+| `postgres.log`、`redis.log`、`backend.log` | 各服务的原始日志 |
 
 ## 启动流程
 
-```
-安装检测（四件事并行）→ PostgreSQL ∥ Redis → 后端 ∥ 前端
-```
-
-- **安装阶段并行**：PG 下载、Redis 下载、后端下载同时进行；PG 解压完立刻 `initdb`，
-  与另外两个下载继续重叠。上游源码不参与（按需拉取）。
-- **前后端并行**：前端 vite 起来后 `/` 就能返回 HTML，只有 `/api` 需要后端，首屏不依赖后端
-  （配置注入有 2s 超时兜底）。
+- **后端栈**先检查安装，再启动 PostgreSQL 和 Redis，最后启动后端。所需组件并行下载，
+  上游源码按需另行拉取。完整环境等后端就绪后启动 Vite。
+- **独立前端**启动 Vite 即可提供页面，连接后端的请求取决于代理目标是否可达。
 - **首屏预热**：vite dev 按需编译，首次访问要转换 180+ 个模块（实测 4~5s，二次访问仅 0.3s）。
   两层预热：`vite.config.ts` 的 `server.warmup.clientFiles`，加上 `start-dev.mjs` 主动请求
   `/`、`main.ts`、`App.vue`、`style.css`、`router/index.ts`，全部拿到才提示就绪。实测首屏 **4966ms → 386ms**。
@@ -235,26 +209,16 @@ devstack
 
 ## 端口
 
-首选端口如下；**被别的程序占用时自动顺延**，不需要手动改配置。
-
-| 服务 | 首选 | 说明 |
+| 服务 | 端口 | 占用时的行为 |
 | --- | --- | --- |
-| 前端 | 3000 | 被占就 3001、3002… |
-| 后端 | 8080 | 同上 |
-| PostgreSQL | 55432 | 同上 |
-| Redis | 56379 | 同上 |
+| 前端 | `VITE_DEV_PORT`，默认 `3000` | 依次尝试下一端口，以启动输出为准 |
+| 后端 | `8080` | 启动失败 |
+| PostgreSQL | `55432` | 启动失败 |
+| Redis | `56379` | 启动失败 |
 
-启动前 `scripts/devstack/ports.mjs` 统一解析一次，结果写进 `.devstack/ports.json`：
-
-- 端口空着 → 直接用；
-- 被**我们自己的**上次实例占着（PG 看 `pg_ctl status`、Redis 发 `PING`、后端探 `/health`）→ 复用，不换；
-- 被**别人的程序**占着 → 往后 +1 找空位，并在日志里说明「端口 X 被占用，改用 Y」。
-
-解析结果会缓存到 `ports.json`，下次启动沿用同一组端口，不会每次漂。想重新挑端口：
-`pnpm devstack reset` 或 `clean`（会连 `ports.json` 一起删）。
-
-后端 `config.yaml` 里记着数据库 / 缓存 / 自身端口，端口顺延后启动前会自动同步那三行
-（`syncConfigPorts()`），保证配置和实际监听一致——否则后端会去连旧端口。
+后端栈所需的固定端口已被占用时，命令会报告冲突。外部进程和旧会话留下的进程都会继续运行，
+开发栈不会接管它们。仍在运行的本项目后端栈可在原终端按 `Ctrl+C`，或使用 `pnpm devstack stop`。
+旧版留下的游离进程需手动确认并关闭。独立前端可在这些端口有冲突时照常启动。
 
 **始终用项目自带版本**，不碰系统的 5432 / 6379。装过 / 没装 / 后来装 / 后来卸，行为一致。
 唯一例外：macOS / Linux 官方无 Redis 预编译包，项目内没有 `redis-server` 时退化用系统版本。
@@ -294,14 +258,11 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## Ctrl+C
 
-**不会卡住**。Windows 上 pnpm 的 script 由 cmd.exe 通过临时 .cmd 批处理跑，按 Ctrl+C 时
-cmd 会打印 `终止批处理操作吗(Y/N)?` 并阻塞等待输入，而服务其实早已停完（约 250ms）。
+在启动、等待安装向导或运行期间按 `Ctrl+C`，命令会取消正在进行的下载，关闭本次会话启动的
+服务。其他会话和外部服务继续运行。在 Windows 交互终端中，退出无需回复 `终止批处理操作吗(Y/N)?`。
 
-`suppressBatchPrompt()` 在收尾完成、退出前，顺着父进程链找到最近的 cmd.exe 并结束它。
-只杀最近的那个祖先（实测 6 个并发 cmd 只杀 1 个），拿不到进程链时安静放弃。
-
-**会立刻停掉下载**：收到 SIGINT 后第一件事就是断开连接、删 `.part`，然后再停服务。
-再按一次直接退（130）。
+也可在另一个终端运行 `pnpm devstack stop`，向当前开发栈的后端会话请求关闭。该会话内的前端
+随会话退出，独立前端会话继续运行。
 
 ## 上游源码快照
 
@@ -346,6 +307,9 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 
 - 数据库：`.devstack/postgres-data/`；后端配置与上传：`.devstack/backend/`
 - 回到全新状态：`pnpm devstack reset`（保留二进制）或 `pnpm devstack clean`（全删）
-- 端口被占：`pnpm devstack stop`；前端冲突用 `pnpm dev:reset`
+- 固定端口被占时，先确认占用者。当前开发栈可从原终端退出，也可用 `pnpm devstack stop` 请求关闭。
+- 要重启独立前端时，可在原终端退出后重跑，或用 `pnpm dev:reset`。该命令默认查找
+  `VITE_DEV_PORT`（默认 `3000`）上的独立前端会话。若前端已顺延，用 `pnpm dev:reset --port <端口>`
+  指定启动时打印的实际端口。外部进程继续运行，前端启动时会顺延端口。
 - 初始化失败：看 `.devstack/logs/backend.log`，再 `pnpm devstack reset && pnpm dev`
   （`reset` 会连 `config.yaml` 一起删，后端才会重新初始化）

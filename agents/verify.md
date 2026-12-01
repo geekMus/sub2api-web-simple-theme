@@ -52,11 +52,8 @@ curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
 
 把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.mjs` 会读。
 
-改了代码页面不变，通常是 3000 端口被旧进程占着：
-
-```bash
-pnpm dev:reset    # 按端口整棵杀进程后重启
-```
+如果浏览器还停在旧前端，先核对当前启动输出里的地址。完整开发栈用 Ctrl+C 结束原会话，再运行 `pnpm dev`。
+独立前端可用 `pnpm dev:reset --port <实际端口>` 重启该会话。
 
 ### 单页截图
 

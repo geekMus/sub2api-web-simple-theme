@@ -105,7 +105,7 @@ export const PATHS = {
   lockFile: join(ROOT, 'upstream.lock.json'),
 }
 
-/** 各服务首选端口（被别的程序占用时自动顺延，见 ports.mjs） */
+/** 后端栈固定端口与 Vite 的默认起始端口。 */
 export const DEFAULT_PORTS = {
   backend: 8080,
   postgres: 55432,
@@ -113,28 +113,8 @@ export const DEFAULT_PORTS = {
   frontend: 3000,
 }
 
-/**
- * 运行时实际使用的端口。
- *
- * 默认等于首选值；启动前由 `resolvePorts()`（ports.mjs）解析并填充。
- * 所有用到端口的模块都必须走 `getPort()`，不要在模块加载时把值拷走——
- * 那样解析发生在后面，拷贝到的永远是默认值。
- */
-const runtimePorts = { ...DEFAULT_PORTS }
-
 export function getPort(name) {
-  return runtimePorts[name] ?? DEFAULT_PORTS[name]
-}
-
-export function getPorts() {
-  return { ...runtimePorts }
-}
-
-export function setPorts(ports) {
-  for (const [name, value] of Object.entries(ports)) {
-    const port = Number(value)
-    if (Number.isFinite(port) && port > 0 && port <= 65535) runtimePorts[name] = port
-  }
+  return DEFAULT_PORTS[name]
 }
 
 export const isWindows = process.platform === 'win32'

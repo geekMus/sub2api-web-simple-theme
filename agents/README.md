@@ -25,7 +25,8 @@
 
 | 文档 | 什么时候改 |
 | --- | --- |
-| `README.md` | 项目定位、命令、目录结构、文档索引变化 |
+| [README.md](../README.md) | 项目定位、命令、目录结构、文档索引变化 |
+| [docs/DEVSTACK.md](../docs/DEVSTACK.md) | 开发命令、端口、启动输出、会话管理变化 |
 | `AGENTS.md` | 硬性规则变化（改前确认是用户本意） |
 | `agents/*.md` | 分区、落点、验证方式变化 |
 | `docs/ARCHITECTURE.md` | 启动链路、数据流、构建形态变化 |
@@ -49,5 +50,5 @@
 | 管理端样式被用户端污染 | 管理端必须走 `AppLayout`，不套 `ConsoleShell`/`UserShell` |
 | 内核区 import 了 `@/upstream/**` | 把 UI 常量/样式移出内核，或改由页面注入 |
 | `check-kernel-drift` 报未登记 | 在 `docs/KERNEL-PATCHES.md` 补一行 |
-| 改完页面不刷新 | 只杀 vite 会留孤儿进程，用 `pnpm dev:reset` 按端口清 |
+| 要重启开发服务 | 在启动终端按 `Ctrl+C`，退出后重跑原命令。独立前端也可用 `pnpm dev:reset`，端口顺延时用 `--port` 指定实际端口 |
 | 类型报错就想改 `src/types` | 在视图里派生兜底，或登记 UI 需求 |

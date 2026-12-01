@@ -7,33 +7,15 @@
  *   2. 启动 PG、Redis、后端。
  *
  * 这里把流程收敛成一份，避免两边各写一套导致「一个快一个慢、一个有进度条一个没有」。
- * 两个入口只在「装完/起完之后做什么」上不同：
- *   - start-dev：再起 vite 前端 + 首屏预热，并接管 Ctrl+C 收尾；
- *   - index.mjs：打印服务状态后退出（服务是 detach 的，不需要守着）。
- *
- * 所有步骤都接受 progress（progress.mjs 的实例）；不传就退回纯文本日志。
+ * 启动入口统一管理本次服务的就绪、日志和退出，安装也复用这里的步骤。
  */
 
 import { existsSync } from 'node:fs'
-import { PATHS, assertDevstackPath, getPort, getPorts } from './paths.mjs'
-import { resolvePorts } from './ports.mjs'
+import { DEFAULT_PORTS, PATHS, assertDevstackPath, getPort } from './paths.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { log, muteModuleLogs, prepareStackDir, writeJson } from './util.mjs'
-
-/** 没有进度条时的空实现，让调用点不必到处判空 */
-export function nullProgress() {
-  return {
-    start: () => {},
-    add: () => {},
-    update: () => {},
-    done: () => {},
-    fail: () => {},
-    logAbove: () => {},
-    stop: () => {},
-  }
-}
 
 /**
  * 安装阶段：三件事互不依赖，全部并行。
@@ -45,11 +27,11 @@ export function nullProgress() {
  * 只有 `pnpm sync:upstream` 和 `pnpm check:kernel` 才按需拉（见 upstream.mjs），
  * 所以 `pnpm dev` 的首次成本只剩 PG / Redis / 后端三个下载。
  */
-export async function prepareStack(progress, { force = false } = {}) {
+export async function prepareStack(progress, { force = false, signal } = {}) {
+  signal?.throwIfAborted()
   assertDevstackPath()
   await prepareStackDir(PATHS.devstack)
-  // 端口必须先解析：后面所有模块都按解析结果决定监听/连接哪个端口
-  await resolvePorts()
+  signal?.throwIfAborted()
 
   // 进度条负责表达每个组件状态，模块内部的 log.ok 会重复，这里静音掉。
   // 但只有进度条真的在渲染时才静音：非 TTY（重定向到文件）时进度条不显示，
@@ -59,7 +41,11 @@ export async function prepareStack(progress, { force = false } = {}) {
   for (const name of ['postgres', 'redis', 'backend']) progress.add(name)
 
   const tasks = [
-    ['postgres', () => installPostgres({ force }).then(() => initCluster({ force }))],
+    ['postgres', async () => {
+      await installPostgres({ force })
+      signal?.throwIfAborted()
+      await initCluster({ force, signal })
+    }],
     ['redis', () => installRedis({ force })],
     ['backend', () => installBackend({ force })],
   ]
@@ -77,12 +63,13 @@ export async function prepareStack(progress, { force = false } = {}) {
   )
   unmute()
 
+  signal?.throwIfAborted()
   const failed = results.find((r) => r.status === 'rejected')
-  if (failed && failed.status === 'rejected') throw failed.reason
+  if (failed) throw failed.reason
 
   writeJson(PATHS.manifest, {
     installedAt: new Date().toISOString(),
-    ports: getPorts(),
+    ports: { backend: DEFAULT_PORTS.backend, postgres: DEFAULT_PORTS.postgres, redis: DEFAULT_PORTS.redis },
     platform: process.platform,
     arch: process.arch,
   })
@@ -91,62 +78,61 @@ export async function prepareStack(progress, { force = false } = {}) {
 /**
  * 启动阶段：PostgreSQL 与 Redis 并行启动，两者就绪后启动后端。
  */
-export async function startStack(progress, { withBackend: needBackend = true, setup = false } = {}) {
-  // 同上：只有进度条在渲染时才静音模块日志
+export async function startStack(progress, { withBackend = true, setup = false, signal, onOutput, onExit }) {
+  const startup = new AbortController()
+  const serviceOptions = { signal: AbortSignal.any([signal, startup.signal]), onOutput, onExit }
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
-  progress.add('postgres')
-  progress.add('redis')
-  await Promise.all([
-    (async () => {
-      progress.update('postgres', {})
-      await startPostgres()
-      progress.done('postgres', 'port ' + getPort('postgres'))
-    })(),
-    (async () => {
-      progress.update('redis', {})
-      await startRedis()
-      progress.done('redis', 'port ' + getPort('redis'))
-    })(),
-  ])
-  await ensureDatabase()
-  if (needBackend) {
-    progress.add('backend')
-    progress.update('backend', {})
-    await startBackend({ setup })
-    progress.done('backend', 'port ' + getPort('backend'))
+  async function start(name, run) {
+    progress.update(name, { detail: '启动中' })
+    try {
+      serviceOptions.signal.throwIfAborted()
+      await run(serviceOptions)
+      progress.done(name, 'port ' + getPort(name))
+    } catch (error) {
+      startup.abort(error)
+      progress.fail(name, error.message)
+      throw error
+    }
   }
-  unmute()
+
+  try {
+    // 即使一个服务失败，也等另一个结束启动后再开始清理，避免关闭后又派生进程。
+    await Promise.allSettled([start('postgres', startPostgres), start('redis', startRedis)])
+    serviceOptions.signal.throwIfAborted()
+    await ensureDatabase()
+    if (withBackend) await start('backend', (options) => startBackend({ ...options, setup }))
+  } finally {
+    unmute()
+  }
 }
 
 /**
  * 停止全部服务（后端 → Redis → PostgreSQL）。
  * 传 progress 时用任务行显示每步状态；不传则退回模块自己的日志。
  */
-export async function stopStack(progress) {
-  if (!progress) {
-    await stopBackend()
-    await stopRedis()
-    await stopPostgres()
-    return
-  }
+export async function stopStack(progress, { withBackend = true } = {}) {
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
   const steps = [
-    ['backend', stopBackend],
+    ...(withBackend ? [['backend', stopBackend]] : []),
     ['redis', stopRedis],
     ['postgres', stopPostgres],
   ]
-  for (const [name, fn] of steps) {
-    progress.add(name)
-    progress.update(name, {})
-    try {
-      await fn()
-      progress.done(name, 'stopped')
-    } catch (err) {
-      progress.fail(name, err instanceof Error ? err.message : String(err))
-      throw err
+  const failures = []
+  try {
+    for (const [name, stop] of steps) {
+      progress.update(name, { detail: '停止中' })
+      try {
+        await stop()
+        progress.done(name, '已停止')
+      } catch (error) {
+        progress.fail(name, error.message)
+        failures.push(error.message)
+      }
     }
+  } finally {
+    unmute()
   }
-  unmute()
+  if (failures.length) throw new Error(failures.join('，'))
 }
 
 /**

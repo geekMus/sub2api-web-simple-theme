@@ -12,12 +12,14 @@
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, exe, getPort } from './paths.mjs'
+import { setTimeout as delay } from 'node:timers/promises'
+import { PATHS, exe, getPort } from './paths.mjs'
 import { backendBinary, backendSource } from './registry.mjs'
 import { githubUrls } from './mirrors.mjs'
 import { postgresConn } from './postgres.mjs'
 import { redisConn } from './redis.mjs'
-import { ensureDir, extract, fileSize, isPortBusy, log, waitForPort } from './util.mjs'
+import { createService } from './service-process.mjs'
+import { ensureDir, extract, fileSize, isPortBusy, log } from './util.mjs'
 
 /** 默认管理员账号（固定密码，仅本地开发用；可在 .env 覆盖，只在首次初始化生效） */
 export const DEFAULT_ADMIN = {
@@ -101,80 +103,54 @@ function backendEnv({ setup = false } = {}) {
   return env
 }
 
-let backendProcess = null
+const backend = createService('backend', '后端')
 
-export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
-  if (await waitForPort(getPort('backend'), { timeoutMs: 800, quiet: true })) {
-    log.ok('后端已在运行（端口 ' + getPort('backend') + '）')
-    return
-  }
-  // config.yaml 里记着数据库 / 缓存 / 自身端口；端口顺延过就必须同步，否则后端连错地方
+export async function startBackend({ timeoutMs = 180000, setup = false, signal, onOutput, onExit } = {}) {
+  signal?.throwIfAborted()
+  const port = getPort('backend')
+  if (await isPortBusy(port)) throw new Error('后端固定端口 ' + port + ' 已被占用')
+  signal?.throwIfAborted()
   syncConfigPorts()
   ensureDir(PATHS.logs)
   ensureDir(join(PATHS.backend, 'data'))
-  const logFile = join(PATHS.logs, 'backend.log')
-  // 安装向导模式不算「首次运行」：不自动建表、不预置账号，一切交给向导
-  const firstRun =
-    !setup && !existsSync(join(PATHS.backend, 'config.yaml')) && !existsSync(join(PATHS.backend, '.installed'))
+  const firstRun = !setup && isSetupPending()
   log.step(
     setup
       ? '启动后端（安装向导模式：不创建任何账号）'
       : firstRun
         ? '启动后端（首次运行：自动建表 + 创建管理员）'
-        : '启动后端（端口 ' + getPort('backend') + '）',
+        : '启动后端（端口 ' + port + '）',
   )
 
-  const { spawn } = await import('node:child_process')
-  const { openSync } = await import('node:fs')
-  const out = openSync(logFile, 'a')
-  backendProcess = spawn(backendBinary(), [], {
+  await backend.start({
+    command: backendBinary(),
     cwd: PATHS.backend,
-    stdio: ['ignore', out, out],
     env: backendEnv({ setup }),
-    detached: true,
+    logFile: join(PATHS.logs, 'backend.log'),
+    signal,
+    onOutput,
+    onExit,
+    timeoutMs,
+    readyPattern: /Server started on |Setup wizard available at http:\/\//,
+    isReady: () => isPortBusy(port),
+    async afterReady(startupSignal) {
+      // The backend logs its address before ListenAndServe reports any bind failure.
+      await delay(100, undefined, { signal: startupSignal })
+      if (!firstRun) return
+      // AUTO_SETUP 只建管理员，这里再补一个普通用户，方便直接登录用户端调试
+      const { seedDevUsers, printSeedAccounts } = await import('./seed-users.mjs')
+      startupSignal.throwIfAborted()
+      await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + port })
+      startupSignal.throwIfAborted()
+      log.step('开发账号（首次初始化已写入数据库）：')
+      printSeedAccounts()
+    },
   })
-  backendProcess.on('error', (err) => log.err('后端启动失败：' + err.message))
-  backendProcess.unref()
-
-  const ready = await waitForPort(getPort('backend'), { timeoutMs, label: '后端' })
-  if (!ready) {
-    try {
-      const { readFileSync } = await import('node:fs')
-      const tail = readFileSync(logFile, 'utf8').trim().split(/\r?\n/).slice(-12).join('\n')
-      log.err('后端启动超时，日志尾部：')
-      console.error(tail)
-    } catch {
-      log.err('后端启动超时，日志：' + logFile)
-    }
-    throw new Error('后端启动超时')
-  }
-  if (firstRun) {
-    log.ok('后端已启动（首次初始化完成）')
-    // AUTO_SETUP 只建管理员，这里再补一个普通用户，方便直接登录用户端调试
-    const { seedDevUsers, printSeedAccounts } = await import('./seed-users.mjs')
-    await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + getPort('backend') })
-    log.step('开发账号（首次初始化已写入数据库）：')
-    printSeedAccounts()
-  } else {
-    log.ok('后端已启动 → http://127.0.0.1:' + getPort('backend'))
-  }
+  log.ok('后端已启动 → http://127.0.0.1:' + port)
 }
 
 export async function stopBackend() {
-  if (!(await waitForPort(getPort('backend'), { timeoutMs: 600, quiet: true }))) {
-    log.dim('后端未运行')
-    return
-  }
-  log.step('停止后端')
-  if (backendProcess) {
-    try {
-      backendProcess.kill()
-    } catch {
-      /* ignore */
-    }
-    backendProcess = null
-  }
-  log.ok('后端已停止')
+  await backend.stop()
 }
 
 /** 是否还停在「需要走安装向导」的状态（config.yaml 与 .installed 都不存在） */
@@ -195,7 +171,7 @@ export function setupWizardUrl() {
 /**
  * 把 config.yaml 里的 database / redis / server 端口同步成当前实际端口。
  *
- * 后端以「config.yaml 存在」判定已初始化，所以端口顺延后它仍会读旧端口去连库；
+ * 后端以「config.yaml 存在」判定已初始化，所以从旧版端口迁移时它仍会读旧端口去连库；
  * 这里只改那几行 port，其余（jwt.secret 等）原样保留。
  * 文件不存在（还没初始化）时什么都不做。
  */
@@ -247,24 +223,14 @@ export function syncConfigPorts() {
  * 等待开发者完成安装向导。
  *
  * 向导写盘顺序是 config.yaml → .installed，所以 .installed 出现即表示配置已完整。
- * 不设超时：开发者可能慢慢填，Ctrl+C 由 start-dev 的信号处理收尾。
  */
-export async function waitForSetupComplete({ pollMs = 500 } = {}) {
+export async function waitForSetupComplete({ pollMs = 500, signal } = {}) {
   const lock = join(PATHS.backend, '.installed')
   while (!existsSync(lock)) {
-    await new Promise((r) => setTimeout(r, pollMs))
+    await delay(pollMs, undefined, { signal })
   }
+  signal?.throwIfAborted()
   return true
-}
-
-/** 等端口释放（重启时避免和旧进程抢端口） */
-async function waitForPortFree(port, { timeoutMs = 15000 } = {}) {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
-    if (!(await isPortBusy(port))) return true
-    await new Promise((r) => setTimeout(r, 300))
-  }
-  return false
 }
 
 /**
@@ -275,12 +241,11 @@ async function waitForPortFree(port, { timeoutMs = 15000 } = {}) {
  * 进程仍停在 **setup server**（只有 /setup/* 路由，没有 /api/v1），前端会一直 404。
  * 所以由 devstack 替它重启，把后端从「向导模式」换成「正常模式」。
  */
-export async function restartBackend({ setup = false } = {}) {
+export async function restartBackend(options = {}) {
+  const { signal } = options
   // 先等一会儿：install 的响应要先送到浏览器，再动进程
-  await new Promise((r) => setTimeout(r, 1200))
+  await delay(1200, undefined, { signal })
   await stopBackend()
-  if (!(await waitForPortFree(getPort('backend')))) {
-    throw new Error('后端端口 ' + getPort('backend') + ' 未被释放，无法重启')
-  }
-  await startBackend({ setup })
+  signal?.throwIfAborted()
+  await startBackend(options)
 }

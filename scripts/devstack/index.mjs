@@ -12,8 +12,8 @@
  *
  * 用法：
  *   node scripts/devstack/index.mjs install     # 只安装依赖（下载 + 初始化数据库）
- *   node scripts/devstack/index.mjs start       # 安装（如需要）+ 启动全部服务
- *   node scripts/devstack/index.mjs stop        # 停止全部服务
+ *   node scripts/devstack/index.mjs start       # 安装（如需要）+ 前台运行后端栈
+ *   node scripts/devstack/index.mjs stop        # 请求当前后端栈会话退出
  *   node scripts/devstack/index.mjs status      # 查看各服务状态
  *   node scripts/devstack/index.mjs reset       # 清空数据库与数据（保留二进制）
  *   node scripts/devstack/index.mjs clean       # 删除整个 .devstack
@@ -29,13 +29,13 @@
 
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { PATHS, devstackPathError, assertDevstackPath, getPort } from './paths.mjs'
-import { startPostgres, stopPostgres, isRunning as pgRunning } from './postgres.mjs'
-import { stopRedis, isRunning as redisRunning } from './redis.mjs'
-import { isSetupPending, restartBackend, setupWizardUrl, stopBackend, waitForSetupComplete } from './backend.mjs'
+import { PATHS, devstackPathError, getPort } from './paths.mjs'
+import { assertNoLegacyServices } from './ports.mjs'
 import { createProgress } from './progress.mjs'
-import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
-import { log, parseArgs, waitForPort, fail, setLogSink, setDownloadProgressSink } from './util.mjs'
+import { prepareStack, attachProgress } from './lifecycle.mjs'
+import { openSession, requestSessionStop } from './session-control.mjs'
+import { runDev } from './start-dev.mjs'
+import { isPortBusy, log, parseArgs, fail, setChildOutputSink, setLogSink, setDownloadProgressSink } from './util.mjs'
 
 const args = parseArgs()
 
@@ -46,7 +46,7 @@ const args = parseArgs()
 async function withProgress(title, fn) {
   const progress = createProgress({ title })
   progress.start()
-  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink)
+  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
   try {
     return await fn(progress)
   } finally {
@@ -62,49 +62,23 @@ async function install({ force = false } = {}) {
   })
 }
 
-async function start({ withBackend = true, setup = false } = {}) {
-  await withProgress('启动开发栈', async (progress) => {
-    await prepareStack(progress, {})
-    await startStack(progress, { withBackend, setup })
-    if (setup) await runSetupIfPending(progress)
-  })
-  printStatus()
-}
-
-/**
- * 安装向导模式：等开发者在 /setup 走完，再替后端重启到正常模式。
- *
- * 后端 `/setup/install` 只会在 systemd（Linux）下真的退出重启，
- * Windows / macOS 上进程仍停在 setup server（没有 /api/v1），所以这里代劳。
- */
-async function runSetupIfPending(progress) {
-  if (!isSetupPending()) {
-    log.dim('检测到已初始化过，跳过安装向导')
-    return
-  }
-  progress.add('setup')
-  progress.update('setup', { detail: '等待 /setup 完成' })
-  log.ok('安装向导：' + setupWizardUrl())
-  log.dim('不会创建任何账号；数据库 sub2api/sub2api/postgres，缓存 127.0.0.1:' + getPort('redis'))
-  await waitForSetupComplete()
-  progress.done('setup', '已初始化')
-
-  progress.add('backend')
-  progress.update('backend', { detail: '重启到正常模式' })
-  await restartBackend({ setup: false })
-  progress.done('backend', 'port ' + getPort('backend'))
-  log.ok('后端已重启到正常模式（/api/v1 可用）')
-}
-
 async function stop() {
-  await stopStack()
-  log.ok('全部服务已停止')
+  if (await requestSessionStop('stack')) log.ok('后端栈会话已停止')
+  else log.dim('当前开发栈没有受管会话')
+}
+
+async function withExclusiveStack(run) {
+  const release = await openSession('stack')
+  try {
+    await assertNoLegacyServices()
+    await run()
+  } finally {
+    await release()
+  }
 }
 
 async function printStatus() {
-  const pg = await pgRunning()
-  const rd = await redisRunning()
-  const be = await waitForPort(getPort('backend'), { timeoutMs: 700, quiet: true })
+  const [pg, rd, be] = await Promise.all(['postgres', 'redis', 'backend'].map((name) => isPortBusy(getPort(name))))
   console.log('')
   console.log('  服务状态')
   console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  http://127.0.0.1:' + getPort('postgres') + (pg ? '' : '  (未运行)'))
@@ -176,20 +150,18 @@ async function doctor() {
  */
 async function reset() {
   log.step('重置数据库与数据')
-  await stop()
   rmSync(PATHS.postgresData, { recursive: true, force: true })
   rmSync(PATHS.redisData, { recursive: true, force: true })
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
   rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
   rmSync(join(PATHS.backend, '.installed'), { force: true })
-  // 端口解析结果也一起清掉：下次启动重新挑一组干净端口
+  // 清除旧版留下的端口记录。
   rmSync(PATHS.portsFile, { force: true })
   log.ok('已清空（二进制保留，下次 start 会重新初始化并重建开发账号）')
 }
 
 async function clean() {
   log.step('删除 .devstack（含所有二进制与数据）')
-  await stop()
   // Windows 上进程刚退出时文件句柄可能还没释放，重试几次再放弃
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
@@ -211,10 +183,16 @@ const command = process.argv[2] || 'start'
 try {
   switch (command) {
     case 'install':
-      await install({ force: Boolean(args.force) })
+      await withExclusiveStack(() => install({ force: Boolean(args.force) }))
       break
     case 'start':
-      await start({ withBackend: !args['no-backend'], setup: Boolean(args.setup) && !args['no-backend'] })
+      process.exitCode = await runDev({
+        frontend: false,
+        backend: !args['no-backend'],
+        setup: Boolean(args.setup) && !args['no-backend'],
+        force: Boolean(args.force),
+        command: 'pnpm devstack start',
+      })
       break
     case 'stop':
       await stop()
@@ -226,10 +204,12 @@ try {
       await doctor()
       break
     case 'reset':
-      await reset()
+      await stop()
+      await withExclusiveStack(reset)
       break
     case 'clean':
-      await clean()
+      await stop()
+      await withExclusiveStack(clean)
       break
     case 'help':
     case '--help':
@@ -239,9 +219,6 @@ try {
     default:
       fail('未知命令：' + command)
   }
-  // 这些命令都是一次性动作：后台服务已 detach，父进程要主动退出，
-  // 否则 Windows 上子进程句柄会让命令行一直挂着不返回。
-  process.exit(0)
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))
 }

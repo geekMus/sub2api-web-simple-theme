@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "node scripts/devstack/start-dev.mjs",
-    "dev:web": "vite",
+    "dev:web": "node scripts/devstack/start-dev.mjs --frontend-only",
     "dev:backend": "node scripts/devstack/start-dev.mjs --backend-only",
     "dev:frontend": "node scripts/devstack/start-dev.mjs --frontend-only",
     "dev:setup": "node scripts/devstack/start-dev.mjs --setup",
