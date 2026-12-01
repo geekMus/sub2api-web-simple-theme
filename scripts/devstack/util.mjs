@@ -9,25 +9,18 @@
 
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { get as httpGet } from 'node:http'
-import { get as httpsGet } from 'node:https'
 import { basename, dirname, join } from 'node:path'
-import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import mri from 'mri'
+import color from 'picocolors'
+import { Agent, interceptors, request } from 'undici'
 
-const COLORS = {
-  reset: '\x1b[0m',
-  dim: '\x1b[2m',
-  red: '\x1b[31m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[36m',
-}
-
-const useColor = process.stdout.isTTY && !process.env.NO_COLOR
-
-function paint(color, text) {
-  return useColor ? COLORS[color] + text + COLORS.reset : text
+/**
+ * 颜色交给 picocolors：它自己处理 TTY 检测、NO_COLOR、FORCE_COLOR 与
+ * Windows 的 VT 序列启用，不用我们再维护一份 ANSI 码表。
+ */
+function paint(colorFn, text) {
+  return colorFn(text)
 }
 
 /**
@@ -60,20 +53,20 @@ export function muteModuleLogs() {
   }
 }
 
-const emit = (color, prefix, msg, fallback, { allowWhenMuted = false } = {}) => {
+const emit = (colorFn, prefix, msg, fallback, { allowWhenMuted = false } = {}) => {
   if (muteDepth > 0 && !allowWhenMuted) return
-  const line = paint(color, prefix) + msg
+  const line = paint(colorFn, prefix) + msg
   if (logSink) logSink(line)
   else fallback(line)
 }
 
 export const log = {
-  step: (msg) => emit('blue', '▸ ', msg, console.log),
-  ok: (msg) => emit('green', '✔ ', msg, console.log),
+  step: (msg) => emit(color.cyan, '▸ ', msg, console.log),
+  ok: (msg) => emit(color.green, '✔ ', msg, console.log),
   // 告警和错误始终放行：静音只针对「进度条已经表达过」的常规状态
-  warn: (msg) => emit('yellow', '! ', msg, console.warn, { allowWhenMuted: true }),
-  err: (msg) => emit('red', '✘ ', msg, console.error, { allowWhenMuted: true }),
-  dim: (msg) => emit('dim', '  ', msg, console.log),
+  warn: (msg) => emit(color.yellow, '! ', msg, console.warn, { allowWhenMuted: true }),
+  err: (msg) => emit(color.red, '✘ ', msg, console.error, { allowWhenMuted: true }),
+  dim: (msg) => emit(color.dim, '  ', msg, console.log),
 }
 
 /**
@@ -124,8 +117,6 @@ export function fileSize(path) {
 const abortController = new AbortController()
 let abortReason = null
 
-/** 正在进行的下载请求（signal abort 时主动 destroy，node:https 的 get 不会自己断） */
-const activeRequests = new Set()
 
 /** 正在运行的外部命令（如 git clone），取消时一并杀掉，避免孤儿进程继续跑 */
 const activeChildren = new Set()
@@ -136,15 +127,8 @@ const activeChildren = new Set()
  */
 export function abortDownloads(reason = '已取消') {
   abortReason = reason
-  abortController.abort()
-  for (const req of activeRequests) {
-    try {
-      req.destroy(new Error(reason))
-    } catch {
-      /* 已结束 */
-    }
-  }
-  activeRequests.clear()
+  // undici 的 request 都挂着这个 signal，abort 会立刻断开连接
+  abortController.abort(reason)
   const children = [...activeChildren]
   if (children.length) {
     void import('./service-process.mjs').then(({ terminateProcessTree }) =>
@@ -155,6 +139,12 @@ export function abortDownloads(reason = '已取消') {
 
 /** 卡死判定：这么多毫秒没收到任何字节就换源（只防真卡死，不做速度评判） */
 const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 20000)
+
+/** 带重定向跟随的 dispatcher（undici 8 起由 handler 层负责跟随 3xx） */
+function buildDispatcher(maxRedirections) {
+  const agent = new Agent()
+  return agent.compose(interceptors.redirect({ maxRedirections }))
+}
 
 /**
  * 用 Node 原生 http(s) 下载，带进度与重定向跟随。
@@ -187,90 +177,87 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     }
   }
 
-  const fetchOnce = (currentUrl, redirectsLeft = 6) =>
-    new Promise((resolvePromise, rejectPromise) => {
-      throwIfAborted()
-      const mod = currentUrl.startsWith('https:') ? httpsGet : httpGet
-      const req = mod(
-        currentUrl,
-        { headers: { 'User-Agent': 'sub2api-devstack/1.0', Accept: '*/*' } },
-        (res) => {
-          if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
-            res.resume()
-            if (redirectsLeft <= 0) return rejectPromise(new Error('重定向次数过多'))
-            const next = new URL(res.headers.location, currentUrl).toString()
-            return resolvePromise(fetchOnce(next, redirectsLeft - 1))
-          }
-          if (res.statusCode !== 200) {
-            res.resume()
-            return rejectPromise(new Error('HTTP ' + res.statusCode + '：' + currentUrl))
-          }
-          resolvePromise(res)
-        },
-      )
-      // 记进活跃集合：abortDownloads() 会 destroy 它，连接立刻断开
-      activeRequests.add(req)
-      const forget = () => activeRequests.delete(req)
-      req.on('error', (err) => {
-        forget()
-        rejectPromise(err)
-      })
-      req.on('close', forget)
-      req.setTimeout(60000, () => req.destroy(new Error('下载超时')))
-    })
-
-  /** 从单个源下载到 tmp；返回 'ok' | 'stall' */
+  /**
+   * 从单个源下载到 tmp；返回 'ok' | 'stall'。
+   *
+   * 用 undici 的 request：重定向跟随（maxRedirections）、headers 超时、
+   * AbortSignal 取消都由它处理，不用自己拼 301/302/303/307/308 的分支。
+   */
   const downloadFrom = async (currentUrl) => {
-    const res = await fetchOnce(currentUrl)
-    const total = Number(res.headers['content-length'] || 0)
-    let received = 0
-    let lastPrint = 0
+    let stalled = false
     let lastChunkAt = Date.now()
     const startedAt = Date.now()
-    let stalled = false
 
     // 看门狗：只处理「长时间一个字节都收不到」的真卡死，不评判速度
     const watchdog = setInterval(() => {
       if (abortController.signal.aborted) return
       if (Date.now() - lastChunkAt > STALL_MS) {
         stalled = true
-        res.destroy(new Error('卡死'))
+        abortController.abort(new Error('卡死'))
       }
     }, 500)
     watchdog.unref?.()
 
-    res.on('data', (chunk) => {
-      received += chunk.length
-      lastChunkAt = Date.now()
-      const now = Date.now()
-      if (now - lastPrint > 400) {
-        lastPrint = now
-        const mb = (received / 1048576).toFixed(1)
-        const totalMb = total ? (total / 1048576).toFixed(1) : null
-        const percent = total ? Math.floor((received / total) * 100) : null
-        const speed = (received / 1048576 / Math.max(0.001, (now - startedAt) / 1000)).toFixed(1)
-        // 速度只作为右侧文字参考，不参与换源判定
-        const detail = mb + (totalMb ? ' / ' + totalMb : '') + 'MB · ' + speed + 'MB/s'
-        if (downloadProgressSink) {
-          downloadProgressSink({ label, received, total, percent, detail })
-        } else {
-          const pct = percent != null ? ' (' + percent + '%)' : ''
-          process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
-        }
-      }
-    })
+    let received = 0
+    let lastPrint = 0
 
     try {
-      await pipeline(res, createWriteStream(tmp))
+      // undici 8 把重定向移到了 handler 层：RedirectHandler 负责跟随 3xx
+      const res = await request(currentUrl, {
+        method: 'GET',
+        dispatcher: buildDispatcher(6),
+        headers: { 'user-agent': 'sub2api-devstack/1.0', accept: '*/*' },
+        headersTimeout: 60000,
+        bodyTimeout: 60000,
+        signal: abortController.signal,
+      })
+
+      if (res.statusCode !== 200) {
+        await res.body.dump()
+        throw new Error('HTTP ' + res.statusCode + '：' + currentUrl)
+      }
+
+      const total = Number(res.headers['content-length'] || 0)
+
+      // 流式写盘 + 进度回调
+      const out = createWriteStream(tmp)
+      for await (const chunk of res.body) {
+        received += chunk.length
+        lastChunkAt = Date.now()
+        if (!out.write(chunk)) {
+          await new Promise((resolve) => out.once('drain', resolve))
+        }
+        const now = Date.now()
+        if (now - lastPrint > 400) {
+          lastPrint = now
+          const mb = (received / 1048576).toFixed(1)
+          const totalMb = total ? (total / 1048576).toFixed(1) : null
+          const percent = total ? Math.floor((received / total) * 100) : null
+          const speed = (received / 1048576 / Math.max(0.001, (now - startedAt) / 1000)).toFixed(1)
+          // 速度只作为右侧文字参考，不参与换源判定
+          const detail = mb + (totalMb ? ' / ' + totalMb : '') + 'MB · ' + speed + 'MB/s'
+          if (downloadProgressSink) {
+            downloadProgressSink({ label, received, total, percent, detail })
+          } else {
+            const pct = percent != null ? ' (' + percent + '%)' : ''
+            process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
+          }
+        }
+      }
+      await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())))
+      clearInterval(watchdog)
+      if (!downloadProgressSink) process.stdout.write('\r' + ' '.repeat(72) + '\r')
+      return 'ok'
     } catch (err) {
       clearInterval(watchdog)
-      if (abortController.signal.aborted) throw err
       if (stalled) return 'stall'
+      if (abortController.signal.aborted) {
+        const abortErr = new Error(abortReason || '已取消')
+        abortErr.name = 'AbortError'
+        throw abortErr
+      }
       throw err
     }
-    clearInterval(watchdog)
-    if (!downloadProgressSink) process.stdout.write('\r' + ' '.repeat(72) + '\r')
-    return 'ok'
   }
 
   /** 换源提示统一走 sink（进度条右侧），没有 sink 时才打日志 */
@@ -454,26 +441,14 @@ export function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms))
 }
 
-/** 解析命令行 --key=value / --key value */
+/**
+ * 解析命令行参数（mri）。
+ *
+ * mri 原生支持 --key=value、--key value、--flag 三种写法，
+ * 并且会把 `--no-backend` 解析成 `backend: false`——调用方原本就按这个语义用。
+ */
 export function parseArgs(argv = process.argv.slice(2)) {
-  const out = {}
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]
-    if (!arg.startsWith('--')) continue
-    const eq = arg.indexOf('=')
-    if (eq !== -1) {
-      out[arg.slice(2, eq)] = arg.slice(eq + 1)
-    } else {
-      const next = argv[i + 1]
-      if (next !== undefined && !next.startsWith('--')) {
-        out[arg.slice(2)] = next
-        i++
-      } else {
-        out[arg.slice(2)] = true
-      }
-    }
-  }
-  return out
+  return mri(argv)
 }
 
 /**
