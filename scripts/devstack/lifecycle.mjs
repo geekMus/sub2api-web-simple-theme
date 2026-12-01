@@ -113,11 +113,35 @@ export async function startStack(progress, { withBackend: needBackend = true } =
   unmute()
 }
 
-/** 停止全部服务（后端 → Redis → PostgreSQL） */
-export async function stopStack() {
-  await stopBackend()
-  await stopRedis()
-  await stopPostgres()
+/**
+ * 停止全部服务（后端 → Redis → PostgreSQL）。
+ * 传 progress 时用任务行显示每步状态；不传则退回模块自己的日志。
+ */
+export async function stopStack(progress) {
+  if (!progress) {
+    await stopBackend()
+    await stopRedis()
+    await stopPostgres()
+    return
+  }
+  const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
+  const steps = [
+    ['backend', stopBackend],
+    ['redis', stopRedis],
+    ['postgres', stopPostgres],
+  ]
+  for (const [name, fn] of steps) {
+    progress.add(name)
+    progress.update(name, {})
+    try {
+      await fn()
+      progress.done(name, 'stopped')
+    } catch (err) {
+      progress.fail(name, err instanceof Error ? err.message : String(err))
+      throw err
+    }
+  }
+  unmute()
 }
 
 /**

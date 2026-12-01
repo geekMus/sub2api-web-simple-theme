@@ -51,10 +51,60 @@ const onlyBackend = Boolean(args['backend-only'])
 const onlyFrontend = Boolean(args['frontend-only'] || args['skip-devstack'])
 const withBackend = !onlyFrontend && !args['no-backend']
 
+/** 当前活跃的启动进度条（Ctrl+C 时先收掉，避免和停止进度条打架） */
+let activeProgress = null
+let detachActiveProgress = null
+
+/** 收掉当前进度条（幂等） */
+function stopActiveProgress() {
+  if (detachActiveProgress) {
+    try {
+      detachActiveProgress()
+    } catch {
+      /* ignore */
+    }
+    detachActiveProgress = null
+  }
+  if (activeProgress) {
+    try {
+      activeProgress.stop()
+    } catch {
+      /* ignore */
+    }
+    activeProgress = null
+  }
+}
+
+/** 停止流程也用进度条，和启动保持一致的视觉 */
 async function shutdown() {
-  log.step('正在停止开发环境…')
-  await stopStack()
-  log.ok('已全部停止')
+  // 启动没走完就 Ctrl+C：先把启动进度条收掉，否则两个进度条会互相覆盖
+  stopActiveProgress()
+
+  // 擦掉 Ctrl+C 时 cmd.exe 打在当前行的「终止批处理操作吗(Y/N)?」
+  // （它没有换行，所以回到行首 + 清行就能抹掉，避免夹在停止进度条里）
+  if (process.stdout.isTTY) process.stdout.write('\r\x1b[2K')
+
+  const progress = createProgress({ title: 'devstack' })
+  progress.start()
+  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
+  const startedAt = Date.now()
+  try {
+    await stopStack(progress)
+  } finally {
+    detach()
+    progress.stop()
+  }
+  printStoppedBanner(Date.now() - startedAt)
+}
+
+/** 停止完成提示：bun 风格单行 */
+function printStoppedBanner(totalMs) {
+  const dim = (t) => (process.env.NO_COLOR ? t : '\x1b[2m' + t + '\x1b[0m')
+  const green = (t) => (process.env.NO_COLOR ? t : '\x1b[32m' + t + '\x1b[0m')
+  const bold = (t) => (process.env.NO_COLOR ? t : '\x1b[1m' + t + '\x1b[0m')
+  console.log('')
+  console.log('  ' + green('✓') + ' ' + bold('stopped') + ' in ' + (totalMs / 1000).toFixed(1) + 's')
+  console.log('')
 }
 
 let shuttingDown = false
@@ -223,10 +273,9 @@ async function main() {
   })
   progress.start()
   const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
-  const stopProgress = () => {
-    detach()
-    progress.stop()
-  }
+  activeProgress = progress
+  detachActiveProgress = detach
+  const stopProgress = () => stopActiveProgress()
 
   try {
     if (onlyFrontend) {
