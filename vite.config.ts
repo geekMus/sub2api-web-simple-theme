@@ -1,8 +1,9 @@
-import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
+import { defineConfig, type Connect, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { loadEnvFile } from './scripts/env.mjs'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -52,7 +53,7 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
  * 开发态登录态注入（仅 .env 驱动，默认关闭）。
  *
  * 只在把 /api 反代到某个基于 sub2api 的中转站后端时才需要：对方开了 Cloudflare Turnstile，
- * sitekey 绑定线上域名，localhost 渲染不出验证码、登录会被拒。此时在 .env.local 写
+ * sitekey 绑定线上域名，localhost 渲染不出验证码、登录会被拒。此时在 .env 写
  * VITE_DEV_SESSION_TOKEN=<token>，dev server 会把它预置进 localStorage，直接进控制台。
  *
  * 不写这个变量就完全不注入，正常走登录流程（要验证就自己在本地后端造数据）。
@@ -60,8 +61,7 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
  * 安全约束（注入的是真实凭据，务必保持）：
  * - 只在 `vite dev`（apply: 'serve'）生效，构建产物里没有这段脚本；
  * - 只注入来自本机的请求：server.host 是 0.0.0.0，别把 token 发给局域网其它机器；
- * - 这些键必须从 resolved.env 里删掉，否则 Vite 会把 VITE_* 序列化进浏览器端
- *   import.meta.env，token 会随每个模块下发；
+ * - 这些键不得写入浏览器端的 import.meta.env；
  * - 日志里不输出 token。
  */
 
@@ -87,7 +87,7 @@ function isLocalRequest(req: Connect.IncomingMessage): boolean {
   return hostname === 'localhost' || hostname === '[::1]' || hostname.startsWith('127.')
 }
 
-function injectDevSession(env: Record<string, string>): Plugin {
+function injectDevSession(env: Record<string, string | undefined>): Plugin {
   const token = (env.VITE_DEV_SESSION_TOKEN || '').trim()
   let user: unknown = DEV_SESSION_STUB_USER
   const rawUser = (env.VITE_DEV_SESSION_USER || '').trim()
@@ -104,12 +104,6 @@ function injectDevSession(env: Record<string, string>): Plugin {
   return {
     name: 'inject-dev-session',
     apply: 'serve',
-    configResolved(resolved) {
-      // Vite 会把 .env 里的 VITE_* 序列化进浏览器端 import.meta.env，这里摘掉以免 token 泄露
-      delete resolved.env.VITE_DEV_SESSION_TOKEN
-      delete resolved.env.VITE_DEV_SESSION_USER
-      delete resolved.env.VITE_DEV_SESSION_TTL_HOURS
-    },
     configureServer(server) {
       if (!token) return
       server.middlewares.use((req, _res, next) => devSessionScope.run({ local: isLocalRequest(req) }, next))
@@ -165,9 +159,11 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
-  // 加载环境变量
-  const env = loadEnv(mode, process.cwd(), '')
+export default defineConfig(() => {
+  const env = { ...loadEnvFile(__dirname), ...process.env }
+  const publicEnv = Object.entries(env).filter(([key, value]) =>
+    value !== undefined && key.startsWith('VITE_') && !key.startsWith('VITE_DEV_SESSION_'),
+  )
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
   const devPort = Number(env.VITE_DEV_PORT || 3000)
   const previewPort = Number(env.VITE_PREVIEW_PORT || 4173)
@@ -187,12 +183,16 @@ export default defineConfig(({ mode }) => {
   const allowedHosts = [...new Set([...defaultAllowedHosts, ...envAllowedHosts])]
 
   return {
+    // 由项目加载根目录 .env，关闭 Vite 的多文件加载与自动变量暴露。
+    envDir: false as const,
+    envPrefix: [],
+    define: Object.fromEntries(publicEnv.map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)])),
     plugins: [
       vue(),
       checker({
         vueTsc: true,
         // 并行开发时可用 VITE_CHECKER_OVERLAY=off 关掉全屏错误遮罩，便于截图验收
-        overlay: process.env.VITE_CHECKER_OVERLAY !== 'off',
+        overlay: env.VITE_CHECKER_OVERLAY !== 'off',
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env)

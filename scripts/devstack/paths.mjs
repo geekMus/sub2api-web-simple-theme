@@ -20,9 +20,16 @@
 
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadEnvFile } from '../env.mjs'
 
 export const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(SCRIPT_DIR, '..', '..')
+export const fileEnv = loadEnvFile(ROOT)
+
+// 先载入开发栈配置，再初始化下方路径及其他模块中的默认值。Vite 自行读取 VITE_*。
+for (const [key, value] of Object.entries(fileEnv)) {
+  if (!key.startsWith('VITE_')) process.env[key] ??= value
+}
 
 /**
  * 路径是否全部由 ASCII 字符组成。

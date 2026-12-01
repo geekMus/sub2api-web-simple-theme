@@ -8,7 +8,7 @@
  * 国内网络直连这几处经常很慢，所以默认**加速站优先、直连兜底**：
  * 某个源连不上、卡死或速度太慢都会自动换下一个。
  *
- * 覆盖方式（写在 .env / .env.local 或环境变量里）：
+ * 覆盖方式（写在根目录 .env 或环境变量里）：
  *   STACK_MIRROR_GITHUB   GitHub 加速前缀，逗号分隔；给 off 表示只用直连
  *   STACK_MIRROR_MAVEN    Maven 仓库地址，逗号分隔；给 off 表示只用 Maven Central
  *   STACK_MIRROR_GIT      git ls-remote（解析 ref 用）的加速前缀，逗号分隔；给 off 表示只用直连

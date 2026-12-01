@@ -1,7 +1,7 @@
 # 自包含开发栈（.devstack）
 
 PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `pnpm dev` 自动安装。
-开发者电脑只需 **Node >= 20**（不需要 git、不需要预装数据库或后端）。
+开发者电脑只需 **Node 20.19+ 或 22.12+**（不需要 git、不需要预装数据库或后端）。
 
 上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
 只有 `pnpm sync:upstream` 与 `pnpm check:kernel` 会按需拉取。
@@ -29,6 +29,11 @@ pnpm dev          # 首次下载约 350MB，之后复用
 > 后端 AUTO_SETUP 只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 通过管理接口补建，
 > 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
 
+## 环境配置
+
+项目只读取根目录的 `.env`，可从 [.env.example](../.env.example) 复制。已设置的进程环境变量优先于文件中的同名值。
+文件中的值按字面读取，变量引用请写成具体值。修改后重启开发服务。
+
 ## 反代到别人的中转站（本地开发）
 
 默认 `pnpm dev` 连本机 devstack 后端（`http://localhost:8080`）。有时需要在本地前端
@@ -36,7 +41,7 @@ pnpm dev          # 首次下载约 350MB，之后复用
 
 ### 用法
 
-在 `.env.local`（不进版本库）写：
+在根目录 `.env`（不进版本库）写：
 
 ```bash
 VITE_DEV_PROXY_TARGET=https://别人的中转站域名
@@ -58,7 +63,7 @@ Turnstile 的 sitekey 绑定线上域名，`localhost` 渲染不出验证码，�
 这时改用已有的登录态直接进控制台：
 
 ```bash
-# .env.local（token 等同凭据，不要提交）
+# .env（token 等同凭据，不要提交）
 VITE_DEV_SESSION_TOKEN=<从线上浏览器 localStorage.auth_token 取的 token>
 VITE_DEV_SESSION_USER={"id":1,"username":"你","email":"你@example.com","role":"admin"}
 VITE_DEV_SESSION_TTL_HOURS=400          # 可选，默认 400 小时
@@ -70,7 +75,7 @@ dev server 会把它预置进 `localStorage`（`auth_token` / `auth_user` / `tok
 实测行为：
 
 - **只对来自本机的请求注入**：Host 是 `192.168.x.x` 这类局域网地址时不注入（返回的 HTML 里没有那段脚本）
-- **不污染 `import.meta.env`**：token 会从 resolved env 里删掉，不会随模块下发
+- **不污染 `import.meta.env`**：token 只用于本机 HTML 注入，不会随模块下发
 - **只在 `vite dev` 生效**：`pnpm build` 的产物里没有这段脚本
 
 不写 `VITE_DEV_SESSION_TOKEN` 就完全不注入，正常走登录流程。

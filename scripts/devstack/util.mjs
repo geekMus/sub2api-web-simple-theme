@@ -500,31 +500,6 @@ export function parseArgs(argv = process.argv.slice(2)) {
   return out
 }
 
-/** 读取 .env / .env.local（不引入 dotenv 依赖） */
-export function loadEnvFiles(root) {
-  const env = {}
-  for (const name of ['.env', '.env.local']) {
-    const file = join(root, name)
-    if (!existsSync(file)) continue
-    for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-      const trimmed = line.trim()
-      if (!trimmed || trimmed.startsWith('#')) continue
-      const eq = trimmed.indexOf('=')
-      if (eq === -1) continue
-      const key = trimmed.slice(0, eq).trim()
-      let value = trimmed.slice(eq + 1).trim()
-      if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-      ) {
-        value = value.slice(1, -1)
-      }
-      env[key] = value
-    }
-  }
-  return env
-}
-
 /**
  * 准备开发栈目录，并修掉可能从父目录继承下来的破坏性 ACL。
  *
@@ -620,15 +595,6 @@ export function suppressBatchPrompt() {
   } catch {
     // 拿不到进程链就安静放弃：功能退化为「和以前一样」，不会让启动失败
   }
-}
-
-/** 把 .env / .env.local 读进 process.env（已有的不覆盖） */
-export function applyEnvFiles(root) {
-  const env = loadEnvFiles(root)
-  for (const [key, value] of Object.entries(env)) {
-    if (process.env[key] === undefined) process.env[key] = value
-  }
-  return env
 }
 
 export { basename, dirname, join, fileURLToPath }

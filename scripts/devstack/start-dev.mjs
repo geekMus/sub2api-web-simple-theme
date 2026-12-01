@@ -27,7 +27,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { ROOT, getPort } from './paths.mjs'
+import { ROOT, fileEnv, getPort } from './paths.mjs'
 import { createProgress } from './progress.mjs'
 import { startRunLog, RUN_LOG_PATH } from './run-log.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
@@ -35,7 +35,6 @@ import { isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } 
 import {
   abortDownloads,
   isAborted,
-  loadEnvFiles,
   log,
   parseArgs,
   setChildOutputSink,
@@ -46,7 +45,6 @@ import {
 } from './util.mjs'
 
 const args = parseArgs()
-const env = loadEnvFiles(ROOT)
 
 // 三种运行模式互斥，后者优先，便于在 .env 之外临时覆盖
 const onlyBackend = Boolean(args['backend-only'])
@@ -178,7 +176,8 @@ async function warmupFrontend(progress, port) {
  * - 进度条收掉后（ready() 被调用）：**原样透传**，HMR / 报错 / 地址都保持 vite 原生样式。
  */
 function startVite(progress) {
-  const vitePort = Number(env.VITE_DEV_PORT || getPort('frontend'))
+  const configuredPort = process.env.VITE_DEV_PORT ?? fileEnv.VITE_DEV_PORT
+  const vitePort = Number(configuredPort || getPort('frontend'))
 
   const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!existsSync(viteBin)) {
@@ -196,7 +195,7 @@ function startVite(progress) {
     const vite = spawn(
       process.execPath,
       [viteBin, '--port', String(vitePort), '--strictPort'],
-      { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } },
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
     )
 
     const handle = (buf) => {

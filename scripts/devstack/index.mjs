@@ -35,11 +35,9 @@ import { stopRedis, isRunning as redisRunning } from './redis.mjs'
 import { isSetupPending, restartBackend, setupWizardUrl, stopBackend, waitForSetupComplete } from './backend.mjs'
 import { createProgress } from './progress.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
-import { log, parseArgs, waitForPort, fail, applyEnvFiles, setLogSink, setDownloadProgressSink } from './util.mjs'
+import { log, parseArgs, waitForPort, fail, setLogSink, setDownloadProgressSink } from './util.mjs'
 
 const args = parseArgs()
-// .env / .env.local 里的 STACK_* 配置要先读进来，检测逻辑才看得到
-applyEnvFiles(PATHS.root)
 
 /**
  * 用进度条包住一段流程；结束后收掉进度条。
