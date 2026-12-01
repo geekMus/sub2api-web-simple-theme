@@ -43,7 +43,8 @@ pnpm dev:frontend     # 只起前端（假定后端已在跑，等同 pnpm dev:w
 数据库与 Redis 始终用项目自带的版本（固定端口 55432 / 56379），不碰你系统里的 5432 / 6379，
 所以装没装、以后装或卸都不影响。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
-后端地址与端口可用环境变量覆盖（见 `.env.example`，需要时复制成 `.env.local`）。
+后端地址与端口可用环境变量覆盖：把 `.env.example` 复制成 `.env` 改就行
+（`.env` 和 `.env.local` 都会被读，后者优先级更高；两者都已在 `.gitignore` 里）。
 
 ## 构建与部署
 

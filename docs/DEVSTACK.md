@@ -99,7 +99,7 @@ PostgreSQL 便携版在**安装路径含非 ASCII 字符**时，`initdb` 会在 
 两种解决方式，二选一：
 
 - 把项目移到纯 ASCII 路径；
-- 写 `.env.local` 指定一个纯 ASCII 的开发栈目录：
+- 在 `.env`（或 `.env.local`）里指定一个纯 ASCII 的开发栈目录：
 
 ```bash
 STACK_DIR=D:/devstack/sub2api-web
@@ -302,7 +302,7 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 - **太慢**：下载超过 `STACK_DOWNLOAD_SLOW_GRACE_MS`（默认 8s）后平均速度仍低于
   `STACK_DOWNLOAD_SLOW_BPS`（默认 300KB/s）。
 
-覆盖方式（写在 `.env` / `.env.local` 或环境变量）：
+覆盖方式：写在项目根目录的 `.env` 或 `.env.local`（两者都会被读，后者优先），或直接给环境变量。
 
 | 变量 | 作用 | 示例 |
 | --- | --- | --- |
