@@ -86,6 +86,7 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
   let timer = null
   let frame = 0
   let stopped = false
+  let titleDrawn = false
   let lastLines = new Map()
   const startedAt = Date.now()
 
@@ -140,7 +141,12 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
   function draw() {
     if (stopped) return
     const lines = []
-    if (title) lines.push(paint(C.dim, title))
+    // 只有第一次绘制时才打标题：停止阶段复用同一个渲染器，
+    // 再打一遍会在启动横幅下面多出一段「devstack」，看起来像卡了两次。
+    if (title && !titleDrawn) {
+      lines.push(paint(C.dim, title))
+      titleDrawn = true
+    }
     for (const name of order) lines.push(formatTask(tasks.get(name)))
 
     if (interactive) {

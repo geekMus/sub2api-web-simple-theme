@@ -88,7 +88,9 @@ async function shutdown() {
   // （它没有换行，所以回到行首 + 清行就能抹掉，避免夹在停止进度条里）
   if (process.stdout.isTTY) process.stdout.write('\r\x1b[2K')
 
-  const progress = createProgress({ title: 'devstack' })
+  // 不再打标题：启动横幅（ready + 地址）已经打完了，这里再来一个「devstack」
+  // 会夹在横幅和停止结果中间，看起来像启动了两次。
+  const progress = createProgress({ title: null })
   progress.start()
   const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
   const startedAt = Date.now()
