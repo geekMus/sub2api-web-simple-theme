@@ -295,9 +295,12 @@ export default defineConfig(({ mode }) => {
         ],
       },
       proxy: {
+        // ws: true 是必需的：管理端「实时 QPS」走 /api/v1/admin/ops/ws/qps 的 WebSocket，
+        // 不开的话升级请求会被 dev server 当成普通 HTTP 处理，浏览器侧直接连不上。
         '/api': {
           target: backendUrl,
-          changeOrigin: true
+          changeOrigin: true,
+          ws: true
         },
         '/v1': {
           target: backendUrl,
@@ -315,7 +318,7 @@ export default defineConfig(({ mode }) => {
       port: previewPort,
       allowedHosts,
       proxy: {
-        '/api': { target: backendUrl, changeOrigin: true },
+        '/api': { target: backendUrl, changeOrigin: true, ws: true },
         '/v1': { target: backendUrl, changeOrigin: true },
         '/setup': { target: backendUrl, changeOrigin: true }
       }
