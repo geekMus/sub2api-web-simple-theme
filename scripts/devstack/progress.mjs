@@ -62,12 +62,14 @@ function taskSetter(name) {
 
 /**
  * 包装一个任务函数，让它执行期间登记到 liveTasks。
- * @param {string} name
- * @param {(options: {signal?: AbortSignal, task: object}) => Promise<void>} body
+ *
+ * @param {string} name   内部标识（getPort 等靠它查端口，不面向用户）
+ * @param {Function} body 任务本体
+ * @param {string} [label] 初始显示名；不给就用 name
  */
-export function taskOf(name, body) {
+export function taskOf(name, body, label) {
   return {
-    title: name,
+    title: label || name,
     task: async (_ctx, task) => {
       liveTasks.set(name, task)
       try {

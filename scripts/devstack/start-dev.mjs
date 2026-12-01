@@ -7,7 +7,7 @@ import { attachProgress, bar, isInteractive, runTasks, taskOf } from './progress
 import { startRunLog } from './run-log.mjs'
 import { openSession } from './session-control.mjs'
 import { startFrontend } from './frontend.mjs'
-import { beginPrepare, finishInstall, installTasks, startServiceTasks, stopTasks } from './lifecycle.mjs'
+import { beginPrepare, finishInstall, installTasks, serviceLabel, startServiceTasks, stopTasks } from './lifecycle.mjs'
 import { isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.mjs'
 import { abortDownloads, log, parseArgs, setChildOutputSink, setDownloadProgressSink, setLogSink } from './util.mjs'
 
@@ -46,7 +46,7 @@ async function warmupFrontend({ task, port, signal }) {
   let warmed = 0
   for (const [i, path] of urls.entries()) {
     signal.throwIfAborted()
-    task.title = 'frontend  ' + bar((i / urls.length) * 100) + '  预热 ' + (i + 1) + '/' + urls.length
+    task.title = '前端  ' + bar((i / urls.length) * 100) + '  预热 ' + (i + 1) + '/' + urls.length
     try {
       const response = await fetch('http://127.0.0.1:' + port + path, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
@@ -58,10 +58,19 @@ async function warmupFrontend({ task, port, signal }) {
     }
   }
   signal.throwIfAborted()
-  task.title = 'frontend  port ' + port + '  预热 ' + warmed + '/' + urls.length
+  task.title = '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length
 }
 
-export async function runDev({ frontend = true, stack = true, backend = true, setup = false, force = false, port, command = 'pnpm dev' } = {}) {
+/**
+ * 服务日志的输出策略。
+ *
+ * 默认（quiet）：只显示前端信息，且不加前缀——开发时最常看的是 vite 的
+ * 编译结果、HMR 和报错，后端日志刷屏会盖住它们。
+ *
+ * 传 --backend-logs（或 --verbose）时：所有服务的日志都显示，并加上
+ * [frontend] / [backend] / [postgres] / [redis] 前缀区分来源。
+ */
+export async function runDev({ frontend = true, stack = true, backend = true, setup = false, force = false, port, showBackendLogs = false, command = 'pnpm dev' } = {}) {
   const controller = new AbortController()
   const { signal } = controller
   function cancel(reason = new DOMException('已收到停止请求', 'AbortError')) {
@@ -101,7 +110,13 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
   const serviceOptions = {
     signal,
     onOutput(name, text, stream) {
-      const line = '[' + name + '] ' + text
+      const isFrontend = name === 'frontend'
+      // 默认只放行前端日志；其余服务的输出仍会写进各自的日志文件
+      if (!showBackendLogs && !isFrontend) return
+
+      // 只显示前端时不加前缀（看的就是 vite 自己的输出）；
+      // 开了全量日志必须加前缀，否则分不清哪行来自哪个服务。
+      const line = showBackendLogs ? '[' + serviceLabel(name) + '] ' + text : text
       if (detachProgress) runLog?.write(line + '\n')
       else write(line, stream === 'stderr' ? process.stderr : process.stdout)
     },
@@ -123,15 +138,17 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
 
     if (stack) {
       const portsTask = taskOf('ports', async ({ task }) => {
-        task.title = 'ports  检查固定端口'
+        task.title = '检查端口'
         await assertBackendPortsFree({ backend })
-        task.title = 'ports  固定端口可用'
-      })
+        task.title = '检查端口  可用'
+      }, '检查端口')
 
-      const prepareTask = taskOf('prepare', async () => {
+      const prepareTask = taskOf('prepare', async ({ task }) => {
+        task.title = '准备目录'
         runLog = startRunLog(command)
         unmute = await beginPrepare({ stream: process.stdout })
-      })
+        task.title = '准备目录  完成'
+      }, '准备目录')
 
       const { coreTasks, backendTask, ensureDatabase: ensureDb, signal: serviceSignal } =
         startServiceTasks({ withBackend: backend, setup, ...serviceOptions })
@@ -143,10 +160,10 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
         startupTasks.push(
           taskOf('backend', async ({ task }) => {
             serviceSignal.throwIfAborted()
-            task.title = 'backend  等待数据库'
+            task.title = '后端  等待数据库'
             await ensureDb()
             await backendTask.task({}, task)
-          }),
+          }, '后端'),
         )
       }
     }
@@ -154,13 +171,13 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
     if (frontend) {
       startupTasks.push(
         taskOf('frontend', async ({ task }) => {
-          task.title = 'frontend  启动 Vite'
+          task.title = '前端  启动 Vite'
           vite = startFrontend(preferredPort, serviceOptions)
           actualPort = await vite.ready
           signal.throwIfAborted()
           if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
           await warmupFrontend({ task, port: actualPort, signal })
-        }),
+        }, '前端'),
       )
     }
 
@@ -185,23 +202,23 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
         await runTasks(
           [
             taskOf('backend', async ({ task }) => {
-              task.title = 'backend  重启到正常模式'
+              task.title = '后端  重启到正常模式'
               await restartBackend(serviceOptions)
-              task.title = 'backend  port ' + getPort('backend')
-            }),
+              task.title = '后端  端口 ' + getPort('backend')
+            }, '后端'),
           ],
         )
       }
     }
 
-    write('✓ ready in ' + ((Date.now() - started) / 1000).toFixed(1) + 's')
-    if (actualPort) write('  frontend  http://localhost:' + actualPort)
-    if (stack && backend) write('  backend   http://127.0.0.1:' + getPort('backend'))
+    write('✓ 就绪，耗时 ' + ((Date.now() - started) / 1000).toFixed(1) + 's')
+    if (actualPort) write('  前端      http://localhost:' + actualPort)
+    if (stack && backend) write('  后端      http://127.0.0.1:' + getPort('backend'))
     if (stack) {
-      write('  postgres  127.0.0.1:' + getPort('postgres'))
-      write('  redis     127.0.0.1:' + getPort('redis'))
+      write('  数据库    127.0.0.1:' + getPort('postgres'))
+      write('  缓存      127.0.0.1:' + getPort('redis'))
     }
-    write('  log       ' + runLog.path)
+    write('  日志      ' + runLog.path)
     write('  Ctrl+C    停止本次会话')
 
     signal.throwIfAborted()
@@ -222,16 +239,16 @@ export async function runDev({ frontend = true, stack = true, backend = true, se
         if (vite) {
           shutdown.push(
             taskOf('frontend', async ({ task }) => {
-              task.title = 'frontend  停止中'
+              task.title = '前端  停止中'
               try {
                 await vite.stop()
               } catch (error) {
-                task.title = 'frontend  ' + error.message
+                task.title = '前端  ' + error.message
                 exitCode = 1
                 throw error
               }
-              task.title = 'frontend  已停止'
-            }),
+              task.title = '前端  已停止'
+            }, '前端'),
           )
         }
         if (stackStarted) shutdown.push(...stopTasks({ withBackend: backend }))
@@ -274,6 +291,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     setup: Boolean(args.setup) && !args['no-backend'],
     force: Boolean(args.force),
     port: port === true ? '' : port,
+    // 默认只显示前端日志；--backend-logs / --verbose 打开全量日志（带前缀）
+    showBackendLogs: Boolean(args['backend-logs'] || args.verbose),
     command,
   })
 }
