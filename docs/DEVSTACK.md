@@ -20,9 +20,8 @@ pnpm dev          # 首次下载约 350MB，之后复用
 | 超级管理员 | `admin@local.com` | `pw000000` | 管理端 `/admin/**` |
 | 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
 
-改账号：在 `.env` 设 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` / `STACK_USER_EMAIL` /
-`STACK_USER_PASSWORD` / `STACK_USER_BALANCE`，然后 `pnpm devstack reset && pnpm dev`。
-**只在首次建库时生效**，改已有库不生效。
+这三个账号**写死在 `scripts/devstack/seed-users.mjs`**，不读任何环境变量，也不提供覆盖入口。
+要换账号就改那个文件，然后 `pnpm devstack reset && pnpm dev`。
 
 登录不上 → 多半是 `.devstack` 是旧版本初始化的，`pnpm devstack reset` 后重跑。
 
@@ -270,6 +269,14 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 在启动、等待安装向导或运行期间按 `Ctrl+C`，命令会取消正在进行的下载，关闭本次会话启动的
 服务。其他会话和外部服务继续运行。在 Windows 交互终端中，退出无需回复 `终止批处理操作吗(Y/N)?`。
+
+收到停止请求后终端**立刻恢复可用**，之后才逐个停掉服务（停 PostgreSQL / Redis / 后端 / Vite
+可能需要十几秒）。如果收尾卡住，再按一次 `Ctrl+C` 直接强制退出（退出码 130），不留后台进程。
+
+停止信号只走标准信号（`SIGINT` / `SIGTERM` / `SIGHUP`，Windows 额外加 `SIGBREAK`），
+**不会把终端切进 raw 模式**——早期版本用 `setRawMode(true)` 自己解析 Ctrl+C 字节，会让终端
+在收尾期间保持 raw 状态，Git Bash (mintty) 下这个状态跨进程残留，导致之后新开的 shell
+收不到键盘输入。现在仅对 mintty 这类可能不发 `SIGINT` 的终端保留字节兜底，但不改终端模式。
 
 也可在另一个终端运行 `pnpm devstack stop`，向当前开发栈的后端会话请求关闭。该会话内的前端
 随会话退出，独立前端会话继续运行。

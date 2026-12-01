@@ -16,5 +16,4 @@ overrides:
 # pnpm 10 默认拦截依赖的安装脚本；这几个需要 postinstall 才能正常工作
 onlyBuiltDependencies:
   - esbuild
-  - node-pty
   - vue-demi
