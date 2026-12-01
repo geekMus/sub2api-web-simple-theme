@@ -14,6 +14,10 @@
  * 为什么不用现成的库：scripts/devstack/** 的前提是**零依赖**（只用 Node 内置模块），
  * 这样 clone 下来在 pnpm install 之前就能跑。这里只用 ANSI 转义序列，
  * 非 TTY 自动降级成逐行输出。
+ *
+ * 渲染规则：只要 stdout 是 TTY，就是**整块原地重绘**（光标上移 + 清行后重画任务列表），
+ * 保证同一任务的 spinner 和进度条在同一行上连续变化；只有非 TTY（重定向到文件、CI）
+ * 或 STACK_NO_PROGRESS=1 才退化成逐行追加。
  */
 
 /** NO_COLOR 只管颜色；进度条是否显示由 TTY 与 STACK_NO_PROGRESS 决定 */
@@ -79,8 +83,10 @@ function bar(percent) {
  */
 export function createProgress({ title = 'devstack', stream = process.stdout, onRender = null } = {}) {
   const interactive = Boolean(stream.isTTY) && process.env.STACK_NO_PROGRESS !== '1'
-  // Windows 控制台按阶段输出进度条，保留终端历史。
-  const redraw = interactive && process.platform !== 'win32'
+  // 交互终端里整块原地重绘：spinner 才会转、进度条才会走；非 TTY 降级成逐行输出。
+  // 不要再按 process.platform 关掉重绘——那样 Windows 上只剩「每次涨 20% 打一行」，
+  // 同一任务的进度看起来被拆成一条条独立日志，用户看到的就不是进度条了。
+  const redraw = interactive
 
   const tasks = new Map()
   const order = []
@@ -157,8 +163,8 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
       for (const name of order) {
         const task = tasks.get(name)
         if (task.status === 'pending') continue
-        const step = interactive && task.status === 'running' && task.percent !== null ? Math.floor(task.percent / 20) : ''
-        const state = task.status + ':' + step
+        // 非 TTY 没有重绘，只能靠「状态变化」决定要不要补一行
+        const state = task.status
         if (printedStates.get(name) === state) continue
         printedStates.set(name, state)
         write(formatTask(task).replace(ANSI_PATTERN, '') + '\n')
