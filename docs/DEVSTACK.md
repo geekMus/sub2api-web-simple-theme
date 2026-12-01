@@ -12,19 +12,43 @@ pnpm install
 pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Redis/后端/前端
 ```
 
-打开 http://localhost:3000 。首次启动会自动建好两个账号，直接登录即可：
+打开 http://localhost:3000 。首次启动会自动建好两个账号，**不用注册**，直接登录：
 
-| 角色 | 账号 | 密码 | 说明 |
+| 角色 | 登录邮箱 | 密码 | 能看到什么 |
 | --- | --- | --- | --- |
-| 超级管理员 | `admin@local.test` | `{{SECRET_z4tnqjs2}}` | 能看到管理端（上游原版界面） |
-| 普通用户 | `user@local.test` | `{{SECRET_9nqqkbjx}}` | 余额 $100，用来看用户端界面 |
+| **超级管理员** | `admin@local.test` | `{{SECRET_z4tnqjs2}}` | 管理控制台 `/admin/**`（上游原版界面） |
+| **普通用户** | `user@local.test` | `{{SECRET_9nqqkbjx}}` | 用户端界面，初始余额 **$100** |
 
-> 后端 AUTO_SETUP 本身只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 在首次初始化后
+首次初始化完成后终端会打印这两个账号，也可以随时从代码里确认（这里是**唯一权威来源**）：
+
+```bash
+# 管理员：backend.mjs 的 DEFAULT_ADMIN；普通用户：seed-users.mjs 的 SEED_USERS
+grep -n "STACK_ADMIN_EMAIL\|STACK_ADMIN_PASSWORD" scripts/devstack/backend.mjs
+grep -n "STACK_USER_EMAIL\|STACK_USER_PASSWORD\|STACK_USER_BALANCE" scripts/devstack/seed-users.mjs
+```
+
+**怎么改账号**：在 `.env` 里设 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` /
+`STACK_USER_EMAIL` / `STACK_USER_PASSWORD` / `STACK_USER_BALANCE`，然后
+
+```bash
+pnpm devstack reset   # 清库保留二进制
+pnpm dev              # 重新初始化并建账号
+```
+
+> ⚠️ 这些变量**只在首次初始化建库时生效**。库已经建好后再改 `.env` 不会改已有账号的密码——
+> 必须 `reset` 后重跑。
+
+### 登录不上怎么排查
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| 提示「邮箱或密码错误」 | 大概率是 `.devstack` 是**旧版本初始化**的，账号还是老的。`pnpm devstack reset` 后重跑 `pnpm dev` |
+| 登录成功但管理端一直弹「合规确认」 | 合规声明没签。正常情况下 `seed-users.mjs` 会自动代签；手动处理：用管理员登录后在弹窗里点确认 |
+| 普通用户不存在 | 首次初始化时 `seed-users.mjs` 可能因管理员登录失败而跳过（终端会有黄色警告）。`pnpm devstack reset` 后重跑 |
+
+> **后端 AUTO_SETUP 本身只建管理员**；普通用户由 `scripts/devstack/seed-users.mjs` 在首次初始化后
 > 通过管理接口补建，并**代签本地合规声明**（否则管理接口一律 423，界面会被合规弹窗挡住）。
 > 代签只作用于本机 `.devstack` 的数据库，不影响任何线上实例。
-
-账号可用 `.env` 里的 `STACK_ADMIN_*` / `STACK_USER_*` 覆盖，**只在首次初始化建库时生效**；
-已经初始化过想换账号，用 `pnpm devstack reset`（清库保留二进制）后重跑。
 
 ## 命令
 

@@ -6,6 +6,19 @@
 后端契约未做任何改动，页面仍走相对路径 `/api/v1/...`：开发时由 Vite 代理到本地后端，
 部署时把 `dist/` 交给任意静态服务器即可。
 
+## 开发账号
+
+首次 `pnpm dev` 会自动建好这两个账号，**不用注册**，直接登录 http://localhost:3000 ：
+
+| 角色 | 登录邮箱 | 密码 | 能看到什么 |
+| --- | --- | --- | --- |
+| **超级管理员** | `admin@local.test` | `{{SECRET_z4tnqjs2}}` | 管理控制台 `/admin/**`（上游原版界面） |
+| **普通用户** | `user@local.test` | `{{SECRET_9nqqkbjx}}` | 用户端界面，初始余额 **$100** |
+
+> 想改账号：在 `.env` 里设 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` /
+> `STACK_USER_EMAIL` / `STACK_USER_PASSWORD`，然后 `pnpm devstack reset` 清库重跑
+> （**只在首次初始化建库时生效**，改已有库不生效）。
+
 ## 快速开始
 
 项目**不依赖你电脑上装了什么**——上游仓库、PostgreSQL、Redis、后端二进制全部放在项目根目录的
@@ -25,12 +38,7 @@ pnpm dev:frontend     # 只起前端（假定后端已在跑，等同 pnpm dev:w
 
 `pnpm dev` 按 **数据库 → 后端 → 前端** 的顺序推进，后端就绪后才起 vite（否则 `/api` 反代不到，页面白屏）。
 
-打开 http://localhost:3000 。首次启动会自动建好两个账号：
-
-| 角色 | 账号 | 密码 |
-| --- | --- | --- |
-| 超级管理员 | `admin@local.test` | `{{SECRET_z4tnqjs2}}` |
-| 普通用户（余额 $100） | `user@local.test` | `{{SECRET_9nqqkbjx}}` |
+打开 http://localhost:3000 ，用上面「开发账号」里的邮箱密码登录。
 
 数据库与 Redis 始终用项目自带的版本（固定端口 55432 / 56379），不碰你系统里的 5432 / 6379，
 所以装没装、以后装或卸都不影响。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
