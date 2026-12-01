@@ -48,26 +48,16 @@ pnpm build     # vue-tsc + vite build → dist/
 pnpm preview   # 用 dist/ 起服务并代理 API
 ```
 
-Nginx 需要 SPA 回退 + 三条 API 反代，WebSocket 还要单独转发 Upgrade 头：
+Nginx 需要 SPA 回退，否则刷新子路由 404：
 
 ```nginx
 location /      { try_files $uri $uri/ /index.html; }
 location /api   { proxy_pass http://127.0.0.1:8080; }
 location /v1    { proxy_pass http://127.0.0.1:8080; }
 location /setup { proxy_pass http://127.0.0.1:8080; }
-
-# 管理端实时 QPS 走 WebSocket，必须转发 Upgrade
-location /api/v1/admin/ops/ws/ {
-    proxy_pass http://127.0.0.1:8080;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_read_timeout 3600s;
-}
 ```
 
-产物目录用 `VITE_OUT_DIR` 覆盖。完整说明（两种部署形态、跨域、Host 白名单、
-自检命令）见 [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)。
+产物目录用 `VITE_OUT_DIR` 覆盖。
 
 ## 项目结构
 
@@ -124,7 +114,6 @@ pnpm sync:upstream --ref <tag|sha>   # 升级并重新生成 src/upstream/**
 | [agents/tasks.md](./agents/tasks.md) | 任务落点 |
 | [agents/verify.md](./agents/verify.md) | 验收与截图 |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 启动链路、数据流、构建 |
-| [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | 部署、反向代理、WebSocket、跨域 |
 | [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 设计令牌与组件类 |
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核补丁登记 |
 | [docs/DEVSTACK.md](./docs/DEVSTACK.md) | 自包含开发栈 |
