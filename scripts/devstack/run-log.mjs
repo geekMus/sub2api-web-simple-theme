@@ -25,8 +25,14 @@ export function startRunLog(command, { standaloneFrontend = false } = {}) {
       }
     },
     async close() {
-      stream?.end()
-      await flushed
+      if (!stream) return
+      stream.end()
+      // 写流可能因为磁盘错误 / 句柄异常一直不触发 finish，这里限时等待，
+      // 否则收尾最后一步会永久挂住，进程只能靠外部信号终止。
+      await Promise.race([
+        flushed,
+        new Promise((resolve) => setTimeout(resolve, 2000).unref?.()),
+      ])
     },
   }
 }

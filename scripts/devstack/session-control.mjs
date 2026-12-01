@@ -21,7 +21,12 @@ function address(name) {
 export async function openSession(name, onStop) {
   const id = randomUUID()
   const endpoint = address(name)
+  // 自己记一份连接集合：net.Server 没有 closeAllConnections()，
+  // 收尾时必须主动销毁残余连接，否则 server.close() 永远等不到回调。
+  const connections = new Set()
   const server = createServer((socket) => {
+    connections.add(socket)
+    socket.once('close', () => connections.delete(socket))
     socket.on('error', () => {})
     socket.setTimeout(1000, () => socket.destroy())
     let request = ''
@@ -50,7 +55,24 @@ export async function openSession(name, onStop) {
     }
     throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话' : '该前端端口已有受管会话')
   }
-  return () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  // 收尾时不能只调 server.close()：它要等**所有**已建立的连接都断开才会回调，
+  // 哪怕只剩一个客户端没主动关闭（探活命令断了线、或有半开连接），这个 Promise
+  // 就永远不 resolve，整个退出流程卡死——表现为按 Ctrl+C 后要等超时才强退。
+  // 这里先强制断开现存连接，再关监听，最后兜一个超时，确保收尾一定会继续。
+  return () => new Promise((resolve) => {
+    let settled = false
+    const done = () => { if (!settled) { settled = true; resolve() } }
+    try {
+      // 先销毁残余连接，否则 server.close() 的回调要等它们自己断开才触发。
+      for (const socket of connections) socket.destroy()
+      connections.clear()
+      server.close(done)
+    } catch {
+      done()
+    }
+    // 兜底：正常情况下上面会立刻回调，走这条路也绝不拖住退出。
+    setTimeout(done, 2000).unref?.()
+  })
 }
 
 async function querySession(endpoint, command) {
