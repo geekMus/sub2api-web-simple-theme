@@ -1,0 +1,408 @@
+#!/usr/bin/env node
+/**
+ * scripts/devstack/run.mjs —— 开发启动统一入口
+ * ============================================
+ *
+ * 三条命令共用这里：
+ *   pnpm dev          前端 + 后端栈
+ *   pnpm dev:web      只前端
+ *   pnpm dev:backend  只后端栈（PG + Redis + 后端）
+ *
+ * 启动流程（后端栈）：
+ *   1. 检测：端口 / 路径 / 组件是否已就位（纯本地，不联网）；
+ *   2. 需要下载 → 三个组件**并行**下载（PG 下完立刻 initdb），全部就绪才继续；
+ *      不需要 → 跳过整个下载阶段，直接启动；
+ *   3. 启动：PG 与 Redis 并行 → 后端（首次初始化自动预置三个开发账号）；
+ *      前端不依赖后端栈，从第一阶段就并行启动。
+ *
+ * Setup 模式：.env 里 STACK_SETUP=1 且后端尚未初始化时，不自动创建任何账号，
+ * 后端停在 /setup 安装向导；完成后自动重启到正常模式。
+ */
+
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { assertDevstackPath, getPort, wantsSetup } from './paths.mjs'
+import { assertStackPortsFree, getFrontendPort } from './ports.mjs'
+import { detectComponents } from './registry.mjs'
+import { attachDownloadProgress, bar, isInteractive, runPlan } from './progress.mjs'
+import { startRunLog } from './run-log.mjs'
+import { openSession } from './session.mjs'
+import { startFrontend } from './frontend.mjs'
+import { installPostgres, initCluster, startPostgres, stopPostgres } from './postgres.mjs'
+import { installRedis, startRedis, stopRedis } from './redis.mjs'
+import { installBackend, startBackend, stopBackend, isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.mjs'
+import { prepareStackDir } from './util.mjs'
+import {
+  abortAll, log, muteModuleLogs, parseArgs, setChildOutputSink, setDownloadProgressSink,
+  setLogSink, suppressBatchPrompt, writeJson,
+} from './util.mjs'
+import { PATHS, PORTS } from './paths.mjs'
+
+/** 收到停止信号后最多等这么久，超时强制退出（防收尾卡死占住终端） */
+const SHUTDOWN_TIMEOUT_MS = 20000
+
+const START_TIME = performance.now()
+
+function trace(message) {
+  if (!process.env.STACK_DEBUG) return
+  process.stderr.write('[trace +' + Math.round(performance.now() - START_TIME) + 'ms] ' + message + '\n')
+}
+
+/** 恢复终端光标（子进程可能藏过；重复发送无害） */
+function restoreCursor(stream = process.stdout) {
+  if (!stream.isTTY) return
+  try {
+    stream.write('\x1b[?25h')
+  } catch {
+    // 终端已关闭
+  }
+}
+
+/**
+ * 接管 Ctrl+C / SIGTERM。只依赖标准信号，绝不碰 stdin/raw 模式
+ * （那会让 Windows 终端进入异常状态）。第二次触发直接硬退出；
+ * 看门狗兜底：收尾卡住时 20s 后强杀，不把用户终端锁死。
+ */
+function handleInterrupt(interrupt) {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
+  if (process.platform === 'win32') signals.push('SIGBREAK')
+  let handled = false
+  const onSignal = () => {
+    if (handled) {
+      restoreCursor()
+      suppressBatchPrompt()
+      process.exit(130)
+    }
+    handled = true
+    const watchdog = setTimeout(() => {
+      restoreCursor()
+      process.stderr.write('\n停止超时，强制退出。\n')
+      suppressBatchPrompt()
+      process.exit(130)
+    }, SHUTDOWN_TIMEOUT_MS)
+    watchdog.unref?.()
+    interrupt()
+  }
+  for (const signal of signals) process.on(signal, onSignal)
+  return () => {
+    for (const signal of signals) process.removeListener(signal, onSignal)
+    restoreCursor()
+  }
+}
+
+/** 首屏预热：vite 按需编译，先请求关键模块，首次访问从 ~5s 降到 ~0.4s */
+async function warmupFrontend({ status, port, signal }) {
+  const urls = ['/', '/src/main.ts', '/src/App.vue', '/src/style.css', '/src/router/index.ts']
+  let warmed = 0
+  for (const [i, path] of urls.entries()) {
+    signal.throwIfAborted()
+    status('running', '前端  ' + bar((i / urls.length) * 100) + '  预热 ' + (i + 1) + '/' + urls.length)
+    try {
+      const response = await fetch('http://127.0.0.1:' + port + path, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      })
+      await response.arrayBuffer()
+      if (response.ok) warmed += 1
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+  signal.throwIfAborted()
+  status('ok', '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length)
+}
+
+const SERVICE_LABEL = { postgres: '数据库', redis: '缓存', backend: '后端', frontend: '前端' }
+
+/**
+ * @param {object} options
+ *   frontend  启动前端（dev / dev:web）
+ *   stack     启动后端栈（dev / dev:backend）
+ *   setup     Setup 模式（由 .env STACK_SETUP 决定，不是命令行参数）
+ *   force     强制重新下载组件
+ */
+export async function runDev({ frontend = true, stack = true, setup = false, force = false, port, showBackendLogs = false, command = 'pnpm dev' } = {}) {
+  const controller = new AbortController()
+  const { signal } = controller
+  function cancel(reason = new DOMException('已收到停止请求', 'AbortError')) {
+    if (signal.aborted) return
+    controller.abort(reason)
+    abortAll(reason.message)
+  }
+  const restoreTerminal = handleInterrupt(() => cancel())
+  let releaseSession
+  let runLog
+  let vite
+  let stackStarted = false
+  let exitCode = 0
+  let detachProgress = () => {}
+  let unmute = () => {}
+  // 任务板渲染期间，服务日志只落盘不上屏（否则会冲掉原地刷新的任务区）
+  let boardActive = false
+
+  function write(line, stream = process.stdout) {
+    runLog?.write(line + '\n')
+    stream.write(line + '\n')
+  }
+
+  const serviceOptions = {
+    signal,
+    onOutput(name, text, stream) {
+      const isFrontend = name === 'frontend'
+      if (!showBackendLogs && !isFrontend) return
+      const line = showBackendLogs ? '[' + (SERVICE_LABEL[name] || name) + '] ' + text : text
+      if (boardActive) runLog?.write(line + '\n')
+      else write(line, stream === 'stderr' ? process.stderr : process.stdout)
+    },
+    onExit(name, code, exitSignal, error) {
+      cancel(new Error((SERVICE_LABEL[name] || name) + ' 意外退出（' + (error?.message ?? exitSignal ?? code ?? '未知原因') + '）'))
+    },
+  }
+
+  try {
+    const preferredPort = frontend ? getFrontendPort(port) : undefined
+    if (stack) releaseSession = await openSession('stack', () => cancel())
+    signal.throwIfAborted()
+    const started = Date.now()
+    let actualPort
+    let detected = null
+    // 首次初始化（非 Setup 模式）会在后端就绪后预置账号；结束后把账号表打给开发者
+    const willSeed = stack && !setup && isSetupPending()
+
+    const phases = []
+
+    if (stack) {
+      // 阶段 1：检测（端口 / 路径 / 目录 / 组件），纯本地不联网
+      const detectTask = {
+        name: 'detect',
+        title: '环境检测',
+        run: async ({ status }) => {
+          await assertStackPortsFree()
+          assertDevstackPath()
+          runLog = startRunLog(command)
+          await prepareStackDir(PATHS.devstack)
+          detected = detectComponents()
+          const missing = ['postgres', 'redis', 'backend'].filter((name) => !detected[name])
+          status('ok', missing.length || force
+            ? '环境检测  需下载：' + (force ? '全部（--force）' : missing.map((n) => SERVICE_LABEL[n]).join('、'))
+            : '环境检测  组件已就绪，直接启动')
+        },
+      }
+      phases.push([detectTask])
+
+      // 阶段 2：仅当需要下载时才存在；三个组件并行，PG 下完立刻 initdb
+      const needInstall = () => force || !detected || detected.needDownload
+      const installPhase = [
+        {
+          name: 'dl-postgres',
+          title: '下载数据库',
+          run: async ({ status }) => {
+            if (!force && detected?.postgres) { status('skip', '数据库  已就绪'); return }
+            await installPostgres({ force })
+            signal.throwIfAborted()
+            await initCluster({ force, signal })
+            status('ok', '数据库  已就绪')
+          },
+        },
+        {
+          name: 'dl-redis',
+          title: '下载缓存',
+          run: async ({ status }) => {
+            if (!force && detected?.redis) { status('skip', '缓存  已就绪'); return }
+            await installRedis({ force })
+            status('ok', '缓存  已就绪')
+          },
+        },
+        {
+          name: 'dl-backend',
+          title: '下载后端',
+          run: async ({ status }) => {
+            if (!force && detected?.backend) { status('skip', '后端  已就绪'); return }
+            await installBackend({ force })
+            status('ok', '后端  已就绪')
+          },
+        },
+      ]
+
+      // 阶段 3：PG 与 Redis 并行启动
+      const startTask = (name, run) => ({
+        name,
+        title: SERVICE_LABEL[name],
+        run: async ({ status }) => {
+          status('running', SERVICE_LABEL[name] + '  启动中')
+          await run(serviceOptions)
+          status('ok', SERVICE_LABEL[name] + '  端口 ' + getPort(name))
+        },
+      })
+      const corePhase = [startTask('postgres', startPostgres), startTask('redis', startRedis)]
+
+      // 阶段 4：后端（依赖 PG/Redis；首次初始化自动预置账号，Setup 模式除外）
+      const setupMode = setup && isSetupPending()
+      const backendPhase = [startTask('backend', (options) => startBackend({ ...options, setup: setupMode }))]
+
+      // detect 之后才知道要不要下载：用惰性阶段（runPlan 支持函数返回任务数组）
+      phases.push(() => (needInstall() ? installPhase : []), corePhase, backendPhase)
+
+      if (setup && !setupMode) log.dim('检测到已初始化，跳过安装向导')
+    }
+
+    if (!stack) runLog = startRunLog(command, { standaloneFrontend: true })
+
+    if (frontend) {
+      const frontendTask = {
+        name: 'frontend',
+        title: '前端',
+        run: async ({ status }) => {
+          vite = startFrontend(preferredPort, serviceOptions)
+          actualPort = await vite.ready
+          signal.throwIfAborted()
+          if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
+          await warmupFrontend({ status, port: actualPort, signal })
+        },
+      }
+      // 前端不依赖后端栈：与检测/下载/初始化全程并行
+      if (stack) phases[0].push(frontendTask)
+      else phases.push([frontendTask])
+    }
+
+    // 渲染期间：模块日志静音（任务行已表达状态），下载进度接到对应任务行
+    unmute = isInteractive() ? muteModuleLogs() : () => {}
+    boardActive = true
+    // 渲染期间模块日志/子进程输出只落盘：上屏会冲掉原地刷新的任务区
+    setLogSink((line) => { if (boardActive) runLog?.write(line + '\n'); else write(line) })
+    setChildOutputSink((text) => { if (boardActive) runLog?.write(text + '\n'); else write(text) })
+    try {
+      const result = await runPlan(phases, {
+        onBoard: (board) => { detachProgress = attachDownloadProgress({ board, setDownloadProgressSink }) },
+      })
+      if (result.failed) throw result.errors[0]
+      signal.throwIfAborted()
+      if (stack) {
+        writeJson(PATHS.manifest, {
+          installedAt: new Date().toISOString(),
+          ports: { backend: PORTS.backend, postgres: PORTS.postgres, redis: PORTS.redis },
+          platform: process.platform,
+          arch: process.arch,
+        })
+        stackStarted = true
+      }
+    } finally {
+      boardActive = false
+      detachProgress()
+      setLogSink(null)
+      setChildOutputSink(null)
+      unmute()
+    }
+
+    if (willSeed) {
+      const { printSeedAccounts } = await import('./seed-users.mjs')
+      setLogSink((line) => write(line))
+      try {
+        printSeedAccounts()
+      } finally {
+        setLogSink(null)
+      }
+    }
+
+    // Setup 模式：等开发者完成向导，然后重启后端到正常模式（不建任何账号）
+    if (stack && setup && isSetupPending()) {
+      write('安装向导  ' + setupWizardUrl())
+      write('数据库    127.0.0.1:' + getPort('postgres') + '  user/pass/db: sub2api / sub2api / postgres')
+      write('缓存      127.0.0.1:' + getPort('redis'))
+      write('完成向导后自动重启后端（不会自动创建账号）。按 Ctrl+C 停止本次会话。')
+      await waitForSetupAndRestart({ signal, serviceOptions })
+    }
+
+    write('✓ 就绪，耗时 ' + ((Date.now() - started) / 1000).toFixed(1) + 's')
+    if (actualPort) write('  前端      http://localhost:' + actualPort)
+    if (stack) write('  后端      http://127.0.0.1:' + getPort('backend'))
+    if (stack) {
+      write('  数据库    127.0.0.1:' + getPort('postgres'))
+      write('  缓存      127.0.0.1:' + getPort('redis'))
+    }
+    if (runLog) write('  日志      ' + runLog.path)
+    write('  Ctrl+C    停止本次会话')
+
+    signal.throwIfAborted()
+    await new Promise((resolveWait) => signal.addEventListener('abort', resolveWait, { once: true }))
+    signal.throwIfAborted()
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      write('✘ ' + error.message, process.stderr)
+      if (runLog) write('  日志  ' + runLog.path, process.stderr)
+      exitCode = 1
+    }
+  } finally {
+    trace('进入收尾')
+    // 先还终端控制权再停服务（停 PG/Redis/后端可能要十几秒）
+    restoreTerminal()
+    detachProgress()
+    try {
+      const ownsStack = stack && Boolean(releaseSession)
+      if (vite || stackStarted || ownsStack) {
+        const shutdown = []
+        if (vite) shutdown.push(['前端', () => vite.stop()])
+        if (stackStarted || ownsStack) {
+          shutdown.push(['后端', stopBackend], ['缓存', stopRedis], ['数据库', stopPostgres])
+        }
+        for (const [label, stop] of shutdown) {
+          try {
+            write('  ' + label + '  停止中')
+            await stop()
+            write('  ' + label + '  已停止')
+          } catch (error) {
+            exitCode = 1
+            log.err(label + ' 停止失败：' + (error?.message ?? String(error)))
+          }
+        }
+        if (!exitCode) write('✓ stopped')
+      }
+    } finally {
+      try {
+        await runLog?.close()
+        await releaseSession?.()
+      } catch (error) {
+        log.warn('收尾失败：' + error.message)
+      }
+      suppressBatchPrompt()
+    }
+  }
+  return exitCode
+}
+
+async function waitForSetupAndRestart({ signal, serviceOptions }) {
+  await waitForSetupComplete({ signal })
+  const result = await runPlan([[{
+    name: 'backend-restart',
+    title: '重启后端',
+    run: async ({ status }) => {
+      status('running', '后端  重启到正常模式')
+      await restartBackend(serviceOptions)
+      status('ok', '后端  端口 ' + getPort('backend'))
+    },
+  }]])
+  if (result.failed) throw result.errors[0]
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const args = parseArgs()
+  const frontendOnly = Boolean(args['frontend-only'])
+  const backendOnly = Boolean(args['backend-only'])
+  const port = args.port
+  const command = frontendOnly ? 'pnpm dev:web' : backendOnly ? 'pnpm dev:backend' : 'pnpm dev'
+  try {
+    process.exitCode = await runDev({
+      frontend: frontendOnly || !backendOnly,
+      stack: !frontendOnly,
+      // 是否走安装向导由 .env 的 STACK_SETUP 决定，不做成命令行参数
+      setup: wantsSetup(),
+      force: Boolean(args.force),
+      port: port === true ? '' : port,
+      showBackendLogs: Boolean(args['backend-logs'] || args.verbose),
+      command,
+    })
+  } catch (error) {
+    restoreCursor()
+    log.err(error instanceof Error ? error.message : String(error))
+    process.exitCode = 1
+  }
+}

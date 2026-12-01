@@ -1,74 +1,22 @@
 #!/usr/bin/env node
 /**
- * scripts/devstack/index.mjs —— 自包含开发栈的统一入口
- * =====================================================
+ * scripts/devstack/index.mjs —— 开发栈维护命令
  *
- * 所有运行时依赖（PostgreSQL / Redis / 后端）都装在项目根目录的 `.devstack/`，
- * 首次运行自动下载安装，之后直接复用。开发者电脑只需要 Node >= 20，
- * 不需要预装数据库、后端，也不需要 git。
- *
- * 上游源码（`frontend/src` 快照）不在这里装：`src/upstream/**` 已入库，跑起来用不到它，
- * 只有 sync-upstream / check-kernel-drift 会按需拉取。
- *
- * 用法：
- *   node scripts/devstack/index.mjs install     # 只安装依赖（下载 + 初始化数据库）
- *   node scripts/devstack/index.mjs start       # 安装（如需要）+ 前台运行后端栈
- *   node scripts/devstack/index.mjs stop        # 请求当前后端栈会话退出
- *   node scripts/devstack/index.mjs status      # 查看各服务状态
- *   node scripts/devstack/index.mjs reset       # 清空数据库与数据（保留二进制）
- *   node scripts/devstack/index.mjs clean       # 删除整个 .devstack
- *
- * 参数：
- *   --no-backend    只起数据库与 Redis，不起后端
- *   --setup         安装向导模式：不创建任何账号，先在 /setup 走一遍初始化
- *   --force         强制重新下载/安装
- *
- * 安装/启动流程与 `pnpm dev` 共用 lifecycle.mjs，所以同样是**并行**的、
- * 同样有进度条（首次安装和后续启动都一样）。
+ * 日常启动只用三条命令：pnpm dev / dev:web / dev:backend（见 run.mjs）。
+ * 这里只放维护操作：
+ *   node scripts/devstack/index.mjs stop     请求当前会话优雅退出
+ *   node scripts/devstack/index.mjs status   服务状态 + 组件检测 + 下载源
+ *   node scripts/devstack/index.mjs reset    清空数据库与数据（保留二进制）
+ *   node scripts/devstack/index.mjs clean    删除整个 .devstack
  */
 
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PATHS, devstackPathError, getPort } from './paths.mjs'
-import { assertNoLegacyServices } from './ports.mjs'
-import { attachProgress, runTasks } from './progress.mjs'
-import { beginPrepare, finishInstall, installTasks } from './lifecycle.mjs'
-import { openSession, requestSessionStop } from './session-control.mjs'
-import { runDev } from './start-dev.mjs'
-import { isPortBusy, log, parseArgs, fail, setChildOutputSink, setLogSink, setDownloadProgressSink } from './util.mjs'
-
-const args = parseArgs()
-
-/**
- * 把模块日志/下载进度接到 listr2 的任务标题上，跑完再还原。
- * 非 TTY 时 listr2 自动降级成逐行输出，这里不需要分支。
- */
-async function withProgress(fn) {
-  const detach = attachProgress({
-    setLogSink,
-    setDownloadProgressSink,
-    setChildOutputSink,
-    writeLine: (line) => console.log(line),
-  })
-  try {
-    return await fn()
-  } finally {
-    detach()
-  }
-}
-
-async function install({ force = false } = {}) {
-  await withProgress(async () => {
-    const unmute = await beginPrepare({ stream: process.stdout })
-    try {
-      await runTasks(installTasks({ force }), { concurrent: true })
-      finishInstall()
-    } finally {
-      unmute()
-    }
-    log.ok('开发栈安装完成')
-  })
-}
+import { detectComponents } from './registry.mjs'
+import { describeMirrors } from './mirrors.mjs'
+import { openSession, requestSessionStop } from './session.mjs'
+import { fail, isPortBusy, log } from './util.mjs'
 
 async function stop() {
   if (await requestSessionStop('stack')) log.ok('后端栈会话已停止')
@@ -78,7 +26,6 @@ async function stop() {
 async function withExclusiveStack(run) {
   const release = await openSession('stack')
   try {
-    await assertNoLegacyServices()
     await run()
   } finally {
     await release()
@@ -89,72 +36,25 @@ async function printStatus() {
   const [pg, rd, be] = await Promise.all(['postgres', 'redis', 'backend'].map((name) => isPortBusy(getPort(name))))
   console.log('')
   console.log('  服务状态')
-  console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  http://127.0.0.1:' + getPort('postgres') + (pg ? '' : '  (未运行)'))
+  console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  127.0.0.1:' + getPort('postgres') + (pg ? '' : '  (未运行)'))
   console.log('  ' + (rd ? '●' : '○') + ' Redis       127.0.0.1:' + getPort('redis') + (rd ? '' : '  (未运行)'))
   console.log('  ' + (be ? '●' : '○') + ' 后端        http://127.0.0.1:' + getPort('backend') + (be ? '' : '  (未运行)'))
   console.log('')
-}
-
-/**
- * 诊断：只检测不安装，输出每个组件会被「复用」还是「下载」。
- * 用于排查「为什么它没复用我装好的 PG / Redis」。
- */
-async function doctor() {
-  const { postgresBinary, redisBinary, backendBinary } = await import('./registry.mjs')
-
-  const line = (label, value) => console.log('  ' + label.padEnd(12) + value)
-  console.log('')
-  console.log('开发栈诊断（只检测，不下载）')
-  console.log('')
-  line('平台', process.platform + ' / ' + process.arch)
-  line('Node', process.version)
-  line('目录', PATHS.devstack + (existsSync(PATHS.devstack) ? '' : '（尚未创建）'))
+  console.log('  组件检测（pnpm dev 启动时会自动补下缺失项）')
+  const detected = detectComponents()
+  const line = (label, ready, hint) => console.log('  ' + label.padEnd(12) + (ready ? '已就绪' : '需下载' + (hint ? '（' + hint + '）' : '')))
+  line('PostgreSQL', detected.postgres, '约 22MB')
+  line('Redis', detected.redis, '约 12MB')
+  line('后端', detected.backend, '约 40MB')
   const pathError = devstackPathError()
-  if (pathError) line('路径检查', '不可用：目录含非 ASCII 字符，PostgreSQL 无法初始化')
-
-  line('PostgreSQL', existsSync(postgresBinary())
-    ? '已安装（项目内）：' + PATHS.postgres
-    : '将下载便携版（约 22MB）')
-
-  line('Redis', existsSync(redisBinary())
-    ? '已安装（项目内）：' + PATHS.redis
-    : process.platform === 'win32'
-      ? '将下载便携版（约 12MB）'
-      : '当前平台无预编译包，将使用系统 redis-server')
-
-  line('后端', existsSync(backendBinary()) ? '已安装' : '将下载（约 40MB）')
-
-  const { describeMirrors } = await import('./mirrors.mjs')
-  for (const item of describeMirrors()) line('下载源', item)
-
-  // 上游源码只是快照（按需拉取），pnpm dev 不需要它
-  const snapshotFile = join(PATHS.upstream, '.snapshot.json')
-  let snapshotLabel = '未拉取（sync:upstream / check:kernel 时按需拉取，约 14MB）'
-  if (existsSync(snapshotFile)) {
-    try {
-      const meta = JSON.parse(readFileSync(snapshotFile, 'utf8'))
-      const lock = JSON.parse(readFileSync(PATHS.lockFile, 'utf8'))
-      snapshotLabel =
-        '已拉取 ' + String(meta.ref).slice(0, 8) + (meta.ref === lock.ref ? '' : '（与 lock 不一致）') + '：' + PATHS.upstream
-    } catch {
-      snapshotLabel = '已拉取（元信息损坏）：' + PATHS.upstream
-    }
-  }
-  line('上游源码', snapshotLabel)
-
-  const pgData = join(PATHS.postgresData, 'PG_VERSION')
-  line('数据库数据', existsSync(pgData) ? '已初始化：' + PATHS.postgresData : '尚未初始化（首次启动会 initdb）')
-  console.log('')
-  console.log('  数据库与 Redis 始终使用项目自带的一份，端口固定（PG 55432 / Redis 56379），不与系统服务冲突。')
+  if (pathError) console.log('  路径检查    不可用：目录含非 ASCII 字符，PostgreSQL 无法初始化')
+  for (const item of describeMirrors()) console.log('  下载源      ' + item)
   console.log('')
 }
 
 /**
- * 重置数据库与数据。
- *
- * 关键：必须**连 config.yaml 一起删掉**。后端以「config.yaml 不存在」判定首次运行，
- * 只删数据目录的话，后端会以为已经初始化过，跳过 AUTO_SETUP，结果库是空的、
- * 账号也没重建，表现为「登录不上 / 接口全 503」。
+ * 重置数据库与数据。必须连 config.yaml 一起删：后端以「config.yaml 不存在」
+ * 判定首次运行，只删数据目录会让它跳过初始化（库是空的、接口全 503）。
  */
 async function reset() {
   log.step('重置数据库与数据')
@@ -163,14 +63,12 @@ async function reset() {
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
   rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
   rmSync(join(PATHS.backend, '.installed'), { force: true })
-  // 清除旧版留下的端口记录。
-  rmSync(PATHS.portsFile, { force: true })
-  log.ok('已清空（二进制保留，下次 start 会重新初始化并重建开发账号）')
+  log.ok('已清空（二进制保留，下次 pnpm dev 会重新初始化并重建开发账号）')
 }
 
 async function clean() {
   log.step('删除 .devstack（含所有二进制与数据）')
-  // Windows 上进程刚退出时文件句柄可能还没释放，重试几次再放弃
+  // Windows 上进程刚退出时文件句柄可能未释放，重试几次
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       rmSync(PATHS.devstack, { recursive: true, force: true })
@@ -187,29 +85,14 @@ async function clean() {
   }
 }
 
-const command = process.argv[2] || 'start'
+const command = process.argv[2] || 'help'
 try {
   switch (command) {
-    case 'install':
-      await withExclusiveStack(() => install({ force: Boolean(args.force) }))
-      break
-    case 'start':
-      process.exitCode = await runDev({
-        frontend: false,
-        backend: !args['no-backend'],
-        setup: Boolean(args.setup) && !args['no-backend'],
-        force: Boolean(args.force),
-        command: 'pnpm devstack start',
-      })
-      break
     case 'stop':
       await stop()
       break
     case 'status':
       await printStatus()
-      break
-    case 'doctor':
-      await doctor()
       break
     case 'reset':
       await stop()
@@ -222,10 +105,11 @@ try {
     case 'help':
     case '--help':
     case '-h':
-      console.log('用法：node scripts/devstack/index.mjs <install|start|stop|status|doctor|reset|clean>')
+      console.log('日常启动：pnpm dev | pnpm dev:web | pnpm dev:backend')
+      console.log('维护命令：node scripts/devstack/index.mjs <stop|status|reset|clean>')
       break
     default:
-      fail('未知命令：' + command)
+      fail('未知命令：' + command + '（日常启动请用 pnpm dev / dev:web / dev:backend）')
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))

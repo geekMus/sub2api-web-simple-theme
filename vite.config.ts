@@ -263,6 +263,9 @@ export default defineConfig(() => {
           // 无头浏览器临时用户目录：内部 Cookies 等文件被浏览器独占，监听会 EBUSY 崩掉 dev server
           /\.tmp-edge-profile/,
           /\.tmp-shots/,
+          // 开发栈目录：首次启动并行下载/解压的压缩包与 PG 数据文件被 tar/initdb 独占，
+          // chokidar 监听会 EBUSY 崩掉 dev server；这里面的文件也与前端编译无关
+          /\.devstack/,
         ],
       },
       proxy: {

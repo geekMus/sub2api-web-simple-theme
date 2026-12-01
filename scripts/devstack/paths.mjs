@@ -1,21 +1,15 @@
 /**
- * scripts/devstack/paths.mjs —— 自包含开发栈的路径与常量
- * =========================================================
+ * scripts/devstack/paths.mjs —— 路径、端口与环境变量
+ * ==================================================
  *
- * 所有运行时依赖（PostgreSQL、Redis、后端二进制、数据库文件）都放在
- * 项目根目录的 `.devstack/` 下，不进版本库，也不依赖开发者电脑上装了什么。
+ * 所有运行时依赖（PostgreSQL、Redis、后端二进制、数据文件）都在项目根目录
+ * `.devstack/` 下，不进版本库，也不依赖开发者电脑上装了什么。
  *
- * 目录结构：
- *   .devstack/
- *   ├── manifest.json          已安装组件的版本记录（用于判断是否需要重新下载）
- *   ├── cache/                 下载缓存（zip 包，可安全删除）
- *   ├── upstream/              上游 frontend/src 快照（codeload 归档，按 upstream.lock.json 的 ref）
- *   ├── postgres/              PostgreSQL 二进制
- *   ├── postgres-data/         数据库集群数据文件（真正的数据落盘位置）
- *   ├── redis/                 Redis 二进制
- *   ├── redis-data/            Redis 持久化文件
- *   ├── backend/               后端二进制 + config.yaml + data/
- *   └── logs/                  各服务日志
+ * 启动时读取根目录 .env（进程环境变量优先），STACK_* 配置由此进入 process.env：
+ *   STACK_SETUP            1/true/yes/on 时首次初始化走安装向导，不自动创建任何账号
+ *   STACK_MIRROR_GITHUB    GitHub 下载加速前缀（可选，只能配 1 个）
+ *   STACK_MIRROR_MAVEN     Maven 仓库镜像（可选，只能配 1 个）
+ *   STACK_MIRROR_GIT       git ls-remote 加速前缀（可选，只能配 1 个）
  */
 
 import { dirname, join, resolve } from 'node:path'
@@ -24,57 +18,60 @@ import { loadEnvFile } from '../env.mjs'
 
 export const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(SCRIPT_DIR, '..', '..')
-export const fileEnv = loadEnvFile(ROOT)
 
-// 先载入开发栈配置，再初始化下方路径及其他模块中的默认值。Vite 自行读取 VITE_*。
+// 先载入 .env，再初始化其它模块的默认值。VITE_* 留给 Vite 自己读取。
+export const fileEnv = loadEnvFile(ROOT)
 for (const [key, value] of Object.entries(fileEnv)) {
   if (!key.startsWith('VITE_')) process.env[key] ??= value
 }
 
+export const isWindows = process.platform === 'win32'
+export const isMac = process.platform === 'darwin'
+export const isLinux = process.platform === 'linux'
+export const exe = (name) => (isWindows ? name + '.exe' : name)
+
 /**
- * 路径是否全部由 ASCII 字符组成。
- *
- * 为什么需要：PostgreSQL 便携版（zonky 构建）在**安装路径含非 ASCII 字符**时，
- * initdb 的 post-bootstrap 阶段会报
- *   FATAL: invalid byte sequence for encoding "UTF8": 0xd0 0xc2
- * （0xd0 0xc2 正是「新」的 GBK 字节）。项目放在 `D:\Projects\新建文件夹\...`
- * 这类目录时必然踩到，和操作系统无关，和路径编码有关。
+ * 开发栈根目录，固定为 <项目根>/.devstack，不读环境变量。
+ * 目录跟着项目走：换机器、换克隆路径都不需要任何配置。
  */
+export const DEVSTACK_DIR = join(ROOT, '.devstack')
+
+/** 路径是否全部由 ASCII 字符组成（PostgreSQL initdb 的硬要求） */
 export function isAsciiPath(value) {
   return !/[^\x20-\x7E]/.test(value)
 }
 
 /**
- * 开发栈根目录，固定为 <项目根>/.devstack，**不读环境变量**。
- *
- * 目录必须跟着项目走：换机器、换克隆路径时不需要任何配置，也不会出现
- * 「二进制装在 A 盘、数据库却指向 B 盘」这种半迁移状态。
- * 路径是否可用由 assertDevstackPath() 判断，不可用就直接拒绝启动。
- */
-export const DEVSTACK_DIR = join(ROOT, '.devstack')
-
-/**
  * 返回阻止启动的原因；路径可用时返回空字符串。
  *
- * PostgreSQL 便携版在安装路径含非 ASCII 字符时，initdb 会在 post-bootstrap 阶段报
- * `FATAL: invalid byte sequence for encoding "UTF8"`（例如「新」的 GBK 字节 0xd0 0xc2）。
- * 与其在错误的位置装一半、或者偷偷换个目录，不如直接告诉用户改路径。
+ * zonky 便携版 PostgreSQL 在非 ASCII 路径下 initdb 会报
+ * `FATAL: invalid byte sequence for encoding "UTF8"`。与其装一半失败，
+ * 不如启动前直接告诉用户把项目移到纯 ASCII 路径。
  */
 export function devstackPathError() {
   if (isAsciiPath(DEVSTACK_DIR)) return ''
   return (
     '开发栈目录含非 ASCII 字符，PostgreSQL 无法在该路径初始化，已停止启动：\n' +
-    '  ' +
-    DEVSTACK_DIR +
-    '\n' +
+    '  ' + DEVSTACK_DIR + '\n' +
     '请把项目移到纯 ASCII 路径（例如 D:\\Projects\\sub2api-web）。'
   )
 }
 
-/** 路径不可用时抛错（供启动 / 安装入口调用） */
 export function assertDevstackPath() {
   const message = devstackPathError()
   if (message) throw new Error(message)
+}
+
+/**
+ * 是否进入 Setup（安装向导）模式。
+ *
+ * 只在「后端尚未初始化」时有意义：STACK_SETUP=1 时首次启动不自动建号，
+ * 后端停在 /setup 等开发者自己完成初始化；已初始化的库不受影响。
+ * 接受 1 / true / yes / on（大小写不敏感），其余一律视为关闭。
+ */
+export function wantsSetup() {
+  const raw = String(process.env.STACK_SETUP || '').trim().toLowerCase()
+  return ['1', 'true', 'yes', 'on'].includes(raw)
 }
 
 export const PATHS = {
@@ -89,23 +86,17 @@ export const PATHS = {
   redisData: join(DEVSTACK_DIR, 'redis-data'),
   backend: join(DEVSTACK_DIR, 'backend'),
   logs: join(DEVSTACK_DIR, 'logs'),
-  portsFile: join(DEVSTACK_DIR, 'ports.json'),
   lockFile: join(ROOT, 'upstream.lock.json'),
 }
 
-/** 后端栈固定端口与 Vite 的默认起始端口。 */
-export const DEFAULT_PORTS = {
+/** 固定端口契约：不与系统服务（5432/6379）冲突，冲突即报错不接管。 */
+export const PORTS = {
+  frontend: 3000,
   backend: 8080,
   postgres: 55432,
   redis: 56379,
-  frontend: 3000,
 }
 
 export function getPort(name) {
-  return DEFAULT_PORTS[name]
+  return PORTS[name]
 }
-
-export const isWindows = process.platform === 'win32'
-export const isMac = process.platform === 'darwin'
-export const isLinux = process.platform === 'linux'
-export const exe = (name) => (isWindows ? name + '.exe' : name)

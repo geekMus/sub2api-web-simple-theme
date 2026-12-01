@@ -1,7 +1,13 @@
 #!/usr/bin/env node
+/**
+ * scripts/dev/dev-reset.mjs —— 重启独立前端会话
+ *
+ * 请求停止匹配端口的本项目独立前端会话，再以前台模式重新启动。
+ * 端口顺延时用 --port 指定实际端口。
+ */
 import { getFrontendPort } from '../devstack/ports.mjs'
-import { requestSessionStop } from '../devstack/session-control.mjs'
-import { runDev } from '../devstack/start-dev.mjs'
+import { requestSessionStop } from '../devstack/session.mjs'
+import { runDev } from '../devstack/run.mjs'
 import { log, parseArgs } from '../devstack/util.mjs'
 
 try {
@@ -10,7 +16,7 @@ try {
   const stopped = await requestSessionStop('frontend:' + port)
   if (stopped) log.ok('独立前端会话已停止（端口 ' + port + '）')
   else log.dim('端口 ' + port + ' 没有本项目的独立前端会话')
-  if (!args['no-start']) process.exitCode = await runDev({ stack: false, port, command: 'pnpm dev:reset' })
+  if (!args['no-start']) process.exitCode = await runDev({ stack: false, frontend: true, port, command: 'pnpm dev:reset' })
 } catch (error) {
   log.err(error.message)
   process.exitCode = 1

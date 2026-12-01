@@ -1,3 +1,10 @@
+/**
+ * scripts/devstack/vite-worker.mjs —— vite dev server 子进程
+ *
+ * 由 frontend.mjs 启动；监听首个可用端口后经 IPC 回报，收到 'stop' 或
+ * IPC 断开时优雅关闭。端口占用时依次顺延（最多 100 个）。
+ */
+
 import { createServer } from 'vite'
 import { ROOT } from './paths.mjs'
 import { isPortBusy } from './util.mjs'
@@ -26,7 +33,7 @@ function fail(error) {
 async function listenFrom(firstPort) {
   for (let port = firstPort; port <= Math.min(firstPort + 99, 65535); port += 1) {
     if (stopping) return
-    // Windows 上通配地址可能和一个单独的回环监听共存。先检查，避免访问到另一个服务。
+    // Windows 上通配地址可能与单独的回环监听共存，先检查避免访问到别人的服务
     const loopbacks = await Promise.all(['127.0.0.1', '::1'].map((host) => isPortBusy(port, host)))
     if (loopbacks.some(Boolean)) continue
     if (stopping) return
@@ -34,7 +41,6 @@ async function listenFrom(firstPort) {
       await server.listen(port)
       return
     } catch (error) {
-      // Vite 会把 EADDRINUSE 转成不带 code 的错误；端口可能刚刚才被占用。
       if (error.code !== 'EADDRINUSE' && error.message !== 'Port ' + port + ' is already in use') throw error
     }
   }

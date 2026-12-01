@@ -1,3 +1,10 @@
+/**
+ * scripts/devstack/session.mjs —— 会话互斥与远程停止
+ *
+ * 同一工作区同一时刻只允许一个后端栈会话；独立前端按端口各占一个会话。
+ * 维护命令（stop / reset）通过会话套接字请求持有者自行优雅退出。
+ */
+
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
@@ -17,12 +24,10 @@ function address(name) {
   return join(dir, id + '.sock')
 }
 
-/** 独占后端栈，并让同一工作区的维护命令请求持有者自行退出。 */
+/** 独占会话；返回释放函数。已有会话时抛错。 */
 export async function openSession(name, onStop) {
   const id = randomUUID()
   const endpoint = address(name)
-  // 自己记一份连接集合：net.Server 没有 closeAllConnections()，
-  // 收尾时必须主动销毁残余连接，否则 server.close() 永远等不到回调。
   const connections = new Set()
   const server = createServer((socket) => {
     connections.add(socket)
@@ -53,24 +58,19 @@ export async function openSession(name, onStop) {
     if (!active && process.platform === 'darwin') {
       throw new Error('发现上次异常退出留下的会话套接字。确认开发服务已结束后，可以删除 ' + endpoint)
     }
-    throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话' : '该前端端口已有受管会话')
+    throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话（pnpm devstack stop）' : '该前端端口已有受管会话')
   }
-  // 收尾时不能只调 server.close()：它要等**所有**已建立的连接都断开才会回调，
-  // 哪怕只剩一个客户端没主动关闭（探活命令断了线、或有半开连接），这个 Promise
-  // 就永远不 resolve，整个退出流程卡死——表现为按 Ctrl+C 后要等超时才强退。
-  // 这里先强制断开现存连接，再关监听，最后兜一个超时，确保收尾一定会继续。
+  // 收尾：先销毁残余连接再 close，兜底超时，绝不拖住退出
   return () => new Promise((resolve) => {
     let settled = false
     const done = () => { if (!settled) { settled = true; resolve() } }
     try {
-      // 先销毁残余连接，否则 server.close() 的回调要等它们自己断开才触发。
       for (const socket of connections) socket.destroy()
       connections.clear()
       server.close(done)
     } catch {
       done()
     }
-    // 兜底：正常情况下上面会立刻回调，走这条路也绝不拖住退出。
     setTimeout(done, 2000).unref?.()
   })
 }
@@ -96,6 +96,7 @@ async function querySession(endpoint, command) {
   })
 }
 
+/** 请求当前会话停止并等它真的退出；没有会话返回 false */
 export async function requestSessionStop(name) {
   const endpoint = address(name)
   const session = await querySession(endpoint, 'stop')

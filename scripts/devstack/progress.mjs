@@ -1,148 +1,194 @@
 /**
- * scripts/devstack/progress.mjs —— 启动进度（直接基于 listr2）
- * ==========================================================
+ * scripts/devstack/progress.mjs —— 启动进度（固定几行，原地刷新）
+ * ==============================================================
  *
- * 这里不再有「进度渲染器」——渲染就是 listr2 的 defaultRenderer，
- * 跑任务的编排就是 listr2 的 Listr。本文件只提供 devstack 特有的三块胶水：
+ * 不依赖任何进度库。需求只是「N 行原地更新」：上移 N 行 + 清到屏尾 + 重写。
  *
- *   1. createStackRunner()：把一组 { title, task } 交给 listr2 并行执行，
- *      并把「当前任务对象」暴露给下载进度回调；
- *   2. attachProgress()：把 util.mjs 的全局下载 sink / 日志 sink
- *      接到当前任务的 title 和 listr2 的输出区；
- *   3. 几个格式化小工具（bar / formatDuration）。
+ * 设计约束（改这里之前先读）：
+ *   1. 绝不碰 process.stdin —— 只写 stdout；
+ *   2. 不隐藏光标，退出时补发一次「显示光标」兜底（子进程可能藏过）；
+ *   3. 非 TTY（CI / 管道）自动降级为逐行输出，不发任何控制序列；
+ *   4. 编排与渲染分离：runPlan 只管阶段调度，画面交给 renderer。
  *
- * 为什么这样改：手写 ANSI 要自己管光标上移、清行、spinner 帧、ConPTY 规范化、
- * 非 TTY 降级。之前那份实现为了绕开这些问题，在 Windows 上直接关掉了重绘，
- * 退化成「每涨 20% 打一行」。换成 listr2 之后这些全部由库负责。
+ * 任务形状：{ name, title, run({ status, title }) }
+ *   - status(s, text?)  更新状态 pending/running/ok/fail/skip + 可选文字
+ *   - title(text)       只更新本行文字
+ * 外层数组是依次执行的阶段，内层数组是同一阶段内**并发**执行的任务。
+ * 任一任务失败：同阶段其余任务继续收尾，后续阶段全部跳过。
  */
 
-import { Listr } from 'listr2'
-
-const useColor = !process.env.NO_COLOR
+import color from 'picocolors'
 
 const ESC = '\x1b['
-const C = { dim: ESC + '2m', green: ESC + '32m', red: ESC + '31m', yellow: ESC + '33m', reset: ESC + '0m' }
 
-export function paint(code, text) {
-  return useColor ? code + text + C.reset : text
-}
-
-/** 耗时格式：<1s 用 ms，否则保留一位小数的 s */
-export function formatDuration(ms) {
-  if (ms == null || ms < 5) return ''
-  return ms < 1000 ? Math.round(ms) + 'ms' : (ms / 1000).toFixed(1) + 's'
-}
-
-/** 细进度条：10 格 */
-export function bar(percent) {
-  const width = 10
-  const filled = Math.max(0, Math.min(width, Math.round((percent / 100) * width)))
-  return paint(C.dim, '█'.repeat(filled)) + paint(C.dim, '░'.repeat(width - filled))
-}
-
-/** 是否应该走交互式渲染（TTY 且未禁用） */
+/** 是否走原地刷新（TTY 且未显式禁用） */
 export function isInteractive(stream = process.stdout) {
   return Boolean(stream.isTTY) && process.env.STACK_NO_PROGRESS !== '1'
 }
 
-/**
- * 当前正在跑的任务表（名字 → listr2 task）。
- * 下载进度是异步回调，拿不到 task 参数，只能通过这里查。
- */
-const liveTasks = new Map()
-
-/** 按名字取当前任务的 setter；返回 null 表示该任务还没起来 */
-function taskSetter(name) {
-  const task = liveTasks.get(name)
-  if (!task) return null
-  return (title) => {
-    task.title = title
-  }
+/** 文本进度条（下载/预热用） */
+export function bar(percent, width = 14) {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent ?? 0)))
+  const filled = Math.round((clamped / 100) * width)
+  return color.dim('█'.repeat(filled) + '░'.repeat(width - filled))
 }
 
 /**
- * 包装一个任务函数，让它执行期间登记到 liveTasks。
- *
- * @param {string} name   内部标识（getPort 等靠它查端口，不面向用户）
- * @param {Function} body 任务本体
- * @param {string} [label] 初始显示名；不给就用 name
+ * 多行原地刷新渲染器。
+ * render(lines) 先擦掉上一次画的行再重画；行数变化安全（按上次实际行数擦）。
  */
-export function taskOf(name, body, label) {
+export function createRenderer(stream = process.stdout) {
+  const enabled = isInteractive(stream)
+  let painted = 0
+  let finished = false
+  let lastFlatLine = ''
+
+  function erase() {
+    if (painted === 0) return
+    stream.write(ESC + painted + 'A' + ESC + '0J')
+    painted = 0
+  }
+
   return {
-    title: label || name,
-    task: async (_ctx, task) => {
-      liveTasks.set(name, task)
-      try {
-        await body({ task })
-      } finally {
-        liveTasks.delete(name)
+    render(lines) {
+      if (finished) return
+      if (!enabled) {
+        // 非 TTY：只在最后一行变化时输出一行，避免同一状态刷屏
+        const last = lines[lines.length - 1]
+        if (last != null && last !== lastFlatLine) {
+          lastFlatLine = last
+          stream.write(last + '\n')
+        }
+        return
       }
+      erase()
+      if (!lines.length) return
+      stream.write(lines.join('\n') + '\n')
+      painted = lines.length
+    },
+    /** 收尾：擦掉任务区（结果由调用方另行总结），确保光标可见。可重复调用。 */
+    done({ clear = true } = {}) {
+      if (finished) return
+      finished = true
+      if (!enabled) return
+      if (clear) erase()
+      stream.write(ESC + '?25h')
     },
   }
 }
 
-/**
- * 执行一组任务。
- *
- * @param {Array<{title: string, task: Function}>} tasks
- * @param {{concurrent?: boolean, stream?: NodeJS.WriteStream}} options
- */
-export async function runTasks(tasks, { concurrent = false, stream = process.stdout } = {}) {
-  const listr = new Listr(tasks, {
-    concurrent,
-    exitOnError: false,
-    // 非交互终端 listr2 自动走 simple renderer（逐行）
-    ...(isInteractive(stream) ? {} : { renderer: 'simple' }),
-    rendererOptions: { showTimer: false, clearOutput: false },
-  })
-  await listr.run().catch(() => {})
+const ICON = {
+  pending: () => color.dim('○'),
+  running: () => color.yellow('◐'),
+  ok: () => color.green('✔'),
+  fail: () => color.red('✘'),
+  skip: () => color.dim('⊘'),
 }
 
-/**
- * 把 util.mjs 的全局下载进度 / 日志 sink 接到 listr2 的任务标题上。
- *
- * @param {object} sinks
- * @param {(line: string) => void} [sinks.setLogSink]
- * @param {(fn: Function|null) => void} [sinks.setDownloadProgressSink]
- * @param {(fn: Function|null) => void} [sinks.setChildOutputSink]
- * @param {(line: string) => void} sinks.writeLine  非交互时的直接输出
- * @returns {() => void} 还原函数
- */
-export function attachProgress({ setLogSink, setDownloadProgressSink, setChildOutputSink, writeLine }) {
-  const write = (line) => writeLine(line)
+/** 任务板：登记任务、维护每行状态、驱动重绘 */
+export function createTaskBoard(renderer) {
+  const order = []
+  const state = new Map()
 
-  setLogSink?.((line) => write(line))
+  function redraw() {
+    renderer.render(order.map((name) => {
+      const t = state.get(name)
+      return ICON[t.status]() + ' ' + t.text
+    }))
+  }
 
-  setDownloadProgressSink?.(({ label, percent, detail, done }) => {
-    // 下载标签形如 "Redis 5.0.14.1" / "后端 v0.2.26" / "PostgreSQL …"，
-    // 映射回安装阶段的任务名（lifecycle 里的 install-* 任务）
-    const name = label.startsWith('Redis')
-      ? 'install-redis'
-      : label.startsWith('后端')
-        ? 'install-backend'
-        : label.startsWith('PostgreSQL')
-          ? 'install-postgres'
-          : null
-    if (!name) return
-    const setTitle = taskSetter(name)
-    if (!setTitle) return
-    if (done) {
-      // 下载结束：只留尺寸，丢掉进度条
-      setTitle(name + '  ' + (detail || ''))
-    } else {
-      const bar0 = percent != null ? bar(percent) + '  ' : ''
-      setTitle(name + '  ' + bar0 + (detail || ''))
-    }
-  })
-
-  // 子进程（git / tar）输出不直接继承 stdio，避免破坏任务列表
-  setChildOutputSink?.((text) => write(text))
-
-  return () => {
-    setDownloadProgressSink?.(null)
-    setLogSink?.(null)
-    setChildOutputSink?.(null)
+  return {
+    add(name, title) {
+      if (state.has(name)) return
+      order.push(name)
+      state.set(name, { status: 'pending', text: title })
+    },
+    setStatus(name, status, text) {
+      const t = state.get(name)
+      if (!t) return
+      t.status = status
+      if (text != null) t.text = text
+      redraw()
+    },
+    setText(name, text) {
+      const t = state.get(name)
+      if (!t || t.text === text) return
+      t.text = text
+      redraw()
+    },
+    /** 任务正常返回时补默认完成态；已自报 ok/skip 的不覆盖 */
+    finishOk(name) {
+      const t = state.get(name)
+      if (!t || t.status === 'ok' || t.status === 'skip') return
+      t.status = 'ok'
+      redraw()
+    },
+    redraw,
   }
 }
 
-export { C }
+/**
+ * 按阶段执行任务。
+ * @returns {Promise<{ failed: boolean, errors: Error[] }>}
+ */
+export async function runPlan(phases, { stream = process.stdout, renderer = createRenderer(stream), keep = false, onBoard } = {}) {
+  const board = createTaskBoard(renderer)
+  const resolvePhase = (phase) => (typeof phase === 'function' ? phase() : phase)
+  for (const phase of phases) {
+    // 惰性阶段（函数）在执行时才展开，检测结果决定它是否存在
+    if (typeof phase === 'function') continue
+    for (const task of phase) board.add(task.name, task.title)
+  }
+  board.redraw()
+  onBoard?.(board)
+
+  const errors = []
+  for (const rawPhase of phases) {
+    const phase = resolvePhase(rawPhase) ?? []
+    for (const task of phase) board.add(task.name, task.title)
+    if (phase.length) board.redraw()
+    await Promise.all(phase.map(async (task) => {
+      if (errors.length) {
+        board.setStatus(task.name, 'skip', task.title + '  已跳过')
+        return
+      }
+      board.setStatus(task.name, 'running', task.title)
+      try {
+        await task.run({
+          title: (t) => board.setText(task.name, t),
+          status: (s, t) => board.setStatus(task.name, s, t),
+        })
+        // 任务自己没写终态时补默认完成态（自报 ok/skip 的不覆盖）
+        board.finishOk(task.name)
+      } catch (error) {
+        errors.push(error)
+        board.setStatus(task.name, 'fail', task.title + '  ' + (error?.message ?? String(error)))
+      }
+    }))
+    if (errors.length) break
+  }
+
+  renderer.done({ clear: !keep && errors.length === 0 })
+  return { failed: errors.length > 0, errors }
+}
+
+/**
+ * 把 util.mjs 的下载进度回调接到任务板的对应行上。
+ * 下载标签形如「PostgreSQL 16.9.0」「Redis …」「后端 v0.2.26」，映射到 dl-* 任务。
+ * @returns {() => void} 还原函数
+ */
+export function attachDownloadProgress({ board, setDownloadProgressSink }) {
+  setDownloadProgressSink?.(({ label, percent, detail, done }) => {
+    const name = label.startsWith('Redis')
+      ? 'dl-redis'
+      : label.startsWith('后端')
+        ? 'dl-backend'
+        : label.startsWith('PostgreSQL')
+          ? 'dl-postgres'
+          : null
+    if (!name || !board) return
+    const suffix = (percent != null && !done ? bar(percent) + '  ' : '') + (detail || '')
+    board.setText(name, label + '  ' + suffix)
+  })
+  return () => setDownloadProgressSink?.(null)
+}

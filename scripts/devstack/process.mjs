@@ -1,3 +1,11 @@
+/**
+ * scripts/devstack/process.mjs —— 受管子进程
+ * ==========================================
+ *
+ * 每个服务一个受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底。
+ * 服务意外退出时通过 onExit 通知入口，由入口取消整个会话。
+ */
+
 import { spawn } from 'node:child_process'
 import { closeSync, createWriteStream, openSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +22,7 @@ function isAlive(child) {
   return child.pid !== undefined && child.exitCode === null && child.signalCode === null
 }
 
-/** Run a short process-control command with a deadline and no inherited console handles. */
+/** 短命控制命令（pg_ctl / taskkill）：带超时，不继承控制台句柄 */
 export function runControlCommand(command, args, timeoutMs = 4000) {
   return new Promise((resolve) => {
     const child = spawn(command, args, { stdio: 'ignore', windowsHide: true })
@@ -31,7 +39,7 @@ export function runControlCommand(command, args, timeoutMs = 4000) {
   })
 }
 
-/** Signal the tree of an owned child. On Unix the child must lead its own process group. */
+/** 杀掉受管子进程的整棵进程树（Unix 上子进程须自领进程组） */
 export async function terminateProcessTree(child, signal = 'SIGKILL') {
   if (!child.pid) return
   if (windows) {
@@ -160,15 +168,12 @@ function spawnOwnedService(name, label, options) {
 
   async function stopChild() {
     if (isAlive(child)) {
-      // gracefulStop 可能是外部命令（pg_ctl stop），它自己不受 AbortSignal 控制。
-      // 不加超时的话，命令挂住就会把整个收尾流程拖死，进程永远不退出。
       const signaled = await completedWithin(Promise.resolve(gracefulStop?.(child)), GRACEFUL_STOP_TIMEOUT_MS)
         .catch(() => false)
       if (!signaled) await terminateProcessTree(child, 'SIGTERM')
     }
     const finished = await completedWithin(closed, gracefulStop ? 8000 : 2500)
     if (finished && windows) return
-    // On Unix descendants may still exist after their group leader has exited.
     await terminateProcessTree(child)
     if (!finished && !(await completedWithin(closed, 3000))) {
       throw new Error(label + ' 停止超时（PID ' + child.pid + '），见 ' + logFile)
@@ -187,7 +192,7 @@ function spawnOwnedService(name, label, options) {
   }
 }
 
-/** Keep one owned child per service, including while it is starting or stopping. */
+/** 一个服务同时只允许一个受管实例（含启动中 / 停止中） */
 export function createService(name, label) {
   let current
   async function stopRun(run) {
