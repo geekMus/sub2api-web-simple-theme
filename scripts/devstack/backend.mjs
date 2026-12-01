@@ -19,10 +19,10 @@ import { POSTGRES_CONN } from './postgres.mjs'
 import { REDIS_CONN } from './redis.mjs'
 import { ensureDir, extract, fileSize, log, waitForPort } from './util.mjs'
 
-/** 默认管理员账号（仅本地开发用，可在 .env 覆盖，只在首次初始化生效） */
+/** 默认管理员账号（固定密码，仅本地开发用；可在 .env 覆盖，只在首次初始化生效） */
 export const DEFAULT_ADMIN = {
   email: process.env.STACK_ADMIN_EMAIL || 'admin@local.test',
-  password: process.env.STACK_ADMIN_PASSWORD || '{{SECRET_z4tnqjs2}}',
+  password: process.env.STACK_ADMIN_PASSWORD || 'admin123456',
 }
 
 function normalizeLayout() {

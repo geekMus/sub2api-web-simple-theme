@@ -17,16 +17,22 @@
 
 import { log } from './util.mjs'
 
-/** 预置的开发账号（可用 .env 覆盖；只在首次初始化时创建） */
+/**
+ * 预置的开发账号。**密码是固定值**，方便直接登录、不用记。
+ *
+ * 后端只要求密码 >= 8 位，这里故意用最简单好记的组合——
+ * 这些账号只存在于本机 .devstack 的数据库里，不会出现在任何线上实例。
+ * 需要换就设 .env 里的 STACK_*_PASSWORD，然后 pnpm devstack reset 重跑。
+ */
 export const SEED_USERS = {
   admin: {
     email: process.env.STACK_ADMIN_EMAIL || 'admin@local.test',
-    password: process.env.STACK_ADMIN_PASSWORD || '{{SECRET_z4tnqjs2}}',
+    password: process.env.STACK_ADMIN_PASSWORD || 'admin123456',
     role: 'admin',
   },
   user: {
     email: process.env.STACK_USER_EMAIL || 'user@local.test',
-    password: process.env.STACK_USER_PASSWORD || '{{SECRET_9nqqkbjx}}',
+    password: process.env.STACK_USER_PASSWORD || '{{SECRET_qn8s1x3v}}',
     role: 'user',
     /** 普通用户的初始余额（USD），方便直接调接口 */
     balance: Number(process.env.STACK_USER_BALANCE || 100),
