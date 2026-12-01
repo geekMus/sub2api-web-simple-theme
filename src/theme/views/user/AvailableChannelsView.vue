@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import userChannelsAPI, {
   type UserAvailableChannel,
   type UserChannelPlatformSection,
@@ -95,29 +96,11 @@ const loading = ref(false)
 const loadError = ref(false)
 const searchQuery = ref('')
 
-const columns = ['name', 'platform', 'groups', 'supportedModels'] as const
-const SKELETON_ROWS = 5
+const columns = ['name', 'description', 'platform', 'groups', 'supportedModels'] as const
+const SKELETON_ROWS = 3
 
 /** 只在「还没有旧数据」时铺骨架：刷新时沿用旧列表原地更新，不闪骨架。 */
 const showSkeleton = computed(() => loading.value && channels.value.length === 0)
-
-/** 对渠道、平台与模型去重后的目录概览。 */
-const platformTotal = computed(() => {
-  const set = new Set<string>()
-  for (const ch of channels.value) for (const p of ch.platforms) set.add(p.platform)
-  return set.size
-})
-const modelTotal = computed(() => {
-  const set = new Set<string>()
-  for (const ch of channels.value) for (const p of ch.platforms) for (const m of p.supported_models) set.add(m.name)
-  return set.size
-})
-
-const channelStats = computed(() => [
-  { label: 'ch.statChannels', value: channels.value.length },
-  { label: 'ch.statPlatforms', value: platformTotal.value },
-  { label: 'ch.statModels', value: modelTotal.value },
-])
 
 /** 渠道名或描述命中时保留整条渠道，其余情况仅保留命中的平台段。 */
 const filteredChannels = computed(() => {
@@ -180,12 +163,6 @@ function visibleModels(channel: UserAvailableChannel, section: UserChannelPlatfo
   return section.supported_models.slice(0, MODEL_FOLD_LIMIT)
 }
 
-/** 渠道内去重后的模型总数。 */
-function modelCountOf(channel: UserAvailableChannel): number {
-  const set = new Set<string>()
-  for (const p of channel.platforms) for (const m of p.supported_models) set.add(m.name)
-  return set.size
-}
 
 /* ---- 模型标签：单击复制模型名 ---- */
 const copiedKey = ref('')
@@ -214,20 +191,6 @@ async function copyModel(platform: string, name: string) {
   }, 1600)
 }
 
-/**
- * 计数文案：中文量词天然不带单复数（1 个平台 / 3 个平台），
- * 英文需要区分 platform / platforms，避免出现「1 platforms」。
- */
-const EN_SINGULAR: Record<string, string> = {
-  'ch.platforms': 'platform',
-  'ch.groups': 'group',
-  'ch.models': 'model',
-}
-
-function countLabel(n: number, key: string): string {
-  const word = !isZh.value && n === 1 ? (EN_SINGULAR[key] ?? c(key)) : c(key)
-  return n + ' ' + word
-}
 
 /** 用户专属倍率优先，否则分组默认倍率。 */
 function rateOf(groupId: number, fallback: number): number {
@@ -269,45 +232,26 @@ onMounted(loadChannels)
   <UserShell>
     <section class="st-section--tight ch">
       <div class="st-shell ch__shell">
-        <header v-if="showSkeleton || channels.length > 0" class="ch__toolbar">
-          <div class="ch__tools" :aria-busy="showSkeleton">
-            <template v-if="showSkeleton">
-              <span class="st-skeleton ch__sk ch__sk--search" aria-hidden="true"></span>
-              <span class="st-skeleton ch__sk ch__sk--refresh" aria-hidden="true"></span>
-            </template>
-            <template v-else>
-              <label class="ch__search">
-                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <circle cx="8.5" cy="8.5" r="5.5" />
-                  <path d="M13 13l4 4" stroke-linecap="round" />
-                </svg>
-                <input v-model="searchQuery" type="search" :aria-label="c('ch.search')" :placeholder="c('ch.search')" />
-              </label>
-              <button
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm ch__refresh"
-                :disabled="loading"
-                :title="c('ch.refresh')"
-                @click="loadChannels"
-              >
-                <svg :class="{ 'ch__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                {{ c('ch.refresh') }}
-              </button>
-            </template>
-          </div>
-          <dl class="ch__stats" :aria-busy="showSkeleton">
-            <div v-for="stat in channelStats" :key="stat.label" class="ch__stat">
-              <template v-if="showSkeleton">
-                <span class="st-skeleton ch__sk ch__sk--stat" aria-hidden="true"></span>
-              </template>
-              <template v-else>
-                <dt>{{ c(stat.label) }}</dt>
-                <dd class="st-num">{{ stat.value }}</dd>
-              </template>
-            </div>
-          </dl>
+        <header class="ch__toolbar">
+          <label class="ch__search">
+            <Icon name="search" size="sm" aria-hidden="true" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              :aria-label="t('availableChannels.searchPlaceholder')"
+              :placeholder="t('availableChannels.searchPlaceholder')"
+            />
+          </label>
+          <button
+            type="button"
+            class="st-btn st-btn--quiet ch__refresh"
+            :disabled="loading"
+            :aria-label="c('ch.refresh')"
+            :title="c('ch.refresh')"
+            @click="loadChannels"
+          >
+            <Icon name="refresh" size="sm" :class="{ 'ch__spin': loading }" aria-hidden="true" />
+          </button>
         </header>
 
         <div v-if="loadError" class="ch__state st-card st-card--pad" role="alert">
@@ -361,27 +305,26 @@ onMounted(loadChannels)
                       </span>
                       <h2 class="ch__name">{{ channel.name }}</h2>
                     </div>
-                    <p v-if="channel.description" class="ch__desc">{{ channel.description }}</p>
-                    <div class="ch__channel-totals">
-                      <span>{{ countLabel(channel.platforms.length, 'ch.platforms') }}</span>
-                      <span>{{ countLabel(modelCountOf(channel), 'ch.models') }}</span>
-                    </div>
                   </th>
+                  <td
+                    v-if="index === 0"
+                    :rowspan="channel.platforms.length || 1"
+                    class="ch__cell ch__description"
+                    :class="{ 'ch__description--empty': !channel.description }"
+                    role="cell"
+                  >{{ channel.description || '—' }}</td>
                   <template v-if="section">
                     <td class="ch__cell ch__platform-cell" role="cell">
                       <span class="ch__platform-badge">
                         <PlatformIcon :platform="section.platform as GroupPlatform" size="xs" aria-hidden="true" />
                         {{ platformLabel(section.platform) }}
                       </span>
-                      <span class="ch__platform-totals">
-                        <span>{{ countLabel(section.groups.length, 'ch.groups') }}</span>
-                        <span>{{ countLabel(section.supported_models.length, 'ch.models') }}</span>
-                      </span>
                     </td>
                     <td class="ch__cell ch__group-cell" role="cell">
                       <span class="ch__field-label" aria-hidden="true">{{ t('availableChannels.columns.groups') }}</span>
                       <div v-for="bucket in groupBuckets(section.groups)" :key="bucket.key" class="ch__group-bucket">
                         <span class="ch__group-label" :title="t('availableChannels.' + bucket.key + 'Tooltip')">
+                          <Icon :name="bucket.key === 'exclusive' ? 'shield' : 'globe'" size="xs" aria-hidden="true" />
                           {{ t('availableChannels.' + bucket.key) }}
                         </span>
                         <div class="ch__groups">
@@ -539,29 +482,27 @@ onMounted(loadChannels)
 <style scoped>
 .ch { padding-top: clamp(8px, 1vw, 12px); }
 .ch__shell { container: channel-directory / inline-size; }
-
 .ch__toolbar {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px var(--st-console-gap, 16px);
+  gap: 12px;
   margin-bottom: var(--st-console-gap, 16px);
 }
-.ch__tools { display: flex; flex: 1 1 20rem; align-items: center; gap: 8px; max-width: 27rem; min-width: 0; }
 .ch__search {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 8px;
+  width: min(100%, 320px);
   min-width: 0;
-  min-height: 40px;
+  min-height: 42px;
   padding-inline: 12px;
-  border: 1px solid var(--st-line-2);
+  border: 1px solid var(--st-line);
   border-radius: var(--st-r-sm);
   background: var(--st-bg);
   color: var(--st-ink-2);
 }
+.ch__search > svg { flex: none; }
 .ch__search:focus-within { border-color: var(--st-brand-text); box-shadow: 0 0 0 3px var(--st-brand-soft); }
 .ch__search input {
   flex: 1;
@@ -573,42 +514,33 @@ onMounted(loadChannels)
   font-size: 0.88rem;
 }
 .ch__search input::placeholder { color: var(--st-ink-3); }
-.ch__refresh { flex: none; min-height: 40px; }
+.ch__refresh { flex: none; width: 42px; min-height: 42px; padding: 0; border-radius: var(--st-r-sm); }
 .ch__spin { animation: ch-spin 900ms linear infinite; }
 @keyframes ch-spin { to { transform: rotate(360deg); } }
 
-.ch__stats { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; }
-.ch__stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; padding-inline: 12px; }
-.ch__stat:first-child { padding-inline-start: 0; }
-.ch__stat:last-child { padding-inline-end: 0; }
-.ch__stat + .ch__stat { border-inline-start: 1px solid var(--st-line); }
-.ch__stat dt { font-size: 0.76rem; color: var(--st-ink-2); }
-.ch__stat dd { margin: 0; color: var(--st-ink); font-size: 0.9rem; font-weight: 650; }
-
 .ch__directory { overflow: clip; }
 .ch__table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; }
-.ch__table-head { background: var(--st-bg-soft); color: var(--st-ink-2); }
+.ch__table-head { background: var(--st-bg-soft); }
 .ch__table-head th {
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--st-line);
   text-align: start;
   font-size: 0.76rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.ch__column--name { width: 24%; }
-.ch__column--platform { width: 15%; }
-.ch__column--groups { width: 26%; }
+.ch__column--name { width: 17%; }
+.ch__column--description { width: 16%; }
+.ch__column--platform { width: 12%; }
+.ch__column--groups { width: 25%; }
 .ch__channel + .ch__channel { border-top: 2px solid var(--st-line); }
 .ch__entry { --accent: var(--st-brand); }
 .ch__entry + .ch__entry { border-top: 1px solid var(--st-line); }
-.ch__cell { padding: 12px 14px; vertical-align: top; overflow-wrap: anywhere; }
-.ch__identity {
-  border-inline-end: 1px solid var(--st-line);
-  background: color-mix(in srgb, var(--st-bg-soft) 58%, var(--st-bg));
-  text-align: start;
-  font-weight: 400;
-}
+.ch__cell { padding: 14px; vertical-align: top; overflow-wrap: anywhere; }
+.ch__table tbody .ch__cell { border-bottom: 0; }
+.ch__table tbody .ch__entry:hover { background: transparent; }
+.ch__table tbody :is(.ch__identity, .ch__description) { vertical-align: middle; }
+.ch__identity { text-align: start; }
 .ch__identity-title { display: flex; align-items: center; gap: 8px; }
 .ch__identity-icon {
   display: grid;
@@ -618,11 +550,10 @@ onMounted(loadChannels)
   place-items: center;
   border: 1px solid var(--st-line);
   border-radius: 7px;
-  background: var(--st-bg);
+  background: var(--st-bg-soft);
 }
-.ch__name { margin: 0; color: var(--st-ink); font-family: var(--st-font-display); font-size: 0.96rem; font-weight: 650; line-height: 1.35; }
-.ch__desc { margin: 5px 0 0; color: var(--st-ink-2); font-size: 0.78rem; line-height: 1.5; }
-.ch__channel-totals { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 7px; color: var(--st-ink-2); font-size: 0.72rem; }
+.ch__name { margin: 0; color: var(--st-ink); font-family: var(--st-font-display); font-size: 0.9rem; font-weight: 650; line-height: 1.4; }
+.ch__table tbody .ch__description { color: var(--st-ink-2); font-size: 0.8rem; line-height: 1.55; }
 .ch__platform-badge {
   display: inline-flex;
   flex-wrap: wrap;
@@ -637,29 +568,23 @@ onMounted(loadChannels)
   font-size: 0.76rem;
   font-weight: 600;
 }
-.ch__platform-totals { display: flex; flex-direction: column; margin-top: 5px; color: var(--st-ink-2); font-size: 0.72rem; line-height: 1.5; }
 .ch__field-label { display: none; }
 .ch__group-bucket + .ch__group-bucket { margin-top: 7px; }
-.ch__group-label { display: block; margin-bottom: 3px; color: var(--st-ink-2); font-size: 0.72rem; }
+.ch__group-label { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--st-ink-2); font-size: 0.72rem; }
 .ch__muted { color: var(--st-ink-2); font-size: 0.78rem; }
-
 .ch__sk { display: block; border-radius: 6px; }
-.ch__sk--stat { width: 56px; height: 19px; }
-.ch__sk--search { flex: 1; height: 40px; border-radius: var(--st-r-sm); }
-.ch__sk--refresh { flex: none; width: 86px; height: 40px; border-radius: var(--st-r-sm); }
-.ch__sk--cell { width: 78%; height: 26px; }
+.ch__sk--cell { width: 78%; height: 18px; }
 
 @container channel-directory (max-width: 52rem) {
   .ch__table, .ch__channel, .ch__loading, .ch__entry, .ch__cell { display: block; }
   .ch__table-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ch__cell { padding: 9px 12px; }
-  .ch__identity { padding-block: 11px; border-inline-end: 0; border-bottom: 1px solid var(--st-line); }
-  .ch__platform-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
-  .ch__platform-totals { flex-direction: row; flex-wrap: wrap; gap: 2px 8px; margin: 0; }
+  .ch__entry { padding: 12px 14px; }
+  .ch__table tbody .ch__cell { padding: 0; }
+  .ch__cell + .ch__cell { margin-top: 10px; }
+  .ch__table tbody .ch__description { margin-top: 4px; }
+  .ch__table tbody .ch__description--empty { display: none; }
   .ch__field-label { display: block; margin-bottom: 5px; color: var(--st-ink-2); font-size: 0.76rem; font-weight: 600; }
-  .ch__model-cell { padding-top: 4px; }
-  .ch__sk--cell { height: 20px; }
-  .ch__loading .ch__cell:last-child { display: none; }
+  .ch__loading .ch__cell:nth-child(n + 4) { display: none; }
 }
 
 /* ---- 分组标签：比模型标签更有分量——平台色点 + 名称 + 倍率徽章 ---- */
@@ -799,11 +724,11 @@ onMounted(loadChannels)
 .ch__state-title { margin: 0; font-size: 0.92rem; line-height: 1.6; color: var(--st-ink-2); max-width: 42ch; }
 
 @container channel-directory (max-width: 32rem) {
-  .ch__tools { max-width: none; }
-  .ch__search, .ch__refresh, .ch__sk--search, .ch__sk--refresh { min-height: 44px; }
-  .ch__stat { padding-inline: 8px; }
+  .ch__search, .ch__refresh { min-height: 44px; }
+  .ch__refresh { width: 44px; }
   .ch__model, .ch__more { min-height: 30px; }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .ch__spin { animation: none; }
