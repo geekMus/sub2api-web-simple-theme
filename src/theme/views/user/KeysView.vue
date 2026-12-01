@@ -107,8 +107,12 @@
           :custom-endpoints="publicSettings?.custom_endpoints || []"
         />
 
-        <!-- 空状态 -->
-        <div v-if="!loading && apiKeys.length === 0" class="keys__empty" data-test="keys-empty">
+        <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
+          <LoadingSpinner size="sm" class="keys__loading-spinner" aria-hidden="true" />
+          <span>{{ t('common.loading') }}</span>
+        </div>
+
+        <div v-else-if="!apiKeys.length" class="keys__empty" data-test="keys-empty">
           <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
             <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
             <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
@@ -140,39 +144,7 @@
           </button>
         </div>
 
-        <!-- 通行证卡片网格：加载时在同一个容器里换成骨架，数据到达原地替换，不切换外层容器 -->
-        <div v-else class="keys__grid" :aria-busy="loading && apiKeys.length === 0" aria-live="polite">
-          <!-- 骨架：与真实卡片共用外框与固定高度，头部 / 密钥行 / 指标区 / 按钮区一一对应 -->
-          <template v-if="loading && apiKeys.length === 0">
-            <article
-              v-for="i in 3"
-              :key="`keys-skeleton-${i}`"
-              class="st-card st-card--pad keys__card keys__card--sk"
-              aria-hidden="true"
-            >
-              <header class="keys__card-head">
-                <span class="st-skeleton keys__skel keys__skel--check"></span>
-                <span class="st-skeleton keys__skel keys__skel--name"></span>
-                <span class="st-skeleton keys__skel keys__skel--status"></span>
-              </header>
-              <span class="st-skeleton keys__skel keys__skel--row"></span>
-              <div class="keys__skbody">
-                <div class="keys__skstats">
-                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
-                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
-                </div>
-                <div class="keys__skfacts">
-                  <span v-for="j in 4" :key="j" class="st-skeleton keys__skel keys__skel--fact"></span>
-                </div>
-              </div>
-              <footer class="keys__card-foot">
-                <span class="st-skeleton keys__skel keys__skel--group"></span>
-                <span class="keys__skactions">
-                  <span v-for="j in 3" :key="j" class="st-skeleton keys__skel keys__skel--action"></span>
-                </span>
-              </footer>
-            </article>
-          </template>
+        <div v-else class="keys__grid" :aria-busy="loading">
           <article
             v-for="row in apiKeys"
             :key="row.id"
@@ -222,7 +194,7 @@
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
                   <dd class="st-num" data-test="usage">
                     <template v-if="usageLoading && !usageStats[row.id]">
-                      <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
+                      <LoadingSpinner size="sm" class="keys__loading-spinner keys__loading-spinner--inline" data-test="usage-pending" />
                     </template>
                     <template v-else>
                       ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
@@ -1062,6 +1034,7 @@ function lc(zh: string, en: string): string {
 import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/api'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import UseKeyModal from '@/theme/components/keys/UseKeyModal.vue'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
@@ -2412,7 +2385,6 @@ onUnmounted(() => {
 .keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
 .keys__fact-danger { color: var(--st-danger) !important; }
 .keys__fact-warn { color: var(--st-warn) !important; }
-.keys__pending { display: inline-block; width: 56px; height: 11px; }
 
 .keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
@@ -2472,22 +2444,19 @@ onUnmounted(() => {
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
 .keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-/* 加载骨架与真实卡片共用高度上限。 */
-.keys__card--sk { pointer-events: none; }
-.keys__card--sk .keys__card-head { min-height: 26px; }
-.keys__skel { display: block; border-radius: 6px; }
-.keys__skel--check { width: 15px; height: 15px; border-radius: 4px; flex: none; }
-.keys__skel--name { width: 132px; height: 14px; }
-.keys__skel--status { width: 62px; height: 24px; margin-left: auto; flex: none; border-radius: 999px; }
-.keys__skel--row { height: 42px; border-radius: 10px; }
-.keys__skbody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-.keys__skstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.keys__skel--stat { height: 66px; border-radius: 10px; }
-.keys__skfacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.keys__skel--fact { height: 34px; }
-.keys__skel--group { height: 36px; border-radius: 10px; }
-.keys__skactions { display: flex; justify-content: flex-end; gap: 2px; }
-.keys__skel--action { width: 72px; height: 34px; border-radius: 10px; }
+.keys__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  color: var(--st-ink-2);
+}
+.keys__loading-spinner { flex: none; color: var(--st-brand-text); }
+.keys__loading-spinner--inline { width: 12px; height: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .keys__loading-spinner { animation: none; }
+}
 
 .keys__empty {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
