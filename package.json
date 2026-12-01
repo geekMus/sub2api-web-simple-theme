@@ -13,6 +13,7 @@
     "dev:web": "vite",
     "dev:backend": "node scripts/devstack/start-dev.mjs --backend-only",
     "dev:frontend": "node scripts/devstack/start-dev.mjs --frontend-only",
+    "dev:setup": "node scripts/devstack/start-dev.mjs --setup",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",

@@ -19,7 +19,6 @@ import { DEFAULT_PORTS, PATHS, assertDevstackPath } from './paths.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
-import { ensureUpstream } from './upstream.mjs'
 import { log, muteModuleLogs, prepareStackDir, writeJson } from './util.mjs'
 
 /** 没有进度条时的空实现，让调用点不必到处判空 */
@@ -36,10 +35,14 @@ export function nullProgress() {
 }
 
 /**
- * 安装阶段：四件事互不依赖，全部并行。
+ * 安装阶段：三件事互不依赖，全部并行。
  *
  * initCluster 依赖 installPostgres 的解压结果（要 initdb 二进制），
- * 所以 PG 下完就立刻 initdb——与另外三个下载仍然重叠。
+ * 所以 PG 下完就立刻 initdb——与另外两个下载仍然重叠。
+ *
+ * **上游源码不在这一步**：`src/upstream/**` 已入库，跑起来不需要上游源码。
+ * 只有 `pnpm sync:upstream` 和 `pnpm check:kernel` 才按需拉（见 upstream.mjs），
+ * 所以 `pnpm dev` 的首次成本只剩 PG / Redis / 后端三个下载。
  */
 export async function prepareStack(progress, { force = false } = {}) {
   assertDevstackPath()
@@ -50,13 +53,12 @@ export async function prepareStack(progress, { force = false } = {}) {
   // 静音会让整个安装过程没有任何输出。
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
 
-  for (const name of ['postgres', 'redis', 'backend', 'upstream']) progress.add(name)
+  for (const name of ['postgres', 'redis', 'backend']) progress.add(name)
 
   const tasks = [
     ['postgres', () => installPostgres({ force }).then(() => initCluster({ force }))],
     ['redis', () => installRedis({ force })],
     ['backend', () => installBackend({ force })],
-    ['upstream', () => ensureUpstream({ force })],
   ]
   const results = await Promise.allSettled(
     tasks.map(async ([name, run]) => {
@@ -86,7 +88,7 @@ export async function prepareStack(progress, { force = false } = {}) {
 /**
  * 启动阶段：PostgreSQL 与 Redis 并行启动，两者就绪后启动后端。
  */
-export async function startStack(progress, { withBackend: needBackend = true } = {}) {
+export async function startStack(progress, { withBackend: needBackend = true, setup = false } = {}) {
   // 同上：只有进度条在渲染时才静音模块日志
   const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
   progress.add('postgres')
@@ -107,7 +109,7 @@ export async function startStack(progress, { withBackend: needBackend = true } =
   if (needBackend) {
     progress.add('backend')
     progress.update('backend', {})
-    await startBackend()
+    await startBackend({ setup })
     progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
   }
   unmute()

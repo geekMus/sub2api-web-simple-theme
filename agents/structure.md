@@ -11,8 +11,9 @@
 ├── upstream.lock.json          上游同步锚点
 ├── public/                     静态资源
 ├── .devstack/                  自包含开发栈（gitignore）
+│                               pnpm dev 自动建号；pnpm dev:setup 走安装向导、不建号
 ├── scripts/
-│   ├── devstack/               开发栈：安装、启停、进度、日志
+│   ├── devstack/               开发栈：安装、启停、进度、日志、上游源码快照
 │   ├── sync-upstream.mjs       生成 src/upstream/**
 │   ├── check-boundaries.mjs    四区 import 守卫
 │   ├── check-kernel-drift.mjs  内核补丁登记守卫

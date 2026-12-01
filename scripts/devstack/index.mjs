@@ -3,9 +3,12 @@
  * scripts/devstack/index.mjs —— 自包含开发栈的统一入口
  * =====================================================
  *
- * 所有运行时依赖（上游仓库 / PostgreSQL / Redis / 后端）都装在项目根目录的
- * `.devstack/`，首次运行自动下载安装，之后直接复用。开发者电脑只需要
- * Node >= 20 和 git，不需要预装数据库或后端。
+ * 所有运行时依赖（PostgreSQL / Redis / 后端）都装在项目根目录的 `.devstack/`，
+ * 首次运行自动下载安装，之后直接复用。开发者电脑只需要 Node >= 20，
+ * 不需要预装数据库、后端，也不需要 git。
+ *
+ * 上游源码（`frontend/src` 快照）不在这里装：`src/upstream/**` 已入库，跑起来用不到它，
+ * 只有 sync-upstream / check-kernel-drift 会按需拉取。
  *
  * 用法：
  *   node scripts/devstack/index.mjs install     # 只安装依赖（下载 + 初始化数据库）
@@ -17,18 +20,19 @@
  *
  * 参数：
  *   --no-backend    只起数据库与 Redis，不起后端
+ *   --setup         安装向导模式：不创建任何账号，先在 /setup 走一遍初始化
  *   --force         强制重新下载/安装
  *
  * 安装/启动流程与 `pnpm dev` 共用 lifecycle.mjs，所以同样是**并行**的、
  * 同样有进度条（首次安装和后续启动都一样）。
  */
 
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_PORTS, PATHS, devstackPathError, assertDevstackPath } from './paths.mjs'
 import { startPostgres, stopPostgres, isRunning as pgRunning } from './postgres.mjs'
 import { stopRedis, isRunning as redisRunning } from './redis.mjs'
-import { stopBackend } from './backend.mjs'
+import { isSetupPending, restartBackend, setupWizardUrl, stopBackend, waitForSetupComplete } from './backend.mjs'
 import { createProgress } from './progress.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
 import { log, parseArgs, waitForPort, fail, applyEnvFiles, setLogSink, setDownloadProgressSink } from './util.mjs'
@@ -60,12 +64,38 @@ async function install({ force = false } = {}) {
   })
 }
 
-async function start({ withBackend = true } = {}) {
+async function start({ withBackend = true, setup = false } = {}) {
   await withProgress('启动开发栈', async (progress) => {
     await prepareStack(progress, {})
-    await startStack(progress, { withBackend })
+    await startStack(progress, { withBackend, setup })
+    if (setup) await runSetupIfPending(progress)
   })
   printStatus()
+}
+
+/**
+ * 安装向导模式：等开发者在 /setup 走完，再替后端重启到正常模式。
+ *
+ * 后端 `/setup/install` 只会在 systemd（Linux）下真的退出重启，
+ * Windows / macOS 上进程仍停在 setup server（没有 /api/v1），所以这里代劳。
+ */
+async function runSetupIfPending(progress) {
+  if (!isSetupPending()) {
+    log.dim('检测到已初始化过，跳过安装向导')
+    return
+  }
+  progress.add('setup')
+  progress.update('setup', { detail: '等待 /setup 完成' })
+  log.ok('安装向导：' + setupWizardUrl())
+  log.dim('不会创建任何账号；数据库 sub2api/sub2api/postgres，缓存 127.0.0.1:' + DEFAULT_PORTS.redis)
+  await waitForSetupComplete()
+  progress.done('setup', '已初始化')
+
+  progress.add('backend')
+  progress.update('backend', { detail: '重启到正常模式' })
+  await restartBackend({ setup: false })
+  progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
+  log.ok('后端已重启到正常模式（/api/v1 可用）')
 }
 
 async function stop() {
@@ -117,8 +147,20 @@ async function doctor() {
   const { describeMirrors } = await import('./mirrors.mjs')
   for (const item of describeMirrors()) line('下载源', item)
 
-  const upstreamHead = join(PATHS.upstream, '.git')
-  line('上游仓库', existsSync(upstreamHead) ? '已克隆：' + PATHS.upstream : '将克隆（按 upstream.lock.json）')
+  // 上游源码只是快照（按需拉取），pnpm dev 不需要它
+  const snapshotFile = join(PATHS.upstream, '.snapshot.json')
+  let snapshotLabel = '未拉取（sync:upstream / check:kernel 时按需拉取，约 14MB）'
+  if (existsSync(snapshotFile)) {
+    try {
+      const meta = JSON.parse(readFileSync(snapshotFile, 'utf8'))
+      const lock = JSON.parse(readFileSync(PATHS.lockFile, 'utf8'))
+      snapshotLabel =
+        '已拉取 ' + String(meta.ref).slice(0, 8) + (meta.ref === lock.ref ? '' : '（与 lock 不一致）') + '：' + PATHS.upstream
+    } catch {
+      snapshotLabel = '已拉取（元信息损坏）：' + PATHS.upstream
+    }
+  }
+  line('上游源码', snapshotLabel)
 
   const pgData = join(PATHS.postgresData, 'PG_VERSION')
   line('数据库数据', existsSync(pgData) ? '已初始化：' + PATHS.postgresData : '尚未初始化（首次启动会 initdb）')
@@ -172,7 +214,7 @@ try {
       await install({ force: Boolean(args.force) })
       break
     case 'start':
-      await start({ withBackend: !args['no-backend'] })
+      await start({ withBackend: !args['no-backend'], setup: Boolean(args.setup) && !args['no-backend'] })
       break
     case 'stop':
       await stop()

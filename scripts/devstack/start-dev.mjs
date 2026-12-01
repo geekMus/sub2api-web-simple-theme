@@ -10,7 +10,7 @@
  *                和直接跑 `vite` 的体验一致。
  *
  * 流程：
- *   1. 安装/检测 .devstack（PG、Redis、后端、上游仓库）——**四件事并行**；
+ *   1. 安装/检测 .devstack（PG、Redis、后端）——**三件事并行**；
  *   2. 启动 PostgreSQL、Redis（**并行**），然后**前后端并行启动**；
  *   3. 前端首屏模块预先编译，打开浏览器就是秒开；
  *   4. Ctrl+C 或前端退出时，把后端 / Redis / PostgreSQL 一起停掉。
@@ -19,6 +19,7 @@
  *   --backend-only   只起后端（数据库 + Redis + 后端），不起前端
  *   --frontend-only  只起前端（等同 pnpm dev:web，假定后端已在跑）
  *   --no-backend     起数据库与 Redis，但不起后端（前端连 VITE_DEV_PROXY_TARGET）
+ *   --setup          安装向导模式：**不创建任何账号**，先在 /setup 走一遍初始化
  *   --force          强制重新下载安装
  *   --skip-devstack  跳过整个开发栈，只起 vite（等同 --frontend-only）
  */
@@ -30,6 +31,7 @@ import { DEFAULT_PORTS, ROOT } from './paths.mjs'
 import { createProgress } from './progress.mjs'
 import { startRunLog, RUN_LOG_PATH } from './run-log.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
+import { isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.mjs'
 import {
   abortDownloads,
   isAborted,
@@ -50,6 +52,8 @@ const env = loadEnvFiles(ROOT)
 const onlyBackend = Boolean(args['backend-only'])
 const onlyFrontend = Boolean(args['frontend-only'] || args['skip-devstack'])
 const withBackend = !onlyFrontend && !args['no-backend']
+// 安装向导模式：不 AUTO_SETUP、不预置账号，先让开发者自己走 /setup
+const setupMode = Boolean(args.setup) && withBackend
 
 /** 当前活跃的启动进度条（Ctrl+C 时先收掉，避免和停止进度条打架） */
 let activeProgress = null
@@ -236,6 +240,48 @@ function startVite(progress) {
   })
 }
 
+/**
+ * 安装向导模式：等开发者自己在浏览器里把 /setup 走完，再把后端重启到正常模式。
+ *
+ * 为什么不能只靠后端自己重启：`/setup/install` 最后调 sysutil.RestartServiceAsync()，
+ * 那个实现只在 systemd（Linux）下真的退出重启，Windows / macOS 上只打一行日志，
+ * 进程仍停在 **setup server**——只有 /setup/* 路由，没有 /api/v1，前端会全 404。
+ * 所以这里替它重启：停掉 → 等端口释放 → 用正常模式重新拉起。
+ *
+ * 向导页面必须从后端端口（8080）打开：页面与 /assets/** 都由后端内嵌前端提供，
+ * 走 vite 的 3000 端口会因为 /assets 没有代理而白屏。
+ */
+async function runSetupIfPending(progress) {
+  if (!setupMode) return
+  if (!isSetupPending()) {
+    // 已经装过（config.yaml / .installed 在）：当作普通启动，直接进正常模式
+    log.dim('检测到已初始化过，跳过安装向导')
+    return
+  }
+
+  const url = setupWizardUrl()
+  progress.add('setup')
+  progress.update('setup', { detail: '等待 /setup 完成' })
+  progress.logAbove('')
+  progress.logAbove('  ' + '安装向导模式：不会创建任何账号，请自己走一遍初始化')
+  progress.logAbove('')
+  progress.logAbove('  打开   ' + url)
+  progress.logAbove('  数据库 ' + '127.0.0.1:' + DEFAULT_PORTS.postgres + '  user/pass/db: sub2api / sub2api / postgres')
+  progress.logAbove('  缓存   ' + '127.0.0.1:' + DEFAULT_PORTS.redis)
+  progress.logAbove('')
+  progress.logAbove('  完成后自动重启后端并继续启动前端（Ctrl+C 中止）')
+  progress.logAbove('')
+
+  await waitForSetupComplete()
+  progress.done('setup', '已初始化')
+
+  progress.add('backend')
+  progress.update('backend', { detail: '重启到正常模式' })
+  await restartBackend({ setup: false })
+  progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
+  log.ok('后端已重启到正常模式（/api/v1 可用）')
+}
+
 /** 进度条收掉后的启动完成提示 */
 /** 进度条收掉后的就绪提示：bun 风格，小写、对齐、信息紧凑 */
 function printReadyBanner(vitePort, totalMs) {
@@ -255,9 +301,12 @@ function printReadyBanner(vitePort, totalMs) {
   out.push('')
   for (const [k, v] of rows) out.push('  ' + dim(k.padEnd(w)) + '  ' + v)
   out.push('')
-  out.push('  ' + dim('admin'.padEnd(w)) + '  admin@local.test / ' + 'admin123456')
-  out.push('  ' + dim('user'.padEnd(w)) + '  user@local.test  / ' + 'user123456')
-  out.push('')
+  // 安装向导模式不预置任何账号，别把不存在的账号印出来
+  if (!setupMode) {
+    out.push('  ' + dim('admin'.padEnd(w)) + '  admin@local.test / ' + 'admin123456')
+    out.push('  ' + dim('user'.padEnd(w)) + '  user@local.test  / ' + 'user123456')
+    out.push('')
+  }
   out.push('  ' + dim('log'.padEnd(w)) + '  .devstack/logs/dev-start.log')
   out.push('')
   console.log(out.join('\n'))
@@ -293,7 +342,8 @@ async function main() {
 
     // 只起后端：起完打印地址并常驻（Ctrl+C 一起停）
     if (onlyBackend) {
-      await startStack(progress, { withBackend: true })
+      await startStack(progress, { withBackend: true, setup: setupMode })
+      await runSetupIfPending(progress)
       stopProgress()
       runLog.write('后端已就绪，常驻中\n')
       log.ok('后端已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
@@ -303,7 +353,8 @@ async function main() {
     }
 
     // 默认：起数据库/Redis，然后前后端并行；vite 自己在就绪后收进度条
-    await startStack(progress, { withBackend })
+    await startStack(progress, { withBackend, setup: setupMode })
+    await runSetupIfPending(progress)
     if (isAborted()) {
       stopProgress()
       return gracefulExit(0)

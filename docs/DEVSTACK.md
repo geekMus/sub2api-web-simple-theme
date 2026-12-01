@@ -1,7 +1,10 @@
 # 自包含开发栈（.devstack）
 
-上游仓库、PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `pnpm dev` 自动安装。
-开发者电脑只需 **Node >= 20** + **git**。
+PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `pnpm dev` 自动安装。
+开发者电脑只需 **Node >= 20**（不需要 git、不需要预装数据库或后端）。
+
+上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
+只有 `pnpm sync:upstream` 与 `pnpm check:kernel` 会按需拉取。
 
 ## 快速开始
 
@@ -26,6 +29,41 @@ pnpm dev          # 首次下载约 350MB，之后复用
 > 后端 AUTO_SETUP 只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 通过管理接口补建，
 > 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
 
+## 安装向导模式（`pnpm dev:setup`）
+
+默认 `pnpm dev` 用 `AUTO_SETUP` 自动建表并写入 `admin@local.test` / `user@local.test`，
+方便直接登录调试。想验证**真实首次安装流程**时用：
+
+```bash
+pnpm devstack reset     # 清掉 config.yaml / .installed / 数据库，回到未初始化状态
+pnpm dev:setup
+```
+
+这个模式做三件事：
+
+1. 启动后端时**不带** `AUTO_SETUP` / `ADMIN_EMAIL` / `ADMIN_PASSWORD`（也清掉外部 shell 里的残留），
+   后端因此停在 setup server，只暴露 `/setup/*`；
+2. 打印向导地址并等你填完，**不预置任何账号**（普通用户也不会建）；
+3. 检测到 `.installed` 出现后，**替后端重启到正常模式**。
+
+> 为什么需要第 3 步：`/setup/install` 结尾调用的 `sysutil.RestartServiceAsync()`
+> 只在 systemd（Linux）下真的退出重启；Windows / macOS 上只打一行日志，进程仍停在
+> setup server（没有 `/api/v1`），前端会全 404。所以由 devstack 代劳：停 → 等端口释放 → 正常模式重启。
+
+**向导必须从后端端口打开**：`http://127.0.0.1:8080/setup`。页面和 `/assets/**`
+都由后端内嵌前端提供；走 vite 的 3000 端口会因为 `/assets` 没有代理而白屏。
+
+填表时用项目自带的数据库与缓存：
+
+| 项 | 值 |
+| --- | --- |
+| PostgreSQL | `127.0.0.1:55432`，用户 / 密码 / 库 `sub2api` / `sub2api` / `postgres` |
+| Redis | `127.0.0.1:56379`，无密码，db `0` |
+
+| SSL 模式 | `disable` |
+
+管理员账号由你自己填，devstack 不参与。
+
 ## 三个组件是什么
 
 | 组件 | 内容 | 为什么这样 |
@@ -46,10 +84,11 @@ pnpm dev          # 首次下载约 350MB，之后复用
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm dev` | 完整环境：后端与前端并行，Ctrl+C 一起停（含下载） |
+| `pnpm dev:setup` | 安装向导模式：**不创建任何账号**，先自己在 `/setup` 走一遍初始化 |
 | `pnpm dev:backend` | 只起 PostgreSQL + Redis + 后端 |
 | `pnpm dev:frontend` | 只起前端（等同 `pnpm dev:web`） |
 | `pnpm dev:reset` | 按端口清残留进程后重启前端 |
-| `pnpm devstack install` | 只安装（下载 + 初始化数据库 + 克隆上游） |
+| `pnpm devstack install` | 只安装（下载 PG / Redis / 后端 + 初始化数据库） |
 | `pnpm devstack start` | 起数据库 / Redis / 后端（不含前端） |
 | `pnpm devstack stop` | 停全部服务 |
 | `pnpm devstack status` | 看服务状态 |
@@ -112,8 +151,8 @@ devstack
 安装检测（四件事并行）→ PostgreSQL ∥ Redis → 后端 ∥ 前端
 ```
 
-- **安装阶段并行**：PG 下载、Redis 下载、后端下载、上游 clone 同时进行；PG 解压完立刻 `initdb`，
-  与另外三个下载继续重叠。
+- **安装阶段并行**：PG 下载、Redis 下载、后端下载同时进行；PG 解压完立刻 `initdb`，
+  与另外两个下载继续重叠。上游源码不参与（按需拉取）。
 - **前后端并行**：前端 vite 起来后 `/` 就能返回 HTML，只有 `/api` 需要后端，首屏不依赖后端
   （配置注入有 2s 超时兜底）。
 - **首屏预热**：vite dev 按需编译，首次访问要转换 180+ 个模块（实测 4~5s，二次访问仅 0.3s）。
@@ -150,10 +189,10 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 | --- | --- |
 | PostgreSQL | 阿里云 Maven → 华为云 Maven → Maven Central |
 | Redis / 后端 | `github.geekmus.com` → `gh-proxy.com` → `ghfast.top` → 直连 |
-| 上游 clone | `gh-proxy.com` → `ghfast.top` → 直连 |
+| 上游源码归档 | 同 GitHub 文件（`github.geekmus.com` → `gh-proxy.com` → `ghfast.top` → 直连） |
 
-> `github.geekmus.com` 只代理单文件（release / archive / raw / blob），**不支持 git 协议**，
-> 所以 clone 不能用它。
+> `github.geekmus.com` 只代理单文件（release / archive / raw / blob），**不支持 git 协议**。
+> 上游源码改用 codeload 归档后不再需要 git 协议，自建站因此也能用上了。
 
 换源条件：连不上、非 200、重定向过多、或 `STACK_DOWNLOAD_STALL_MS`（默认 20s）内一个字节都没收到。
 **不做速度评判**——按平均速度换源会把下到一半的连接掐掉重来，反而更慢。
@@ -162,7 +201,7 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 | --- | --- |
 | `STACK_MIRROR_GITHUB` | GitHub 文件加速前缀，逗号分隔 |
 | `STACK_MIRROR_MAVEN` | Maven 镜像 |
-| `STACK_MIRROR_GIT` | clone 加速前缀（需支持 git 协议） |
+| `STACK_MIRROR_GIT` | 解析 ref 时的 `git ls-remote` 加速前缀（需支持 git 协议） |
 | `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死 |
 
 填 `off` 表示只用官方直连。`pnpm devstack doctor` 打印当前生效的源。
@@ -178,9 +217,25 @@ cmd 会打印 `终止批处理操作吗(Y/N)?` 并阻塞等待输入，而服务
 **会立刻停掉下载**：收到 SIGINT 后第一件事就是断开连接、删 `.part`，然后再停服务。
 再按一次直接退（130）。
 
-## 上游仓库
+## 上游源码快照
 
 `scripts/sync-upstream.mjs` 与 `check-kernel-drift.mjs` 默认读 `.devstack/upstream`，也可 `--source <dir>`。
+快照由 `scripts/devstack/upstream.mjs` 按需拉取，**不是 git clone**：按 `upstream.lock.json` 的 ref
+下载 codeload 归档，只解出 `frontend/src`（约 14MB 下载 / 13MB 落盘）。
+
+| 方式 | 落盘 | 耗时 | 依赖 |
+| --- | --- | --- | --- |
+| `git clone --filter=blob:none` + fetch + checkout | 106MB | ~9s | git + 支持 git 协议的镜像 |
+| codeload 归档只解 `frontend/src` | 13MB | ~1.5s | 无 |
+
+内容与同一个 commit 的 git 检出逐字节相同（同一棵树）。是否要重拉不看 git，看快照目录里的
+`.snapshot.json`（`repo` / `ref` / `fileCount` / `digest`）：ref 与 lock 一致、且 digest 校验通过就复用。
+这既是「有没有变」的比对机制，也省掉了每次启动的 `git fetch`。
+
+```bash
+node scripts/devstack/upstream.mjs          # 手动拉取/校验（缺失或不一致才真的下载）
+node scripts/devstack/upstream.mjs --force  # 强制重下
+```
 
 ```bash
 pnpm sync:upstream --ref <sha>   # 重新生成 src/upstream/**
@@ -188,8 +243,12 @@ pnpm check:kernel                # 内核区差异
 pnpm upstream:info               # 当前版本 + 上游最新 tag
 ```
 
-`upstream.lock.json` 记录 `repo` / `ref` / `version`（`git describe` 结果）/ `versionBase` /
-`commitsAhead` / `commitDate` / `syncedAt` / `fileCount`，同步时自动写入。
+`upstream.lock.json` 记录 `repo` / `ref` / `version`（`<tag>-<领先提交数>-g<短sha>`）/ `versionBase` /
+`commitsAhead` / `commitDate` / `syncedAt` / `fileCount`，同步时自动写入。版本信息来自 GitHub API，
+不再需要 `git describe`。
+
+`pnpm upstream:info` 用 GitHub API 查最新 release tag 与落后提交数（未认证 60 次/小时，手动命令足够），
+API 不可用时退回 `git ls-remote`。
 
 ## 跨平台
 

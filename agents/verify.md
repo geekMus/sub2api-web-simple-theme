@@ -39,6 +39,9 @@ pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 | 超级管理员 | `admin@local.test` | `admin123456` |
 | 普通用户 | `user@local.test` | `user123456` |
 
+要验证**首次安装向导**本身（不建任何账号）：`pnpm devstack reset && pnpm dev:setup`，
+到 http://127.0.0.1:8080/setup 自己填管理员。见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
+
 要 token 直接注入无头浏览器：
 
 ```bash

@@ -64,12 +64,16 @@ export async function installBackend({ force = false } = {}) {
   log.ok('后端安装完成（项目内）')
 }
 
-/** 后端启动环境：指向项目内的 PG / Redis，首次运行带上 AUTO_SETUP 需要的管理员信息 */
-function backendEnv() {
-  return {
+/**
+ * 后端启动环境：指向项目内的 PG / Redis。
+ *
+ * setup=true 时**不带** AUTO_SETUP / ADMIN_*：后端首次运行会停在安装向导，
+ * 由开发者自己在 /setup 里走一遍初始化，devstack 不创建任何账号。
+ */
+function backendEnv({ setup = false } = {}) {
+  const env = {
     ...process.env,
     DATA_DIR: PATHS.backend,
-    AUTO_SETUP: 'true',
     DATABASE_HOST: POSTGRES_CONN.host,
     DATABASE_PORT: String(POSTGRES_CONN.port),
     DATABASE_USER: POSTGRES_CONN.user,
@@ -78,17 +82,26 @@ function backendEnv() {
     DATABASE_SSLMODE: POSTGRES_CONN.sslmode,
     REDIS_HOST: REDIS_CONN.host,
     REDIS_PORT: String(REDIS_CONN.port),
-    ADMIN_EMAIL: DEFAULT_ADMIN.email,
-    ADMIN_PASSWORD: DEFAULT_ADMIN.password,
     SERVER_HOST: '127.0.0.1',
     SERVER_PORT: String(DEFAULT_PORTS.backend),
     TZ: 'Asia/Shanghai',
   }
+  if (setup) {
+    // 清掉外部 shell / .env 里可能残留的自动建号配置，否则向导不会出现
+    delete env.AUTO_SETUP
+    delete env.ADMIN_EMAIL
+    delete env.ADMIN_PASSWORD
+  } else {
+    env.AUTO_SETUP = 'true'
+    env.ADMIN_EMAIL = DEFAULT_ADMIN.email
+    env.ADMIN_PASSWORD = DEFAULT_ADMIN.password
+  }
+  return env
 }
 
 let backendProcess = null
 
-export async function startBackend({ timeoutMs = 180000 } = {}) {
+export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
   if (await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 800, quiet: true })) {
     log.ok('后端已在运行（端口 ' + DEFAULT_PORTS.backend + '）')
     return
@@ -96,8 +109,16 @@ export async function startBackend({ timeoutMs = 180000 } = {}) {
   ensureDir(PATHS.logs)
   ensureDir(join(PATHS.backend, 'data'))
   const logFile = join(PATHS.logs, 'backend.log')
-  const firstRun = !existsSync(join(PATHS.backend, 'config.yaml')) && !existsSync(join(PATHS.backend, '.installed'))
-  log.step(firstRun ? '启动后端（首次运行：自动建表 + 创建管理员）' : '启动后端（端口 ' + DEFAULT_PORTS.backend + '）')
+  // 安装向导模式不算「首次运行」：不自动建表、不预置账号，一切交给向导
+  const firstRun =
+    !setup && !existsSync(join(PATHS.backend, 'config.yaml')) && !existsSync(join(PATHS.backend, '.installed'))
+  log.step(
+    setup
+      ? '启动后端（安装向导模式：不创建任何账号）'
+      : firstRun
+        ? '启动后端（首次运行：自动建表 + 创建管理员）'
+        : '启动后端（端口 ' + DEFAULT_PORTS.backend + '）',
+  )
 
   const { spawn } = await import('node:child_process')
   const { openSync } = await import('node:fs')
@@ -105,7 +126,7 @@ export async function startBackend({ timeoutMs = 180000 } = {}) {
   backendProcess = spawn(backendBinary(), [], {
     cwd: PATHS.backend,
     stdio: ['ignore', out, out],
-    env: backendEnv(),
+    env: backendEnv({ setup }),
     detached: true,
   })
   backendProcess.on('error', (err) => log.err('后端启动失败：' + err.message))
@@ -150,4 +171,62 @@ export async function stopBackend() {
     backendProcess = null
   }
   log.ok('后端已停止')
+}
+
+/** 是否还停在「需要走安装向导」的状态（config.yaml 与 .installed 都不存在） */
+export function isSetupPending() {
+  return !existsSync(join(PATHS.backend, 'config.yaml')) && !existsSync(join(PATHS.backend, '.installed'))
+}
+
+/**
+ * 安装向导地址。
+ *
+ * 必须从**后端自己的端口**打开：向导页面由后端内嵌前端提供，页面里的 /assets/** 也由后端发；
+ * 走 vite 的 3000 端口会因为 /assets 没有代理而白屏。
+ */
+export function setupWizardUrl() {
+  return 'http://127.0.0.1:' + DEFAULT_PORTS.backend + '/setup'
+}
+
+
+/**
+ * 等待开发者完成安装向导。
+ *
+ * 向导写盘顺序是 config.yaml → .installed，所以 .installed 出现即表示配置已完整。
+ * 不设超时：开发者可能慢慢填，Ctrl+C 由 start-dev 的信号处理收尾。
+ */
+export async function waitForSetupComplete({ pollMs = 500 } = {}) {
+  const lock = join(PATHS.backend, '.installed')
+  while (!existsSync(lock)) {
+    await new Promise((r) => setTimeout(r, pollMs))
+  }
+  return true
+}
+
+/** 等端口释放（重启时避免和旧进程抢端口） */
+async function waitForPortFree(port, { timeoutMs = 15000 } = {}) {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    if (!(await isPortBusy(port))) return true
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  return false
+}
+
+/**
+ * 重启后端。
+ *
+ * 为什么需要：向导的 /setup/install 会调 sysutil.RestartServiceAsync()，
+ * 但那个实现只在 systemd（Linux）下真的退出重启；Windows / macOS 上只打一行日志，
+ * 进程仍停在 **setup server**（只有 /setup/* 路由，没有 /api/v1），前端会一直 404。
+ * 所以由 devstack 替它重启，把后端从「向导模式」换成「正常模式」。
+ */
+export async function restartBackend({ setup = false } = {}) {
+  // 先等一会儿：install 的响应要先送到浏览器，再动进程
+  await new Promise((r) => setTimeout(r, 1200))
+  await stopBackend()
+  if (!(await waitForPortFree(DEFAULT_PORTS.backend))) {
+    throw new Error('后端端口 ' + DEFAULT_PORTS.backend + ' 未被释放，无法重启')
+  }
+  await startBackend({ setup })
 }

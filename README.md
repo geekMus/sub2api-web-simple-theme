@@ -16,9 +16,14 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
 
 改账号：在 `.env` 设 `STACK_ADMIN_*` / `STACK_USER_*`，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
 
+不想让脚本建号、要验证真实首次安装流程：`pnpm devstack reset && pnpm dev:setup`，
+然后到 http://127.0.0.1:8080/setup 自己填（数据库 `127.0.0.1:55432`，用户/密码/库 `sub2api`/`sub2api`/`postgres`；
+Redis `127.0.0.1:56379`）。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+
 ## 快速开始
 
-只需 **Node >= 20** + **git**。上游仓库、PostgreSQL、Redis、后端二进制全在 `.devstack/`（已 gitignore）。
+只需 **Node >= 20**。PostgreSQL、Redis、后端二进制全在 `.devstack/`（已 gitignore）；
+上游源码按需拉取（`sync:upstream` / `check:kernel`），日常 `pnpm dev` 用不到它。
 
 ```bash
 pnpm install
@@ -28,6 +33,7 @@ pnpm dev              # 首次下载约 350MB，之后复用
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm dev` | 完整环境（后端 + 前端），Ctrl+C 一起停 |
+| `pnpm dev:setup` | 安装向导模式：不创建任何账号，自己在 `/setup` 走一遍初始化 |
 | `pnpm dev:backend` | 只起 PostgreSQL + Redis + 后端 |
 | `pnpm dev:frontend` | 只起前端（后端需已在跑） |
 
