@@ -40,6 +40,27 @@
     </div>
 
     <div class="uac__foot">
+      <button
+        v-if="paletteName !== undefined"
+        class="uac__link uac__palette"
+        type="button"
+        aria-haspopup="dialog"
+        @click="emit('openPalette')"
+      >
+        <span class="uac__ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
+            <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9Z" stroke-linejoin="round" />
+            <circle cx="7.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+            <circle cx="11" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+            <circle cx="16" cy="9" r="0.8" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="uac__label">{{ c('console.palette.label') }}</span>
+        <span class="uac__palette-name">{{ paletteName }}</span>
+        <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
       <button class="uac__logout" type="button" @click="emit('logout')">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
           <path d="M15 4h3a1 1 0 011 1v14a1 1 0 01-1 1h-3" stroke-linecap="round" stroke-linejoin="round" />
@@ -61,13 +82,13 @@ import { iconForAccount } from './navIcons'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
 
-/**
- * 用户账户卡片：控制台顶栏与首页顶栏共用同一份。
- * 两处必须长得一模一样，所以把它抽出来，避免各写一套后逐渐漂移。
- */
+/** 用在控制台顶栏和首页顶栏，控制台可提供当前配色名称。 */
+defineProps<{ paletteName?: string }>()
+
 const emit = defineEmits<{
   (e: 'navigate'): void
   (e: 'logout'): void
+  (e: 'openPalette'): void
 }>()
 
 /** 外壳直接绑定 class/style 到卡片根节点（不再额外包一层容器） */
@@ -198,6 +219,21 @@ const menuItems = computed(() => [
 .uac__label { flex: 1; }
 .uac__chev { flex: none; color: var(--st-ink-3); }
 .uac__foot { padding-top: 4px; border-top: 1px solid var(--st-line); }
+.uac__palette {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.uac__palette-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-ink-3);
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .uac__logout {
   display: flex;
   align-items: center;

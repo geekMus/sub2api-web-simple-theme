@@ -23,8 +23,8 @@
   --st-line: #e6e6e8;
   --st-line-2: #d2d2d6;
 
-  /* 强调：荧光柠檬绿（黑字压在上面） */
-  --st-brand: #c9f24a;
+  /* 用户端基础强调色，控制台可用预设覆盖。 */
+  --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
   --st-brand-soft: rgba(201, 242, 74, 0.16);
   --st-brand-line: rgba(160, 200, 40, 0.45);
@@ -98,7 +98,7 @@
   --st-line: #2a2e38;
   --st-line-2: #3b404d;
 
-  --st-brand: #c9f24a;
+  --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
   --st-brand-soft: rgba(201, 242, 74, 0.12);
   --st-brand-line: rgba(201, 242, 74, 0.32);
@@ -121,6 +121,46 @@
   /* 暗色只留右上角一盏品牌光：其余三面留黑，给页面一个「地面」 */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 16%, transparent);
   --st-atmos-noise: 0.045;
+}
+
+/* 用户控制台的配色在根节点生效，图表和挂载到 body 的弹窗共用这些令牌。 */
+:root {
+  --st-palette-blue: #0961e8;
+  --st-palette-lime: #c9f24a;
+  --st-palette-iris: #6d51b3;
+  --st-palette-blue-text: #0755c8;
+  --st-palette-iris-text: #594096;
+  --st-palette-blue-ink: #ffffff;
+  --st-palette-iris-ink: #ffffff;
+  --st-palette-soft-strength: 13%;
+  --st-palette-line-strength: 42%;
+}
+
+:root.dark {
+  --st-palette-blue: #36b9ff;
+  --st-palette-iris: #b8a2ef;
+  --st-palette-blue-text: #75d2ff;
+  --st-palette-iris-text: #cbb8ff;
+  --st-palette-blue-ink: #061a29;
+  --st-palette-iris-ink: #21163b;
+  --st-palette-soft-strength: 17%;
+  --st-palette-line-strength: 44%;
+}
+
+:root:not(.st-palette-lime):has(.st-root.cc) {
+  --st-brand: var(--st-selected-accent, var(--st-palette-blue));
+  --st-brand-ink: var(--st-selected-ink, var(--st-palette-blue-ink));
+  --st-brand-text: var(--st-selected-text, var(--st-palette-blue-text));
+  --st-brand-soft: color-mix(in srgb, var(--st-brand) var(--st-palette-soft-strength), transparent);
+  --st-brand-line: color-mix(in srgb, var(--st-brand) var(--st-palette-line-strength), transparent);
+  --st-chart-1: var(--st-brand);
+  --st-chart-1-soft: color-mix(in srgb, var(--st-chart-1) 16%, transparent);
+}
+
+:root.st-palette-iris {
+  --st-selected-accent: var(--st-palette-iris);
+  --st-selected-ink: var(--st-palette-iris-ink);
+  --st-selected-text: var(--st-palette-iris-text);
 }
 
 /* ------------------------------------------------------------------ 骨架 */
