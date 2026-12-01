@@ -11,7 +11,7 @@ import type { PortName } from './paths.ts'
 import { isClusterRunning } from './postgres.ts'
 import { isPortBusy } from './util.ts'
 
-const SERVICES = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端' }
+const SERVICES = { postgres: 'PostgreSQL', redis: 'Redis', mock: 'Mock 上游', backend: '后端' }
 
 async function assertPortFree(port: number, service: string): Promise<void> {
   if (await isPortBusy(port)) throw new Error(service + ' 固定端口 ' + port + ' 已被占用，请先关闭占用该端口的服务')

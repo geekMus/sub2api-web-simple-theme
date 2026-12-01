@@ -143,6 +143,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 | PostgreSQL | zonky 便携包（约 22MB），解压到 `.devstack/postgres` | 免安装、版本固定、使用开发端口 `55432` |
 | Redis | Windows 便携版（约 12MB），macOS / Linux 用系统 `redis-server` | 使用开发端口 `56379` |
 | 后端 | **Go 预编译二进制**（压缩包约 39MB） | 上游是 Go 项目（211 个模块依赖），下载几秒 vs 编译几分钟 |
+| Mock 上游 | 内置的 OpenAI 兼容 mock 服务（`scripts/devstack/mock-upstream.ts`），端口 `18080` | USD 演示用户的用量只能由真实网关调用产生；seed 建一条 openai 账号 → mock 的链路，用 USD 用户的 Key 打几次网关，仪表盘 / 使用记录就有真数据 |
 
 **始终用项目自带版本**，不碰系统的 5432 / 6379。装过 / 没装 / 后来装 / 后来卸，行为一致。
 唯一例外：macOS / Linux 官方无 Redis 预编译包，项目内没有 `redis-server` 时退化用系统版本。
@@ -204,6 +205,7 @@ vite dev 按需编译，首次访问要转换 180+ 个模块（实测 4~5s）。
 | 后端 | `8080` | 启动失败 |
 | PostgreSQL | `55432` | 启动失败 |
 | Redis | `56379` | 启动失败 |
+| Mock 上游 | `18080` | 已有实例则复用 |
 
 固定端口被占时命令报告冲突，外部进程继续运行，开发栈不接管。
 仍在运行的本项目会话可在原终端 `Ctrl+C`，或 `bun devstack stop`。

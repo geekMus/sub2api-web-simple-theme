@@ -119,6 +119,13 @@ interface ChannelRow {
   [key: string]: unknown
 }
 
+/** 管理端账号列表行（只需 id / name 查重） */
+interface AccountRow {
+  id?: EntityId
+  name?: string
+  [key: string]: unknown
+}
+
 /** 支付套餐列表项用到的字段 */
 interface PlanRow {
   name?: string
@@ -250,6 +257,18 @@ const CHANNEL_NAME = '演示渠道'
 const PLAN_NAME = '演示订阅套餐（30 天）'
 const MONITOR_NAME = '演示-Anthropic 探活'
 const SHOP_MENU_ID = 'devstack-demo-shop'
+/** 真实用量链路（见 mock-upstream.ts；端口与 paths.ts 的 PORTS.mock 一致） */
+const MOCK_PORT = 18080
+const OPENAI_GROUP = '演示-OpenAI 分组'
+const MOCK_ACCOUNT = '演示-mock 上游'
+const OPENAI_CHANNEL = '演示-OpenAI 渠道'
+const USAGE_KEY = '演示-用量'
+/** 模型 → 调用次数（和 mock-upstream.ts 的 REPLIES 对齐，不同模型 token 数不同） */
+const USAGE_CALLS: ReadonlyArray<readonly [string, number]> = [
+  ['gpt-4o', 3],
+  ['gpt-4o-mini', 4],
+  ['gpt-4.1', 2],
+]
 
 /** 模型定价（USD / token，与 ChannelModelPricing 契约一致） */
 function demoModelPricing() {
@@ -886,6 +905,124 @@ export async function seedDemoData({ baseUrl, adminToken, log }: SeedDemoOptions
     if (!okStatus(up)) return fail('设置用户名', up)
     summary.created += 1
     L.ok('已设置演示用户名')
+  })
+
+  // ---------- 16. 真实网关调用（仪表盘模型分布 / Token 趋势 / 最近调用、使用记录页） ----------
+  //
+  // 用量日志只能由网关真实转发产生（管理端没有写入口），所以这里建一条**能跑通**的链路：
+  //   openai 分组 → apikey 账号（base_url 指向 devstack 常驻的 mock 上游 :18080）
+  //   → 转发渠道 → USD 用户一个绑定该分组的 Key → 对几个模型各打几次 /v1/chat/completions
+  // 后端据此记用量、按内置定价算费用；USD 用户的这把 Key 在整个开发期间都能真的调通。
+  // 时间戳只能是「现在」（后端不接回填），所以趋势图只有当天有点；每次 reset && dev 都会重新打。
+  await step('铺设真实用量', async () => {
+    if (!userToken) throw new Error('演示用户未登录')
+    const mockUrl = 'http://127.0.0.1:' + MOCK_PORT
+
+    // 16.1 分组（openai 平台）
+    const groups = await adminApi('/api/v1/admin/groups?page=1&page_size=100')
+    if (!okStatus(groups)) return fail('读取分组', groups)
+    let oaGroup = listOf<GroupRow>(groups).find((g) => g.name === OPENAI_GROUP)
+    if (!oaGroup) {
+      const res = await adminApi('/api/v1/admin/groups', {
+        method: 'POST',
+        body: {
+          name: OPENAI_GROUP,
+          description: 'devstack 演示分组：真实转发到本地 mock 上游，产生用量数据',
+          platform: 'openai',
+          subscription_type: 'standard',
+          rate_multiplier: 1,
+          is_exclusive: false,
+        },
+      })
+      if (!okStatus(res)) return fail('创建 OpenAI 分组', res)
+      oaGroup = unwrap(res) as GroupRow
+      summary.created += 1
+      L.ok('已创建分组：' + OPENAI_GROUP)
+    }
+    if (oaGroup?.id == null) return fail('创建 OpenAI 分组', groups)
+
+    // 16.2 账号（apikey，base_url → mock 上游）
+    const accounts = await adminApi('/api/v1/admin/accounts?page=1&page_size=100&search=' + encodeURIComponent(MOCK_ACCOUNT))
+    let accountId: EntityId | null = null
+    if (okStatus(accounts)) {
+      const hit = listOf<AccountRow>(accounts).find((a) => a.name === MOCK_ACCOUNT)
+      if (hit?.id != null) accountId = hit.id
+    }
+    if (accountId == null) {
+      const res = await adminApi('/api/v1/admin/accounts', {
+        method: 'POST',
+        body: {
+          name: MOCK_ACCOUNT,
+          platform: 'openai',
+          type: 'apikey',
+          credentials: { api_key: 'sk-mock-local', base_url: mockUrl },
+          group_ids: [oaGroup.id],
+          concurrency: 5,
+          priority: 1,
+          rate_multiplier: 1,
+        },
+      })
+      if (!okStatus(res)) return fail('创建 mock 上游账号', res)
+      accountId = ((unwrap(res) as AccountRow | null)?.id) ?? null
+      summary.created += 1
+      L.ok('已创建 mock 上游账号 → ' + mockUrl)
+    }
+    if (accountId == null) return
+
+    // 16.3 转发渠道（挂上面这个账号）
+    const channels = await adminApi('/api/v1/admin/channels?page=1&page_size=100&search=' + encodeURIComponent(OPENAI_CHANNEL))
+    if (!okStatus(channels) || !listOf<ChannelRow>(channels).some((c) => c.name === OPENAI_CHANNEL)) {
+      const res = await adminApi('/api/v1/admin/channels', {
+        method: 'POST',
+        body: {
+          name: OPENAI_CHANNEL,
+          type: 'openai_custom',
+          status: 'active',
+          priority: 1,
+          weight: 1,
+          account_ids: [accountId],
+          group_ids: [oaGroup.id],
+          model_mapping: {},
+        },
+      })
+      if (!okStatus(res)) return fail('创建 OpenAI 渠道', res)
+      summary.created += 1
+      L.ok('已创建转发渠道：' + OPENAI_CHANNEL)
+    }
+
+    // 16.4 USD 用户绑定该分组的 Key
+    const keys = await userApi('/api/v1/keys?page=1&page_size=100')
+    if (!okStatus(keys)) return fail('读取 Key', keys)
+    let usageKey = listOf<KeyRow>(keys).find((k) => k.name === USAGE_KEY)
+    if (!usageKey) {
+      const res = await userApi('/api/v1/keys', { method: 'POST', body: { name: USAGE_KEY, group_id: oaGroup.id } })
+      if (!okStatus(res)) return fail('创建用量 Key', res)
+      usageKey = unwrap(res) as KeyRow
+      summary.created += 1
+      L.ok('已创建 Key：' + USAGE_KEY)
+    }
+    const keyValue = (usageKey as { key?: string } | null)?.key
+    if (!keyValue) return fail('创建用量 Key', keys)
+
+    // 16.5 对几个模型各打几次，让模型分布 / 趋势有差异（每次 dev 都补一轮，趋势图当天持续有新点）
+    let calls = 0
+    for (const [model, times] of USAGE_CALLS) {
+      for (let i = 0; i < times; i += 1) {
+        const res = await fetch(base + '/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyValue },
+          body: JSON.stringify({ model, messages: [{ role: 'user', content: 'devstack seed ' + (i + 1) }] }),
+          signal: AbortSignal.timeout(20000),
+        })
+        if (res.ok) calls += 1
+        else L.warn('网关调用失败（' + model + '，HTTP ' + res.status + '）：' + (await res.text()).slice(0, 120))
+      }
+    }
+    // 用量是异步落库的，等它一下再读统计
+    await new Promise((r) => setTimeout(r, 1500))
+    const stats = await userApi('/api/v1/usage/dashboard/stats')
+    const total = okStatus(stats) ? ((unwrap(stats) as UserDetail | null)?.total_requests ?? null) : null
+    L.ok('网关真实调用 ' + calls + ' 次，累计请求 ' + (total ?? '?'))
   })
 
   L.step('演示数据铺设完成：新增 ' + summary.created + ' 项，失败 ' + summary.failed.length + ' 项')

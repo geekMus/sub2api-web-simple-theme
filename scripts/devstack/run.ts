@@ -28,6 +28,7 @@ import { attachDownloadProgress, bar, isInteractive, runPlan } from './progress.
 import { startRunLog } from './run-log.ts'
 import { openSession } from './session.ts'
 import { startFrontend } from './frontend.ts'
+import { startMock, stopMock } from './mock-upstream.ts'
 import { installPostgres, initCluster, startPostgres, stopPostgres } from './postgres.ts'
 import { installRedis, startRedis, stopRedis } from './redis.ts'
 import { installBackend, startBackend, stopBackend, isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.ts'
@@ -132,7 +133,7 @@ async function warmupFrontend({ status, port, signal }: { status: TaskContext['s
   status('ok', '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length)
 }
 
-const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端', frontend: '前端' }
+const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', mock: 'Mock 上游', backend: '后端', frontend: '前端' }
 
 /**
  * @param {object} options
@@ -260,7 +261,8 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
           status('ok', SERVICE_LABEL[name] + '  端口 ' + getPort(name))
         },
       })
-      const corePhase = [startTask('postgres', startPostgres), startTask('redis', startRedis)]
+      // mock 上游与 PG / Redis 同批起：后端首次初始化铺数据时要调它，必须先就绪
+      const corePhase = [startTask('postgres', startPostgres), startTask('redis', startRedis), startTask('mock', startMock)]
 
       // 阶段 4：后端（依赖 PG/Redis；首次初始化自动预置账号，Setup 模式除外）
       const setupMode = setup && isSetupPending()
@@ -392,7 +394,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         const all: Array<Promise<void>> = []
         if (vite) all.push(stopOne('前端', () => vite!.stop()))
         if (stackStarted || ownsStack) {
-          all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres))
+          all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres), stopOne('Mock 上游', stopMock))
         }
         await Promise.all(all)
         trace('全部服务已停止')

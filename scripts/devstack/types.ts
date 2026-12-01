@@ -9,7 +9,7 @@
 import type { ChildProcess } from 'node:child_process'
 
 /** 受管服务名（createService / onOutput / onExit 的 name） */
-export type ServiceName = 'postgres' | 'redis' | 'backend' | 'frontend'
+export type ServiceName = 'postgres' | 'redis' | 'mock' | 'backend' | 'frontend'
 
 /** 子进程输出流标识 */
 export type ServiceStream = 'stdout' | 'stderr'

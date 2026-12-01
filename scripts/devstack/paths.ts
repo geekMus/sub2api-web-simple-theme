@@ -95,6 +95,8 @@ export const PORTS = {
   backend: 8080,
   postgres: 55432,
   redis: 56379,
+  /** 本地 mock 上游模型服务（给 USD 演示用户造真实用量，见 mock-upstream.ts） */
+  mock: 18080,
 }
 
 export type PortName = keyof typeof PORTS
