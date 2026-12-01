@@ -31,8 +31,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PATHS, devstackPathError, getPort } from './paths.mjs'
 import { assertNoLegacyServices } from './ports.mjs'
-import { createProgress } from './progress.mjs'
-import { prepareStack, attachProgress } from './lifecycle.mjs'
+import { attachProgress, runTasks } from './progress.mjs'
+import { beginPrepare, finishInstall, installTasks } from './lifecycle.mjs'
 import { openSession, requestSessionStop } from './session-control.mjs'
 import { runDev } from './start-dev.mjs'
 import { isPortBusy, log, parseArgs, fail, setChildOutputSink, setLogSink, setDownloadProgressSink } from './util.mjs'
@@ -40,24 +40,32 @@ import { isPortBusy, log, parseArgs, fail, setChildOutputSink, setLogSink, setDo
 const args = parseArgs()
 
 /**
- * 用进度条包住一段流程；结束后收掉进度条。
- * 非 TTY 时进度条自动降级成逐行日志，所以这里不需要分支。
+ * 把模块日志/下载进度接到 listr2 的任务标题上，跑完再还原。
+ * 非 TTY 时 listr2 自动降级成逐行输出，这里不需要分支。
  */
-async function withProgress(title, fn) {
-  const progress = createProgress({ title })
-  progress.start()
-  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
+async function withProgress(fn) {
+  const detach = attachProgress({
+    setLogSink,
+    setDownloadProgressSink,
+    setChildOutputSink,
+    writeLine: (line) => console.log(line),
+  })
   try {
-    return await fn(progress)
+    return await fn()
   } finally {
     detach()
-    progress.stop()
   }
 }
 
 async function install({ force = false } = {}) {
-  await withProgress('安装开发栈', async (progress) => {
-    await prepareStack(progress, { force })
+  await withProgress(async () => {
+    const unmute = await beginPrepare({ stream: process.stdout })
+    try {
+      await runTasks(installTasks({ force }), { concurrent: true })
+      finishInstall()
+    } finally {
+      unmute()
+    }
     log.ok('开发栈安装完成')
   })
 }

@@ -13,7 +13,8 @@ overrides:
   # 用 alias 覆盖，源码里的 import 'xlsx' 不用改（该文件在只读的 src/upstream/**）。
   'xlsx': 'npm:@e965/xlsx@0.20.3'
 
-# pnpm 10 默认拦截依赖的安装脚本；这两个需要 postinstall 才能正常工作
+# pnpm 10 默认拦截依赖的安装脚本；这几个需要 postinstall 才能正常工作
 onlyBuiltDependencies:
   - esbuild
+  - node-pty
   - vue-demi
