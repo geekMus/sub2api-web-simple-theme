@@ -32,8 +32,8 @@
 ## 3. 写完代码必须跑
 
 ```bash
-bun lint:check     # eslint
-bun typecheck      # vue-tsc --noEmit
+bun run lint:check     # eslint
+bun run typecheck      # vue-tsc --noEmit
 ```
 
 按改动追加：改 import → `bun scripts/check-boundaries.mjs`；动内核 → `bun scripts/check-kernel-drift.mjs`；
@@ -79,7 +79,7 @@ CI（`.github/workflows/quality-checks.yml`）在 push 到 `dev` 与 PR 时跑�
 ## 7. 构建
 
 ```bash
-bun build    # 产物 dist/
+bun run build    # 产物 dist/
 ```
 
 详见 [README.md](./README.md)。

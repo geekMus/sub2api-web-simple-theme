@@ -11,7 +11,7 @@
 ├── upstream.lock.json          上游同步锚点
 ├── public/                     静态资源
 ├── .devstack/                  自包含开发栈（gitignore）
-│                               bun dev 自动建号；.env 设 STACK_SETUP=1 走安装向导、不建号
+│                               bun run dev 自动建号；.env 设 STACK_SETUP=1 走安装向导、不建号
 ├── scripts/
 │   ├── devstack/               开发栈：安装、启停、进度、日志、上游源码快照
 │   ├── sync-upstream.mjs       生成 src/upstream/**
@@ -81,7 +81,7 @@ bun scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
 规则：跳过 `__tests__` 与 `*.spec.ts`/`*.test.ts`；把 `@/components|views|features|assets/` 重写为
 `@/upstream/...`；文件头插入 `@generated`；删除上游已不存在的文件。
 
-同步后必须：review diff → `bun typecheck` → `check-boundaries` → `check-kernel-drift` → 提交。
+同步后必须：review diff → `bun run typecheck` → `check-boundaries` → `check-kernel-drift` → 提交。
 **不要手工拷贝上游文件进 `src/upstream/**`。**
 
 ## 6. 底色与高度口径

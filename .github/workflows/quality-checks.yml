@@ -53,11 +53,11 @@ jobs:
 
       - name: ESLint
         id: lint
-        run: bun lint:check
+        run: bun run lint:check
 
       - name: TypeScript 类型检查
         id: typecheck
-        run: bun typecheck
+        run: bun run typecheck
 
       - name: 阶段 1 小结
         if: always()
@@ -188,7 +188,7 @@ jobs:
 
       - name: 构建生产产物
         id: build
-        run: bun build
+        run: bun run build
 
       - name: 阶段 3 小结
         if: always()
@@ -203,7 +203,7 @@ jobs:
             echo
             echo "- **整体结果：** ${JOB_STATUS}"
             echo "- **依赖安装：** ${INSTALL}"
-            echo "- **bun build：** ${BUILD}"
+            echo "- **bun run build：** ${BUILD}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   gate:

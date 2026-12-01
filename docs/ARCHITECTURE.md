@@ -101,8 +101,8 @@ index.html                      Vite 注入 window.__APP_CONFIG__（公开配置
 
 | 形态 | 命令 | 说明 |
 | --- | --- | --- |
-| 静态站点 | `bun build` → `dist/` | Nginx 需 `/api`、`/v1`、`/setup` 反代 + SPA 回退 |
-| 本地预览 | `bun preview` | 用 `dist/` 起服务并代理 API |
+| 静态站点 | `bun run build` → `dist/` | Nginx 需 `/api`、`/v1`、`/setup` 反代 + SPA 回退 |
+| 本地预览 | `bun run preview` | 用 `dist/` 起服务并代理 API |
 
 `vite.config.ts` 负责：`@` → `src` 别名、dev/preview 代理、开发态注入公开配置与本地登录态、
 按库分包（vue / ui / chart / i18n / stripe / misc）、首屏预热。
