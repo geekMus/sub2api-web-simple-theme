@@ -115,6 +115,8 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 }
 
 .dash-recent__list {
+  /* 让费用的 sr-only 标签随列表裁切，避免延长文档的滚动范围。 */
+  position: relative;
   grid-template-columns: 28px minmax(0, 1fr) max-content max-content max-content;
   min-height: 0;
   max-block-size: 17rem;
