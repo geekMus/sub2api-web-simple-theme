@@ -124,9 +124,9 @@ export async function stopStack() {
  * 把 util.mjs 的日志与下载进度接到进度条上。
  * @returns {() => void} 还原函数（收尾时调用）
  */
-export function attachProgress(progress, setLogSink, setDownloadProgressSink) {
+export function attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink) {
   setLogSink((line) => progress.logAbove(line))
-  setDownloadProgressSink(({ label, percent, detail }) => {
+  setDownloadProgressSink(({ label, percent, detail, done }) => {
     // 下载标签形如 "Redis 5.0.14.1" / "后端 v0.2.26"，映射回任务名
     const name = label.startsWith('Redis')
       ? 'redis'
@@ -135,11 +135,17 @@ export function attachProgress(progress, setLogSink, setDownloadProgressSink) {
         : label.startsWith('PostgreSQL')
           ? 'postgres'
           : null
-    if (name) progress.update(name, { percent: percent ?? undefined, detail })
+    if (!name) return
+    // done 只更新详情文字，不改状态（状态由 lifecycle 的 progress.done 负责）
+    if (done) progress.detail(name, detail)
+    else progress.update(name, { percent: percent ?? undefined, detail })
   })
+  // 子进程（git / tar）输出不直接继承 stdio，避免破坏进度条
+  if (setChildOutputSink) setChildOutputSink((text) => progress.logAbove(text))
   return () => {
     setDownloadProgressSink(null)
     setLogSink(null)
+    if (setChildOutputSink) setChildOutputSink(null)
   }
 }
 

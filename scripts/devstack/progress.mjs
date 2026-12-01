@@ -205,6 +205,20 @@ export function createProgress({ title = 'devstack', stream = process.stdout, on
       return api
     },
 
+    /**
+     * 只更新右侧文字，不改状态（用于下载完成这类「补充信息」）。
+     * 同时清掉进度百分比——下载已结束，不该再显示转圈和进度条。
+     */
+    detail(name, text) {
+      const t = ensureTask(name)
+      if (t.status !== 'done' && t.status !== 'fail') {
+        t.detail = text
+        t.percent = null
+      }
+      draw()
+      return api
+    },
+
     done(name, detail) {
       const t = ensureTask(name)
       if (t.startedAt == null) t.startedAt = Date.now()

@@ -300,17 +300,12 @@ export async function download(url, destPath, { label = basename(destPath) } = {
         rmSync(destPath, { force: true })
         const { renameSync } = await import('node:fs')
         renameSync(tmp, destPath)
-        // 完成信息也走 sink，避免在进度条外面多打一行
+        // 完成信息只更新详情文字，不能把状态改回 running（否则会显示成转圈的「完成」）
+        const size = (fileSize(destPath) / 1048576).toFixed(1) + 'MB'
         if (downloadProgressSink) {
-          downloadProgressSink({
-            label,
-            detail: '完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）',
-            percent: 100,
-            total: 0,
-            received: 0,
-          })
+          downloadProgressSink({ label, detail: size, done: true, percent: null, total: 0, received: 0 })
         } else {
-          log.ok(label + ' 下载完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）')
+          log.ok(label + ' 下载完成（' + size + '）')
         }
         return destPath
       }
@@ -333,12 +328,37 @@ export async function download(url, destPath, { label = basename(destPath) } = {
   throw lastError instanceof Error ? lastError : new Error(label + ' 下载失败：没有可用的下载源')
 }
 
-/** 运行外部命令，继承 stdio，返回退出码 */
+/**
+ * 子进程输出接收器。
+ *
+ * 进度条渲染期间，子进程（git clone / tar …）如果直接继承 stdio，它们会往终端
+ * 写字节并把光标挪走，而进度条并不知道——下次重绘按旧行数上移就会错位，
+ * 表现为「devstack 标题重复一堆」。所以进度条激活时改为捕获输出：
+ * 成功时丢弃（任务行已经表达状态），失败时把尾部交给 sink 打印。
+ */
+let childOutputSink = null
+
+/** 挂载/卸载子进程输出接收器（传 null 恢复直接继承 stdio） */
+export function setChildOutputSink(sink) {
+  childOutputSink = sink
+}
+
+/** 运行外部命令，返回退出码。进度条激活时捕获输出，否则直接继承 stdio */
 export function run(cmd, args, options = {}) {
   return new Promise((resolvePromise) => {
-    const child = spawn(cmd, args, { stdio: 'inherit', shell: false, ...options })
+    const captureOutput = Boolean(childOutputSink)
+    const child = spawn(cmd, args, {
+      shell: false,
+      ...options,
+      stdio: captureOutput ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+    })
     activeChildren.add(child)
     const forget = () => activeChildren.delete(child)
+    let out = ''
+    if (captureOutput) {
+      child.stdout?.on('data', (d) => (out += d.toString()))
+      child.stderr?.on('data', (d) => (out += d.toString()))
+    }
     child.on('error', (err) => {
       forget()
       log.err('无法执行 ' + cmd + '：' + err.message)
@@ -346,7 +366,13 @@ export function run(cmd, args, options = {}) {
     })
     child.on('close', (code) => {
       forget()
-      resolvePromise(code ?? 1)
+      const exitCode = code ?? 1
+      // 失败才把输出透出来，成功时保持界面干净
+      if (captureOutput && exitCode !== 0 && childOutputSink) {
+        const tail = out.trim().split(/\r?\n/).slice(-8).join('\n')
+        if (tail) childOutputSink(tail)
+      }
+      resolvePromise(exitCode)
     })
   })
 }

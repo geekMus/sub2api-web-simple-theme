@@ -36,6 +36,7 @@ import {
   loadEnvFiles,
   log,
   parseArgs,
+  setChildOutputSink,
   setDownloadProgressSink,
   setLogSink,
   suppressBatchPrompt,
@@ -221,7 +222,7 @@ async function main() {
     onRender: (text) => runLog.write(text + '\n'),
   })
   progress.start()
-  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink)
+  const detach = attachProgress(progress, setLogSink, setDownloadProgressSink, setChildOutputSink)
   const stopProgress = () => {
     detach()
     progress.stop()

@@ -26,6 +26,21 @@ pnpm dev          # 首次下载约 350MB，之后复用
 > 后端 AUTO_SETUP 只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 通过管理接口补建，
 > 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
 
+## 三个组件是什么
+
+| 组件 | 内容 | 为什么这样 |
+| --- | --- | --- |
+| PostgreSQL | zonky 便携包（约 22MB），解压到 `.devstack/postgres` | 免安装、版本固定、端口 55432 不冲突 |
+| Redis | Windows 便携版（约 12MB）；macOS / Linux 用系统 `redis-server` | 同上 |
+| 后端 | **Go 预编译二进制**（压缩包约 39MB，解压后约 125MB） | 见下 |
+
+**后端为什么不从源码编译**：上游后端是 **Go 项目**（`go.mod` 声明 Go 1.27.4，211 个模块依赖，
+1497 个 .go 文件约 5.9 万行）。编译需要 Go 工具链 + 拉 211 个模块 + 几分钟构建，
+而下载预编译二进制只要几秒。开发栈的目标是「有 Node 和 git 就能跑」，所以选下载。
+
+> 注意：`.devstack/upstream/` 里的 `backend/` 只是**源码**，供 `sync-upstream.mjs` 与
+> `check-kernel-drift.mjs` 读取；实际运行的是 `.devstack/backend/sub2api.exe`。
+
 ## 命令
 
 | 命令 | 作用 |
