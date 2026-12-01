@@ -73,8 +73,9 @@
 
   /* ---- 背景氛围层（.st-root::before / ::after）：光色与强度只在这里调 ---- */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 20%, transparent);
-  --st-atmos-cool: rgba(104, 118, 255, 0.1);
-  --st-atmos-cool-alt: rgba(70, 200, 255, 0.06);
+  /* 冷光用中性灰蓝极弱，不再给暗色整体加蓝调 */
+  --st-atmos-cool: rgba(120, 128, 160, 0.06);
+  --st-atmos-cool-alt: rgba(140, 150, 170, 0.04);
   --st-atmos-noise: 0.045;
 }
 
@@ -84,19 +85,20 @@
  * 这里改成「深灰画布 + 抬起一层的卡片 + 更亮的悬停」，用明度差而不是描边来表达层级。
  */
 .dark {
-  --st-canvas: #0b0c10;
-  --st-bg: #171a20;
-  --st-bg-soft: #22262f;
-  --st-bg-sink: #101216;
-  --st-overlay: rgba(4, 5, 7, 0.72);
+  /* 中性灰，不带蓝：原版暗色是纯中性灰，之前每个值 B 通道都比 R 高 10~15，整页泛蓝。 */
+  --st-canvas: #0b0b0c;
+  --st-bg: #171718;
+  --st-bg-soft: #222224;
+  --st-bg-sink: #101011;
+  --st-overlay: rgba(4, 4, 5, 0.72);
 
-  --st-ink: #f4f5f7;
-  --st-ink-2: #a8abb4;
-  --st-ink-3: #767a85;
+  --st-ink: #f4f4f5;
+  --st-ink-2: #a8a8ad;
+  --st-ink-3: #77777e;
   --st-ink-inv: #08080a;
 
-  --st-line: #2a2e38;
-  --st-line-2: #3b404d;
+  --st-line: #2a2a2e;
+  --st-line-2: #3b3b41;
 
   --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
