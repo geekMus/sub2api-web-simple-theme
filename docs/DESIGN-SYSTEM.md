@@ -35,6 +35,8 @@ C 端消费产品，不是管理后台：
 外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（管理端的壳）。
 图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新图标库。
 
+普通卡片用实色表面、细描边和轻外阴影建立层级。暗色控制台使用平整画布。
+
 ## 3. 页面骨架
 
 ```vue
