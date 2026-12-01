@@ -229,10 +229,6 @@
                     </template>
                   </dd>
                 </div>
-                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
-                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
-                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
-                </div>
                 <div class="keys__metric keys__metric--wide">
                   <dt>{{ lc('限额', 'Limit') }}</dt>
                   <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
@@ -241,6 +237,10 @@
                     </template>
                     <template v-else>{{ lc('不限', 'Unlimited') }}</template>
                   </dd>
+                </div>
+                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
+                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
+                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
                 </div>
                 <div v-if="isColumnVisible('expires_at')" class="keys__metric">
                   <dt>{{ c('usercore.keys.expires') }}</dt>
@@ -291,7 +291,6 @@
                   </div>
 
                   <template v-if="hasRateLimits(row)">
-                    <!-- 三个窗口并排成小格：比逐条堆叠省一半高度 -->
                     <div class="keys__rl-grid">
                       <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
                         <span class="keys__rl-w">{{ w.key }}</span>
@@ -2376,27 +2375,30 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 卡片内按可用宽度排列指标组。窄卡片两列，宽卡片尽量并排。 */
-.keys__metrics {
+/* 卡片内的指标与限速窗口共用两列，详情区负责垂直滚动。 */
+.keys__metrics,
+.keys__rl-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 30%)), 1fr));
-  column-gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.keys__metrics {
+  gap: 1px 14px;
   margin: 0;
-  border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+  border-top: 1px solid var(--st-line);
 }
 .keys__metric {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 9px 0;
+  padding-block: 8px;
 }
-.keys__extras { display: grid; gap: 10px; padding-block: 10px 4px; }
+.keys__extras { display: grid; gap: 10px; padding-block: 8px 4px; }
 .keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
-.keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); column-gap: 12px; }
+.keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
 /* 金额优先显示，详情继续在卡片中央滚动。 */
-.keys__metric--wide dd { font-size: 1rem; }
-.keys__metric dt { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
+.keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
+.keys__metric dt { font-size: 0.74rem; color: var(--st-ink-2); line-height: 1.35; }
 .keys__metric dd {
   margin: 0;
   font-size: 0.86rem;
@@ -2409,7 +2411,6 @@ onUnmounted(() => {
 }
 .keys__metric dd i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
 .keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__fact-muted { color: var(--st-ink) !important; font-size: 0.92rem !important; font-weight: 600; }
 .keys__fact-danger { color: var(--st-danger) !important; }
 .keys__fact-warn { color: var(--st-warn) !important; }
 .keys__pending { display: inline-block; width: 56px; height: 11px; }
@@ -2417,8 +2418,8 @@ onUnmounted(() => {
 .keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
 .keys__rl-reset { font-size: 0.66rem; color: var(--st-ink-3); }
-/* 速率限制三格并排 */
-.keys__rl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.keys__rl-grid { gap: 6px; }
+.keys__rl-cell:only-child { grid-column: 1 / -1; }
 .keys__rl-cell {
   display: flex; flex-direction: column; gap: 4px; min-width: 0;
   padding: 7px 9px; border-radius: 9px;
@@ -2439,7 +2440,7 @@ onUnmounted(() => {
 /* 未启用时限成一行：标题 + 状态徽章，不再多占一行空提示 */
 .keys__ratelimit--off { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .keys__ratelimit--off .keys__rl-head { flex: 1 1 auto; }
-.keys__rl-side { display: inline-flex; align-items: center; gap: 8px; }
+.keys__rl-side { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
 .keys__rl-head .keys__textbtn { margin-top: 0; padding: 0 6px; }
 .keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
 .keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
@@ -2483,8 +2484,7 @@ onUnmounted(() => {
 .keys__skbody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
 .keys__skstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .keys__skel--stat { height: 66px; border-radius: 10px; }
-.keys__skfacts { display: grid; grid-template-columns: 1fr; gap: 14px 24px; }
-@media (min-width: 1100px) { .keys__skfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.keys__skfacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .keys__skel--fact { height: 34px; }
 .keys__skel--group { height: 36px; border-radius: 10px; }
 .keys__skactions { display: flex; justify-content: flex-end; gap: 2px; }
@@ -2913,7 +2913,7 @@ onUnmounted(() => {
 .keys__fact { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; }
 .keys__fact dt { margin: 0; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
-.keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.84rem !important; font-weight: 450; }
+.keys__metric dd.keys__fact-muted { color: var(--st-ink-2); font-size: 0.84rem; font-weight: 500; }
 .keys__fact-sub { margin-left: 3px; }
 /* 不再用一条横线把「速率限制」和上面的指标区隔开：那条线正好压在最后一行指标
    （最近使用 IP）下面，看着像多画了一条。改用间距分组，块与块之间靠留白区分。 */
