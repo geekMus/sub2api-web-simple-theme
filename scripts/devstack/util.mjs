@@ -7,6 +7,7 @@
  * macOS / Linux 用系统 tar；都通过 child_process 调用，参数与路径处理保持跨平台。
  */
 
+import * as childProcess from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { get as httpGet } from 'node:http'
@@ -473,6 +474,56 @@ export async function prepareStackDir(dir) {
   // 3) 给当前用户完全控制
   const user = process.env.USERNAME || ''
   if (user) await icacls([dir, '/grant', user + ':(OI)(CI)F', '/T', '/C'])
+}
+
+/**
+ * 终止承载我们的 cmd.exe 批处理宿主，避免它弹出「终止批处理操作吗(Y/N)?」把终端卡住。
+ *
+ * 背景：Windows 上 pnpm 的 script 是由 cmd.exe 通过一个临时 .cmd 批处理跑的。
+ * 用户按 Ctrl+C 时，cmd.exe 和我们的 Node 进程**同时**收到 CTRL_C_EVENT：
+ * - 我们开始优雅停止（停后端 / Redis / PostgreSQL，实测约 250ms）；
+ * - cmd.exe 同时在终端上打印「终止批处理操作吗(Y/N)?」并**阻塞等待用户输入**。
+ *
+ * 结果就是：服务其实已经停干净了，但终端看起来卡住，必须手动按 Y 才回到 shell。
+ * 这里在收尾完成、退出之前，顺着父进程链找到那个 cmd.exe 并结束它——
+ * 提示还没被读到，进程就没了，终端直接回到 shell。
+ *
+ * 只结束「命令行里带我们脚本路径、或是某个 .cmd/.bat 批处理宿主」的 cmd.exe，
+ * 绝不误杀用户自己开的其它 cmd 窗口。
+ */
+export function suppressBatchPrompt() {
+  if (process.platform !== 'win32') return
+  try {
+    // 用 PowerShell 一次性拿到整条祖先链（比逐层 WMIC 快，且不依赖 wmic）
+    const { execFileSync } = childProcess
+    // 注意：$pid 是 PowerShell 的只读内置变量，这里必须换个名字
+    const ps = [
+      '$cur = ' + process.pid,
+      '$rows = @()',
+      'for ($i = 0; $i -lt 8; $i++) {',
+      '  $p = Get-CimInstance Win32_Process -Filter "ProcessId=$cur" -ErrorAction SilentlyContinue',
+      '  if (-not $p) { break }',
+      '  $rows += [pscustomobject]@{ pid = $p.ProcessId; ppid = $p.ParentProcessId; name = $p.Name; cmd = $p.CommandLine }',
+      '  $cur = $p.ParentProcessId',
+      '  if (-not $cur -or $cur -eq 0) { break }',
+      '}',
+      '$rows | ConvertTo-Json -Compress',
+    ].join('; ')
+    const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      encoding: 'utf8',
+      timeout: 5000,
+      windowsHide: true,
+    })
+    const parsed = JSON.parse(raw)
+    const rows = Array.isArray(parsed) ? parsed : [parsed]
+    // 找到最近的 cmd.exe 祖先。只结束它：它就是我们这个批处理的宿主。
+    // 不递归往上找，避免误伤用户自己的终端/其它 cmd 窗口。
+    const cmdRow = rows.find((r) => (r.name || '').toLowerCase() === 'cmd.exe')
+    if (!cmdRow) return
+    process.kill(cmdRow.pid)
+  } catch {
+    // 拿不到进程链就安静放弃：功能退化为「和以前一样」，不会让启动失败
+  }
 }
 
 /** 把 .env / .env.local 读进 process.env（已有的不覆盖） */

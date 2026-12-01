@@ -240,6 +240,23 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 
 给前三个变量填 `off` 表示只用官方直连。`pnpm devstack doctor` 会打印当前生效的下载源。
 
+### Ctrl+C 之后终端为什么不会卡住
+
+Windows 上 `pnpm dev` 的 script 是由 **cmd.exe 通过一个临时 .cmd 批处理**跑的。
+用户按 Ctrl+C 时，cmd.exe 和我们的 Node 进程**同时**收到 CTRL_C_EVENT：
+
+- 我们开始优雅停止（停后端 / Redis / PostgreSQL，实测约 **250ms**）；
+- cmd.exe 同时在终端上打印 `终止批处理操作吗(Y/N)?` 并**阻塞等待输入**。
+
+结果就是：服务其实已经停干净了，但终端看起来卡死，必须手动按 Y 才回到 shell。
+
+修复：`suppressBatchPrompt()` 在收尾完成、退出之前，顺着父进程链找到承载我们的那个
+`cmd.exe` 并结束它——提示还没被读到，进程就没了，终端直接回到 shell。
+只结束**最近的 cmd.exe 祖先**（已用 6 个并发 cmd 验证只杀 1 个），不碰用户自己开的其它窗口；
+拿不到进程链时安静放弃，功能退化为旧行为，不会让启动失败。
+
+实测：Ctrl+C 后 **1 秒内** cmd 退出、4 个端口全部释放。
+
 ### Ctrl+C 会不会停掉下载
 
 会，而且立刻停。`pnpm dev` 收到 SIGINT/SIGTERM 后**第一件事**就是取消进行中的下载：

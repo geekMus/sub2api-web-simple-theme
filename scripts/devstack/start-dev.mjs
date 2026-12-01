@@ -25,7 +25,7 @@ import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDataba
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { ensureUpstream } from './upstream.mjs'
-import { abortDownloads, isAborted, loadEnvFiles, log, parseArgs, writeJson, prepareStackDir } from './util.mjs'
+import { abortDownloads, isAborted, loadEnvFiles, log, parseArgs, suppressBatchPrompt, writeJson, prepareStackDir } from './util.mjs'
 
 const args = parseArgs()
 const env = loadEnvFiles(ROOT)
@@ -102,6 +102,9 @@ async function gracefulExit(code = 0) {
   } catch (err) {
     log.warn('停止服务时出错：' + (err instanceof Error ? err.message : String(err)))
   }
+  // 收尾完成后再处理批处理宿主：Windows 上 Ctrl+C 会让承载我们的 cmd.exe
+  // 弹出「终止批处理操作吗(Y/N)?」并阻塞等待输入，服务明明停完了终端却像卡死。
+  suppressBatchPrompt()
   process.exit(code)
 }
 
@@ -110,6 +113,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     // 第二次 Ctrl+C：不再等收尾，直接退
     if (shuttingDown) {
       abortDownloads('已取消（Ctrl+C）')
+      suppressBatchPrompt()
       process.exit(130)
     }
     gracefulExit(0)
