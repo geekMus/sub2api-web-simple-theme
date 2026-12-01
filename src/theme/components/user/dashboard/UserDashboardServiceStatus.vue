@@ -247,8 +247,16 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 </template>
 
 <style scoped>
-.dash-service { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.dash-service__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dash-service { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dash-service__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 41px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--st-line);
+}
 .dash-service__actions { display: flex; flex: none; align-items: center; gap: 4px; }
 .dash-service__refresh { width: 32px; height: 32px; }
 .dash-service__refresh:disabled { opacity: 0.55; cursor: wait; }

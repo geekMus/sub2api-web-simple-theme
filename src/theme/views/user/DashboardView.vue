@@ -157,7 +157,6 @@ onMounted(() => {
 .dash { padding-top: clamp(10px, 1vw, 16px); }
 .dash__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); container-type: inline-size; }
 .dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
-.dash__bottom { align-items: start; }
 .dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .dash__notice {
   display: grid;

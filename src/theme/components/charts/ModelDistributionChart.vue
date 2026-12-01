@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-box">
+  <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">
         {{ !enableRankingView || activeView === 'model_distribution'
@@ -102,16 +102,16 @@
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
-      class="chart-body"
+      class="distribution-layout"
     >
-      <div class="chart-doughnut">
+      <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="chart-tablewrap">
-        <table class="chart-table">
+      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.modelDistribution')">
+        <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
+              <th scope="col">{{ t('admin.dashboard.model') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
@@ -127,15 +127,15 @@
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
+                  class="font-medium"
                   :class="enableBreakdown ? 'chart-link' : 'chart-strong'"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <span class="distribution-series">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span v-if="showSeriesMarkers" class="chart-series-dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
-                    {{ model.model }}
+                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span class="distribution-series__name">{{ model.model }}</span>
                   </span>
                 </td>
                 <td :data-label="t('admin.dashboard.requests')" class="py-1.5 text-right chart-cell">
@@ -578,6 +578,8 @@ const formatCost = (value: number | null | undefined): string => {
 }
 </script>
 
+<style src="./distribution-layout.css"></style>
+
 <style scoped>
 .chart-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -602,7 +604,6 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-cell { color: var(--st-ink-2); }
 .chart-dim { color: var(--st-ink-3); }
 .chart-strong { color: var(--st-ink); }
-.chart-series-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; }
 .chart-money { color: var(--st-ok); }
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }

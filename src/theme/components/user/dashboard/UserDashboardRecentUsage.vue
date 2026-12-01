@@ -91,6 +91,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
+  min-height: 41px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--st-line);
 }

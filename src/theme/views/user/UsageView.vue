@@ -76,6 +76,7 @@
             <ModelDistributionChart
               v-model:metric="modelDistributionMetric"
               :model-stats="requestedModelStats"
+              show-series-markers
               :loading="modelStatsLoading"
               :show-source-toggle="false"
               :show-metric-toggle="true"
@@ -1317,15 +1318,8 @@ onUnmounted(() => {
 }
 
 .charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
-.chart { min-width: 0; container: usage-chart / inline-size; }
+.chart { min-width: 0; }
 .chart :deep(.chart-line) { height: 244px; }
-@container usage-chart (max-width: 520px) {
-  .chart :deep(.chart-body) { gap: 12px; }
-  .chart :deep(.chart-doughnut) { max-width: 144px; height: 144px; }
-}
-@container usage-chart (max-width: 435px) {
-  .chart :deep(.chart-body) { flex-direction: column; }
-}
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 .st-colset__menu {

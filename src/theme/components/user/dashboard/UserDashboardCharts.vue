@@ -105,7 +105,6 @@ const trendForChart = computed(() => {
   gap: var(--st-console-gap, 16px);
 }
 .dash-charts__panel { min-width: 0; }
-.dash-charts__models { container: dash-models / inline-size; }
 .dash-charts__title {
   margin: 0;
   color: var(--st-ink);
@@ -120,15 +119,7 @@ const trendForChart = computed(() => {
   font-size: 0.82rem;
   color: var(--st-ink-2);
 }
-.dash-charts__models :deep(.chart-tablewrap:focus-visible) {
-  outline: 2px solid var(--st-brand-text);
-  outline-offset: 2px;
-}
 @container (min-width: 760px) {
   .dash-charts { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-}
-@container dash-models (max-width: 460px) {
-  .dash-charts__models :deep(.chart-body) { flex-direction: column; gap: 12px; }
-  .dash-charts__models :deep(.chart-doughnut) { max-width: 152px; height: 152px; }
 }
 </style>

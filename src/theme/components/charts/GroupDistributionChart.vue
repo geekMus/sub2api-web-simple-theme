@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-box">
+  <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">
         {{ t('admin.dashboard.groupDistribution') }}
@@ -33,12 +33,12 @@
     <div v-if="loading" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="chart-body">
-      <div class="chart-doughnut">
+    <div v-else-if="displayGroupStats.length > 0 && chartData" class="distribution-layout">
+      <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="chart-tablewrap">
-        <table class="chart-table">
+      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.groupDistribution')">
+        <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
@@ -50,21 +50,22 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="group in displayGroupStats" :key="group.group_id">
+            <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t chart-tr"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer chart-tr--click' : ''"
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
                 <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
+                  class="font-medium"
                   :class="enableBreakdown && group.group_id > 0 ? 'chart-link' : 'chart-strong'"
                   :title="group.group_name || String(group.group_id)"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <span class="distribution-series">
                     <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    {{ group.group_name || t('admin.dashboard.noGroup') }}
+                    <span class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span class="distribution-series__name">{{ group.group_name || t('admin.dashboard.noGroup') }}</span>
                   </span>
                 </td>
                 <td class="py-1.5 text-right chart-cell">
@@ -220,6 +221,11 @@ const chartColors = computed(() => [
   chartTokens.value.ink3
 ])
 
+function seriesColor(index: number) {
+  const colors = chartColors.value
+  return colors[index % colors.length]
+}
+
 const displayGroupStats = computed(() => {
   if (!props.groupStats?.length) return []
 
@@ -235,7 +241,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: chartColors.value.slice(0, displayGroupStats.value.length),
+        backgroundColor: displayGroupStats.value.map((_, index) => seriesColor(index)),
         borderWidth: 0
       }
     ]
@@ -305,6 +311,8 @@ const formatCost = (value: number | null | undefined): string => {
 }
 </script>
 
+<style src="./distribution-layout.css"></style>
+
 <style scoped>
 .chart-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -315,12 +323,6 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-tab:hover { color: var(--st-ink); }
 .chart-tab--active { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
 .chart-tab--idle { color: var(--st-ink-2); }
-.chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
-.chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
-.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
-.chart-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
-.chart-table th { padding-bottom: 8px; font-weight: 400; white-space: nowrap; color: var(--st-ink-3); }
-.chart-table td { padding: 6px 6px; white-space: nowrap; }
 .chart-tr { border-top: 1px solid var(--st-line); }
 .chart-tr--click { cursor: pointer; }
 .chart-tr--click:hover { background: var(--st-bg-soft); }
@@ -333,24 +335,10 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }
 .chart-link:hover { text-decoration: underline; }
-.chart-state, .chart-empty { display: flex; align-items: center; justify-content: center; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
-.chart-line { position: relative; height: 220px; min-width: 0; }
-@media (min-width: 640px) {
-  .chart-body { flex-direction: row; gap: 22px; }
-  .chart-doughnut { width: 190px; }
-}
 @media (max-width: 520px) {
   .chart-tab { height: 24px; padding-inline: 8px; font-size: 0.7rem; }
-  .chart-table { font-size: 0.7rem; }
 }
 @media (max-width: 720px) {
-  .chart-table thead { display: none; }
-  .chart-table, .chart-table tbody, .chart-table tr, .chart-table td { display: block; }
-  .chart-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 11px 0; border-top: 1px solid var(--st-line); }
-  .chart-table td { padding: 0; text-align: left; white-space: normal; }
-  .chart-table td:first-child { grid-column: 1 / -1; margin-bottom: 2px; font-weight: 600; color: var(--st-ink); }
-  .chart-table td::before { content: attr(data-label); margin-right: 4px; font-size: 0.75rem; color: var(--st-ink-3); }
-  .chart-table td:first-child::before { content: none; }
   .chart-tab { height: 44px; }
 }
 .chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 190px; padding: 8px 0; }
