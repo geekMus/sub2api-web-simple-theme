@@ -185,7 +185,6 @@ import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
 import { useAppStore, useAuthStore } from '@/stores'
-import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
 import { provideUserShell } from '@/composables/useUserShell'
 
@@ -221,7 +220,7 @@ function isActive(to: string) {
 const railCollapsed = useLocalStorage('st-console-rail-collapsed', false)
 const railToggleLabel = computed(() => c(railCollapsed.value ? 'console.expand' : 'console.collapse'))
 
-// 桌面侧栏和移动抽屉共用菜单。模型广场沿用站点的公开设置。
+// 桌面侧栏和移动抽屉共用菜单。
 const railGroups = computed(() => [
   {
     key: 'workspace',
@@ -236,9 +235,7 @@ const railGroups = computed(() => [
     label: c('console.groups.models'),
     items: [
       { to: '/keys', label: c('nav.passes') },
-      ...(resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.modelPlaza)
-        ? [{ to: '/model-plaza', label: t('modelPlaza.title') }]
-        : []),
+      { to: '/model-plaza', label: t('modelPlaza.title') },
       { to: '/available-channels', label: c('nav.channels') },
       { to: '/monitor', label: t('nav.channelStatus') },
     ],
