@@ -21,10 +21,10 @@ import { redisConn } from './redis.mjs'
 import { createService } from './service-process.mjs'
 import { ensureDir, extract, fileSize, isPortBusy, log } from './util.mjs'
 
-/** 默认管理员账号（固定密码，仅本地开发用；可在 .env 覆盖，只在首次初始化生效） */
+/** 默认管理员账号（固定值，仅本地开发用，不读环境变量，只在首次初始化生效） */
 export const DEFAULT_ADMIN = {
-  email: process.env.STACK_ADMIN_EMAIL || 'admin@local.com',
-  password: process.env.STACK_ADMIN_PASSWORD || 'pw000000',
+  email: 'admin@local.com',
+  password: 'pw000000',
 }
 
 function normalizeLayout() {
