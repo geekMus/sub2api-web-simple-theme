@@ -42,7 +42,27 @@ export function setLogSink(sink) {
   logSink = sink
 }
 
-const emit = (color, prefix, msg, fallback) => {
+/**
+ * 日志静音开关。
+ *
+ * 进度条已经把「PostgreSQL 就绪 / Redis 已启动」这些状态显示成任务行了，
+ * 模块内部的 log.ok 再打一遍就是重复。所以在「进度条驱动」的阶段静音模块日志，
+ * 只让真正的告警（log.warn / log.err）透出去。
+ *
+ * 用计数而不是布尔：安装和启动两个阶段可能嵌套，最外层退出才真正解除。
+ */
+let muteDepth = 0
+
+/** 静音模块日志（只放行 warn / err）；返回解除函数 */
+export function muteModuleLogs() {
+  muteDepth += 1
+  return () => {
+    muteDepth = Math.max(0, muteDepth - 1)
+  }
+}
+
+const emit = (color, prefix, msg, fallback, { allowWhenMuted = false } = {}) => {
+  if (muteDepth > 0 && !allowWhenMuted) return
   const line = paint(color, prefix) + msg
   if (logSink) logSink(line)
   else fallback(line)
@@ -51,8 +71,9 @@ const emit = (color, prefix, msg, fallback) => {
 export const log = {
   step: (msg) => emit('blue', '▸ ', msg, console.log),
   ok: (msg) => emit('green', '✔ ', msg, console.log),
-  warn: (msg) => emit('yellow', '! ', msg, console.warn),
-  err: (msg) => emit('red', '✘ ', msg, console.error),
+  // 告警和错误始终放行：静音只针对「进度条已经表达过」的常规状态
+  warn: (msg) => emit('yellow', '! ', msg, console.warn, { allowWhenMuted: true }),
+  err: (msg) => emit('red', '✘ ', msg, console.error, { allowWhenMuted: true }),
   dim: (msg) => emit('dim', '  ', msg, console.log),
 }
 
@@ -141,11 +162,8 @@ export function isAborted() {
   return abortController.signal.aborted
 }
 
-/** 卡死判定：这么多毫秒没收到任何字节就换源 */
-const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 15000)
-/** 慢速判定：下载满 SLOW_GRACE_MS 且平均速度低于 SLOW_BPS，就换源 */
-const SLOW_BPS = Number(process.env.STACK_DOWNLOAD_SLOW_BPS || 300 * 1024)
-const SLOW_GRACE_MS = Number(process.env.STACK_DOWNLOAD_SLOW_GRACE_MS || 8000)
+/** 卡死判定：这么多毫秒没收到任何字节就换源（只防真卡死，不做速度评判） */
+const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 20000)
 
 /**
  * 用 Node 原生 http(s) 下载，带进度与重定向跟随。
@@ -154,10 +172,12 @@ const SLOW_GRACE_MS = Number(process.env.STACK_DOWNLOAD_SLOW_GRACE_MS || 8000)
  * **镜像优先**：候选顺序里加速站排在直连前面，因为国内直连 GitHub 经常
  * 「能连上但只有几十 KB/s」，只按「失败才换源」永远轮不到镜像。
  *
- * 换源规则（任何一条命中就换下一个源，已下载的 .part 丢弃重来）：
+ * 换源规则（命中就换下一个源，已下载的 .part 丢弃重来）：
  * - 连不上 / 非 200 / 重定向过多；
- * - 卡死：STALL_MS 内没有收到任何字节；
- * - 太慢：下载超过 SLOW_GRACE_MS 后平均速度仍低于 SLOW_BPS。
+ * - 卡死：STALL_MS 内没有收到任何字节（**不做速度评判**，慢就慢，不主动换）。
+ *
+ * 进度与换源信息都通过 downloadProgressSink 交给调用方渲染（通常是进度条右侧），
+ * 没有 sink 时才退回 stdout。
  *
  * 可被 abortDownloads() 取消：取消时立刻断开连接、删除 .part、抛 AbortError。
  */
@@ -208,7 +228,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       req.setTimeout(60000, () => req.destroy(new Error('下载超时')))
     })
 
-  /** 从单个源下载到 tmp；返回 'ok' | 'failed' | 'slow' */
+  /** 从单个源下载到 tmp；返回 'ok' | 'stall' */
   const downloadFrom = async (currentUrl) => {
     const res = await fetchOnce(currentUrl)
     const total = Number(res.headers['content-length'] || 0)
@@ -216,20 +236,14 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     let lastPrint = 0
     let lastChunkAt = Date.now()
     const startedAt = Date.now()
-    let bail = null
+    let stalled = false
 
-    // 看门狗：卡死或太慢时主动 destroy，让 pipeline 以错误结束
+    // 看门狗：只处理「长时间一个字节都收不到」的真卡死，不评判速度
     const watchdog = setInterval(() => {
       if (abortController.signal.aborted) return
       if (Date.now() - lastChunkAt > STALL_MS) {
-        bail = 'stall'
+        stalled = true
         res.destroy(new Error('卡死'))
-        return
-      }
-      const elapsed = Date.now() - startedAt
-      if (elapsed > SLOW_GRACE_MS && received / (elapsed / 1000) < SLOW_BPS) {
-        bail = 'slow'
-        res.destroy(new Error('太慢'))
       }
     }, 500)
     watchdog.unref?.()
@@ -244,15 +258,10 @@ export async function download(url, destPath, { label = basename(destPath) } = {
         const totalMb = total ? (total / 1048576).toFixed(1) : null
         const percent = total ? Math.floor((received / total) * 100) : null
         const speed = (received / 1048576 / Math.max(0.001, (now - startedAt) / 1000)).toFixed(1)
+        // 速度只作为右侧文字参考，不参与换源判定
+        const detail = mb + (totalMb ? ' / ' + totalMb : '') + 'MB · ' + speed + 'MB/s'
         if (downloadProgressSink) {
-          // 有进度条时交给它渲染，不要再往 stdout 写 \r 覆盖
-          downloadProgressSink({
-            label,
-            received,
-            total,
-            percent,
-            detail: mb + (totalMb ? ' / ' + totalMb : '') + 'MB · ' + speed + 'MB/s',
-          })
+          downloadProgressSink({ label, received, total, percent, detail })
         } else {
           const pct = percent != null ? ' (' + percent + '%)' : ''
           process.stdout.write('\r  ' + label + ' ' + mb + 'MB' + pct + '  ' + speed + 'MB/s   ')
@@ -265,7 +274,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     } catch (err) {
       clearInterval(watchdog)
       if (abortController.signal.aborted) throw err
-      if (bail) return bail
+      if (stalled) return 'stall'
       throw err
     }
     clearInterval(watchdog)
@@ -273,11 +282,17 @@ export async function download(url, destPath, { label = basename(destPath) } = {
     return 'ok'
   }
 
+  /** 换源提示统一走 sink（进度条右侧），没有 sink 时才打日志 */
+  const notify = (detail) => {
+    if (downloadProgressSink) downloadProgressSink({ label, detail, percent: null, total: 0, received: 0 })
+    else log.dim('  ' + label + ' ' + detail)
+  }
+
   let lastError = null
   for (let i = 0; i < candidates.length; i += 1) {
     throwIfAborted()
     const currentUrl = candidates[i]
-    if (candidates.length > 1) log.dim(label + ' 源 ' + (i + 1) + '/' + candidates.length + '：' + currentUrl)
+    if (candidates.length > 1 && i > 0) notify('换源 ' + (i + 1) + '/' + candidates.length + '…')
     try {
       const result = await downloadFrom(currentUrl)
       if (result === 'ok') {
@@ -285,14 +300,23 @@ export async function download(url, destPath, { label = basename(destPath) } = {
         rmSync(destPath, { force: true })
         const { renameSync } = await import('node:fs')
         renameSync(tmp, destPath)
-        log.ok(label + ' 下载完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）')
+        // 完成信息也走 sink，避免在进度条外面多打一行
+        if (downloadProgressSink) {
+          downloadProgressSink({
+            label,
+            detail: '完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）',
+            percent: 100,
+            total: 0,
+            received: 0,
+          })
+        } else {
+          log.ok(label + ' 下载完成（' + (fileSize(destPath) / 1048576).toFixed(1) + 'MB）')
+        }
         return destPath
       }
       rmSync(tmp, { force: true })
-      lastError = new Error(result === 'slow' ? '速度太慢' : '连接卡死')
-      if (candidates.length > 1) {
-        log.warn(label + ' 该源' + (result === 'slow' ? '太慢' : '卡住') + '，换下一个')
-      }
+      lastError = new Error('连接卡死')
+      if (candidates.length > 1) notify('源 ' + (i + 1) + ' 卡住，换下一个…')
     } catch (err) {
       if (abortController.signal.aborted) {
         if (!downloadProgressSink) process.stdout.write('\r' + ' '.repeat(72) + '\r')
@@ -303,10 +327,7 @@ export async function download(url, destPath, { label = basename(destPath) } = {
       }
       lastError = err
       rmSync(tmp, { force: true })
-      if (candidates.length > 1) {
-        const reason = err instanceof Error ? err.message : String(err)
-        log.warn(label + ' 该源不可用，换下一个：' + reason)
-      }
+      if (candidates.length > 1) notify('源 ' + (i + 1) + ' 不可用，换下一个…')
     }
   }
   throw lastError instanceof Error ? lastError : new Error(label + ' 下载失败：没有可用的下载源')
@@ -409,13 +430,19 @@ export async function isPortBusy(port, host = '127.0.0.1') {
 }
 
 /** 等待端口可用（服务起来） */
-export async function waitForPort(port, { host = '127.0.0.1', timeoutMs = 60000, label = '' } = {}) {
+/**
+ * 等待端口就绪。
+ *
+ * quiet: true 用于「探测一下在不在」的场景（例如 startPostgres 先看服务是否已运行）——
+ * 那种情况下「端口还没起来」是正常的，不该报警告。只有真正在等服务起来时才报警。
+ */
+export async function waitForPort(port, { host = '127.0.0.1', timeoutMs = 60000, label = '', quiet = false } = {}) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
     if (await isPortBusy(port, host)) return true
     await sleep(500)
   }
-  log.warn((label || '端口 ' + port) + ' 在 ' + Math.round(timeoutMs / 1000) + 's 内未就绪')
+  if (!quiet) log.warn((label || '端口 ' + port) + ' 在 ' + Math.round(timeoutMs / 1000) + 's 内未就绪')
   return false
 }
 

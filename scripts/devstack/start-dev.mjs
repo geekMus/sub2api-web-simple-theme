@@ -3,14 +3,17 @@
  * scripts/devstack/start-dev.mjs —— 一键启动完整开发环境
  * ======================================================
  *
- * `pnpm dev` 实际跑的就是这个脚本：
+ * `pnpm dev` 实际跑的就是这个脚本。输出分两个阶段：
+ *
+ *   **启动阶段**：一块多任务进度条，同时显示 PostgreSQL / Redis / 后端 / 前端 的状态；
+ *   **运行阶段**：进度条收掉，之后 vite 自己的输出（地址、HMR、报错）原样透传，
+ *                和直接跑 `vite` 的体验一致。
+ *
+ * 流程：
  *   1. 安装/检测 .devstack（PG、Redis、后端、上游仓库）——**四件事并行**；
  *   2. 启动 PostgreSQL、Redis（**并行**），然后**前后端并行启动**；
- *   3. 前端首屏模块预先编译一遍，打开浏览器就是秒开；
+ *   3. 前端首屏模块预先编译，打开浏览器就是秒开；
  *   4. Ctrl+C 或前端退出时，把后端 / Redis / PostgreSQL 一起停掉。
- *
- * 安装与启动流程来自 lifecycle.mjs，和 `pnpm devstack start` 共用一份实现，
- * 所以两边的并行度、进度条表现完全一致。
  *
  * 参数：
  *   --backend-only   只起后端（数据库 + Redis + 后端），不起前端
@@ -25,6 +28,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_PORTS, ROOT } from './paths.mjs'
 import { createProgress } from './progress.mjs'
+import { startRunLog, RUN_LOG_PATH } from './run-log.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
 import {
   abortDownloads,
@@ -110,10 +114,13 @@ async function warmupFrontend(progress, port) {
 }
 
 /**
- * 启动 vite；返回 Promise，前端退出时 resolve 退出码。
- * onReady 在前端预热完成后调用（用于收掉进度条）。
+ * 启动 vite。
+ *
+ * 输出分两段：
+ * - 进度条还在时：vite 的日志塞进进度条上方，不打断任务列表；
+ * - 进度条收掉后（ready() 被调用）：**原样透传**，HMR / 报错 / 地址都保持 vite 原生样式。
  */
-function startVite(progress, onReady) {
+function startVite(progress) {
   const vitePort = Number(env.VITE_DEV_PORT || DEFAULT_PORTS.frontend)
 
   const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
@@ -121,42 +128,58 @@ function startVite(progress, onReady) {
     log.err('找不到 vite，请先运行 pnpm install')
     return Promise.resolve(1)
   }
+
+  // 进度条是否还在接管输出。ready() 之后置 false，vite 输出恢复原样。
+  let progressActive = true
+
   progress.add('前端', '')
   progress.update('前端', { detail: '启动 vite…' })
+
   return new Promise((resolvePromise) => {
     const vite = spawn(
       process.execPath,
       [viteBin, '--port', String(vitePort), '--strictPort'],
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } },
     )
-    // vite 自己会打印地址；这里把它转给进度条，避免冲掉任务列表
-    vite.stdout.on('data', (d) => {
-      for (const line of d.toString().split(/\r?\n/)) {
+
+    const handle = (buf) => {
+      const text = buf.toString()
+      if (!progressActive) {
+        // 运行阶段：原样写回，保留 vite 的颜色与格式
+        process.stdout.write(text)
+        return
+      }
+      for (const line of text.split(/\r?\n/)) {
         if (line.trim()) progress.logAbove('  ' + line.trim())
       }
-    })
-    vite.stderr.on('data', (d) => {
-      for (const line of d.toString().split(/\r?\n/)) {
-        if (line.trim()) progress.logAbove('  ' + line.trim())
-      }
-    })
+    }
+    vite.stdout.on('data', handle)
+    vite.stderr.on('data', handle)
+
     vite.on('error', (err) => {
       progress.fail('前端', err.message)
       resolvePromise(1)
     })
-    // 端口一就绪就预热首屏；完成后才收进度条，让用户看到「真的可以打开了」
+
+    // 端口就绪 → 预热首屏 → 收掉进度条 → 后续输出恢复正常
     void (async () => {
-      if (await waitForPort(vitePort, { timeoutMs: 60000, label: '前端' })) {
-        const { ok, total, ms } = await warmupFrontend(progress, vitePort)
-        progress.done(
-          '前端',
-          '就绪 → http://localhost:' + vitePort + '（首屏已预热 ' + ok + '/' + total + '，' + ms + 'ms）',
-        )
-      } else {
+      if (!(await waitForPort(vitePort, { timeoutMs: 60000, quiet: true }))) {
         progress.fail('前端', '端口 ' + vitePort + ' 未就绪')
+        progress.stop()
+        progressActive = false
+        return
       }
-      if (onReady) onReady()
+      const { ok, total, ms } = await warmupFrontend(progress, vitePort)
+      progress.done(
+        '前端',
+        '就绪 → http://localhost:' + vitePort + '（首屏已预热 ' + ok + '/' + total + '，' + ms + 'ms）',
+      )
+      // 收掉进度条并打印一次「启动完成」，之后 vite 输出恢复正常
+      progress.stop()
+      progressActive = false
+      printReadyBanner(vitePort)
     })()
+
     vite.on('close', (code, signal) => {
       // 被信号终止（Ctrl+C / 外部 kill）属于正常收尾，不要报失败
       resolvePromise(signal ? 0 : (code ?? 0))
@@ -164,8 +187,35 @@ function startVite(progress, onReady) {
   })
 }
 
+/** 进度条收掉后的启动完成提示 */
+function printReadyBanner(vitePort) {
+  const lines = [
+    '',
+    '  ✔ 开发环境已就绪',
+    '',
+    '    前端  http://localhost:' + vitePort,
+    '    后端  http://127.0.0.1:' + DEFAULT_PORTS.backend,
+    '    数据库 127.0.0.1:' + DEFAULT_PORTS.postgres + '   Redis 127.0.0.1:' + DEFAULT_PORTS.redis,
+    '',
+    '    管理员 admin@local.test / ' + 'admin123456',
+    '    用户   user@local.test  / ' + 'user123456',
+    '',
+    '    启动日志 .devstack/logs/dev-start.log（每次启动覆盖）',
+    '',
+    '  Ctrl+C 停止全部服务',
+    '',
+  ]
+  console.log(lines.join('\n'))
+}
+
 async function main() {
-  const progress = createProgress({ title: '启动开发环境' })
+  // 本次启动的完整输出写文件：终端里进度条只留最后一屏，出问题时需要全文
+  const runLog = startRunLog(args['_'] || '')
+  const progress = createProgress({
+    title: '启动开发环境',
+    // 进度条的每一帧状态都记下来（写文件用，去掉重绘控制符）
+    onRender: (text) => runLog.write(text + '\n'),
+  })
   progress.start()
   const detach = attachProgress(progress, setLogSink, setDownloadProgressSink)
   const stopProgress = () => {
@@ -175,7 +225,9 @@ async function main() {
 
   try {
     if (onlyFrontend) {
-      const code = await startVite(progress, stopProgress)
+      // 只起前端：没有栈要装，直接进 vite（进度条只用于预热阶段）
+      const code = await startVite(progress)
+      runLog.close()
       return gracefulExit(code)
     }
 
@@ -185,28 +237,31 @@ async function main() {
       return gracefulExit(0)
     }
 
-    // 只起后端：起完就打印地址并常驻（Ctrl+C 一起停）
+    // 只起后端：起完打印地址并常驻（Ctrl+C 一起停）
     if (onlyBackend) {
       await startStack(progress, { withBackend: true })
       stopProgress()
+      runLog.write('后端已就绪，常驻中\n')
       log.ok('后端已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
       log.dim('只启动了后端（--backend-only）；前端请另开终端跑 pnpm dev:web')
-      // 常驻等信号，别让进程立刻退出把服务带停
       await new Promise(() => {})
       return
     }
 
-    // 默认：先起数据库/Redis，然后**前后端并行**
+    // 默认：起数据库/Redis，然后前后端并行；vite 自己在就绪后收进度条
     await startStack(progress, { withBackend })
     if (isAborted()) {
       stopProgress()
       return gracefulExit(0)
     }
 
-    const code = await startVite(progress, stopProgress)
+    // vite 阶段仍要进度条，所以这里不 stop；由 startVite 在就绪后统一收掉
+    const code = await startVite(progress)
+    runLog.close()
     gracefulExit(code)
   } catch (err) {
     stopProgress()
+    runLog.close()
     throw err
   }
 }

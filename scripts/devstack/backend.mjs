@@ -89,7 +89,7 @@ function backendEnv() {
 let backendProcess = null
 
 export async function startBackend({ timeoutMs = 180000 } = {}) {
-  if (await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 800 })) {
+  if (await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 800, quiet: true })) {
     log.ok('后端已在运行（端口 ' + DEFAULT_PORTS.backend + '）')
     return
   }
@@ -136,7 +136,7 @@ export async function startBackend({ timeoutMs = 180000 } = {}) {
 }
 
 export async function stopBackend() {
-  if (!(await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 600 }))) {
+  if (!(await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 600, quiet: true }))) {
     log.dim('后端未运行')
     return
   }

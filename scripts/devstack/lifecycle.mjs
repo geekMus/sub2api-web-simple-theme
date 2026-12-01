@@ -20,7 +20,7 @@ import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDataba
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
 import { ensureUpstream } from './upstream.mjs'
-import { log, prepareStackDir, writeJson } from './util.mjs'
+import { log, muteModuleLogs, prepareStackDir, writeJson } from './util.mjs'
 
 /** 没有进度条时的空实现，让调用点不必到处判空 */
 export function nullProgress() {
@@ -45,6 +45,11 @@ export async function prepareStack(progress, { force = false } = {}) {
   assertDevstackPath()
   await prepareStackDir(PATHS.devstack)
 
+  // 进度条负责表达每个组件状态，模块内部的 log.ok 会重复，这里静音掉。
+  // 但只有进度条真的在渲染时才静音：非 TTY（重定向到文件）时进度条不显示，
+  // 静音会让整个安装过程没有任何输出。
+  const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
+
   for (const name of ['PostgreSQL', 'Redis', '后端', '上游仓库']) progress.add(name)
 
   const tasks = [
@@ -65,6 +70,8 @@ export async function prepareStack(progress, { force = false } = {}) {
       }
     }),
   )
+  unmute()
+
   const failed = results.find((r) => r.status === 'rejected')
   if (failed && failed.status === 'rejected') throw failed.reason
 
@@ -80,6 +87,8 @@ export async function prepareStack(progress, { force = false } = {}) {
  * 启动阶段：PostgreSQL 与 Redis 并行启动，两者就绪后启动后端。
  */
 export async function startStack(progress, { withBackend: needBackend = true } = {}) {
+  // 同上：只有进度条在渲染时才静音模块日志
+  const unmute = progress.isInteractive() ? muteModuleLogs() : () => {}
   progress.add('PostgreSQL', '')
   progress.add('Redis', '')
   await Promise.all([
@@ -101,6 +110,7 @@ export async function startStack(progress, { withBackend: needBackend = true } =
     await startBackend()
     progress.done('后端', '已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
   }
+  unmute()
 }
 
 /** 停止全部服务（后端 → Redis → PostgreSQL） */

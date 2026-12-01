@@ -89,7 +89,7 @@ function redisCliBin() {
 }
 
 export async function isRunning() {
-  return waitForPort(DEFAULT_PORTS.redis, { timeoutMs: 800 })
+  return waitForPort(DEFAULT_PORTS.redis, { timeoutMs: 800, quiet: true })
 }
 
 let redisProcess = null

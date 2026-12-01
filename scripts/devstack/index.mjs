@@ -76,7 +76,7 @@ async function stop() {
 async function printStatus() {
   const pg = await pgRunning()
   const rd = await redisRunning()
-  const be = await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 700 })
+  const be = await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 700, quiet: true })
   console.log('')
   console.log('  服务状态')
   console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  http://127.0.0.1:' + DEFAULT_PORTS.postgres + (pg ? '' : '  (未运行)'))

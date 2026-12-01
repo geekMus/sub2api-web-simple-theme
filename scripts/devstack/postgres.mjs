@@ -144,7 +144,7 @@ export async function initCluster({ force = false } = {}) {
 }
 
 export async function isRunning() {
-  return waitForPort(DEFAULT_PORTS.postgres, { timeoutMs: 800 })
+  return waitForPort(DEFAULT_PORTS.postgres, { timeoutMs: 800, quiet: true })
 }
 
 export async function startPostgres({ timeoutMs = 60000 } = {}) {

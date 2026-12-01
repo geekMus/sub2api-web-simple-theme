@@ -298,9 +298,10 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 换源判定（命中任一条即换下一个源）：
 
 - 连不上、返回非 200、重定向过多；
-- **卡死**：`STACK_DOWNLOAD_STALL_MS`（默认 15s）内没收到任何字节；
-- **太慢**：下载超过 `STACK_DOWNLOAD_SLOW_GRACE_MS`（默认 8s）后平均速度仍低于
-  `STACK_DOWNLOAD_SLOW_BPS`（默认 300KB/s）。
+- **卡死**：`STACK_DOWNLOAD_STALL_MS`（默认 20s）内一个字节都没收到。
+
+> **不做速度评判**：慢就慢，不因为「看起来慢」主动换源。之前按平均速度换源会
+> 把已经下到一半的连接掐掉重来，反而更慢，也容易误判。
 
 覆盖方式：写在项目根目录的 `.env`，或直接给环境变量。
 
@@ -309,9 +310,7 @@ Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**�
 | `STACK_MIRROR_GITHUB` | GitHub **文件**加速前缀，逗号分隔，按序尝试 | `https://github.geekmus.com/` |
 | `STACK_MIRROR_MAVEN` | Maven 镜像地址 | `https://maven.aliyun.com/repository/public` |
 | `STACK_MIRROR_GIT` | 上游仓库 **clone** 的加速前缀（需支持 git 协议） | `https://gh-proxy.com/` |
-| `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死 | `15000` |
-| `STACK_DOWNLOAD_SLOW_GRACE_MS` | 下载多久后开始按平均速度判定 | `8000` |
-| `STACK_DOWNLOAD_SLOW_BPS` | 低于该速度就换源 | `307200` |
+| `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死 | `20000` |
 
 给前三个变量填 `off` 表示只用官方直连。`pnpm devstack doctor` 会打印当前生效的下载源。
 

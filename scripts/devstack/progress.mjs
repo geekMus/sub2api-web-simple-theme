@@ -59,7 +59,7 @@ function padTo(text, width) {
  * 创建进度渲染器。
  * @param {{ title?: string, stream?: NodeJS.WriteStream }} options
  */
-export function createProgress({ title = '', stream = process.stdout } = {}) {
+export function createProgress({ title = '', stream = process.stdout, onRender = null } = {}) {
   // 进度条只要求是 TTY；NO_COLOR 不该把进度也关掉。
   // STACK_NO_PROGRESS=1 可以显式关掉（例如把输出重定向到日志文件时）。
   const interactive = Boolean(stream.isTTY) && process.env.STACK_NO_PROGRESS !== '1'
@@ -70,6 +70,8 @@ export function createProgress({ title = '', stream = process.stdout } = {}) {
   let timer = null
   let frame = 0
   let stopped = false
+  // 上一次各任务的渲染文本，用于只上报变化的行
+  let lastLines = new Map()
 
   const write = (text) => stream.write(text)
 
@@ -109,14 +111,44 @@ export function createProgress({ title = '', stream = process.stdout } = {}) {
   }
 
   function draw() {
-    if (stopped || !interactive) return
-    // 回到已渲染区域顶部，整块重画（比逐行清更不容易错位）
-    if (renderedLines > 0) write(C.up(renderedLines) + C.clearDown)
+    if (stopped) return
     const lines = []
     if (title) lines.push(paint(C.cyan, '▸ ') + title)
     for (const name of order) lines.push(formatTask(tasks.get(name)))
-    if (lines.length > 0) write(lines.join('\n') + '\n')
-    renderedLines = lines.length
+
+    if (interactive) {
+      // 回到已渲染区域顶部，整块重画（比逐行清更不容易错位）
+      if (renderedLines > 0) write(C.up(renderedLines) + C.clearDown)
+      if (lines.length > 0) write(lines.join('\n') + '\n')
+      renderedLines = lines.length
+    }
+
+    // 无论是否交互都要交给调用方：非 TTY 时终端看不到进度条，
+    // 但日志文件里仍然需要这些状态（否则重定向时日志是空的）。
+    //
+    // 只上报**变化了的行**：进度条每 90ms 重绘一次，整块写会把日志刷成
+    // 几十份几乎相同的快照；这里按「任务 → 该行文本」比对，只输出差异行。
+    if (onRender) {
+      // 比较时把 spinner 字符统一成占位符：转圈动画每帧都在变，
+      // 但「正在进行」这个状态没变，不该在日志里刷一堆旋转帧。
+      const SPINNER_RE = new RegExp('[' + SPINNER.join('') + ']', 'g')
+      const current = new Map()
+      for (const name of order) {
+        const text = formatTask(tasks.get(name)).replace(ANSI_PATTERN, '').trim()
+        current.set(name, text.replace(SPINNER_RE, '⠿'))
+      }
+      const changed = []
+      for (const [name, text] of current) {
+        if (lastLines.get(name) !== text) {
+          // 输出时用静态符号，日志里不要转圈动画
+          changed.push(text.replace(SPINNER_RE, '⠿'))
+        }
+      }
+      if (changed.length > 0) {
+        lastLines = current
+        onRender(changed.join('\n'))
+      }
+    }
   }
 
   function tick() {
@@ -126,6 +158,15 @@ export function createProgress({ title = '', stream = process.stdout } = {}) {
   }
 
   const api = {
+    /**
+     * 进度条是否真的在渲染（TTY 且未禁用）。
+     * 非 TTY 时进度条会降级成「什么都不显示」，此时调用方**不该**静音模块日志，
+     * 否则重定向到文件时整个启动过程一片空白。
+     */
+    isInteractive() {
+      return interactive
+    },
+
     /** 开始渲染（隐藏光标、画首帧、启动动画） */
     start() {
       if (!interactive) return api
@@ -188,6 +229,7 @@ export function createProgress({ title = '', stream = process.stdout } = {}) {
       if (renderedLines > 0) write(C.up(renderedLines) + C.clearDown)
       renderedLines = 0
       stream.write(text + '\n')
+      if (onRender) onRender(text)
       draw()
     },
 
