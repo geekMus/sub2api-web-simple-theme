@@ -29,6 +29,72 @@ pnpm dev          # 首次下载约 350MB，之后复用
 > 后端 AUTO_SETUP 只建管理员；普通用户由 `scripts/devstack/seed-users.mjs` 通过管理接口补建，
 > 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
 
+## 反代到别人的中转站（本地开发）
+
+默认 `pnpm dev` 连本机 devstack 后端（`http://localhost:8080`）。有时需要在本地前端
+上调试**别人已经部署好的 sub2api 中转站**——这时不用起本地后端，把 `/api` 反代过去即可。
+
+### 用法
+
+在 `.env.local`（不进版本库）写：
+
+```bash
+VITE_DEV_PROXY_TARGET=https://别人的中转站域名
+```
+
+然后正常 `pnpm dev`。dev server 会把下面三条路径转到该后端：
+
+| 路径 | 用途 |
+| --- | --- |
+| `/api/v1/**` | 业务接口（含 WebSocket，见下） |
+| `/v1/**` | OpenAI 兼容网关 |
+| `/setup/**` | 安装向导 |
+
+其余路径仍由 vite 自己处理，所以前端代码、热更新都不受影响。
+
+### 对方开了 Cloudflare Turnstile 时
+
+Turnstile 的 sitekey 绑定线上域名，`localhost` 渲染不出验证码，登录会被拒。
+这时改用已有的登录态直接进控制台：
+
+```bash
+# .env.local（token 等同凭据，不要提交）
+VITE_DEV_SESSION_TOKEN=<从线上浏览器 localStorage.auth_token 取的 token>
+VITE_DEV_SESSION_USER={"id":1,"username":"你","email":"你@example.com","role":"admin"}
+VITE_DEV_SESSION_TTL_HOURS=400          # 可选，默认 400 小时
+```
+
+dev server 会把它预置进 `localStorage`（`auth_token` / `auth_user` / `token_expires_at`），
+打开页面直接是登录态，真实用户信息随后由 `/auth/me` 覆盖。
+
+实测行为：
+
+- **只对来自本机的请求注入**：Host 是 `192.168.x.x` 这类局域网地址时不注入（返回的 HTML 里没有那段脚本）
+- **不污染 `import.meta.env`**：token 会从 resolved env 里删掉，不会随模块下发
+- **只在 `vite dev` 生效**：`pnpm build` 的产物里没有这段脚本
+
+不写 `VITE_DEV_SESSION_TOKEN` 就完全不注入，正常走登录流程。
+
+### 反代目标必须可达
+
+目标后端不可达时，请求会由 vite 返回 **500**，不是浏览器的网络错误。排查顺序：
+
+```bash
+# 1. 目标本身通不通
+curl -I https://别人的中转站域名/api/v1/settings/public
+
+# 2. 经 dev server 通不通（应返回与上一步一致的状态码）
+curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/public
+```
+
+实测对照：把目标后端停掉后，直连后端仍 200，而经 dev server 的同一请求变 500——
+说明 500 就是反代目标不可达，不是前端问题。
+
+### 与本地后端的区别
+
+`VITE_DEV_PROXY_TARGET` 只影响 dev / preview server 的转发目标，**不影响构建产物**。
+`pnpm build` 出来的静态站点默认走相对路径 `/api/v1`，由部署时的反代决定去向。
+
 ## 安装向导模式（`pnpm dev:setup`）
 
 默认 `pnpm dev` 用 `AUTO_SETUP` 自动建表并写入 `admin@local.test` / `user@local.test`，
