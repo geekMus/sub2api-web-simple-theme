@@ -92,7 +92,6 @@
                 :class="{ 'cc__user-trigger--open': menuOpen }"
                 type="button"
                 :aria-label="c('nav.account')"
-                aria-haspopup="menu"
                 :aria-expanded="menuOpen"
                 @click="menuOpen = !menuOpen"
               >
@@ -345,7 +344,7 @@ watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length]
 const menuOpen = ref(false)
 const palette = useConsolePalette()
 const paletteName = computed(() => c('console.palette.' + palette.value))
-const menuRef = ref<HTMLElement | null>(null)
+const menuRef = ref<InstanceType<typeof UserAccountCard> | null>(null)
 const avatarRef = ref<HTMLElement | null>(null)
 /** 用户入口容器（胶囊 + 弹出的卡片）：点击其中任意位置都不应关闭 */
 const userRef = ref<HTMLElement | null>(null)
@@ -368,6 +367,7 @@ function closeMenuOnOutside(e: MouseEvent) {
   if (
     toElement(userRef.value)?.contains(target) ||
     toElement(menuRef.value)?.contains(target) ||
+    menuRef.value?.containsPaletteTarget(target) ||
     toElement(avatarRef.value)?.contains(target)
   ) return
   menuOpen.value = false

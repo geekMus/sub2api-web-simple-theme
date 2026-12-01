@@ -1,115 +1,116 @@
 <template>
-  <div v-bind="$attrs" class="uac" :class="{ 'uac--palette': view === 'palette' }" role="menu">
-    <!-- 主面板 -->
-    <div class="uac__panel uac__panel--main" :aria-hidden="view !== 'main'">
-      <div class="uac__head">
-        <span class="uac__avatar" aria-hidden="true">
-          <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-          <span v-else>{{ initial }}</span>
-        </span>
-        <span class="uac__who">
-          <span class="uac__name">{{ displayName }}</span>
-          <span class="uac__mail">{{ user?.email }}</span>
-        </span>
-      </div>
+  <div v-bind="$attrs" class="uac" :role="palette === undefined ? 'menu' : 'group'" :aria-label="c('nav.account')">
+    <div class="uac__head">
+      <span class="uac__avatar" aria-hidden="true">
+        <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+        <span v-else>{{ initial }}</span>
+      </span>
+      <span class="uac__who">
+        <span class="uac__name">{{ displayName }}</span>
+        <span class="uac__mail">{{ user?.email }}</span>
+      </span>
+    </div>
 
-      <div class="uac__balance">
-        <span class="uac__balance-label">{{ c('nav.balance') }}</span>
-        <div class="uac__balance-row">
-          <span class="uac__balance-num st-num">{{ money }}</span>
-          <router-link to="/topup" class="uac__topup" @click="emit('navigate')">{{ c('nav.rechargeShort') }}</router-link>
-        </div>
-      </div>
-
-      <div class="uac__links">
-        <router-link
-          v-for="item in menuItems"
-          :key="item.key"
-          :to="item.to"
-          class="uac__link"
-          @click="emit('navigate')"
-        >
-          <span class="uac__ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
-              <path v-for="(d, i) in iconForAccount(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span class="uac__label">{{ item.label }}</span>
-          <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </router-link>
-      </div>
-
-      <div class="uac__foot">
-        <button
-          v-if="palette !== undefined"
-          class="uac__link uac__palette"
-          type="button"
-          :aria-expanded="view === 'palette'"
-          @click="view = 'palette'"
-        >
-          <span class="uac__ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
-              <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9Z" stroke-linejoin="round" />
-              <circle cx="7.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
-              <circle cx="11" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
-              <circle cx="16" cy="9" r="0.8" fill="currentColor" stroke="none" />
-            </svg>
-          </span>
-          <span class="uac__label">{{ c('console.palette.label') }}</span>
-          <span class="uac__palette-name">{{ paletteName }}</span>
-          <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        <button class="uac__logout" type="button" @click="emit('logout')">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M15 4h3a1 1 0 011 1v14a1 1 0 01-1 1h-3" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M10 8l-4 4 4 4" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M6 12h10" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          {{ c('account.logout') }}
-        </button>
+    <div class="uac__balance">
+      <span class="uac__balance-label">{{ c('nav.balance') }}</span>
+      <div class="uac__balance-row">
+        <span class="uac__balance-num st-num">{{ money }}</span>
+        <router-link to="/topup" class="uac__topup" @click="emit('navigate')">{{ c('nav.rechargeShort') }}</router-link>
       </div>
     </div>
 
-    <!-- 二级面板：配色。卡片不关，内容横向滑过去；选中即生效并滑回主面板 -->
-    <transition name="uac-slide">
-    <div v-if="view === 'palette'" class="uac__panel uac__panel--palette" role="group" :aria-label="c('console.palette.label')">
-      <button class="uac__back" type="button" @click="view = 'main'">
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M10 3.5L6 8l4 4.5" stroke-linecap="round" stroke-linejoin="round" />
+    <div class="uac__links">
+      <router-link
+        v-for="item in menuItems"
+        :key="item.key"
+        :to="item.to"
+        class="uac__link"
+        @click="emit('navigate')"
+      >
+        <span class="uac__ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
+            <path v-for="(d, i) in iconForAccount(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="uac__label">{{ item.label }}</span>
+        <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <span>{{ c('action.back') }}</span>
-        <span class="uac__back-title">{{ c('console.palette.label') }}</span>
-      </button>
-      <div class="uac__swatches">
-        <button
-          v-for="option in paletteOptions"
-          :key="option"
-          class="uac__swatch"
-          :class="{ 'uac__swatch--on': palette === option }"
-          type="button"
-          role="menuitemradio"
-          :aria-checked="palette === option"
-          @click="selectPalette(option)"
-        >
-          <span class="uac__swatch-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true">
-            <svg v-if="palette === option" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="var(--st-palette-${option}-ink, #fff)" stroke-width="2.2" aria-hidden="true">
-              <path d="M3.5 8.5l3 3 6-6.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span class="uac__swatch-name">{{ c(`console.palette.${option}`) }}</span>
-        </button>
-      </div>
+      </router-link>
     </div>
-    </transition>
+
+    <div class="uac__foot">
+      <button
+        v-if="palette !== undefined"
+        class="uac__link uac__palette"
+        :class="{ 'uac__palette--opens-left': paletteOpen && floatingPalette && palettePlacement.startsWith('left') }"
+        type="button"
+        ref="paletteTrigger"
+        aria-haspopup="menu"
+        :aria-expanded="paletteOpen"
+        :aria-controls="paletteOpen ? paletteMenuId : undefined"
+        @click="togglePalette"
+        @keydown="onPaletteTriggerKeydown"
+      >
+        <span class="uac__ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
+            <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9Z" stroke-linejoin="round" />
+            <circle cx="7.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+            <circle cx="11" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+            <circle cx="16" cy="9" r="0.8" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="uac__label">{{ c('console.palette.label') }}</span>
+        <span class="uac__palette-name">{{ paletteName }}</span>
+        <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <Teleport to="body" :disabled="!floatingPalette">
+        <div
+          v-if="paletteOpen"
+          :id="paletteMenuId"
+          ref="paletteMenu"
+          class="uac__palette-menu"
+          :class="{ 'uac__palette-menu--floating': floatingPalette }"
+          :style="floatingPalette ? floatingStyles : undefined"
+          role="menu"
+          :aria-label="c('console.palette.label')"
+          @keydown="onPaletteMenuKeydown"
+        >
+          <button
+            v-for="option in paletteOptions"
+            :key="option"
+            class="uac__swatch"
+            type="button"
+            role="menuitemradio"
+            tabindex="-1"
+            :aria-checked="palette === option"
+            @click="selectPalette(option)"
+          >
+            <span class="uac__swatch-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true"></span>
+            <span class="uac__swatch-name">{{ c(`console.palette.${option}`) }}</span>
+            <Icon v-if="palette === option" name="check" size="sm" class="uac__swatch-check" aria-hidden="true" />
+          </button>
+        </div>
+      </Teleport>
+      <button class="uac__logout" type="button" @click="emit('logout')">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M15 4h3a1 1 0 011 1v14a1 1 0 01-1 1h-3" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M10 8l-4 4 4 4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M6 12h10" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {{ c('account.logout') }}
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
+import { onClickOutside, useMediaQuery } from '@vueuse/core'
+import Icon from '@/theme/components/icons/Icon.vue'
 import { useAuthStore } from '@/stores'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
@@ -120,7 +121,7 @@ import type { ConsolePalette } from './consolePalette'
 
 /**
  * 用在控制台顶栏和首页顶栏。
- * 控制台传入 palette（当前配色）时，「配色」项展开为卡片内的二级面板；
+ * 控制台传入 palette（当前配色）时，「配色」项打开二级菜单；
  * 不传则不显示配色项（首页顶栏）。
  */
 const props = defineProps<{
@@ -141,9 +142,27 @@ const authStore = useAuthStore()
 const { c } = useSimpleCopy()
 const { accountMenu } = useNavLinks()
 
-/** 卡片当前显示哪个面板：主菜单 / 配色二级面板 */
-const view = ref<'main' | 'palette'>('main')
+const paletteOpen = ref(false)
+const paletteTrigger = ref<HTMLButtonElement | null>(null)
+const paletteMenu = ref<HTMLElement | null>(null)
+const paletteMenuId = useId()
 const paletteOptions: ConsolePalette[] = ['blue', 'lime', 'iris']
+const floatingPalette = useMediaQuery('(min-width: 640px)')
+const { floatingStyles, placement: palettePlacement } = useFloating(paletteTrigger, paletteMenu, {
+  open: paletteOpen,
+  placement: 'left-start',
+  strategy: 'fixed',
+  middleware: [offset(14), flip({ padding: 12 }), shift({ padding: 12 })],
+  whileElementsMounted: autoUpdate,
+})
+
+function containsPaletteTarget(target: Node | null) {
+  return paletteMenu.value?.contains(target) ?? false
+}
+
+defineExpose({ containsPaletteTarget })
+onClickOutside(paletteMenu, () => { paletteOpen.value = false }, { ignore: [paletteTrigger] })
+watch(floatingPalette, () => closePalette(paletteOpen.value))
 
 const user = computed(() => authStore.user)
 const money = computed(() => formatCurrency(user.value?.balance ?? 0))
@@ -167,10 +186,66 @@ const menuItems = computed(() => [
     .map((item) => ({ key: item.to, to: item.to, label: item.label })),
 ])
 
+function paletteItems() {
+  return Array.from(paletteMenu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])
+}
+
+function closePalette(restoreFocus = false) {
+  paletteOpen.value = false
+  if (restoreFocus) paletteTrigger.value?.focus({ preventScroll: true })
+}
+
+async function openPalette() {
+  paletteOpen.value = true
+  await nextTick()
+  const items = paletteItems()
+  const selected = items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]
+  if (!floatingPalette.value) paletteMenu.value?.scrollIntoView({ block: 'nearest' })
+  selected?.focus({ preventScroll: true })
+}
+
+function togglePalette() {
+  if (paletteOpen.value) closePalette(true)
+  else void openPalette()
+}
+
+function onPaletteTriggerKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && paletteOpen.value) {
+    event.stopPropagation()
+    closePalette(true)
+  } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    event.preventDefault()
+    void openPalette()
+  }
+}
+
+function onPaletteMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' || event.key === 'ArrowLeft') {
+    event.preventDefault()
+    event.stopPropagation()
+    closePalette(true)
+    return
+  }
+  if (event.key === 'Tab') {
+    closePalette(true)
+    return
+  }
+  const items = paletteItems()
+  const current = items.indexOf(document.activeElement as HTMLButtonElement)
+  const next = {
+    ArrowDown: (current + 1) % items.length,
+    ArrowUp: (current - 1 + items.length) % items.length,
+    Home: 0,
+    End: items.length - 1,
+  }[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  items[next]?.focus({ preventScroll: true })
+}
+
 function selectPalette(option: ConsolePalette) {
   emit('selectPalette', option)
-  // 选中即生效，滑回主面板让用户看到菜单项上的配色名已更新
-  view.value = 'main'
+  closePalette(true)
 }
 </script>
 
@@ -185,15 +260,6 @@ function selectPalette(option: ConsolePalette) {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
 }
-/* 两个面板叠在同一位置，切换时横向滑动：主面板往左退，二级面板从右进 */
-.uac__panel { display: flex; flex-direction: column; }
-.uac__panel--palette {
-  position: absolute;
-  inset: 8px;
-  justify-content: flex-start;
-}
-.uac__panel--main[aria-hidden='true'] { pointer-events: none; user-select: none; visibility: hidden; }
-
 .uac__head { display: flex; align-items: center; gap: 10px; padding: 10px; }
 .uac__avatar {
   display: grid;
@@ -321,71 +387,50 @@ function selectPalette(option: ConsolePalette) {
 }
 .uac__logout:hover { background: var(--st-danger-soft); }
 
-/* ---- 二级面板 ---- */
-.uac__back {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 9px;
-  border: 0;
-  border-bottom: 1px solid var(--st-line);
-  border-radius: 10px 10px 0 0;
-  background: none;
-  color: var(--st-ink-2);
-  font-family: inherit;
-  font-size: 0.78rem;
-  text-align: left;
-  cursor: pointer;
-  transition: color var(--st-t-fast) var(--st-ease);
-}
-.uac__back:hover { color: var(--st-ink); }
-.uac__back-title {
-  flex: 1;
-  color: var(--st-ink-3);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-align: right;
-}
-.uac__swatches {
+.uac__palette[aria-expanded='true'] { background: var(--st-bg-soft); }
+.uac__palette[aria-expanded='true'] .uac__chev { transform: rotate(90deg); }
+.uac__palette-menu {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 12px 2px 4px;
+  gap: 2px;
+  margin: 3px 0 4px 24px;
+  padding: 4px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg);
+  color: var(--st-ink);
+  font-family: var(--st-font-body);
+}
+.uac__palette-menu--floating {
+  z-index: 90;
+  width: 176px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: var(--st-shadow-3);
 }
 .uac__swatch {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px 4px 8px;
-  border: 1px solid var(--st-line);
-  border-radius: 12px;
-  background: var(--st-bg);
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--st-r-xs);
   color: var(--st-ink-2);
-  font-family: inherit;
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition: border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+  text-align: start;
 }
-.uac__swatch:hover { background: var(--st-bg-soft); color: var(--st-ink); }
-.uac__swatch--on { border-color: var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-ink); }
-.uac__swatch-dot {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--st-line-2);
-  border-radius: 50%;
-  color: #fff;
-  transition: transform var(--st-t-fast) var(--st-ease);
+.uac__swatch:hover,
+.uac__swatch[aria-checked='true'] { background: var(--st-bg-soft); color: var(--st-ink); }
+.uac__swatch:focus-visible,
+.uac__palette:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.uac__swatch-dot { width: 14px; height: 14px; flex: none; border: 1px solid var(--st-line-2); border-radius: 50%; }
+.uac__swatch-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.82rem; }
+.uac__swatch-check { flex: none; color: var(--st-brand-text); }
+@media (min-width: 640px) {
+  .uac__palette[aria-expanded='true'] .uac__chev { transform: none; }
+  .uac__palette--opens-left[aria-expanded='true'] .uac__chev { transform: rotate(180deg); }
 }
-.uac__swatch:hover .uac__swatch-dot { transform: scale(1.06); }
-.uac__swatch-name { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 横向滑动过渡 */
-.uac-slide-enter-active, .uac-slide-leave-active { transition: transform var(--st-t) var(--st-ease), opacity var(--st-t) var(--st-ease); }
-.uac-slide-enter-from { transform: translateX(16px); opacity: 0; }
-.uac-slide-leave-to { transform: translateX(16px); opacity: 0; }
+@media (max-width: 639px) {
+  .uac__swatch { min-height: 44px; }
+}
 </style>
