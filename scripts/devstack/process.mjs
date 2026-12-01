@@ -39,14 +39,20 @@ export function runControlCommand(command, args, timeoutMs = 4000) {
   })
 }
 
-/** 杀掉受管子进程的整棵进程树（Unix 上子进程须自领进程组） */
-export async function terminateProcessTree(child, signal = 'SIGKILL') {
+/**
+ * 杀掉受管子进程的整棵进程树（Unix 上子进程须自领进程组）。
+ *
+ * Windows 上先用 child.kill()（TerminateProcess，实测 4ms 内触发 'close'），
+ * taskkill /T /F 只用来兜底扫掉它可能留下的子进程——那是外部进程，光启动就要
+ * 120ms+，早期把它当主手段，三个服务串起来就是十几秒，Ctrl+C 后终端「卡一会儿」。
+ */
+export async function terminateProcessTree(child, signal = 'SIGKILL', { tree = false } = {}) {
   if (!child.pid) return
   if (windows) {
-    if (!isAlive(child)) return
+    if (isAlive(child)) child.kill('SIGKILL')
+    if (!tree) return
     const root = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows'
-    const killed = await runControlCommand(join(root, 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'])
-    if (!killed && isAlive(child)) child.kill('SIGKILL')
+    await runControlCommand(join(root, 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'])
     return
   }
   try {
@@ -87,6 +93,7 @@ function spawnOwnedService(name, label, options) {
 
   const output = createWriteStream(logFile, { fd })
   let sawReadyOutput = !readyPattern
+  const readers = []
   for (const stream of ['stdout', 'stderr']) {
     const pipe = child[stream]
     pipe.on('data', (chunk) => {
@@ -96,6 +103,7 @@ function spawnOwnedService(name, label, options) {
       }
     })
     const lines = createInterface({ input: pipe, crlfDelay: Infinity })
+    readers.push(lines)
     lines.on('line', (text) => {
       if (!sawReadyOutput) sawReadyOutput = readyPattern.test(text)
       onOutput?.(name, text, stream)
@@ -124,9 +132,20 @@ function spawnOwnedService(name, label, options) {
   })
   const logClosed = new Promise((resolve) => output.once('close', resolve))
   const closed = new Promise((resolve) => {
+    child.once('exit', () => {
+      // 进程已退出：主动关掉 readline 接口并销毁管道，让 'close' 立刻触发。
+      // Windows 上 readline 挂着的管道会拖住 close 事件整整 3 秒（实测），
+      // 三个服务并发停也逃不掉这 3 秒——这正是 Ctrl+C 后终端「卡一会儿」的根因。
+      for (const reader of readers) reader.close()
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+    })
     child.once('close', () => {
+      // 日志流落盘交给线程池慢慢做，不阻塞收尾：这里在 'close'（管道全部关闭）时就
+      // 认定服务已停。runLog.close() 最后会统一等它刷完。
       output.end()
-      resolve(logClosed)
+      resolve()
+      void logClosed
     })
   })
 
@@ -167,15 +186,31 @@ function spawnOwnedService(name, label, options) {
   }
 
   async function stopChild() {
+    const T0 = performance.now()
+    const dbg = (m) => { if (process.env.STACK_DEBUG) process.stderr.write('[stop ' + label + ' +' + Math.round(performance.now() - T0) + 'ms] ' + m + '\n') }
+    dbg('begin alive=' + isAlive(child) + ' graceful=' + Boolean(gracefulStop))
     if (isAlive(child)) {
-      const signaled = await completedWithin(Promise.resolve(gracefulStop?.(child)), GRACEFUL_STOP_TIMEOUT_MS)
-        .catch(() => false)
-      if (!signaled) await terminateProcessTree(child, 'SIGTERM')
+      // 有优雅停止手段（pg_ctl stop）就先用它。注意：没有 gracefulStop 的服务
+      // **必须**走强杀——早期写法把「gracefulStop 不存在」也算作 signaled=true，
+      // 导致 terminateProcessTree 被整个跳过，进程根本没被杀，closed 要等到 3s
+      // 兜底超时才放行。这就是 Ctrl+C 后后端 / Redis 各「卡 3 秒」的根因。
+      let stopped = false
+      if (gracefulStop) {
+        stopped = await completedWithin(Promise.resolve(gracefulStop(child)), GRACEFUL_STOP_TIMEOUT_MS)
+          .catch(() => false)
+        dbg('graceful signaled=' + stopped + ' alive=' + isAlive(child))
+      }
+      if (!stopped && isAlive(child)) await terminateProcessTree(child, 'SIGTERM')
+      dbg('after kill alive=' + isAlive(child) + ' exitCode=' + child.exitCode)
     }
-    const finished = await completedWithin(closed, gracefulStop ? 8000 : 2500)
+    // 关键：等的是**真实的 close 事件**，不是固定超时。进程被杀后几百毫秒内就会 close，
+    // 之前这里固定等 2.5s 才放行，三个服务串起来就是十几秒——这正是 Ctrl+C 后终端
+    // 「卡一会儿」的来源。超时只是兜底。
+    const finished = await completedWithin(closed, gracefulStop ? 8000 : 3000)
     if (finished && windows) return
+    // Unix 或尚未收到 close：再补一次整树强杀，然后等它真的退出
     await terminateProcessTree(child)
-    if (!finished && !(await completedWithin(closed, 3000))) {
+    if (!(await completedWithin(closed, 3000))) {
       throw new Error(label + ' 停止超时（PID ' + child.pid + '），见 ' + logFile)
     }
   }

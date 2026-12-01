@@ -6,7 +6,7 @@
  * （Windows 10+ 是 bsdtar，同时支持 zip 与 tar.xz）。
  */
 
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
@@ -403,36 +403,6 @@ export async function prepareStackDir(dir) {
   if (user) await icacls([dir, '/grant', user + ':(OI)(CI)F', '/T', '/C'])
 }
 
-/**
- * 结束承载我们的 cmd.exe 批处理宿主，避免终端卡在「终止批处理操作吗(Y/N)?」。
- * 只结束父进程链上最近的 cmd.exe，不递归往上，不误杀用户自己的窗口。
- */
-export function suppressBatchPrompt() {
-  if (process.platform !== 'win32') return
-  try {
-    const ps = [
-      '$cur = ' + process.pid,
-      '$rows = @()',
-      'for ($i = 0; $i -lt 8; $i++) {',
-      '  $p = Get-CimInstance Win32_Process -Filter "ProcessId=$cur" -ErrorAction SilentlyContinue',
-      '  if (-not $p) { break }',
-      '  $rows += [pscustomobject]@{ pid = $p.ProcessId; ppid = $p.ParentProcessId; name = $p.Name; cmd = $p.CommandLine }',
-      '  $cur = $p.ParentProcessId',
-      '  if (-not $cur -or $cur -eq 0) { break }',
-      '}',
-      '$rows | ConvertTo-Json -Compress',
-    ].join('; ')
-    const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
-      encoding: 'utf8',
-      timeout: 5000,
-      windowsHide: true,
-    })
-    const parsed = JSON.parse(raw)
-    const rows = Array.isArray(parsed) ? parsed : [parsed]
-    const cmdRow = rows.find((r) => (r.name || '').toLowerCase() === 'cmd.exe')
-    if (!cmdRow) return
-    process.kill(cmdRow.pid)
-  } catch {
-    // 拿不到进程链就安静放弃，不影响退出
-  }
-}
+// 注：早期还有个 suppressBatchPrompt()，用来结束承载脚本的 cmd.exe（pnpm 在 Windows 上
+// 用 cmd 跑脚本，Ctrl+C 时它会卡在「终止批处理操作吗(Y/N)?」）。启动器换成 bun 后
+// 脚本被直接 exec，中间没有 cmd.exe，这个函数连同它 1~2s 的 powershell 开销一起退役。

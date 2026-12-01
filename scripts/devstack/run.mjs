@@ -34,7 +34,7 @@ import { installBackend, startBackend, stopBackend, isSetupPending, restartBacke
 import { prepareStackDir } from './util.mjs'
 import {
   abortAll, log, muteModuleLogs, parseArgs, setChildOutputSink, setDownloadProgressSink,
-  setLogSink, suppressBatchPrompt, writeJson,
+  setLogSink, writeJson,
 } from './util.mjs'
 import { PATHS, PORTS } from './paths.mjs'
 
@@ -70,14 +70,12 @@ function handleInterrupt(interrupt) {
   const onSignal = () => {
     if (handled) {
       restoreCursor()
-      suppressBatchPrompt()
       process.exit(130)
     }
     handled = true
     const watchdog = setTimeout(() => {
       restoreCursor()
       process.stderr.write('\n停止超时，强制退出。\n')
-      suppressBatchPrompt()
       process.exit(130)
     }, SHUTDOWN_TIMEOUT_MS)
     watchdog.unref?.()
@@ -111,7 +109,7 @@ async function warmupFrontend({ status, port, signal }) {
   status('ok', '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length)
 }
 
-const SERVICE_LABEL = { postgres: '数据库', redis: '缓存', backend: '后端', frontend: '前端' }
+const SERVICE_LABEL = { postgres: 'PostgreSQL', redis: 'Redis', backend: '后端', frontend: '前端' }
 
 /**
  * @param {object} options
@@ -194,22 +192,22 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const installPhase = [
         {
           name: 'dl-postgres',
-          title: '下载数据库',
+          title: '下载 PostgreSQL',
           run: async ({ status }) => {
-            if (!force && detected?.postgres) { status('skip', '数据库  已就绪'); return }
+            if (!force && detected?.postgres) { status('skip', 'PostgreSQL  已就绪'); return }
             await installPostgres({ force })
             signal.throwIfAborted()
             await initCluster({ force, signal })
-            status('ok', '数据库  已就绪')
+            status('ok', 'PostgreSQL  已就绪')
           },
         },
         {
           name: 'dl-redis',
-          title: '下载缓存',
+          title: '下载 Redis',
           run: async ({ status }) => {
-            if (!force && detected?.redis) { status('skip', '缓存  已就绪'); return }
+            if (!force && detected?.redis) { status('skip', 'Redis  已就绪'); return }
             await installRedis({ force })
-            status('ok', '缓存  已就绪')
+            status('ok', 'Redis  已就绪')
           },
         },
         {
@@ -306,8 +304,8 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     // Setup 模式：等开发者完成向导，然后重启后端到正常模式（不建任何账号）
     if (stack && setup && isSetupPending()) {
       write('安装向导  ' + setupWizardUrl())
-      write('数据库    127.0.0.1:' + getPort('postgres') + '  user/pass/db: sub2api / sub2api / postgres')
-      write('缓存      127.0.0.1:' + getPort('redis'))
+      write('PostgreSQL  127.0.0.1:' + getPort('postgres') + '  user/pass/db: sub2api / sub2api / postgres')
+      write('Redis      127.0.0.1:' + getPort('redis'))
       write('完成向导后自动重启后端（不会自动创建账号）。按 Ctrl+C 停止本次会话。')
       await waitForSetupAndRestart({ signal, serviceOptions })
     }
@@ -316,8 +314,8 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     if (actualPort) write('  前端      http://localhost:' + actualPort)
     if (stack) write('  后端      http://127.0.0.1:' + getPort('backend'))
     if (stack) {
-      write('  数据库    127.0.0.1:' + getPort('postgres'))
-      write('  缓存      127.0.0.1:' + getPort('redis'))
+      write('  PostgreSQL 127.0.0.1:' + getPort('postgres'))
+      write('  Redis     127.0.0.1:' + getPort('redis'))
     }
     if (runLog) write('  日志      ' + runLog.path)
     write('  Ctrl+C    停止本次会话')
@@ -333,28 +331,43 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     }
   } finally {
     trace('进入收尾')
-    // 先还终端控制权再停服务（停 PG/Redis/后端可能要十几秒）
+    // Ctrl+C 之后终端一个字都不再打：mintty 下 bash 在收到 Ctrl+C 的瞬间就把提示符
+    // 还给用户了，这时任何输出都会落在提示符后面、和用户敲的字混在一起。
+    // 收尾结果只进日志，进程尽快退出。
     restoreTerminal()
     detachProgress()
+    const quiet = (line) => runLog?.write(line + '\n')
     try {
       const ownsStack = stack && Boolean(releaseSession)
       if (vite || stackStarted || ownsStack) {
-        const shutdown = []
-        if (vite) shutdown.push(['前端', () => vite.stop()])
-        if (stackStarted || ownsStack) {
-          shutdown.push(['后端', stopBackend], ['缓存', stopRedis], ['数据库', stopPostgres])
-        }
-        for (const [label, stop] of shutdown) {
+        const stopped = []
+        const failed = []
+        const stopOne = async (label, stop) => {
+          const t = performance.now()
           try {
-            write('  ' + label + '  停止中')
             await stop()
-            write('  ' + label + '  已停止')
+            stopped.push(label)
+            trace(label + ' 已停止，耗时 ' + Math.round(performance.now() - t) + 'ms')
+            quiet('  ' + label + '  已停止')
           } catch (error) {
-            exitCode = 1
-            log.err(label + ' 停止失败：' + (error?.message ?? String(error)))
+            failed.push(label + '：' + (error?.message ?? String(error)))
+            quiet('  ' + label + '  停止失败：' + (error?.message ?? String(error)))
           }
         }
-        if (!exitCode) write('✓ stopped')
+        // 四个服务**全部并发**停。vite 的 stop 走 IPC 让 worker 自己 server.close()，
+        // 不需要等后端；后端 / Redis / PostgreSQL 彼此独立。
+        const all = []
+        if (vite) all.push(stopOne('前端', () => vite.stop()))
+        if (stackStarted || ownsStack) {
+          all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres))
+        }
+        await Promise.all(all)
+        trace('全部服务已停止')
+        if (failed.length) {
+          exitCode = 1
+          for (const item of failed) log.err(item)
+        }
+        quiet('✓ 已停止：' + stopped.join(' / ') + (failed.length ? '（' + failed.length + ' 个失败）' : ''))
       }
     } finally {
       try {
@@ -363,7 +376,6 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       } catch (error) {
         log.warn('收尾失败：' + error.message)
       }
-      suppressBatchPrompt()
     }
   }
   return exitCode
