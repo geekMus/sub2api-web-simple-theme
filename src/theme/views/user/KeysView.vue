@@ -1066,6 +1066,7 @@ import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import type { Column } from '@/theme/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
 import { osScrollbarOptions } from '@/utils/osTheme'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
@@ -2068,9 +2069,8 @@ const handleSubmit = async () => {
     }
     closeModals()
     loadApiKeys()
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
-    appStore.showError(errorMsg)
+  } catch (error: unknown) {
+    appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToSave')))
     // Don't advance tour on error
   } finally {
     submitting.value = false
@@ -2093,10 +2093,8 @@ const handleDelete = async () => {
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
     loadApiKeys()
-  } catch (error: any) {
-    // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
-    const errorMsg = error?.message || t('keys.failedToDelete')
-    appStore.showError(errorMsg)
+  } catch (error: unknown) {
+    appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToDelete')))
   } finally {
     setKeyPending(target.id, null)
   }
@@ -2155,8 +2153,8 @@ const resetQuotaUsed = async () => {
         formData.value.status = updatedKey.status === 'active' ? 'active' : 'inactive'
       }
     }
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetQuota')
+  } catch (error: unknown) {
+    const errorMsg = extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToResetQuota'))
     appStore.showError(errorMsg)
   }
 }
@@ -2186,8 +2184,8 @@ const resetRateLimitUsage = async () => {
     if (refreshedKey) {
       selectedKey.value = refreshedKey
     }
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetRateLimit')
+  } catch (error: unknown) {
+    const errorMsg = extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToResetRateLimit'))
     appStore.showError(errorMsg)
   }
 }

@@ -275,6 +275,7 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import { buildGatewayUrl } from '@/api/client'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatDateLocalInput } from '@/utils/format'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 
 const { t, locale } = useI18n()
 const { c } = useBillingCopy()
@@ -743,7 +744,7 @@ async function queryKey() {
   } catch (err) {
     showResults.value = false
     showLoading.value = false
-    queryError.value = (err as Error).message || t('keyUsage.queryFailedRetry')
+    queryError.value = extractI18nErrorMessage(err, t, 'keyUsage.errors', t('keyUsage.queryFailedRetry'))
     appStore.showError(queryError.value)
   } finally {
     isQuerying.value = false

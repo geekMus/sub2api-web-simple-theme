@@ -23,6 +23,12 @@
 | 9 | `i18n/locales/en/dashboard.ts` | 同步新增与 zh 对应的英文文案 key（同上）。 | 中英文 key 必须一一对应。 |
 | 10 | `i18n/locales/zh/misc.ts` | 新增 `announcements.detail` 文案 key。 | 公告列表需要「查看详情」按钮文案。 |
 | 11 | `i18n/locales/en/misc.ts` | 新增 `announcements.detail` 英文文案 key。 | 与 zh 文案保持一一对应。 |
+| 12 | `i18n/locales/en/common.ts` | `auth.errors` 从 2 个 key 扩充到 37 个（登录/注册/重置密码/2FA/会话/token/验证码等后端错误码）。 | 用户端所有错误提示统一走 `extractI18nErrorMessage` 按 `reason` 查表；此前只有 `USER_NOT_ACTIVE` / `EMAIL_BLOCKED` 两条，其余错误码查不到就回退成后端英文原文，导致「invalid email or password」直接透出给用户。 |
+| 13 | `i18n/locales/zh/common.ts` | 同步补齐 `auth.errors` 的 37 个中文文案 key。 | 与 en 一一对应，保证中文界面不再出现英文报错。 |
+| 14 | `i18n/locales/en/dashboard.ts` | 新增 `redeem.errors`（兑换码错误码）与 `keys.errors`（API 密钥错误码）两个命名空间。 | 兑换页、密钥页原先直接展示后端英文原文（如 "redeem code not found"），按错误码查表后显示本地化文案。 |
+| 15 | `i18n/locales/zh/dashboard.ts` | 同步新增 `redeem.errors` / `keys.errors` 中文文案。 | 与 en 一一对应。 |
+| 16 | `i18n/locales/en/landing.ts` | 新增 `keyUsage.errors` 命名空间。 | 密钥用量查询失败时展示本地化文案，而非后端英文原文。 |
+| 17 | `i18n/locales/zh/landing.ts` | 同步新增 `keyUsage.errors` 中文文案。 | 与 en 一一对应。 |
 
 ## 本地新增（上游没有，不算补丁）
 

@@ -170,6 +170,7 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
@@ -322,9 +323,9 @@ const handleRedeem = async () => {
 
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
-  } catch (error: any) {
+  } catch (error: unknown) {
     // 失败只弹 toast 提示，不在页面上留常驻错误块
-    appStore.showError(error.response?.data?.detail || t('redeem.failedToRedeem'))
+    appStore.showError(extractI18nErrorMessage(error, t, 'redeem.errors', t('redeem.failedToRedeem')))
   } finally {
     submitting.value = false
   }

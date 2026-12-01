@@ -206,6 +206,7 @@ import { useI18n } from 'vue-i18n'
 import AuthLayout from '@/theme/components/shell/AuthLayout.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { useAppStore } from '@/stores'
+import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
 import { resetPassword } from '@/api/auth'
 
 const { t } = useI18n()
@@ -312,18 +313,11 @@ async function handleSubmit(): Promise<void> {
     isSuccess.value = true
     appStore.showSuccess(t('auth.passwordResetSuccess'))
   } catch (error: unknown) {
-    const err = error as { message?: string; response?: { data?: { detail?: string; code?: string } } }
-
-    // Check for invalid/expired token error
-    if (err.response?.data?.code === 'INVALID_RESET_TOKEN') {
-      errorMessage.value = t('auth.invalidOrExpiredToken')
-    } else if (err.response?.data?.detail) {
-      errorMessage.value = err.response.data.detail
-    } else if (err.message) {
-      errorMessage.value = err.message
-    } else {
-      errorMessage.value = t('auth.resetPasswordFailed')
-    }
+    // INVALID_RESET_TOKEN 有专门文案（引导重新申请），其余统一走错误码映射
+    errorMessage.value =
+      extractApiErrorCode(error) === 'INVALID_RESET_TOKEN'
+        ? t('auth.invalidOrExpiredToken')
+        : extractI18nErrorMessage(error, t, 'auth.errors', t('auth.resetPasswordFailed'))
 
     appStore.showError(errorMessage.value)
   } finally {
