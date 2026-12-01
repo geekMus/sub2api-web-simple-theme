@@ -117,6 +117,32 @@ location /api/v1/admin/ops/ws/ {
 登录后接口按**用户账号**维度限流，与来源 IP 无关；公开接口按真实客户端 IP 计数，
 回环与内网地址（反代内部转发地址）会自动跳过。所以正常反代不会把用户误限流。
 
+## 依赖安全审查
+
+`pnpm audit` 默认走 npmmirror，那个镜像没有 audit 端点会直接报错，必须指定官方源：
+
+```bash
+pnpm audit --registry=https://registry.npmjs.org
+```
+
+**判断标准**：只看**直接依赖**（`dependencies` 里的 24 个）是否干净。传递依赖里的漏洞
+如果全部落在 dev 依赖（eslint / @typescript-eslint / tailwindcss / vite）就不影响发布——
+它们只在构建期存在，不进 `dist/`。
+
+许可证同理：本项目是 LGPL-3.0-or-later，不允许强 copyleft（GPL / AGPL / SSPL）混入生产依赖，
+也不接受没有 license 声明的包。
+
+### 已做的覆盖（`pnpm-workspace.yaml`）
+
+pnpm 10 起**不再读 package.json 的 `pnpm` 字段**，overrides 必须写在 `pnpm-workspace.yaml`。
+
+| 包 | 处理 | 原因 |
+| --- | --- | --- |
+| `xlsx` | alias 到 `@e965/xlsx@0.20.3` | npm 上官方包停在 0.18.5，含 2 个 high 漏洞且不再更新；该镜像是官方 CDN tarball 的原样拷贝 |
+
+`xlsx` 用 alias 而不是改 import，是因为唯一使用点
+`src/upstream/views/admin/UsageView.vue` 在只读区（脚本生成，手改会被覆盖）。
+
 ## 自检清单
 
 部署完逐条打一遍：
