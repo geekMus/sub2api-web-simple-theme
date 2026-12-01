@@ -1,5 +1,5 @@
 <template>
-  <div class="ulog">
+  <div class="ulog" :class="{ 'ulog--with-footer': $slots.footer }">
     <!-- 批量获取 IP 归属地 -->
     <div v-if="pendingGeoCount > 0" class="ulog__geo">
       <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
@@ -11,6 +11,16 @@
     <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
          这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
     <div class="ulog__cards">
+      <button
+        v-if="timeSort"
+        type="button"
+        class="st-btn st-btn--quiet st-btn--sm ulog__card-sort"
+        :title="timeSort.nextLabel"
+        @click="emit('toggleTimeSort')"
+      >
+        {{ t('usage.time') }} · {{ timeSort.label }}
+        <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
+      </button>
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
         <header class="ulog__card-head">
           <span class="ulog__card-time st-num">
@@ -77,8 +87,24 @@
       <table class="ulog__table">
         <thead>
           <tr>
-            <th v-for="col in orderedColumns" :key="col.key" :class="'ulog__th ulog__th--' + col.key">
-              {{ col.label }}
+            <th
+              v-for="col in orderedColumns"
+              :key="col.key"
+              scope="col"
+              :class="'ulog__th ulog__th--' + col.key"
+              :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
+            >
+              <button
+                v-if="col.key === 'created_at' && timeSort"
+                type="button"
+                class="ulog__sort"
+                :title="timeSort.nextLabel"
+                @click="emit('toggleTimeSort')"
+              >
+                {{ col.label }}
+                <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
+              </button>
+              <template v-else>{{ col.label }}</template>
             </th>
           </tr>
         </thead>
@@ -179,6 +205,10 @@
         </tbody>
       </table>
     </div>
+
+    <div v-if="$slots.footer" class="ulog__footer" :class="{ 'ulog__footer--attached': logs.length > 0 }">
+      <slot name="footer" />
+    </div>
   </div>
 </template>
 
@@ -189,6 +219,7 @@ import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 
 interface Column { key: string; label: string }
@@ -196,16 +227,34 @@ interface Column { key: string; label: string }
 const props = defineProps<{
   logs: UsageLog[]
   columns: Column[]
+  timeSortOrder?: 'asc' | 'desc'
   /** 移动端隐藏次要列，只保留核心信息 */
   compact?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'ipGeoBatchFailed'): void
+  (e: 'toggleTimeSort'): void
+}>()
+
+defineSlots<{
+  footer?: () => unknown
 }>()
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
+
+const timeSort = computed(() => {
+  if (!props.timeSortOrder) return undefined
+
+  const ascending = props.timeSortOrder === 'asc'
+  return {
+    ariaSort: ascending ? 'ascending' : 'descending',
+    icon: ascending ? 'arrowUp' : 'arrowDown',
+    label: c(ascending ? 'usage.logs.oldest' : 'usage.logs.newest'),
+    nextLabel: c(ascending ? 'usage.logs.newest' : 'usage.logs.oldest'),
+  } as const
+})
 
 /** 表格列顺序：时间在最前，UA 最后；其余按「看数据的视线」排 */
 const COLUMN_ORDER = [
@@ -347,6 +396,17 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__th--latency,
 .ulog__th--cost { text-align: right; }
 
+.ulog__sort {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--st-ink-2);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
+.ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
+
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
 .ulog__row { transition: background-color var(--st-t) var(--st-ease); }
 .ulog__row:hover { background: var(--st-bg-soft); }
@@ -438,6 +498,7 @@ function fmtCompact(value: number | null | undefined): string {
 
 /* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
 .ulog__cards { display: none; flex-direction: column; gap: 10px; }
+.ulog__card-sort { align-self: flex-end; min-height: 44px; }
 .ulog__card {
   display: flex; flex-direction: column; gap: 10px;
   padding: 13px 14px;
@@ -470,8 +531,43 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__card-fact dd .ulog__mono,
 .ulog__card-fact dd .ulog__ua { max-width: 100%; font-size: 0.78rem; }
 
+.ulog__footer { min-width: 0; background: var(--st-bg); }
+
+@media (min-width: 720px) {
+  .ulog--with-footer {
+    overflow: clip;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-lg);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog--with-footer .ulog__geo {
+    border: 0;
+    border-bottom: 1px solid var(--st-line);
+    border-radius: 0;
+  }
+  .ulog--with-footer .ulog__scroll { border: 0; border-radius: 0; box-shadow: none; }
+}
+
 @media (max-width: 719px) {
   .ulog__cards { display: flex; }
   .ulog__scroll { display: none; }
+  .ulog--with-footer .ulog__card:last-child {
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    box-shadow: none;
+  }
+  .ulog__footer {
+    overflow: clip;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-md);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog__footer--attached {
+    border-top: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
 }
 </style>
