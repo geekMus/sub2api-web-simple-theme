@@ -2336,7 +2336,7 @@ onUnmounted(() => {
 }
 .keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
 
-/* 网格自动填充：每列 300~420px，卡片自身再限最大宽度，避免一张卡横向铺满 */
+/* 桌面保留两列，列宽上限避免卡片随大屏横向拉伸。 */
 .keys__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2345,7 +2345,7 @@ onUnmounted(() => {
   min-width: 0;
 }
 @container key-list (min-width: 620px) {
-  .keys__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .keys__grid { grid-template-columns: repeat(2, minmax(0, 420px)); }
 }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -2391,7 +2391,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding-block: 8px;
+  padding-block: 7px;
 }
 .keys__extras { display: grid; gap: 10px; padding-block: 8px 4px; }
 .keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
@@ -2473,7 +2473,7 @@ onUnmounted(() => {
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
 .keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-/* 加载骨架：外框复用 .keys__card（固定 430px），内部块高度按实测真实元素铺 */
+/* 加载骨架与真实卡片共用高度上限。 */
 .keys__card--sk { pointer-events: none; }
 .keys__card--sk .keys__card-head { min-height: 26px; }
 .keys__skel { display: block; border-radius: 6px; }
@@ -2513,14 +2513,8 @@ onUnmounted(() => {
 }
 
 
-/* ---- 卡片重构：折叠态只露 SK / 今日消耗 / 限额 ---- */
-/* ---- 卡片固定高度，详情区内部滚动 ---- */
-/* 固定高度 + 内部滚动：事实区改成小卡片后单行更高。
-   524px = 头部 + SK + 两格指标 + 三行事实（58×3 + 10×2）+ 分组行 + 操作行，
-   内容再多也只在卡片内滚动，不会出现「半行被切」的观感 */
-/* 卡片高度跟内容走：字段全开时到 390 封顶（内部滚动），字段关掉几列时自动收缩，
-   不再出现「中间一大片空白」。390 这个上限正好切在第二行指标之后，不会切半行。 */
-.keys__card { height: auto; max-height: 390px; }
+/* 字段较少时卡片随内容收缩，超出上限时仅滚动详情。 */
+.keys__card { max-height: 340px; }
 /* 头/SK/底部不参与压缩，只有中间的滚动区吸收溢出 */
 .keys__card-head, .keys__sk, .keys__card-foot { flex: none; }
 /* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
@@ -2829,8 +2823,7 @@ onUnmounted(() => {
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
-  /* 手机卡片更窄、行更高：桌面 390 的封顶会切在半行上，413 正好落在第二行指标之后 */
-  .keys__card { max-height: 413px; }
+  .keys__card { max-height: 368px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
@@ -2896,7 +2889,7 @@ onUnmounted(() => {
 
 /* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
 .keys__grid { align-items: start; }
-.keys__card { gap: 18px; padding: clamp(18px, 1.6vw, 22px); }
+.keys__card { gap: 12px; padding: clamp(14px, 1.4vw, 18px); }
 .keys__card-head { gap: 9px; }
 .keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
 .keys__key { padding: 10px 12px; }
@@ -2919,7 +2912,7 @@ onUnmounted(() => {
    （最近使用 IP）下面，看着像多画了一条。改用间距分组，块与块之间靠留白区分。 */
 .keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
 .keys__rl-head { padding-bottom: 2px; }
-.keys__card-foot { gap: 12px; padding-top: 16px; }
+.keys__card-foot { gap: 8px; padding-top: 10px; }
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
 /* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
