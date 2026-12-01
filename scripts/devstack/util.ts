@@ -14,7 +14,6 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import mri from 'mri'
 import color from 'picocolors'
-import { Agent, interceptors, request } from 'undici'
 import type { DownloadProgressSink, Logger } from './types.ts'
 
 /** 单行文本输出口（日志 / 子进程输出） */
@@ -146,10 +145,6 @@ export const abortDownloads = abortAll
  */
 const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 60000)
 
-function buildDispatcher(maxRedirections: number) {
-  return new Agent().compose(interceptors.redirect({ maxRedirections }))
-}
-
 /**
  * 下载（带进度、重定向跟随、候选源回退）。
  *
@@ -199,19 +194,21 @@ export async function download(url: string | string[], destPath: string, { label
     let received = 0
     let lastPrint = 0
     try {
-      const res = await request(currentUrl, {
+      // 用运行时自带的全局 fetch：它原生跟随重定向（GitHub release 的 302 链），
+      // 不需要 undici 的 redirect interceptor。早期版本用 npm 包 undici 的 Agent.compose()，
+      // 那是 Node 内置 undici 才有的 API，在 Bun 下不存在（启动器换成 bun 后首次下载直接炸）。
+      const res = await fetch(currentUrl, {
         method: 'GET',
-        dispatcher: buildDispatcher(6),
+        redirect: 'follow',
         headers: { 'user-agent': 'sub2api-devstack/1.0', accept: '*/*' },
-        headersTimeout: 60000,
-        bodyTimeout: 60000,
         signal,
       })
-      if (res.statusCode !== 200) {
-        await res.body.dump()
-        throw new Error('HTTP ' + res.statusCode + '：' + currentUrl)
+      if (res.status !== 200) {
+        await res.body?.cancel()
+        throw new Error('HTTP ' + res.status + '：' + currentUrl)
       }
-      const total = Number(res.headers['content-length'] || 0)
+      if (!res.body) throw new Error('响应没有 body：' + currentUrl)
+      const total = Number(res.headers.get('content-length') || 0)
       const out = createWriteStream(tmp)
 
       // 背压交给 pipeline 处理。
@@ -221,8 +218,8 @@ export async function download(url: string | string[], destPath: string, { label
       // 我们挂上监听器之前就发过了，于是永久挂起——实测下载几十 MB 的文件会卡住
       // 不动（.part 停在某个大小），而同样的 URL 用 curl 几秒就下完。
       // pipeline 保证正确的暂停/恢复，并在任一端出错时一起报错。
-      // undici 的 res.body 是它自己的可读流（异步可迭代），不是 Web ReadableStream，
-      // 所以用 Readable.from() 包一层，而不是 Readable.fromWeb()。
+      // fetch 的 res.body 是 Web ReadableStream，要用 Readable.fromWeb() 包一层才能进 pipeline
+      // （早期用 undici 的 request() 时它是异步可迭代流，那时是 Readable.from()）。
       //
       // 进度统计必须走 Transform 而不是给 source 挂 'data' 监听：
       // 同时挂 'data' 又交给 pipeline，等于两个消费者抢同一个流，
@@ -245,7 +242,7 @@ export async function download(url: string | string[], destPath: string, { label
           callback(null, chunk)
         },
       })
-      await pipeline(Readable.from(res.body), counted, out)
+      await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream<Uint8Array>), counted, out)
       return 'ok'
     } catch (err) {
       if (stalled && !abortController.signal.aborted) return 'stall'
