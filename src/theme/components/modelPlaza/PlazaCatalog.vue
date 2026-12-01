@@ -409,7 +409,7 @@ function resetFilters() {
 .catalog-results { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .catalog-results__count { color: var(--st-ink); font-size: 0.875rem; font-weight: 650; }
 .catalog-results__hint { color: var(--st-ink-2); font-size: 0.8rem; }
-.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: 14px; }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: var(--st-console-gap, 16px); }
 .catalog-placeholder { min-height: 176px; border-radius: var(--st-r-md); }
 .catalog-state { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--st-ink-2); text-align: center; }
 

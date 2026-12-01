@@ -1418,7 +1418,7 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.pay__wrap { max-width: 980px; }
+.pay__wrap { --cc-panel-max: 980px; max-width: var(--cc-panel-max); }
 .pay__hero { max-width: 60ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
 .pay__title { margin-top: 14px; }
 .pay__lede { margin-top: 12px; }

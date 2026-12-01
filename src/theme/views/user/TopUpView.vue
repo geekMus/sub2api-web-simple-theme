@@ -138,11 +138,11 @@ function selectShop(id: string): void {
 
 <style scoped>
 .topup { padding-top: clamp(16px, 2vw, 24px); }
-.topup__wrap { display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - 140px); }
+.topup__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-height: calc(100dvh - 140px); }
 .topup__tabs { display: flex; }
 .topup__tabs .st-seg { flex-wrap: wrap; }
 
-.topup__stage { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.topup__stage { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); flex: 1 1 auto; min-height: 0; }
 .topup__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .topup__meta { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .topup__hint { font-size: 0.76rem; color: var(--st-ink-3); }

@@ -545,8 +545,8 @@ onMounted(loadChannels)
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px 16px;
-  margin-bottom: 12px;
+  gap: 10px var(--st-console-gap, 16px);
+  margin-bottom: var(--st-console-gap, 16px);
 }
 .ch__tools { display: flex; flex: 1 1 20rem; align-items: center; gap: 8px; max-width: 27rem; min-width: 0; }
 .ch__search {

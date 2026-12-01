@@ -315,7 +315,6 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
 <style scoped>
 .orders { padding-top: clamp(8px, 1vw, 12px); }
-.orders__wrap { max-width: 1040px; }
 .orders__hero { max-width: 56ch; margin-bottom: clamp(22px, 3vw, 34px); }
 .orders__title { margin-top: 14px; }
 .orders__lede { margin-top: 12px; }
@@ -326,14 +325,14 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: clamp(20px, 3vw, 32px);
+  margin-bottom: var(--st-console-gap, 16px);
 }
 .orders__select { width: 100%; max-width: 240px; }
 .orders__actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .orders__refresh { width: 44px; min-width: 44px; height: 44px; padding: 0; }
 .orders__cta { min-height: 44px; }
 
-.orders__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.orders__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .orders__card {
   display: flex;
   flex-direction: column;

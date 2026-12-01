@@ -985,7 +985,7 @@ details > summary::-webkit-details-marker {
   padding-block: clamp(20px, 3vw, 40px) clamp(48px, 7vw, 88px);
   display: flex;
   flex-direction: column;
-  gap: clamp(18px, 2.6vw, 30px);
+  gap: var(--st-console-gap, 16px);
 }
 .monitor-v2__hero { max-width: 62ch; }
 .monitor-v2__hero .st-lede { margin-top: 14px; }

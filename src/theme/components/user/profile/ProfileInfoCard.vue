@@ -295,11 +295,11 @@ const sourceHints = computed(() => {
 </script>
 
 <style scoped>
-.profile-info { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; container: profile-info / inline-size; }
+.profile-info { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; container: profile-info / inline-size; }
 /* display:contents 让两个列容器直接在 .profile-info 里排，侧栏为空时不会撑出空白 */
 .profile-columns { display: contents; }
-.profile-columns__main { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; }
-.profile-columns__side { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; }
+.profile-columns__main { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.profile-columns__side { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 .profile-hero { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; }
 .profile-hero__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .profile-hero__avatar {
@@ -322,7 +322,7 @@ const sourceHints = computed(() => {
 .profile-hero__metrics dt { font-size: 0.73rem; color: var(--st-ink-2); }
 .profile-hero__metrics dd { margin: 4px 0 0; font-family: var(--st-font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-.profile-basics { display: grid; grid-template-columns: 1fr; gap: clamp(14px, 1.8vw, 20px); }
+.profile-basics { display: grid; grid-template-columns: 1fr; gap: var(--st-console-gap, 16px); }
 .profile-basics__cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .profile-basics > .st-card { padding: clamp(14px, 1.45vw, 21px); }
 .profile-source { grid-template-columns: auto minmax(0, 1fr); }

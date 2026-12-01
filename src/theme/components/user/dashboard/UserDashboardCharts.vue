@@ -102,7 +102,7 @@ const trendForChart = computed(() => {
 .dash-charts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--st-console-gap, 16px);
 }
 .dash-charts__panel { min-width: 0; }
 .dash-charts__models { container: dash-models / inline-size; }

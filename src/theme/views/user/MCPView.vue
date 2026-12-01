@@ -302,7 +302,7 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp .st-pill { font-size: 0.75rem; }
 .mcp .st-btn { min-height: 44px; }
 
-.mcp__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 2vw, 22px); align-items: stretch; }
+.mcp__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); align-items: stretch; }
 @media (min-width: 1024px) {
   .mcp__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); }
 }

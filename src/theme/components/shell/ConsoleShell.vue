@@ -168,7 +168,7 @@
         </div>
       </main>
 
-      <UserFooter v-if="showFooter" />
+      <UserFooter v-if="showFooter" class="cc__footer" />
     </div>
   </div>
 </template>
@@ -773,7 +773,13 @@ onBeforeUnmount(() => {
 }
 
 /* ---- 右侧内容列 ---- */
+/* 保留滚动条宽度，短页和长页切换时内容边线保持一致。 */
+:global(html:has(.st-root.cc)) { scrollbar-gutter: stable; }
+
 .cc__body {
+  --cc-content-width: min(1560px, calc(100% - 2 * var(--st-gutter)));
+  --st-console-gap: 16px;
+  --cc-footer-gap: 40px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -787,9 +793,11 @@ onBeforeUnmount(() => {
   top: var(--cc-desktop-top);
   z-index: 40;
   flex: 0 0 auto;
-  /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
-  width: calc(100% - 2 * var(--st-gutter));
-  max-width: 1560px;
+}
+.cc__top,
+.cc__main,
+.cc__footer {
+  width: var(--cc-content-width);
   margin-inline: auto;
 }
 .cc__top-inner,
@@ -1096,25 +1104,20 @@ onBeforeUnmount(() => {
 .cc-pop-enter-from { opacity: 0; transform: translateY(-6px) scale(0.97); }
 .cc-pop-leave-to { opacity: 0; transform: translateY(-4px) scale(0.98); }
 
-/* ---- 内容 + 页面过渡 ---- */
+/* 外壳统一处理内容首尾和区块间距。页面只决定内部排版。 */
 .cc__main {
   flex: 1 0 auto;
-  width: 100%;
   min-height: 0;
-  padding-top: 4px;
-  /* 功能页与页脚的统一间距：各页不再自己写 padding-bottom，
-     这里一份变量统一收口，页面最后一节的底部内边距同时清零。 */
-  padding-bottom: var(--st-page-bottom);
+  padding-block: var(--st-console-gap) var(--cc-footer-gap);
 }
-/* 页面是插槽内容，属于父组件作用域，需用 :deep 穿透才能命中 */
-.cc__main .cc__page > :deep(section:last-child) { padding-bottom: 0 !important; }
-/* 控制台内容列放宽：与顶栏同一量级（略窄一点即可），不再被 1200px 的阅读宽度卡住。
-   公开页/营销页仍用 --st-max 的窄栏，保持长文可读性。 */
-.cc__main :deep(.st-shell) {
-  max-width: min(1560px, 100%);
+.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
+.cc__page > :deep(section) { padding-block: 0; }
+.cc__page > :deep(.st-shell),
+.cc__page > :deep(section > .st-shell) {
+  max-width: var(--cc-panel-max, 100%);
+  padding: 0;
 }
-/* 方向语义与纵向侧栏一致：点下方项 → 新页自下而上进场、旧页向上退；
-   点上方项 → 新页自上而下进场、旧页向下退 */
+.cc__footer :deep(.st-shell) { padding-inline: 0; }
 
 
 @media (max-width: 1180px) {
@@ -1229,17 +1232,20 @@ onBeforeUnmount(() => {
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { --cc-top-block-height: 42px; width: 100%; max-width: none; top: 12px; }
+  .cc__top { --cc-top-block-height: 42px; top: 12px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
-  .cc__body { min-height: calc(100dvh - 12px); }
-  .cc__main { padding-top: 0; }
+  .cc__body { --cc-content-width: 100%; min-height: calc(100dvh - 12px); }
   .cc__user-trigger { justify-content: center; width: var(--cc-top-block-height); padding: 0; }
   .cc__avatar { width: 30px; height: 30px; }
   .cc__user-copy,
   .cc__user-chev { display: none; }
   /* 用户卡片：窄屏宽度自适应（位置由 JS 智能定位：放不下就翻转/夹取） */
   .cc__user-card { width: min(280px, calc(100vw - 24px)); }
+}
+
+@media (max-width: 639px) {
+  .cc__body { --st-console-gap: 12px; --cc-footer-gap: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2270,8 +2270,7 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__inner { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); min-width: 0; container: key-list / inline-size; }
-.keys__grid { margin-top: 6px; }
+.keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; container: key-list / inline-size; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
@@ -2786,7 +2785,7 @@ onUnmounted(() => {
 }
 
 /* ---- 第二轮：卡片层级 / 触控目标 ---- */
-.keys__grid { gap: 16px; }
+.keys__grid { gap: var(--st-console-gap, 16px); }
 .keys__card { gap: 12px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
 .keys__name { font-size: 1.06rem; letter-spacing: -0.02em; }
 .keys__status {

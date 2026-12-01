@@ -1191,7 +1191,7 @@ onUnmounted(() => {
 /* 摘要与图表属于同一屏内容，收紧三个 section 之间的空档 */
 .usage-charts { padding-block: clamp(8px, 1vw, 14px); }
 .logs-sec { padding-top: clamp(12px, 1.4vw, 20px); }
-.usage__wrap { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); }
+.usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); }
 /* 日期预设、区间与粒度共用一条工具栏。 */
 .usage-range { padding-block: 12px; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1200,7 +1200,7 @@ onUnmounted(() => {
 .usage-range__granularity { margin-inline-start: auto; }
 
 /* 四张等权统计卡：桌面一行四列，平板两列，手机一列两行 */
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-console-gap, 16px); }
 .stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; }
 .stat__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
 .stat__top .st-stat__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1316,7 +1316,7 @@ onUnmounted(() => {
   .ulog-sk__th, .ulog-sk__td { padding-left: 10px; padding-right: 10px; }
 }
 
-.charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .chart { min-width: 0; container: usage-chart / inline-size; }
 .chart :deep(.chart-line) { height: 244px; }
 @container usage-chart (max-width: 520px) {
@@ -1403,7 +1403,7 @@ onUnmounted(() => {
   .chart--trend { grid-column: 1 / -1; }
 }
 @media (max-width: 639px) {
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .usage-range__row > .st-seg:first-child { width: 100%; }
   .usage-range__row > .st-seg:first-child .st-seg__item { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 0.75rem; }
   .usage-range__row > .st-seg:first-child .st-seg__item { line-height: 1.15; white-space: normal; }

@@ -349,15 +349,14 @@ onMounted(async () => {
 .redeem__wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 1.6vw, 20px);
-  max-width: 1080px;
+  gap: var(--st-console-gap, 16px);
   margin-inline: auto;
   align-items: start;
 }
 @media (min-width: 960px) {
   .redeem__wrap { grid-template-columns: minmax(0, 1fr) 300px; }
 }
-.redeem__main { display: flex; flex-direction: column; gap: clamp(12px, 1.4vw, 18px); min-width: 0; }
+.redeem__main { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 
 /* ---- 主卡 ---- */
 .redeem__card { display: flex; flex-direction: column; gap: 18px; padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--st-shadow-2); }
@@ -501,7 +500,6 @@ onMounted(async () => {
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-6px); }
 
 @media (max-width: 959px) {
-  .redeem__wrap { gap: 20px; }
   .hist__size { display: none; }
   .hist__tools { justify-content: flex-end; }
   .hist__tools .st-btn { min-height: 40px; }

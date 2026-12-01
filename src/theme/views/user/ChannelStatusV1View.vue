@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
   --tone-bad: var(--st-danger);
 }
 
-.board__hero { margin-bottom: 14px; }
+.board__hero { margin-bottom: var(--st-console-gap, 16px); }
 .board__top,
 .board__overview {
   display: flex;
@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
 .board__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-  gap: 12px;
+  gap: var(--st-console-gap, 16px);
 }
 .board__card {
   --row-tone: var(--tone-ok);

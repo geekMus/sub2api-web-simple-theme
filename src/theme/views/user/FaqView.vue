@@ -50,7 +50,7 @@ const topics = [
 .guide-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--st-console-gap, 16px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -88,7 +88,7 @@ const topics = [
 }
 .guide-card__copy p { max-width: 66ch; margin: 0; color: var(--st-ink-2); line-height: 1.65; }
 .guide-card__link { margin-top: auto; min-height: 38px; }
-.guide-list__docs { margin-top: 14px; }
+.guide-list__docs { margin-top: var(--st-console-gap, 16px); }
 @container tutorial (min-width: 740px) {
   .guide-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .guide-card__body { flex-direction: column; }

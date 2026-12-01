@@ -155,10 +155,10 @@ onMounted(() => {
 
 <style scoped>
 .dash { padding-top: clamp(10px, 1vw, 16px); }
-.dash__inner { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
-.dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.dash__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); container-type: inline-size; }
+.dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .dash__bottom { align-items: start; }
-.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .dash__notice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

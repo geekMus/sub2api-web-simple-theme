@@ -347,7 +347,7 @@ onMounted(() => {
 .plans-head .st-display-2 { margin-top: 0; }
 .plans-head .st-lede { margin-top: 14px; }
 
-.subs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.subs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .sk-card { height: 320px; border-radius: var(--st-r-lg); }
 
 .sub { display: flex; flex-direction: column; gap: 18px; min-width: 0; }

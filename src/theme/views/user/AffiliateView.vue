@@ -428,7 +428,7 @@ onBeforeUnmount(() => {
 .aff__transfer-btn { flex-shrink: 0; }
 
 /* ---- 卡片通用 ---- */
-.aff__card { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); margin-bottom: clamp(14px, 1.8vw, 20px); }
+.aff__card { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); margin-bottom: var(--st-console-gap, 16px); }
 .aff__card:last-child { margin-bottom: 0; }
 .aff__card-head { display: flex; flex-direction: column; gap: 6px; }
 .aff__card-head .st-body { font-size: 0.85rem; }
