@@ -428,6 +428,6 @@ export async function prepareStackDir(dir: string): Promise<void> {
   if (user) await icacls([dir, '/grant', user + ':(OI)(CI)F', '/T', '/C'])
 }
 
-// 注：早期还有个 suppressBatchPrompt()，用来结束承载脚本的 cmd.exe（pnpm 在 Windows 上
+// 注：早期还有个 suppressBatchPrompt()，用来结束承载脚本的 cmd.exe（旧的包管理器在 Windows 上
 // 用 cmd 跑脚本，Ctrl+C 时它会卡在「终止批处理操作吗(Y/N)?」）。启动器换成 bun 后
 // 脚本被直接 exec，中间没有 cmd.exe，这个函数连同它 1~2s 的 powershell 开销一起退役。
