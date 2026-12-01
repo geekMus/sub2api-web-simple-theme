@@ -1,56 +1,58 @@
 <template>
   <div class="st-root st-grain cc">
-    <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
-      <div class="cc__rail-head">
-        <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
-        <span v-if="!railCollapsed && railVersion" class="cc__rail-version st-num" :title="railVersion">{{ railVersion }}</span>
-      </div>
-
-      <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
-        <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
-        <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
-          <span v-if="!railCollapsed" class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
-          <router-link
-            v-for="item in group.items"
-            :key="item.to"
-            :to="item.to"
-            :ref="(el: unknown) => setRailItemRef(item.to, el)"
-            class="cc__rail-item"
-            :aria-label="item.label"
-            :title="railCollapsed ? item.label : undefined"
-            :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
-            @pointerenter="preloadRouteFromEvent(item.to)"
-            @pointerdown="preloadRouteFromEvent(item.to)"
-          >
-            <span class="cc__rail-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
-                <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </span>
-            <span class="cc__rail-label">{{ item.label }}</span>
-          </router-link>
+    <div class="cc__rail-column" :class="{ 'cc__rail-column--collapsed': railCollapsed }">
+      <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
+        <div class="cc__rail-head">
+          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
+          <span v-if="!railCollapsed && railVersion" class="cc__rail-version st-num" :title="railVersion">{{ railVersion }}</span>
         </div>
-      </nav>
 
-      <div class="cc__rail-prefs">
-        <ThemeToggle :variant="railCollapsed ? 'icon' : 'tabs'" class="cc__rail-theme" />
-        <button
-          type="button"
-          class="cc__rail-toggle"
-          aria-controls="cc-rail-nav"
-          :aria-expanded="!railCollapsed"
-          :aria-label="railToggleLabel"
-          :title="railToggleLabel"
-          @click="railCollapsed = !railCollapsed"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
-            <path d="M9 5v14" />
-            <path :d="railCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
-          </svg>
-        </button>
-      </div>
-    </aside>
+        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
+          <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
+          <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
+            <span v-if="!railCollapsed" class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+            <router-link
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              :ref="(el: unknown) => setRailItemRef(item.to, el)"
+              class="cc__rail-item"
+              :aria-label="item.label"
+              :title="railCollapsed ? item.label : undefined"
+              :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+              @pointerenter="preloadRouteFromEvent(item.to)"
+              @pointerdown="preloadRouteFromEvent(item.to)"
+            >
+              <span class="cc__rail-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
+                  <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="cc__rail-label">{{ item.label }}</span>
+            </router-link>
+          </div>
+        </nav>
+
+        <div class="cc__rail-prefs">
+          <ThemeToggle :variant="railCollapsed ? 'icon' : 'tabs'" class="cc__rail-theme" />
+          <button
+            type="button"
+            class="cc__rail-toggle"
+            aria-controls="cc-rail-nav"
+            :aria-expanded="!railCollapsed"
+            :aria-label="railToggleLabel"
+            :title="railToggleLabel"
+            @click="railCollapsed = !railCollapsed"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+              <path d="M9 5v14" />
+              <path :d="railCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
+            </svg>
+          </button>
+        </div>
+      </aside>
+    </div>
 
     <div class="cc__body">
       <header ref="topRef" class="cc__top">
@@ -536,26 +538,33 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .cc {
+  --cc-rail-inset: 22px;
+  --cc-desktop-top: 14px;
   flex-direction: row;
   align-items: flex-start;
   gap: 16px;
-  padding: 14px 16px 0 22px;
+  padding: var(--cc-desktop-top) 16px 0 var(--cc-rail-inset);
   /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
   min-width: var(--st-min-width);
 }
 
-/* ---- 左侧功能胶囊 ---- */
+/* 保留侧栏列宽，侧栏本身与文档滚动独立。 */
+.cc__rail-column {
+  --cc-rail-width: 236px;
+  flex: none;
+  width: var(--cc-rail-width);
+  transition: width 240ms var(--st-ease);
+}
+.cc__rail-column--collapsed { --cc-rail-width: 72px; }
 .cc__rail {
-  position: sticky;
-  /* 吸附位置必须等于自然位置（.cc 的 padding-top），否则从页顶起滚/滚回页顶时会跳 2px */
-  top: 14px;
+  position: fixed;
+  inset-block: var(--cc-desktop-top);
+  inset-inline-start: var(--cc-rail-inset);
   z-index: 45;
   display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
   gap: 8px;
-  width: 236px;
-  height: calc(100dvh - 28px);
+  width: var(--cc-rail-width);
   padding: 12px;
   border: 1px solid var(--st-line);
   border-radius: 28px;
@@ -565,7 +574,7 @@ onBeforeUnmount(() => {
   user-select: none;
   transition: width 240ms var(--st-ease);
 }
-.cc__rail--collapsed { width: 72px; padding-inline: 9px; }
+.cc__rail--collapsed { padding-inline: 9px; }
 .cc__rail-head {
   display: flex;
   flex: 0 0 auto;
@@ -763,8 +772,7 @@ onBeforeUnmount(() => {
 .cc__top {
   --cc-top-block-height: 46px;
   position: sticky;
-  /* 同 .cc__rail：吸附位置对齐 .cc 的 padding-top，避免滚动起始抖动 */
-  top: 14px;
+  top: var(--cc-desktop-top);
   z-index: 40;
   flex: 0 0 auto;
   /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
@@ -1095,7 +1103,7 @@ onBeforeUnmount(() => {
 
 
 @media (max-width: 1180px) {
-  .cc { gap: 16px; padding-inline: 14px; }
+  .cc { --cc-rail-inset: 14px; padding-inline: var(--cc-rail-inset); }
 }
 /* ---- 移动端菜单按钮：默认隐藏，<1024px 才出现 ---- */
 .cc__burger {
@@ -1202,7 +1210,7 @@ onBeforeUnmount(() => {
 @media (max-width: 1023px) {
   .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px 0; }
   /* 侧栏整体隐藏：功能入口由抽屉接管 */
-  .cc__rail { display: none; }
+  .cc__rail-column { display: none; }
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
@@ -1220,7 +1228,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
+  .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
 </style>
