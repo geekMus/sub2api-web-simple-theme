@@ -2,14 +2,14 @@
  * scripts/devstack/paths.mjs —— 自包含开发栈的路径与常量
  * =========================================================
  *
- * 所有运行时依赖（上游仓库、PostgreSQL、Redis、后端二进制、数据库文件）都放在
+ * 所有运行时依赖（PostgreSQL、Redis、后端二进制、数据库文件）都放在
  * 项目根目录的 `.devstack/` 下，不进版本库，也不依赖开发者电脑上装了什么。
  *
  * 目录结构：
  *   .devstack/
  *   ├── manifest.json          已安装组件的版本记录（用于判断是否需要重新下载）
  *   ├── cache/                 下载缓存（zip 包，可安全删除）
- *   ├── upstream/              上游 sub2api 仓库（git clone，按 upstream.lock.json 的 ref 检出）
+ *   ├── upstream/              上游 frontend/src 快照（codeload 归档，按 upstream.lock.json 的 ref）
  *   ├── postgres/              PostgreSQL 二进制
  *   ├── postgres-data/         数据库集群数据文件（真正的数据落盘位置）
  *   ├── redis/                 Redis 二进制
@@ -94,15 +94,40 @@ export const PATHS = {
   redisData: join(DEVSTACK_DIR, 'redis-data'),
   backend: join(DEVSTACK_DIR, 'backend'),
   logs: join(DEVSTACK_DIR, 'logs'),
+  portsFile: join(DEVSTACK_DIR, 'ports.json'),
   lockFile: join(ROOT, 'upstream.lock.json'),
 }
 
-/** 各服务默认端口（都可在 .env 覆盖） */
+/** 各服务首选端口（被别的程序占用时自动顺延，见 ports.mjs） */
 export const DEFAULT_PORTS = {
   backend: 8080,
   postgres: 55432,
   redis: 56379,
   frontend: 3000,
+}
+
+/**
+ * 运行时实际使用的端口。
+ *
+ * 默认等于首选值；启动前由 `resolvePorts()`（ports.mjs）解析并填充。
+ * 所有用到端口的模块都必须走 `getPort()`，不要在模块加载时把值拷走——
+ * 那样解析发生在后面，拷贝到的永远是默认值。
+ */
+const runtimePorts = { ...DEFAULT_PORTS }
+
+export function getPort(name) {
+  return runtimePorts[name] ?? DEFAULT_PORTS[name]
+}
+
+export function getPorts() {
+  return { ...runtimePorts }
+}
+
+export function setPorts(ports) {
+  for (const [name, value] of Object.entries(ports)) {
+    const port = Number(value)
+    if (Number.isFinite(port) && port > 0 && port <= 65535) runtimePorts[name] = port
+  }
 }
 
 export const isWindows = process.platform === 'win32'

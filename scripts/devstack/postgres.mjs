@@ -9,9 +9,9 @@
  * - 换机器/换系统都不改变行为，四种场景（装过/没装/后来装/后来卸）表现一致。
  */
 
-import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, exe, isAsciiPath } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS, exe, getPort, isAsciiPath } from './paths.mjs'
 import { postgresBinary, postgresSource } from './registry.mjs'
 import { mavenUrls } from './mirrors.mjs'
 import { capture, ensureDir, extract, fileSize, log, runQuiet, waitForPort } from './util.mjs'
@@ -136,7 +136,7 @@ export async function initCluster({ force = false } = {}) {
     '',
     '# ---- devstack 自动生成 ----',
     "listen_addresses = '127.0.0.1'",
-    'port = ' + DEFAULT_PORTS.postgres,
+    'port = ' + getPort('postgres'),
     "unix_socket_directories = ''",
   ].join('\n')
   writeFileSync(join(PATHS.postgresData, 'postgresql.conf'), conf, { flag: 'a' })
@@ -144,27 +144,52 @@ export async function initCluster({ force = false } = {}) {
 }
 
 export async function isRunning() {
-  return waitForPort(DEFAULT_PORTS.postgres, { timeoutMs: 800, quiet: true })
+  return waitForPort(getPort('postgres'), { timeoutMs: 800, quiet: true })
+}
+
+/**
+ * 这个集群（.devstack/postgres-data）自己是否在运行。
+ *
+ * 和 `isRunning()` 的区别：isRunning 只看端口通不通，端口上可能是别人的 PostgreSQL；
+ * 这里问 pg_ctl status，它读数据目录里的 postmaster.pid，能准确回答「我们这份在不在跑」。
+ */
+export async function isClusterRunning() {
+  if (!isInitialized()) return false
+  const result = await capture(pgBin('pg_ctl'), ['-D', PATHS.postgresData, 'status'])
+  return result.code === 0
+}
+
+/** 从 postgresql.conf 读集群真正监听的端口（没有就返回首选值） */
+export function readClusterPort() {
+  try {
+    const conf = readFileSync(join(PATHS.postgresData, 'postgresql.conf'), 'utf8')
+    // 后写的覆盖前面的：取最后一次出现的 port
+    const matches = [...conf.matchAll(/^\s*port\s*=\s*(\d+)\s*$/gm)]
+    if (matches.length) return Number(matches[matches.length - 1][1])
+  } catch {
+    /* 配置还没生成 */
+  }
+  return DEFAULT_PORTS.postgres
 }
 
 export async function startPostgres({ timeoutMs = 60000 } = {}) {
   if (await isRunning()) {
-    log.ok('PostgreSQL 已在运行（端口 ' + DEFAULT_PORTS.postgres + '）')
+    log.ok('PostgreSQL 已在运行（端口 ' + getPort('postgres') + '）')
     return
   }
   ensureDir(PATHS.logs)
   const logFile = join(PATHS.logs, 'postgres.log')
-  log.step('启动 PostgreSQL（端口 ' + DEFAULT_PORTS.postgres + '）')
+  log.step('启动 PostgreSQL（端口 ' + getPort('postgres') + '）')
 
   const code = await runQuiet(pgBin('pg_ctl'), [
     '-D', PATHS.postgresData,
     '-l', logFile,
-    '-o', '-p ' + DEFAULT_PORTS.postgres,
+    '-o', '-p ' + getPort('postgres'),
     'start',
   ])
   if (code !== 0) throw new Error('pg_ctl start 失败，见 ' + logFile)
 
-  const ready = await waitForPort(DEFAULT_PORTS.postgres, { timeoutMs, label: 'PostgreSQL' })
+  const ready = await waitForPort(getPort('postgres'), { timeoutMs, label: 'PostgreSQL' })
   if (!ready) throw new Error('PostgreSQL 启动超时，见 ' + logFile)
   log.ok('PostgreSQL 已启动')
 }
@@ -185,11 +210,14 @@ export async function ensureDatabase() {
   log.ok('使用内置数据库 ' + PG_DB)
 }
 
-export const POSTGRES_CONN = {
-  host: '127.0.0.1',
-  port: DEFAULT_PORTS.postgres,
-  user: PG_USER,
-  password: PG_PASSWORD,
-  dbname: PG_DB,
-  sslmode: 'disable',
+/** PostgreSQL 连接信息（端口在启动时解析，所以用 getter 而不是常量快照） */
+export function postgresConn() {
+  return {
+    host: '127.0.0.1',
+    port: getPort('postgres'),
+    user: PG_USER,
+    password: PG_PASSWORD,
+    dbname: PG_DB,
+    sslmode: 'disable',
+  }
 }

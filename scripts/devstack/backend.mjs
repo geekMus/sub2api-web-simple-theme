@@ -10,14 +10,14 @@
  * 提前生成配置——提前生成会让它跳过初始化，出现「库是空的但接口全 503」。
  */
 
-import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, exe } from './paths.mjs'
+import { DEFAULT_PORTS, PATHS, exe, getPort } from './paths.mjs'
 import { backendBinary, backendSource } from './registry.mjs'
 import { githubUrls } from './mirrors.mjs'
-import { POSTGRES_CONN } from './postgres.mjs'
-import { REDIS_CONN } from './redis.mjs'
-import { ensureDir, extract, fileSize, log, waitForPort } from './util.mjs'
+import { postgresConn } from './postgres.mjs'
+import { redisConn } from './redis.mjs'
+import { ensureDir, extract, fileSize, isPortBusy, log, waitForPort } from './util.mjs'
 
 /** 默认管理员账号（固定密码，仅本地开发用；可在 .env 覆盖，只在首次初始化生效） */
 export const DEFAULT_ADMIN = {
@@ -71,19 +71,21 @@ export async function installBackend({ force = false } = {}) {
  * 由开发者自己在 /setup 里走一遍初始化，devstack 不创建任何账号。
  */
 function backendEnv({ setup = false } = {}) {
+  const db = postgresConn()
+  const cache = redisConn()
   const env = {
     ...process.env,
     DATA_DIR: PATHS.backend,
-    DATABASE_HOST: POSTGRES_CONN.host,
-    DATABASE_PORT: String(POSTGRES_CONN.port),
-    DATABASE_USER: POSTGRES_CONN.user,
-    DATABASE_PASSWORD: POSTGRES_CONN.password,
-    DATABASE_DBNAME: POSTGRES_CONN.dbname,
-    DATABASE_SSLMODE: POSTGRES_CONN.sslmode,
-    REDIS_HOST: REDIS_CONN.host,
-    REDIS_PORT: String(REDIS_CONN.port),
+    DATABASE_HOST: db.host,
+    DATABASE_PORT: String(db.port),
+    DATABASE_USER: db.user,
+    DATABASE_PASSWORD: db.password,
+    DATABASE_DBNAME: db.dbname,
+    DATABASE_SSLMODE: db.sslmode,
+    REDIS_HOST: cache.host,
+    REDIS_PORT: String(cache.port),
     SERVER_HOST: '127.0.0.1',
-    SERVER_PORT: String(DEFAULT_PORTS.backend),
+    SERVER_PORT: String(getPort('backend')),
     TZ: 'Asia/Shanghai',
   }
   if (setup) {
@@ -102,10 +104,12 @@ function backendEnv({ setup = false } = {}) {
 let backendProcess = null
 
 export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
-  if (await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 800, quiet: true })) {
-    log.ok('后端已在运行（端口 ' + DEFAULT_PORTS.backend + '）')
+  if (await waitForPort(getPort('backend'), { timeoutMs: 800, quiet: true })) {
+    log.ok('后端已在运行（端口 ' + getPort('backend') + '）')
     return
   }
+  // config.yaml 里记着数据库 / 缓存 / 自身端口；端口顺延过就必须同步，否则后端连错地方
+  syncConfigPorts()
   ensureDir(PATHS.logs)
   ensureDir(join(PATHS.backend, 'data'))
   const logFile = join(PATHS.logs, 'backend.log')
@@ -117,7 +121,7 @@ export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
       ? '启动后端（安装向导模式：不创建任何账号）'
       : firstRun
         ? '启动后端（首次运行：自动建表 + 创建管理员）'
-        : '启动后端（端口 ' + DEFAULT_PORTS.backend + '）',
+        : '启动后端（端口 ' + getPort('backend') + '）',
   )
 
   const { spawn } = await import('node:child_process')
@@ -132,7 +136,7 @@ export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
   backendProcess.on('error', (err) => log.err('后端启动失败：' + err.message))
   backendProcess.unref()
 
-  const ready = await waitForPort(DEFAULT_PORTS.backend, { timeoutMs, label: '后端' })
+  const ready = await waitForPort(getPort('backend'), { timeoutMs, label: '后端' })
   if (!ready) {
     try {
       const { readFileSync } = await import('node:fs')
@@ -148,16 +152,16 @@ export async function startBackend({ timeoutMs = 180000, setup = false } = {}) {
     log.ok('后端已启动（首次初始化完成）')
     // AUTO_SETUP 只建管理员，这里再补一个普通用户，方便直接登录用户端调试
     const { seedDevUsers, printSeedAccounts } = await import('./seed-users.mjs')
-    await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + DEFAULT_PORTS.backend })
+    await seedDevUsers({ baseUrl: 'http://127.0.0.1:' + getPort('backend') })
     log.step('开发账号（首次初始化已写入数据库）：')
     printSeedAccounts()
   } else {
-    log.ok('后端已启动 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
+    log.ok('后端已启动 → http://127.0.0.1:' + getPort('backend'))
   }
 }
 
 export async function stopBackend() {
-  if (!(await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 600, quiet: true }))) {
+  if (!(await waitForPort(getPort('backend'), { timeoutMs: 600, quiet: true }))) {
     log.dim('后端未运行')
     return
   }
@@ -185,9 +189,59 @@ export function isSetupPending() {
  * 走 vite 的 3000 端口会因为 /assets 没有代理而白屏。
  */
 export function setupWizardUrl() {
-  return 'http://127.0.0.1:' + DEFAULT_PORTS.backend + '/setup'
+  return 'http://127.0.0.1:' + getPort('backend') + '/setup'
 }
 
+/**
+ * 把 config.yaml 里的 database / redis / server 端口同步成当前实际端口。
+ *
+ * 后端以「config.yaml 存在」判定已初始化，所以端口顺延后它仍会读旧端口去连库；
+ * 这里只改那几行 port，其余（jwt.secret 等）原样保留。
+ * 文件不存在（还没初始化）时什么都不做。
+ */
+export function syncConfigPorts() {
+  const file = join(PATHS.backend, 'config.yaml')
+  if (!existsSync(file)) return false
+  let text
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return false
+  }
+  const db = postgresConn()
+  const cache = redisConn()
+  const targets = {
+    database: db.port,
+    redis: cache.port,
+    server: getPort('backend'),
+  }
+
+  let changed = false
+  const lines = text.split(/\r?\n/)
+  let section = null
+  for (let i = 0; i < lines.length; i += 1) {
+    const top = lines[i].match(/^([A-Za-z_]+):\s*$/)
+    if (top) {
+      section = top[1]
+      continue
+    }
+    if (!section || !(section in targets)) continue
+    const m = lines[i].match(/^(\s+)port:\s*(\d+)\s*$/)
+    if (!m) continue
+    const want = String(targets[section])
+    if (m[2] === want) continue
+    lines[i] = m[1] + 'port: ' + want
+    changed = true
+  }
+  if (!changed) return false
+  try {
+    writeFileSync(file, lines.join('\n'))
+    log.dim('已同步 config.yaml 端口（database ' + db.port + ' / redis ' + cache.port + ' / server ' + getPort('backend') + '）')
+  } catch {
+    return false
+  }
+  return true
+}
 
 /**
  * 等待开发者完成安装向导。
@@ -225,8 +279,8 @@ export async function restartBackend({ setup = false } = {}) {
   // 先等一会儿：install 的响应要先送到浏览器，再动进程
   await new Promise((r) => setTimeout(r, 1200))
   await stopBackend()
-  if (!(await waitForPortFree(DEFAULT_PORTS.backend))) {
-    throw new Error('后端端口 ' + DEFAULT_PORTS.backend + ' 未被释放，无法重启')
+  if (!(await waitForPortFree(getPort('backend')))) {
+    throw new Error('后端端口 ' + getPort('backend') + ' 未被释放，无法重启')
   }
   await startBackend({ setup })
 }

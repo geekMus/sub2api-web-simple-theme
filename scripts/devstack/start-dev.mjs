@@ -27,7 +27,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, ROOT } from './paths.mjs'
+import { ROOT, getPort } from './paths.mjs'
 import { createProgress } from './progress.mjs'
 import { startRunLog, RUN_LOG_PATH } from './run-log.mjs'
 import { prepareStack, startStack, attachProgress, stopStack } from './lifecycle.mjs'
@@ -178,7 +178,7 @@ async function warmupFrontend(progress, port) {
  * - 进度条收掉后（ready() 被调用）：**原样透传**，HMR / 报错 / 地址都保持 vite 原生样式。
  */
 function startVite(progress) {
-  const vitePort = Number(env.VITE_DEV_PORT || DEFAULT_PORTS.frontend)
+  const vitePort = Number(env.VITE_DEV_PORT || getPort('frontend'))
 
   const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!existsSync(viteBin)) {
@@ -268,8 +268,8 @@ async function runSetupIfPending(progress) {
   progress.logAbove('  ' + '安装向导模式：不会创建任何账号，请自己走一遍初始化')
   progress.logAbove('')
   progress.logAbove('  打开   ' + url)
-  progress.logAbove('  数据库 ' + '127.0.0.1:' + DEFAULT_PORTS.postgres + '  user/pass/db: sub2api / sub2api / postgres')
-  progress.logAbove('  缓存   ' + '127.0.0.1:' + DEFAULT_PORTS.redis)
+  progress.logAbove('  数据库 ' + '127.0.0.1:' + getPort('postgres') + '  user/pass/db: sub2api / sub2api / postgres')
+  progress.logAbove('  缓存   ' + '127.0.0.1:' + getPort('redis'))
   progress.logAbove('')
   progress.logAbove('  完成后自动重启后端并继续启动前端（Ctrl+C 中止）')
   progress.logAbove('')
@@ -280,7 +280,7 @@ async function runSetupIfPending(progress) {
   progress.add('backend')
   progress.update('backend', { detail: '重启到正常模式' })
   await restartBackend({ setup: false })
-  progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
+  progress.done('backend', 'port ' + getPort('backend'))
   log.ok('后端已重启到正常模式（/api/v1 可用）')
 }
 
@@ -293,9 +293,9 @@ function printReadyBanner(vitePort, totalMs) {
 
   const rows = [
     ['frontend', 'http://localhost:' + vitePort],
-    ['backend', 'http://127.0.0.1:' + DEFAULT_PORTS.backend],
-    ['postgres', '127.0.0.1:' + DEFAULT_PORTS.postgres],
-    ['redis', '127.0.0.1:' + DEFAULT_PORTS.redis],
+    ['backend', 'http://127.0.0.1:' + getPort('backend')],
+    ['postgres', '127.0.0.1:' + getPort('postgres')],
+    ['redis', '127.0.0.1:' + getPort('redis')],
   ]
   const w = Math.max(...rows.map((r) => r[0].length))
   const out = ['']
@@ -348,7 +348,7 @@ async function main() {
       await runSetupIfPending(progress)
       stopProgress()
       runLog.write('后端已就绪，常驻中\n')
-      log.ok('后端已就绪 → http://127.0.0.1:' + DEFAULT_PORTS.backend)
+      log.ok('后端已就绪 → http://127.0.0.1:' + getPort('backend'))
       log.dim('只启动了后端（--backend-only）；前端请另开终端跑 pnpm dev:web')
       await new Promise(() => {})
       return

@@ -15,7 +15,8 @@
  */
 
 import { existsSync } from 'node:fs'
-import { DEFAULT_PORTS, PATHS, assertDevstackPath } from './paths.mjs'
+import { PATHS, assertDevstackPath, getPort, getPorts } from './paths.mjs'
+import { resolvePorts } from './ports.mjs'
 import { installPostgres, initCluster, startPostgres, stopPostgres, ensureDatabase } from './postgres.mjs'
 import { installRedis, startRedis, stopRedis } from './redis.mjs'
 import { installBackend, startBackend, stopBackend } from './backend.mjs'
@@ -47,6 +48,8 @@ export function nullProgress() {
 export async function prepareStack(progress, { force = false } = {}) {
   assertDevstackPath()
   await prepareStackDir(PATHS.devstack)
+  // 端口必须先解析：后面所有模块都按解析结果决定监听/连接哪个端口
+  await resolvePorts()
 
   // 进度条负责表达每个组件状态，模块内部的 log.ok 会重复，这里静音掉。
   // 但只有进度条真的在渲染时才静音：非 TTY（重定向到文件）时进度条不显示，
@@ -79,7 +82,7 @@ export async function prepareStack(progress, { force = false } = {}) {
 
   writeJson(PATHS.manifest, {
     installedAt: new Date().toISOString(),
-    ports: DEFAULT_PORTS,
+    ports: getPorts(),
     platform: process.platform,
     arch: process.arch,
   })
@@ -97,12 +100,12 @@ export async function startStack(progress, { withBackend: needBackend = true, se
     (async () => {
       progress.update('postgres', {})
       await startPostgres()
-      progress.done('postgres', 'port ' + DEFAULT_PORTS.postgres)
+      progress.done('postgres', 'port ' + getPort('postgres'))
     })(),
     (async () => {
       progress.update('redis', {})
       await startRedis()
-      progress.done('redis', 'port ' + DEFAULT_PORTS.redis)
+      progress.done('redis', 'port ' + getPort('redis'))
     })(),
   ])
   await ensureDatabase()
@@ -110,7 +113,7 @@ export async function startStack(progress, { withBackend: needBackend = true, se
     progress.add('backend')
     progress.update('backend', {})
     await startBackend({ setup })
-    progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
+    progress.done('backend', 'port ' + getPort('backend'))
   }
   unmute()
 }

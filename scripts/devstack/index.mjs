@@ -29,7 +29,7 @@
 
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PORTS, PATHS, devstackPathError, assertDevstackPath } from './paths.mjs'
+import { PATHS, devstackPathError, assertDevstackPath, getPort } from './paths.mjs'
 import { startPostgres, stopPostgres, isRunning as pgRunning } from './postgres.mjs'
 import { stopRedis, isRunning as redisRunning } from './redis.mjs'
 import { isSetupPending, restartBackend, setupWizardUrl, stopBackend, waitForSetupComplete } from './backend.mjs'
@@ -87,14 +87,14 @@ async function runSetupIfPending(progress) {
   progress.add('setup')
   progress.update('setup', { detail: '等待 /setup 完成' })
   log.ok('安装向导：' + setupWizardUrl())
-  log.dim('不会创建任何账号；数据库 sub2api/sub2api/postgres，缓存 127.0.0.1:' + DEFAULT_PORTS.redis)
+  log.dim('不会创建任何账号；数据库 sub2api/sub2api/postgres，缓存 127.0.0.1:' + getPort('redis'))
   await waitForSetupComplete()
   progress.done('setup', '已初始化')
 
   progress.add('backend')
   progress.update('backend', { detail: '重启到正常模式' })
   await restartBackend({ setup: false })
-  progress.done('backend', 'port ' + DEFAULT_PORTS.backend)
+  progress.done('backend', 'port ' + getPort('backend'))
   log.ok('后端已重启到正常模式（/api/v1 可用）')
 }
 
@@ -106,12 +106,12 @@ async function stop() {
 async function printStatus() {
   const pg = await pgRunning()
   const rd = await redisRunning()
-  const be = await waitForPort(DEFAULT_PORTS.backend, { timeoutMs: 700, quiet: true })
+  const be = await waitForPort(getPort('backend'), { timeoutMs: 700, quiet: true })
   console.log('')
   console.log('  服务状态')
-  console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  http://127.0.0.1:' + DEFAULT_PORTS.postgres + (pg ? '' : '  (未运行)'))
-  console.log('  ' + (rd ? '●' : '○') + ' Redis       127.0.0.1:' + DEFAULT_PORTS.redis + (rd ? '' : '  (未运行)'))
-  console.log('  ' + (be ? '●' : '○') + ' 后端        http://127.0.0.1:' + DEFAULT_PORTS.backend + (be ? '' : '  (未运行)'))
+  console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  http://127.0.0.1:' + getPort('postgres') + (pg ? '' : '  (未运行)'))
+  console.log('  ' + (rd ? '●' : '○') + ' Redis       127.0.0.1:' + getPort('redis') + (rd ? '' : '  (未运行)'))
+  console.log('  ' + (be ? '●' : '○') + ' 后端        http://127.0.0.1:' + getPort('backend') + (be ? '' : '  (未运行)'))
   console.log('')
 }
 
@@ -184,6 +184,8 @@ async function reset() {
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
   rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
   rmSync(join(PATHS.backend, '.installed'), { force: true })
+  // 端口解析结果也一起清掉：下次启动重新挑一组干净端口
+  rmSync(PATHS.portsFile, { force: true })
   log.ok('已清空（二进制保留，下次 start 会重新初始化并重建开发账号）')
 }
 

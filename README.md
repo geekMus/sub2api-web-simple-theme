@@ -38,6 +38,7 @@ pnpm dev              # 首次下载约 350MB，之后复用
 | `pnpm dev:frontend` | 只起前端（后端需已在跑） |
 
 打开 http://localhost:3000 。数据库与 Redis 用项目自带版本（55432 / 56379），不碰系统的 5432 / 6379。
+端口被别的程序占用时会自动顺延，以启动输出里打印的地址为准。
 详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 ## 构建与部署
