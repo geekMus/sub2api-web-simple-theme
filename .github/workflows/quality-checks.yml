@@ -126,16 +126,8 @@ jobs:
 
       - name: 准备上游源码（内核漂移检查用）
         id: upstream
-        shell: bash
-        run: |
-          set -euo pipefail
-          REF="$(node -p "require('./upstream.lock.json').ref")"
-          # 从 lock 里的仓库地址推导 owner/repo，例如 Wei-Shaw/sub2api
-          REPO="$(node -p "require('./upstream.lock.json').repo.replace(/^https:\\/\\/github\\.com\\//, '')")"
-          # 用 codeload 的 commit 归档，比 clone 全仓快，也不受 git 协议限制
-          mkdir -p .devstack/upstream
-          curl -fsSL --retry 3 --retry-delay 2 "https://codeload.github.com/${REPO}/tar.gz/${REF}" -o "$RUNNER_TEMP/upstream.tar.gz"
-          tar -xzf "$RUNNER_TEMP/upstream.tar.gz" -C .devstack/upstream --strip-components=1
+        # 和本地走同一个脚本：codeload 归档 + 只解 frontend/src，不需要 git
+        run: node scripts/devstack/upstream.mjs
 
       - name: 内核区漂移检查
         id: kernel

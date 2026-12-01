@@ -29,6 +29,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PATHS } from './devstack/paths.mjs'
+import { ensureUpstream } from './devstack/upstream.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -36,19 +38,19 @@ const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
 /**
- * 定位上游仓库：默认用项目内的 `.devstack/upstream`（由 `pnpm devstack` 自动克隆），
+ * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `pnpm check:kernel` 按需拉取），
  * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
 function resolveUpstream(root, explicit) {
   if (explicit) {
     const dir = resolve(root, explicit)
     if (!existsSync(join(dir, 'frontend', 'src', 'main.ts'))) {
-      fail('指定的上游目录不是有效的 sub2api 仓库：' + dir)
+      fail('指定的上游目录不是有效的 sub2api 源码快照：' + dir)
     }
     return dir
   }
-  const local = join(root, '.devstack', 'upstream')
-  if (existsSync(join(local, 'frontend', 'src', 'main.ts'))) return local
+  // 默认位置走 PATHS，这样 STACK_DIR 覆盖在三个脚本里行为一致
+  if (existsSync(join(PATHS.upstream, 'frontend', 'src', 'main.ts'))) return PATHS.upstream
   return null
 }
 const PATCH_DOC = join(ROOT, 'docs', 'KERNEL-PATCHES.md')
@@ -66,7 +68,7 @@ function printHelp() {
       '',
       '选项：',
       '  --json            输出机器可读 JSON',
-      '  --source <dir>    上游仓库目录（默认 .devstack/upstream，由 pnpm devstack 自动准备）',
+      '  --source <dir>    已解好的上游源码目录（默认 .devstack/upstream，缺失时先拉取）',
       '  -h, --help        显示本帮助',
       '',
       '对比范围：src/{' + KERNEL_DIRS.join(',') + '} ↔ <source>/frontend/src',
@@ -230,16 +232,26 @@ function compare(ours, upstream) {
   return { modified, upstreamOnly, oursOnly }
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (opts.help) {
     printHelp()
     return
   }
 
-  const source = resolveUpstream(ROOT, opts.source)
+  let source = resolveUpstream(ROOT, opts.source)
+  if (!source && !opts.source) {
+    // 快照缺失就按 lock 拉一份（只下 frontend/src，约 14MB），不需要 git
+    console.log('上游源码快照缺失，按 upstream.lock.json 拉取…')
+    try {
+      await ensureUpstream({})
+    } catch (error) {
+      fail('拉取上游源码失败：' + (error instanceof Error ? error.message : String(error)))
+    }
+    source = resolveUpstream(ROOT, null)
+  }
   if (!source) {
-    fail('找不到上游仓库。请先运行 pnpm devstack install（会自动克隆到 .devstack/upstream），或用 --source <dir> 指定一个已有的 sub2api 仓库。')
+    fail('找不到上游源码快照。运行 node scripts/devstack/upstream.mjs 拉取，或用 --source <dir> 指定已解好的源码目录。')
   }
   const upstreamRoot = join(source, 'frontend', 'src')
   if (!existsSync(upstreamRoot)) fail('找不到上游源码目录：' + upstreamRoot)
@@ -337,8 +349,6 @@ function main() {
   process.exitCode = exitCode
 }
 
-try {
-  main()
-} catch (error) {
+main().catch((error) => {
   fail(error instanceof Error ? error.message : String(error))
-}
+})

@@ -419,13 +419,15 @@ export function start(cmd, args, options = {}) {
  * - GNU tar 也不支持 zip（PostgreSQL 的 .jar、Redis / 后端的 .zip 都需要）。
  * 系统 bsdtar 两种格式都能解，且固定用绝对路径调用，不受 PATH 顺序影响。
  */
-export async function extract(archivePath, destDir, { strip = 0 } = {}) {
+export async function extract(archivePath, destDir, { strip = 0, members = null, quiet = false } = {}) {
   ensureDir(destDir)
   const args = ['-xf', archivePath, '-C', destDir]
   if (strip > 0) args.push('--strip-components=' + strip)
+  // 只解部分成员时要把模式放在最后（bsdtar 与 GNU tar 都按位置解析）
+  if (members && members.length) args.push(...members)
   const code = await run(tarBinary(), args)
   if (code !== 0) throw new Error('解压失败：' + archivePath)
-  log.ok('解压完成 → ' + destDir)
+  if (!quiet) log.ok('解压完成 → ' + destDir)
 }
 
 /** 解压用的 tar 命令：Windows 固定用系统 bsdtar，避开 Git Bash 的 GNU tar */

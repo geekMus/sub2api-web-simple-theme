@@ -3,14 +3,15 @@
  * ==========================================
  *
  * 首次 `pnpm dev` 要拉三样东西：PostgreSQL（Maven Central 的 zonky 包）、
- * Redis（GitHub Release）、后端二进制（GitHub Release），再 git clone 上游仓库。
+ * Redis（GitHub Release）、后端二进制（GitHub Release）。
+ * 上游源码按需拉取（codeload 归档，走 githubUrls），不在 `pnpm dev` 里。
  * 国内网络直连这几处经常很慢，所以默认**加速站优先、直连兜底**：
  * 某个源连不上、卡死或速度太慢都会自动换下一个。
  *
  * 覆盖方式（写在 .env / .env.local 或环境变量里）：
  *   STACK_MIRROR_GITHUB   GitHub 加速前缀，逗号分隔；给 off 表示只用直连
  *   STACK_MIRROR_MAVEN    Maven 仓库地址，逗号分隔；给 off 表示只用 Maven Central
- *   STACK_MIRROR_GIT      上游仓库 clone 的加速前缀，逗号分隔；给 off 表示只用直连
+ *   STACK_MIRROR_GIT      git ls-remote（解析 ref 用）的加速前缀，逗号分隔；给 off 表示只用直连
  */
 
 /**
@@ -23,10 +24,11 @@
 const DEFAULT_GITHUB_PROXIES = ['https://github.geekmus.com/', 'https://gh-proxy.com/', 'https://ghfast.top/']
 
 /**
- * 默认 git 加速前缀（clone 上游仓库用）。
+ * 默认 git 加速前缀（只在解析 ref 的 `git ls-remote` 里用到）。
  *
  * github.geekmus.com 只代理单文件，不支持 git-upload-pack，所以这里不含它；
  * 只放实测支持 git 协议的公共加速站。
+ * 上游源码本身走 codeload 归档，用的是 githubUrls（含自建站），不经过这里。
  */
 const DEFAULT_GIT_PROXIES = ['https://gh-proxy.com/', 'https://ghfast.top/']
 
