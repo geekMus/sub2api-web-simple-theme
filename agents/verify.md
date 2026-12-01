@@ -30,9 +30,25 @@ node scripts/check-kernel-drift.mjs --json
 ### 前置：本地后端
 
 ```bash
-# 后端在 ../sub2api，默认监听 127.0.0.1:8080
-pnpm dev            # 前端 http://localhost:3000，/api /v1 /setup 自动代理
+pnpm dev            # 后端 127.0.0.1:8080 + 前端 http://localhost:3000，/api /v1 /setup 自动代理
 ```
+
+首次启动会自动建好两个账号，截图验收直接用：
+
+| 角色 | 账号 | 密码 | 用途 |
+| --- | --- | --- | --- |
+| 超级管理员 | `admin@local.test` | `admin123456` | 截管理端 `/admin/**` |
+| 普通用户 | `user@local.test` | `{{SECRET_qn8s1x3v}}` | 截用户端页面（余额 $100） |
+
+想拿 token 直接注入无头浏览器（不用走登录流程）：
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@local.test","password":"admin123456"}'
+```
+
+把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.mjs` 会读它。
 
 改了代码页面不变，通常是 3000 端口被旧进程占着（只杀 vite 会留孤儿进程）：
 
