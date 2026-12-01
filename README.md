@@ -7,19 +7,21 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，pnpm 10。
 
 ## 开发账号
 
-首次 `pnpm dev` 自动创建，无需注册：
+首次 `pnpm dev` 自动创建三个账号，无需注册：
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |
 | 超级管理员 | `admin@local.com` | `pw000000` | 管理端 `/admin/**` |
 | 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
+| USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，**每个页面都预置了数据** |
 
-改账号：在 `.env` 设 `STACK_ADMIN_*` / `STACK_USER_*`，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
+账号写死在 `scripts/devstack/seed-users.mjs` 与 `scripts/devstack/seed-data.mjs`，不读环境变量。
+改账号：改这两个文件，然后 `pnpm devstack reset && pnpm dev`（只在首次建库时生效）。
 
-不想让脚本建号、要验证真实首次安装流程：`pnpm devstack reset && pnpm dev:setup`，
-然后打开 http://127.0.0.1:8080/setup，使用 PostgreSQL `127.0.0.1:55432`（用户、密码、库分别为
-`sub2api`、`sub2api`、`postgres`）和 Redis `127.0.0.1:56379`。安装完成后命令会重启后端并启动前端。
-详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
+不想让脚本建号、要验证真实首次安装流程：在 `.env` 设 `STACK_SETUP=1`，然后
+`pnpm devstack reset && pnpm dev`，打开 http://127.0.0.1:8080/setup，使用 PostgreSQL
+`127.0.0.1:55432`（用户、密码、库分别为 `sub2api`、`sub2api`、`postgres`）和 Redis `127.0.0.1:56379`。
+安装完成后命令会重启后端（不会自动创建任何账号）。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
 ## 快速开始
 
@@ -31,14 +33,18 @@ pnpm install
 pnpm dev              # 首次下载约 350MB，之后复用
 ```
 
+启动命令只有三条：
+
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 启动 PostgreSQL、Redis、后端与前端 |
-| `pnpm dev:setup` | 先启动后端栈并等待手动完成安装向导，再重启后端、启动前端 |
-| `pnpm dev:backend` | 启动 PostgreSQL、Redis 与后端 |
-| `pnpm dev:frontend` 或 `pnpm dev:web` | 独立启动前端，可在后端未运行时使用 |
+| `pnpm dev` | 同时启动前端与后端（PostgreSQL、Redis、sub2api） |
+| `pnpm dev:web` | 只启动前端，可在后端未运行时使用 |
+| `pnpm dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
 
-四种模式都在当前终端前台运行。启动时显示进度，就绪后显示运行日志。按 `Ctrl+C` 会停止本次
+启动流程：先做一次本地检测（端口 / 路径 / 组件），缺组件时**并行下载**、全部就绪后再启动；
+第二次及以后检测到组件齐全就直接启动。是否走安装向导由 `.env` 的 `STACK_SETUP` 决定，不是单独的命令。
+
+三条命令都在当前终端前台运行。启动时显示进度，就绪后显示运行日志。按 `Ctrl+C` 会停止本次
 命令启动的服务，在 Windows 交互终端中无需回复批处理的 `Y/N` 提示。
 
 后端、PostgreSQL 与 Redis 分别固定使用 `8080`、`55432` 和 `56379`。所需端口已被占用时启动失败，
@@ -48,7 +54,7 @@ pnpm dev              # 首次下载约 350MB，之后复用
 开发栈、Vite 开发、构建和预览统一读取项目根目录的 `.env`。将 [.env.example](./.env.example) 复制为 `.env` 即可开始配置。
 
 要在本地前端调试**别人已部署的 sub2api 中转站**，在 `.env` 设
-`VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `pnpm dev:frontend`。前端开发服务器会把 `/api`、
+`VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `pnpm dev:web`。前端开发服务器会把 `/api`、
 `/v1`、`/setup` 反代过去。
 对方开了 Cloudflare Turnstile 时另需 `VITE_DEV_SESSION_TOKEN` 注入登录态。
 

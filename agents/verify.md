@@ -32,15 +32,17 @@ node scripts/check-theme-surface.mjs         # 改用户端样式/高度后必�
 pnpm dev    # 后端 127.0.0.1:8080 + 前端 http://localhost:3000
 ```
 
-首次启动自动建两个账号：
+首次启动自动建三个账号：
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
 | 超级管理员 | `admin@local.com` | `pw000000` |
 | 普通用户 | `user@local.com` | `pw000000` |
+| USD 演示用户 | `usd@local.com` | `pw000000`（每个页面都有预置数据，验收页面效果优先用它） |
 
-要验证**首次安装向导**本身（不建任何账号）：`pnpm devstack reset && pnpm dev:setup`，
-到 http://127.0.0.1:8080/setup 自己填管理员。见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
+要验证**首次安装向导**本身（不建任何账号）：`.env` 设 `STACK_SETUP=1`，然后
+`pnpm devstack reset && pnpm dev`，到 http://127.0.0.1:8080/setup 自己填管理员。
+见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
 
 要 token 直接注入无头浏览器：
 

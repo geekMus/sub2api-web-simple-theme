@@ -50,5 +50,5 @@
 | 管理端样式被用户端污染 | 管理端必须走 `AppLayout`，不套 `ConsoleShell`/`UserShell` |
 | 内核区 import 了 `@/upstream/**` | 把 UI 常量/样式移出内核，或改由页面注入 |
 | `check-kernel-drift` 报未登记 | 在 `docs/KERNEL-PATCHES.md` 补一行 |
-| 要重启开发服务 | 在启动终端按 `Ctrl+C`，退出后重跑原命令。独立前端也可用 `pnpm dev:reset`，端口顺延时用 `--port` 指定实际端口 |
+| 要重启开发服务 | 在启动终端按 `Ctrl+C`，退出后重跑原命令（`pnpm dev` / `dev:web` / `dev:backend`）。独立前端也可用 `pnpm dev:reset`，端口顺延时用 `--port` 指定实际端口 |
 | 类型报错就想改 `src/types` | 在视图里派生兜底，或登记 UI 需求 |
