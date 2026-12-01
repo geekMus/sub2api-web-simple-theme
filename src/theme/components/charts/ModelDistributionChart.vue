@@ -7,6 +7,7 @@
           : t('admin.dashboard.spendingRankingTitle') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
+        <slot name="controls" />
         <div
           v-if="showSourceToggle"
           class="chart-toggle"
@@ -119,7 +120,7 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="model in displayModelStats" :key="model.model">
+            <template v-for="(model, index) in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr"
                 :class="enableBreakdown ? 'cursor-pointer chart-tr--click' : ''"
@@ -133,13 +134,14 @@
                   <span class="inline-flex items-center gap-1">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    <span v-if="showSeriesMarkers" class="chart-series-dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
                     {{ model.model }}
                   </span>
                 </td>
-                <td class="py-1.5 text-right chart-cell">
+                <td :data-label="t('admin.dashboard.requests')" class="py-1.5 text-right chart-cell">
                   {{ formatNumber(model.requests) }}
                 </td>
-                <td class="py-1.5 text-right chart-cell">
+                <td :data-label="t('admin.dashboard.tokens')" class="py-1.5 text-right chart-cell">
                   {{ formatTokens(model.total_tokens) }}
                 </td>
                 <td :data-label="t('admin.dashboard.actual')" class="py-1.5 text-right chart-money">
@@ -169,8 +171,9 @@
     <div
       v-else-if="activeView === 'model_distribution'"
       class="chart-empty"
+      role="status"
     >
-      {{ t('admin.dashboard.noDataAvailable') }}
+      {{ emptyMessage ?? t('admin.dashboard.noDataAvailable') }}
     </div>
 
     <div v-else-if="rankingLoading" class="chart-skeleton">
@@ -300,6 +303,8 @@ const props = withDefaults(defineProps<{
   rankingTotalRequests?: number
   rankingTotalTokens?: number
   loading?: boolean
+  emptyMessage?: string
+  showSeriesMarkers?: boolean
   metric?: DistributionMetric
   showSourceToggle?: boolean
   showMetricToggle?: boolean
@@ -384,6 +389,11 @@ const chartColors = computed(() => [
   chartTokens.value.ink3
 ])
 
+function seriesColor(index: number) {
+  const colors = chartColors.value
+  return colors[index % colors.length]
+}
+
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
     ? props.upstreamModelStats
@@ -404,7 +414,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: chartColors.value.slice(0, displayModelStats.value.length),
+        backgroundColor: displayModelStats.value.map((_, index) => seriesColor(index)),
         borderWidth: 0
       }
     ]
@@ -592,6 +602,7 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-cell { color: var(--st-ink-2); }
 .chart-dim { color: var(--st-ink-3); }
 .chart-strong { color: var(--st-ink); }
+.chart-series-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; }
 .chart-money { color: var(--st-ok); }
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }

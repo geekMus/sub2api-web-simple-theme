@@ -2,6 +2,8 @@
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { useClipboard } from '@/composables/useClipboard'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { UsageLog } from '@/types'
@@ -14,11 +16,14 @@ import UserDashboardCharts from '@/theme/components/user/dashboard/UserDashboard
 import UserDashboardQuickActions from '@/theme/components/user/dashboard/UserDashboardQuickActions.vue'
 import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
-import { useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
+import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
 
 const authStore = useAuthStore()
+const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
+const { copied: contactCopied, copyToClipboard } = useClipboard()
+const contactInfo = computed(() => appStore.contactInfo.trim())
 const { c } = useUserCoreCopy()
 const { t } = useI18n()
 const monitorEnabled = computed(isChannelMonitorRouteEnabled)
@@ -53,7 +58,13 @@ async function loadRecent() {
   loadingUsage.value = true
   usageFailed.value = false
   try {
-    const res = await usageAPI.list(1, 12)
+    const res = await usageAPI.query({
+      ...getDashboardDateRange('last7Days'),
+      page: 1,
+      page_size: 12,
+      sort_by: 'created_at',
+      sort_order: 'desc',
+    })
     recentUsage.value = res.items ?? []
   } catch {
     usageFailed.value = true
@@ -73,23 +84,38 @@ onMounted(() => {
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <button
-          v-if="latestAnnouncement"
-          type="button"
-          class="st-card dash__notice"
-          aria-haspopup="dialog"
-          @click="announcementOpen = true"
-        >
-          <span class="dash__notice-tag">
-            <Icon name="bell" size="sm" aria-hidden="true" />
-            {{ t('announcements.title') }}
-          </span>
-          <span class="dash__notice-copy">
-            <strong class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
-            <span v-if="announcementExcerpt" class="dash__notice-text">{{ announcementExcerpt }}</span>
-          </span>
-          <Icon class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
-        </button>
+        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-support': contactInfo }">
+          <button
+            type="button"
+            class="st-card dash__notice"
+            :disabled="!latestAnnouncement"
+            :aria-haspopup="latestAnnouncement ? 'dialog' : undefined"
+            @click="announcementOpen = true"
+          >
+            <span class="dash__notice-tag">
+              <Icon name="bell" size="sm" aria-hidden="true" />
+              {{ t('announcements.title') }}
+            </span>
+            <span class="dash__notice-copy">
+              <strong v-if="latestAnnouncement" class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
+              <span v-else class="dash__notice-placeholder" role="status">{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</span>
+              <span v-if="announcementExcerpt" class="dash__notice-text">{{ announcementExcerpt }}</span>
+            </span>
+            <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
+          </button>
+          <button
+            v-if="contactInfo"
+            type="button"
+            class="st-card dash__contact"
+            :title="contactInfo"
+            :aria-label="t('common.contactSupport') + ' · ' + contactInfo + ' · ' + t('common.copy')"
+            @click="copyToClipboard(contactInfo)"
+          >
+            <span class="dash__contact-label">{{ t('common.contactSupport') }}</span>
+            <strong class="dash__contact-value">{{ contactInfo }}</strong>
+            <Icon :name="contactCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
+          </button>
+        </div>
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
         <div class="dash__overview">
@@ -132,6 +158,7 @@ onMounted(() => {
 .dash__inner { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
 .dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .dash__bottom { align-items: start; }
+.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .dash__notice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -146,8 +173,28 @@ onMounted(() => {
   cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
-.dash__notice:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
-.dash__notice:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.dash__notice:disabled { cursor: default; }
+.dash__notice:not(:disabled):hover,
+.dash__contact:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
+.dash__notice:focus-visible,
+.dash__contact:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.dash__contact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 9px 12px;
+  border-radius: var(--st-r-md);
+  color: var(--st-ink-2);
+  font-size: 0.8rem;
+  text-align: start;
+  cursor: pointer;
+}
+.dash__contact-label { flex: none; }
+.dash__contact-value { flex: 1; min-width: 0; overflow: hidden; color: var(--st-ink); text-overflow: ellipsis; white-space: nowrap; }
+.dash__contact svg { flex: none; color: var(--st-brand-text); }
+.dash__notice-placeholder { color: var(--st-ink-2); font-size: 0.8rem; }
 .dash__notice-tag {
   display: flex;
   align-items: center;
@@ -161,7 +208,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 .dash__notice-copy { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.dash__notice-title, .dash__notice-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash__notice-title, .dash__notice-text, .dash__notice-placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash__notice-title { flex: none; max-width: 60%; color: var(--st-ink); font-size: 0.86rem; }
 .dash__notice-text, .dash__notice-arrow { color: var(--st-ink-2); }
 .dash__notice-text { font-size: 0.78rem; }
@@ -179,6 +226,9 @@ onMounted(() => {
 @container (min-width: 860px) {
   .dash__overview { grid-template-columns: minmax(0, 2.25fr) minmax(245px, 1fr); }
   .dash__loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 680px) {
+  .dash__notice-row--with-support { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
 }
 @container (min-width: 740px) {
   .dash__bottom--with-status { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }

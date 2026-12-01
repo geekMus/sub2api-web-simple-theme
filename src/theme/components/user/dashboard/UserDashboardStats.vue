@@ -33,7 +33,20 @@ const tokenPeriods = computed(() => {
       output: stats?.total_output_tokens,
       cache: (stats?.total_cache_creation_tokens ?? 0) + (stats?.total_cache_read_tokens ?? 0),
     },
-  ]
+  ].map(({ label, total, input, output, cache }) => {
+    const parts = [
+      { label: 'dashboard.input', color: 'dash-stats__input', value: input ?? 0 },
+      { label: 'dashboard.output', color: 'dash-stats__output', value: output ?? 0 },
+      { label: 'dashboard.cache', color: 'dash-stats__cache', value: cache },
+    ]
+    const positiveParts = parts.filter(({ value }) => Number.isFinite(value) && value > 0)
+    const breakdownTotal = positiveParts.reduce((sum, { value }) => sum + value, 0)
+    const segments = positiveParts.map(part => ({
+      ...part,
+      width: (part.value / breakdownTotal) * 100 + '%',
+    }))
+    return { label, total, parts, segments }
+  })
 })
 
 function formatBalance(value: number | null | undefined): string {
@@ -112,18 +125,20 @@ function formatDuration(ms: number | null | undefined): string {
             <dd class="st-stat__value st-num">{{ formatTokens(period.total) }}</dd>
           </dl>
 
+          <div v-if="period.segments.length" class="dash-stats__token-bar" aria-hidden="true">
+            <span
+              v-for="segment in period.segments"
+              :key="segment.label"
+              class="dash-stats__token-segment"
+              :class="segment.color"
+              :style="{ inlineSize: segment.width }"
+            ></span>
+          </div>
+
           <dl class="dash-stats__token-breakdown">
-            <div>
-              <dt>{{ t('dashboard.input') }}</dt>
-              <dd class="st-num">{{ formatTokens(period.input) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('dashboard.output') }}</dt>
-              <dd class="st-num">{{ formatTokens(period.output) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('dashboard.cache') }}</dt>
-              <dd class="st-num">{{ formatTokens(period.cache) }}</dd>
+            <div v-for="part in period.parts" :key="part.label">
+              <dt class="dash-stats__token-label" :class="part.color">{{ t(part.label) }}</dt>
+              <dd class="st-num">{{ formatTokens(part.value) }}</dd>
             </div>
           </dl>
         </div>
@@ -153,7 +168,7 @@ function formatDuration(ms: number | null | undefined): string {
           <div class="dash-stats__metric">
             <dt class="st-stat__label">{{ c('usercore.dash.speed') }}</dt>
             <dd>
-              <span class="st-num">{{ formatTokens(stats?.rpm) }}</span> RPM
+              <span class="st-num">{{ formatTokens(stats?.rpm) }}</span> <span class="dash-stats__metric-unit">RPM</span>
               <span class="dash-stats__metric-detail"><span class="st-num">{{ formatTokens(stats?.tpm) }}</span> TPM</span>
             </dd>
           </div>
@@ -263,6 +278,34 @@ function formatDuration(ms: number | null | undefined): string {
   border-block-start: 1px solid var(--st-line);
 }
 
+.dash-stats__token-period .st-stat__value {
+  font-size: clamp(1.25rem, 2.35cqi, 1.65rem);
+}
+
+.dash-stats__token-bar {
+  display: flex;
+  block-size: 5px;
+  overflow: hidden;
+  border-radius: var(--st-r-xs);
+}
+
+.dash-stats__token-segment {
+  flex-shrink: 0;
+  background: var(--token-color);
+}
+
+.dash-stats__input {
+  --token-color: var(--st-chart-1);
+}
+
+.dash-stats__output {
+  --token-color: var(--st-ok);
+}
+
+.dash-stats__cache {
+  --token-color: var(--st-ink-3);
+}
+
 .dash-stats__token-breakdown {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -274,14 +317,30 @@ function formatDuration(ms: number | null | undefined): string {
   color: var(--st-ink-2);
 }
 
+.dash-stats__token-label::before {
+  content: '';
+  display: inline-block;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: var(--token-color);
+  vertical-align: 0.12em;
+}
+
 .dash-stats__token-breakdown dd,
 .dash-stats__metric dd {
   color: var(--st-ink);
   font-weight: 600;
 }
 
+.dash-stats__metrics {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
 .dash-stats__heading {
-  padding-block-end: 4px;
+  padding-block-end: 6px;
   color: var(--st-ink);
   font-size: 0.85rem;
   font-weight: 600;
@@ -293,7 +352,8 @@ function formatDuration(ms: number | null | undefined): string {
 
 .dash-stats__metric {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-content: center;
   align-items: baseline;
   gap: 8px;
   padding-block: 6px;
@@ -303,11 +363,17 @@ function formatDuration(ms: number | null | undefined): string {
 
 .dash-stats__metric dd {
   text-align: end;
+  font-size: 0.875rem;
 }
 
 .dash-stats__metric-detail {
   display: block;
+}
+
+.dash-stats__metric-detail,
+.dash-stats__metric-unit {
   color: var(--st-ink-2);
+  font-size: 0.76rem;
   font-weight: 400;
 }
 

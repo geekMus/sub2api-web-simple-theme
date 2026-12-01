@@ -6,7 +6,7 @@ import { formatDateLocalInput } from '@/utils/format'
 export type DashboardChartRange = 'today' | 'yesterday' | 'last7Days'
 export type DashboardChartGranularity = 'day' | 'hour'
 
-function dateRange(range: DashboardChartRange) {
+export function getDashboardDateRange(range: DashboardChartRange) {
   const end = new Date()
   if (range === 'yesterday') end.setDate(end.getDate() - 1)
   const start = new Date(end)
@@ -15,7 +15,7 @@ function dateRange(range: DashboardChartRange) {
 }
 
 export function useDashboardCharts() {
-  const range = shallowRef<DashboardChartRange>('last7Days')
+  const range = shallowRef<DashboardChartRange>('today')
   const granularity = shallowRef<DashboardChartGranularity>('day')
   const trend = shallowRef<TrendDataPoint[]>([])
   const models = shallowRef<ModelStat[]>([])
@@ -29,7 +29,7 @@ export function useDashboardCharts() {
     failed.value = false
     try {
       const snapshot = await usageAPI.getDashboardSnapshotV2({
-        ...dateRange(range.value),
+        ...getDashboardDateRange(range.value),
         granularity: granularity.value,
         include_trend: true,
         include_model_stats: true,

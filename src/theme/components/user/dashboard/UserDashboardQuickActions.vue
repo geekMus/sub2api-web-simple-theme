@@ -5,11 +5,13 @@ import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useAppStore } from '@/stores/app'
+import { sanitizeUrl } from '@/utils/url'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const appStore = useAppStore()
 const { c } = useUserCoreCopy()
 const { c: navCopy } = useSimpleCopy()
+const docUrl = computed(() => sanitizeUrl(appStore.docUrl, { allowRelative: true }))
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 interface QuickAction {
@@ -48,6 +50,12 @@ onMounted(() => {
           <Icon :name="item.icon" class="dash-quick__icon" size="lg" aria-hidden="true" />
           <span>{{ item.title }}</span>
         </RouterLink>
+      </li>
+      <li v-if="docUrl">
+        <a :href="docUrl" target="_blank" rel="noopener noreferrer" class="dash-quick__item">
+          <Icon name="questionCircle" class="dash-quick__icon" size="lg" aria-hidden="true" />
+          <span>{{ navCopy('home.ctaDocs') }}</span>
+        </a>
       </li>
     </ul>
   </nav>

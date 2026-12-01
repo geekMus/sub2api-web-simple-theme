@@ -59,7 +59,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
       </RouterLink>
     </div>
 
-    <ul v-else class="dash-recent__list" role="list">
+    <ul v-else class="dash-recent__list" role="list" tabindex="0" :aria-label="c('usercore.dash.recentTitle')">
       <li v-for="row in rows" :key="row.id" class="dash-recent__row">
         <span class="dash-recent__icon" aria-hidden="true"><ModelIcon :model="row.model" size="18px" /></span>
         <span class="dash-recent__model" :title="row.model">{{ row.model }}</span>
@@ -117,11 +117,14 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 .dash-recent__list {
   grid-template-columns: 28px minmax(0, 1fr) max-content max-content max-content;
   min-height: 0;
+  max-block-size: 17rem;
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
 }
+
+.dash-recent__list:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
 .dash-recent__row {
   display: grid;
