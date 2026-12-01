@@ -5,13 +5,14 @@ on:
     branches:
       - dev
     # 文档/许可证改动不触发推送检查；PR 仍会跑完整检查，保证质量门槛状态存在。
+    # 注意：.github/** 不在忽略列表里——workflow 自身的改动必须跑一遍 CI，
+    # 否则 CI 配置的错误只能等下一次带代码的 push 才会暴露。
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - 'NOTICE'
       - 'docs/**'
       - 'agents/**'
-      - '.github/**'
   pull_request:
     branches:
       - main
