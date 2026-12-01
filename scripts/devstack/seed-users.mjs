@@ -32,7 +32,7 @@ export const SEED_USERS = {
   },
   user: {
     email: process.env.STACK_USER_EMAIL || 'user@local.test',
-    password: process.env.STACK_USER_PASSWORD || '{{SECRET_qn8s1x3v}}',
+    password: process.env.STACK_USER_PASSWORD || 'user123456',
     role: 'user',
     /** 普通用户的初始余额（USD），方便直接调接口 */
     balance: Number(process.env.STACK_USER_BALANCE || 100),

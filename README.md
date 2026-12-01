@@ -13,7 +13,7 @@
 | 角色 | 登录邮箱 | 密码 | 能看到什么 |
 | --- | --- | --- | --- |
 | **超级管理员** | `admin@local.test` | `admin123456` | 管理控制台 `/admin/**`（上游原版界面） |
-| **普通用户** | `user@local.test` | `{{SECRET_qn8s1x3v}}` | 用户端界面，初始余额 **$100** |
+| **普通用户** | `user@local.test` | `user123456` | 用户端界面，初始余额 **$100** |
 
 > 想改账号：在 `.env` 里设 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` /
 > `STACK_USER_EMAIL` / `STACK_USER_PASSWORD`，然后 `pnpm devstack reset` 清库重跑

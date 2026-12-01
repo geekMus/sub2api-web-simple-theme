@@ -38,7 +38,7 @@ pnpm dev            # 后端 127.0.0.1:8080 + 前端 http://localhost:3000，/ap
 | 角色 | 账号 | 密码 | 用途 |
 | --- | --- | --- | --- |
 | 超级管理员 | `admin@local.test` | `admin123456` | 截管理端 `/admin/**` |
-| 普通用户 | `user@local.test` | `{{SECRET_qn8s1x3v}}` | 截用户端页面（余额 $100） |
+| 普通用户 | `user@local.test` | `user123456` | 截用户端页面（余额 $100） |
 
 想拿 token 直接注入无头浏览器（不用走登录流程）：
 
