@@ -52,21 +52,56 @@ export async function openSession(name: string, onStop?: () => void): Promise<()
       if (stopping) onStop!()
     })
   })
-  try {
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
+  const listen = () =>
+    new Promise<void>((resolve, reject) => {
+      const onError = (err: Error) => {
+        server.removeListener('error', onError)
+        reject(err)
+      }
+      server.once('error', onError)
       server.listen(endpoint, () => {
-        server.removeListener('error', reject)
+        server.removeListener('error', onError)
         resolve()
       })
     })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
-    const active = await querySession(endpoint, 'status')
-    if (!active && process.platform === 'darwin') {
-      throw new Error('发现上次异常退出留下的会话套接字。确认开发服务已结束后，可以删除 ' + endpoint)
+
+  const label = name === 'stack' ? '后端开发栈' : '独立前端（' + name.replace(/^frontend:/, '') + ' 端口）'
+  const stopHint = name === 'stack' ? 'bun run devstack:stop' : 'bun run dev:reset --port ' + name.replace(/^frontend:/, '')
+
+  try {
+    try {
+      await listen()
+    } catch (error) {
+      // 不能靠错误码判断「被占用」：Windows 下管道被占时 Node 报 EADDRINUSE，
+      // 但 Bun（1.3.x）错报成 ERR_INVALID_ARG_TYPE，原始信息只有一句
+      // 「Failed to listen at \\.\pipe\…」，既看不出是谁占的、也不告诉用户怎么办。
+      // 所以无论报什么码，都直接去连一下那个管道，用「有没有人应答」来区分：
+      //   连得上 → 真有会话在跑；连不上 → 上次异常退出留下的残留管道。
+      const active = await querySession(endpoint, 'status').catch(() => null)
+      if (active) {
+        throw new Error(
+          label + '已有会话在运行（会话 ' + active.id.slice(0, 8) + (active.stopping ? '，正在停止' : '') + '）。\n' +
+            '  同一工作区同一时刻只能跑一个。请先在那个终端按 Ctrl+C，或执行：' + stopHint,
+        )
+      }
+      // 残留管道：Windows 上进程被强杀后管道不会立刻消失，通常几百毫秒内系统会回收。
+      // 等一下再试一次；还不行就给用户明确指引。
+      await delay(600)
+      try {
+        await listen()
+      } catch (retryError) {
+        const code = (retryError as NodeJS.ErrnoException).code ?? ''
+        throw new Error(
+          label + '的会话管道被占用，但没有会话应答——多半是上一次异常退出（强杀 / 崩溃）留下的残留。\n' +
+            '  管道：' + endpoint + (code ? '\n  系统错误：' + code : '') + '\n' +
+            '  处理：等几秒后重跑；若反复出现，确认没有残留的 bun / node / postgres / redis / sub2api 进程后再试。',
+        )
+      }
     }
-    throw new Error(name === 'stack' ? '当前开发栈已有命令在运行，请先结束该会话（bun devstack stop）' : '该前端端口已有受管会话')
+  } catch (error) {
+    // listen 失败时 server 可能还挂着，别让它泄漏到进程退出
+    server.close()
+    throw error
   }
   // 收尾：先销毁残余连接再 close，兜底超时，绝不拖住退出
   return () => new Promise<void>((resolve) => {
