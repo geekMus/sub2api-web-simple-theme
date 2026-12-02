@@ -24,11 +24,11 @@
     "devstack:reset": "bun scripts/devstack/index.ts reset",
     "devstack:clean": "bun scripts/devstack/index.ts clean",
     "dev:reset": "bun scripts/dev/dev-reset.ts",
-    "sync:upstream": "bun scripts/sync-upstream.mjs",
-    "upstream:info": "bun scripts/upstream-info.mjs",
-    "check:boundaries": "bun scripts/check-boundaries.mjs",
-    "check:kernel": "bun scripts/check-kernel-drift.mjs",
-    "check:surface": "bun scripts/check-theme-surface.mjs"
+    "sync:upstream": "bun scripts/sync-upstream.ts",
+    "upstream:info": "bun scripts/upstream-info.ts",
+    "check:boundaries": "bun scripts/check-boundaries.ts",
+    "check:kernel": "bun scripts/check-kernel-drift.ts",
+    "check:surface": "bun scripts/check-theme-surface.ts"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",

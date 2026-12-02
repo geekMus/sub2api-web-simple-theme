@@ -132,7 +132,7 @@ export function abortAll(reason = '已取消'): void {
   }
 }
 
-/** 兼容旧调用名（upstream.mjs 等） */
+/** 兼容旧调用名（upstream.ts 等） */
 export const abortDownloads = abortAll
 
 /**
@@ -148,7 +148,7 @@ const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 60000)
 /**
  * 下载（带进度、重定向跟随、候选源回退）。
  *
- * url 可为候选地址数组（mirrors.mjs 生成，镜像优先、官方兜底）。
+ * url 可为候选地址数组（mirrors.ts 生成，镜像优先、官方兜底）。
  * 换源条件：连不上 / 非 200 / STALL_MS 内一个字节都没收到。
  * 卡死检测用**本次尝试专属**的 controller——绝不能 abort 全局取消开关，
  * 否则一次卡死会让后续所有下载永远抛 AbortError。

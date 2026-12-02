@@ -188,11 +188,11 @@ export async function runPlan(phases: PlanPhase[], { stream = process.stdout, re
   return { failed: errors.length > 0, errors }
 }
 
-/** 下载行标题（与 run.mjs 的任务 title 一致，进度回调只改后半段） */
+/** 下载行标题（与 run.ts 的任务 title 一致，进度回调只改后半段） */
 const ROW_LABEL = { 'dl-postgres': '下载 PostgreSQL', 'dl-redis': '下载 Redis', 'dl-backend': '下载后端' }
 
 /**
- * 把 util.mjs 的下载进度回调接到任务板的对应行上。
+ * 把 util.ts 的下载进度回调接到任务板的对应行上。
  * 下载标签形如「PostgreSQL 16.9.0」「Redis …」「后端 v0.2.26」，映射到 dl-* 任务。
  * @returns {() => void} 还原函数
  */

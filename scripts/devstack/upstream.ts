@@ -2,7 +2,7 @@
  * scripts/devstack/upstream.ts —— 上游 sub2api 源码快照（不 clone）
  * =================================================================
  *
- * 只用得上上游的 `frontend/src`：`src/upstream/**` 由 `sync-upstream.mjs` 从这里生成，
+ * 只用得上上游的 `frontend/src`：`src/upstream/**` 由 `sync-upstream.ts` 从这里生成，
  * 内核漂移检查也读它。后端跑的是预编译二进制，整个 `backend/`（Go 源码 52MB）、
  * `deploy/`、`docs/` 一个都用不到。
  *
