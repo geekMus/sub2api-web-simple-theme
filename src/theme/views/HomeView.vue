@@ -5,21 +5,6 @@
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <UserShell v-else-if="compactHomeEnabled">
-    <section class="st-section">
-      <div class="st-shell compact" data-testid="compact-home">
-        <img v-if="siteLogo" :src="siteLogo" alt="" class="compact__logo" />
-        <h1 class="st-display-1 compact__t">{{ siteName }}</h1>
-        <div class="compact__a">
-          <router-link :to="compactTarget" class="st-btn st-btn--primary st-btn--lg">
-            {{ isAuthenticated ? c('home.ctaConsole') : c('home.signIn') }}
-          </router-link>
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.models') }}</router-link>
-        </div>
-      </div>
-    </section>
-  </UserShell>
-
   <UserShell v-else :show-footer="false">
     <!-- ============ HERO：自带顶部栏，占满一屏 ============ -->
     <section class="hero terminal-container">
@@ -84,13 +69,7 @@ const isHomeContentUrl = computed(() => {
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || '', { allowRelative: true }))
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
-const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
-const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }))
-const compactHomeEnabled = computed(
-  () => !hasHomeContent.value && appStore.cachedPublicSettings?.compact_home_enabled === true,
-)
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
-const compactTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const showModelPlazaEntry = computed(
   () => modelPlazaEnabled.value && (isAuthenticated.value || appStore.cachedPublicSettings?.model_plaza_require_auth !== true),
@@ -217,11 +196,6 @@ onMounted(() => {
   }
   .hero__grid { padding-block: 0; }
 }
-
-.compact { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding-block: clamp(64px, 12vw, 140px); }
-.compact__logo { width: 44px; height: 44px; object-fit: contain; }
-.compact__t { margin: 0; }
-.compact__a { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (min-width: 900px) {
   .hero__grid { grid-template-columns: 0.72fr 1.28fr; gap: clamp(8px, 1.5vw, 24px); }
