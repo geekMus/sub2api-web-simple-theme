@@ -275,174 +275,189 @@
         </div>
       </div>
 
-      <section class="card monitor-v2__panel flex min-h-0 flex-col overflow-hidden !rounded-3xl !border-0 shadow-sm ring-1 ring-gray-900/5">
-        <div class="monitor-v2__panel-head border-b px-5 pt-4 sm:px-6">
-          <nav class="tabs w-full max-w-md sm:w-auto" role="tablist" :aria-label="t('channelMonitorV2.tabs.aria')">
-            <button
-              v-for="item in tabs"
-              :key="item.value"
-              type="button"
-              role="tab"
-              class="tab flex-1 sm:flex-none"
-              :aria-selected="activeTab === item.value"
-              :class="activeTab === item.value ? 'tab-active' : ''"
-              @click="activeTab = item.value"
-            >
-              {{ item.label }}
-            </button>
-          </nav>
-        </div>
-        <div class="min-h-0 max-h-[min(52vh,520px)] overflow-auto p-4 sm:p-5">
-          <div v-if="activeTab === 'models'" class="table-container border-0">
-            <table class="table monitor-table min-w-[720px]">
-              <thead>
-                <tr>
-                  <th>{{ t('channelMonitorV2.table.platformModel') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.successRate') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.ttftP50') }}</th>
-                  <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.tps') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.cacheRate') }}</th>
-                  <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.rpm') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="row in modelRows"
-                  :key="`${row.platform}:${row.model}`"
-                  class="cursor-pointer"
-                  @click="drillModel(row)"
-                >
-                  <td>
-                    <div class="flex items-center gap-2">
-                      <span :class="statusDot(row.health)" aria-hidden="true"></span>
-                      <div>
-                        <span class="monitor-v2__cell-sub block text-xs">{{ row.platform }}</span>
-                        <strong class="monitor-v2__cell-name font-semibold">
-                          {{ row.model === '__other__' ? t('channelMonitorV2.otherModels') : row.model }}
-                        </strong>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
-                    <small class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
-                  </td>
-                  <td>
-                    <span class="block">{{ formatMs(row.metrics.ttft.p50_ms) }}</span>
-                    <small class="monitor-v2__cell-sub text-xs">{{ latencyDetail(row.metrics.ttft) }}</small>
-                  </td>
-                  <td v-if="showThroughput" :title="exactTps(row.metrics.tpm)">{{ formatTps(row.metrics.tpm) }}</td>
-                  <td>{{ formatPercent(row.metrics.cache_rate) }}</td>
-                  <td v-if="showThroughput">{{ formatRate(row.metrics.rpm) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div v-else-if="activeTab === 'errors'" class="space-y-3">
-            <div
-              v-for="row in errorRows"
-              :key="row.category"
-              class="monitor-v2__error-row rounded-2xl p-4 text-sm"
-              :class="row.ignored ? 'opacity-60' : ''"
-            >
+      <section ref="detailPanel" :style="detailPanelHeight ? { minHeight: detailPanelHeight + 'px' } : undefined">
+        <div class="card monitor-v2__panel flex min-h-0 flex-col overflow-hidden !rounded-3xl !border-0 shadow-sm ring-1 ring-gray-900/5">
+          <div class="monitor-v2__panel-head border-b px-5 pt-4 sm:px-6">
+            <nav class="tabs w-full max-w-md sm:w-auto" role="tablist" :aria-label="t('channelMonitorV2.tabs.aria')" @keydown="onDetailTabKeydown">
               <button
+                v-for="item in tabs"
+                :key="item.value"
                 type="button"
-                class="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
-                @click="toggleError(row.category)"
+                role="tab"
+                class="tab flex-1 sm:flex-none"
+                :id="'monitor-detail-tab-' + item.value"
+                aria-controls="monitor-detail-content"
+                :aria-selected="activeTab === item.value"
+                :tabindex="activeTab === item.value ? 0 : -1"
+                :class="activeTab === item.value ? 'tab-active' : ''"
+                @click="selectDetailTab(item.value)"
               >
-                <span class="monitor-v2__error-label flex min-w-0 items-center gap-1.5 truncate">
-                  <span class="truncate">{{ errorLabel(row.category) }}</span>
-                  <span v-if="row.ignored" class="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{{ t('channelMonitorV2.ignored') }}</span>
-                </span>
-                <span class="monitor-v2__bar">
-                  <i
-                    class="monitor-v2__bar-fill"
-                    :class="row.ignored ? 'monitor-v2__bar-fill--muted' : ''"
-                    :style="{ width: `${Math.max(2, row.rate * 100)}%` }"
-                  ></i>
-                </span>
-                <small class="monitor-v2__cell-sub w-14 text-right text-xs tabular-nums">{{ formatPercent(row.rate) }}</small>
-                <Icon name="chevronDown" size="sm" :class="['monitor-v2__chevron transition-transform', expandedErrors.has(row.category) ? 'rotate-180' : '']" />
+                {{ item.label }}
               </button>
-              <div v-if="expandedErrors.has(row.category)" class="monitor-v2__error-detail mt-3 space-y-2 border-t pt-3">
-                <p class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.errorDetail.empty') }}</p>
+            </nav>
+          </div>
+          <div
+            id="monitor-detail-content"
+            class="min-w-0 p-4 sm:p-5"
+            role="tabpanel"
+            :aria-labelledby="'monitor-detail-tab-' + activeTab"
+            :aria-busy="tabLoading"
+            tabindex="0"
+          >
+            <div v-if="activeTab === 'models' && modelRows.length" class="table-container border-0">
+              <table class="table monitor-table min-w-[720px]">
+                <thead>
+                  <tr>
+                    <th>{{ t('channelMonitorV2.table.platformModel') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.successRate') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.ttftP50') }}</th>
+                    <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.tps') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.cacheRate') }}</th>
+                    <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.rpm') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in modelRows"
+                    :key="`${row.platform}:${row.model}`"
+                    class="cursor-pointer"
+                    @click="drillModel(row)"
+                  >
+                    <td>
+                      <div class="flex items-center gap-2">
+                        <span :class="statusDot(row.health)" aria-hidden="true"></span>
+                        <div>
+                          <span class="monitor-v2__cell-sub block text-xs">{{ row.platform }}</span>
+                          <strong class="monitor-v2__cell-name font-semibold">
+                            {{ row.model === '__other__' ? t('channelMonitorV2.otherModels') : row.model }}
+                          </strong>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
+                      <small class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
+                    </td>
+                    <td>
+                      <span class="block">{{ formatMs(row.metrics.ttft.p50_ms) }}</span>
+                      <small class="monitor-v2__cell-sub text-xs">{{ latencyDetail(row.metrics.ttft) }}</small>
+                    </td>
+                    <td v-if="showThroughput" :title="exactTps(row.metrics.tpm)">{{ formatTps(row.metrics.tpm) }}</td>
+                    <td>{{ formatPercent(row.metrics.cache_rate) }}</td>
+                    <td v-if="showThroughput">{{ formatRate(row.metrics.rpm) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div v-else-if="activeTab === 'errors' && errorRows.length" class="space-y-3">
+              <div
+                v-for="row in errorRows"
+                :key="row.category"
+                class="monitor-v2__error-row rounded-2xl p-4 text-sm"
+                :class="row.ignored ? 'opacity-60' : ''"
+              >
+                <button
+                  type="button"
+                  class="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
+                  @click="toggleError(row.category)"
+                >
+                  <span class="monitor-v2__error-label flex min-w-0 items-center gap-1.5 truncate">
+                    <span class="truncate">{{ errorLabel(row.category) }}</span>
+                    <span v-if="row.ignored" class="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{{ t('channelMonitorV2.ignored') }}</span>
+                  </span>
+                  <span class="monitor-v2__bar">
+                    <i
+                      class="monitor-v2__bar-fill"
+                      :class="row.ignored ? 'monitor-v2__bar-fill--muted' : ''"
+                      :style="{ width: `${Math.max(2, row.rate * 100)}%` }"
+                    ></i>
+                  </span>
+                  <small class="monitor-v2__cell-sub w-14 text-right text-xs tabular-nums">{{ formatPercent(row.rate) }}</small>
+                  <Icon name="chevronDown" size="sm" :class="['monitor-v2__chevron transition-transform', expandedErrors.has(row.category) ? 'rotate-180' : '']" />
+                </button>
+                <div v-if="expandedErrors.has(row.category)" class="monitor-v2__error-detail mt-3 space-y-2 border-t pt-3">
+                  <p class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.errorDetail.empty') }}</p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div v-else class="table-container border-0">
-            <table class="table monitor-table min-w-[640px]">
-              <thead>
-                <tr>
-                  <th class="w-16">{{ t('channelMonitorV2.table.rank') }}</th>
-                  <th>{{ t('channelMonitorV2.table.user') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.successRate') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.ttftP50') }}</th>
-                  <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.tps') }}</th>
-                  <th>{{ t('channelMonitorV2.metrics.cacheRate') }}</th>
-                  <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.rpm') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="row in userRows"
-                  :key="row.user_id || row.display_label"
-                  :class="row.is_self ? 'monitor-v2__row--self' : ''"
-                >
-                  <td><MonitorRankBadge :rank="row.rank" /></td>
-                  <td>
-                    <strong
-                      class="font-semibold"
-                      :class="row.is_self ? 'monitor-v2__row-name--self' : 'monitor-v2__cell-name'"
-                    >
-                      {{ row.display_label }}
-                      <span
-                        v-if="row.is_self"
-                        class="badge badge-primary ml-2 !px-1.5 !py-0 text-[10px]"
-                      >{{ t('channelMonitorV2.currentUser') }}</span>
-                    </strong>
-                  </td>
-                  <td>
-                    <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
-                    <small class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
-                  </td>
-                  <td>
-                    <span class="block">{{ formatMs(row.metrics.ttft.p50_ms) }}</span>
-                    <small class="monitor-v2__cell-sub text-xs">{{ latencyDetail(row.metrics.ttft) }}</small>
-                  </td>
-                  <td v-if="showThroughput" :title="exactTps(row.metrics.tpm)">{{ formatTps(row.metrics.tpm) }}</td>
-                  <td>{{ formatPercent(row.metrics.cache_rate) }}</td>
-                  <td v-if="showThroughput">{{ formatRate(row.metrics.rpm) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div v-if="tabLoading" class="monitor-v2__tab-state empty-state py-10 text-sm">{{ t('common.loading') }}</div>
-          <div v-else-if="activeRowsEmpty" class="empty-state py-10">
-            <p class="empty-state-title text-base">
-              {{
-                bootstrapActive
-                  ? t('channelMonitorV2.bootstrap.title')
-                  : t('channelMonitorV2.empty.title')
-              }}
-            </p>
-            <p class="empty-state-description">
-              {{
-                bootstrapActive
-                  ? t('channelMonitorV2.bootstrap.description')
-                  : t('channelMonitorV2.empty.description')
-              }}
-            </p>
-            <button
-              v-if="!bootstrapActive"
-              type="button"
-              class="st-btn st-btn--quiet st-btn--sm"
-              :disabled="loading"
-              @click="reload(false)"
-            >
-              {{ c('action.retry') }}
-            </button>
+            <div v-else-if="activeTab === 'users' && userRows.length" class="table-container border-0">
+              <table class="table monitor-table min-w-[640px]">
+                <thead>
+                  <tr>
+                    <th class="w-16">{{ t('channelMonitorV2.table.rank') }}</th>
+                    <th>{{ t('channelMonitorV2.table.user') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.successRate') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.ttftP50') }}</th>
+                    <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.tps') }}</th>
+                    <th>{{ t('channelMonitorV2.metrics.cacheRate') }}</th>
+                    <th v-if="showThroughput">{{ t('channelMonitorV2.metrics.rpm') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in userRows"
+                    :key="row.user_id || row.display_label"
+                    :class="row.is_self ? 'monitor-v2__row--self' : ''"
+                  >
+                    <td><MonitorRankBadge :rank="row.rank" /></td>
+                    <td>
+                      <strong
+                        class="font-semibold"
+                        :class="row.is_self ? 'monitor-v2__row-name--self' : 'monitor-v2__cell-name'"
+                      >
+                        {{ row.display_label }}
+                        <span
+                          v-if="row.is_self"
+                          class="badge badge-primary ml-2 !px-1.5 !py-0 text-[10px]"
+                        >{{ t('channelMonitorV2.currentUser') }}</span>
+                      </strong>
+                    </td>
+                    <td>
+                      <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
+                      <small class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
+                    </td>
+                    <td>
+                      <span class="block">{{ formatMs(row.metrics.ttft.p50_ms) }}</span>
+                      <small class="monitor-v2__cell-sub text-xs">{{ latencyDetail(row.metrics.ttft) }}</small>
+                    </td>
+                    <td v-if="showThroughput" :title="exactTps(row.metrics.tpm)">{{ formatTps(row.metrics.tpm) }}</td>
+                    <td>{{ formatPercent(row.metrics.cache_rate) }}</td>
+                    <td v-if="showThroughput">{{ formatRate(row.metrics.rpm) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="tabError" class="empty-state py-10" role="alert">
+              <p class="empty-state-title text-base">{{ t('channelMonitorV2.detailLoadFailed') }}</p>
+              <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="loadTab()">{{ c('action.retry') }}</button>
+            </div>
+            <div v-else-if="tabLoading && activeRowsEmpty" class="monitor-v2__tab-state empty-state py-10 text-sm" role="status">{{ t('common.loading') }}</div>
+            <div v-else-if="activeRowsEmpty" class="empty-state py-10">
+              <p class="empty-state-title text-base">
+                {{
+                  bootstrapActive
+                    ? t('channelMonitorV2.bootstrap.title')
+                    : t('channelMonitorV2.empty.title')
+                }}
+              </p>
+              <p class="empty-state-description">
+                {{
+                  bootstrapActive
+                    ? t('channelMonitorV2.bootstrap.description')
+                    : t('channelMonitorV2.empty.description')
+                }}
+              </p>
+              <button
+                v-if="!bootstrapActive"
+                type="button"
+                class="st-btn st-btn--quiet st-btn--sm"
+                @click="loadTab()"
+              >
+                {{ c('action.retry') }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -556,11 +571,15 @@ const modelRows = ref<MonitorModelRow[]>([])
 const errorRows = ref<MonitorErrorRow[]>([])
 const userRows = ref<MonitorUserRow[]>([])
 const loading = ref(false)
-const tabLoading = ref(false)
+const tabLoading = ref(true)
+const tabError = ref(false)
+const detailPanel = ref<HTMLElement | null>(null)
+const detailPanelHeight = ref(0)
 const refreshing = ref(false)
 const loadError = ref(false)
 const expandedErrors = ref(new Set<string>())
 let controller: AbortController | null = null
+let tabController: AbortController | null = null
 let sequence = 0
 let autoRefreshTimer: number | null = null
 
@@ -687,7 +706,9 @@ function parseTrendView(value: unknown): TrendView {
 }
 function syncQuery() {
   void router.replace({
+    hash: route.hash,
     query: {
+      ...route.query,
       range: filter.value.range,
       platform: filter.value.platforms.join(',') || undefined,
       group: filter.value.groupIds.join(',') || undefined,
@@ -721,7 +742,6 @@ async function loadMetrics(signal?: AbortSignal, id = sequence) {
   snapshot.value = nextSnapshot
   matrix.value = nextMatrix
   scheduleAutoRefresh()
-  await loadTab(signal, id)
 }
 
 async function reload(silent = true) {
@@ -736,6 +756,7 @@ async function reload(silent = true) {
     await Promise.all([
       loadDimensions(request.signal, id),
       loadMetrics(request.signal, id),
+      loadTab(),
     ])
     loadError.value = false
   } catch (error) {
@@ -746,7 +767,6 @@ async function reload(silent = true) {
   } finally {
     if (id === sequence) {
       loading.value = false
-      tabLoading.value = false
       refreshing.value = false
     }
   }
@@ -761,7 +781,7 @@ async function reloadMetricsOnly(silent = true) {
   refreshing.value = true
   if (!silent) loading.value = true
   try {
-    await loadMetrics(request.signal, id)
+    await Promise.all([loadMetrics(request.signal, id), loadTab()])
   } catch (error) {
     if ((error as { name?: string }).name !== 'CanceledError') {
       appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.loadFailed')))
@@ -769,30 +789,69 @@ async function reloadMetricsOnly(silent = true) {
   } finally {
     if (id === sequence) {
       loading.value = false
-      tabLoading.value = false
       refreshing.value = false
     }
   }
 }
-async function loadTab(signal?: AbortSignal, id = sequence) {
+async function loadTab() {
+  tabController?.abort()
+  const request = new AbortController()
+  tabController = request
+  const { signal } = request
+  const tab = activeTab.value
+  const selectedFilter = filter.value
   tabLoading.value = true
+  tabError.value = false
   try {
-    if (activeTab.value === 'models') {
-      modelRows.value = (await api.getModels(filter.value, false, signal)).items || []
-    } else if (activeTab.value === 'errors') {
-      errorRows.value = (await api.getErrors(filter.value, false, signal)).items || []
+    if (tab === 'models') {
+      const result = await api.getModels(selectedFilter, false, signal)
+      if (!signal.aborted) modelRows.value = result.items ?? []
+    } else if (tab === 'errors') {
+      const result = await api.getErrors(selectedFilter, false, signal)
+      if (!signal.aborted) errorRows.value = result.items ?? []
     } else if (showUserRanking.value) {
-      userRows.value = (await api.getUsers(filter.value, false, signal)).items || []
-    } else {
-      userRows.value = []
+      const result = await api.getUsers(selectedFilter, false, signal)
+      if (!signal.aborted) userRows.value = result.items ?? []
     }
-  } catch (error) {
-    const e = error as { name?: string; code?: string }
-    if (e?.name === 'AbortError' || e?.name === 'CanceledError' || e?.code === 'ERR_CANCELED') return
-    appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.detailLoadFailed')))
+  } catch {
+    if (!signal.aborted) tabError.value = true
   } finally {
-    if (id === sequence) tabLoading.value = false
+    if (tabController === request) {
+      tabController = null
+      tabLoading.value = false
+    }
   }
+}
+
+function selectDetailTab(tab: Tab) {
+  if (activeTab.value === tab) return
+  const page = document.scrollingElement
+  const bounds = detailPanel.value?.getBoundingClientRect()
+  // Keep the current viewport reachable when the next tab has fewer rows.
+  if (page && bounds && page.scrollTop > 0) {
+    const spaceBelowPanel = page.scrollHeight - page.scrollTop - bounds.bottom
+    detailPanelHeight.value = Math.max(0, Math.ceil(page.clientHeight - bounds.top - spaceBelowPanel))
+  } else {
+    detailPanelHeight.value = 0
+  }
+  activeTab.value = tab
+}
+
+function onDetailTabKeydown(event: KeyboardEvent) {
+  const items = tabs.value
+  const index = items.findIndex(item => item.value === activeTab.value)
+  let nextIndex: number
+  switch (event.key) {
+    case 'ArrowRight': nextIndex = (index + 1) % items.length; break
+    case 'ArrowLeft': nextIndex = (index + items.length - 1) % items.length; break
+    case 'Home': nextIndex = 0; break
+    case 'End': nextIndex = items.length - 1; break
+    default: return
+  }
+  event.preventDefault()
+  const next = items[nextIndex].value
+  selectDetailTab(next)
+  document.getElementById('monitor-detail-tab-' + next)?.focus({ preventScroll: true })
 }
 function setRange(value: MonitorRange) {
   filter.value.range = value
@@ -900,6 +959,9 @@ watch(
   filter,
   () => {
     syncQuery()
+    modelRows.value = []
+    errorRows.value = []
+    userRows.value = []
     const rangeChanged = filter.value.range !== lastRange
     lastRange = filter.value.range
     if (rangeChanged) void reload(true)
@@ -925,6 +987,7 @@ watch(showUserRanking, (allowed) => {
 onMounted(() => void reload(false))
 onBeforeUnmount(() => {
   controller?.abort()
+  tabController?.abort()
   if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
 })
 </script>
