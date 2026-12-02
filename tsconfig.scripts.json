@@ -16,5 +16,13 @@
     "noFallthroughCasesInSwitch": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["scripts/devstack/**/*.ts", "scripts/env.ts", "scripts/dev-agent-import.ts", "scripts/agent-import-config.ts", "scripts/dev/dev-reset.ts", "scripts/types/**/*.d.ts"]
+  "include": [
+    "scripts/devstack/**/*.ts",
+    "scripts/*.ts",
+    "scripts/dev/*.ts",
+    "scripts/env.ts",
+    "scripts/dev-agent-import.ts",
+    "scripts/agent-import-config.ts",
+    "scripts/types/**/*.d.ts"
+  ]
 }

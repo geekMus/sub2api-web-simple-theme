@@ -24,7 +24,7 @@
 | --- | --- |
 | 管理端页面 / 组件 | **不改**，上游原版 |
 | 给管理端加扩展 | `src/upstream-ext/**` + `src/router/index.ts`（参考 `AdminModelPlazaView.vue`） |
-| 上游同步 | `bun scripts/sync-upstream.mjs --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
+| 上游同步 | `bun scripts/sync-upstream.ts --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
 
 ## 内核区（改动必须登记）
 
@@ -41,10 +41,10 @@
 
 | 想做的事 | 落点 |
 | --- | --- |
-| 改四区守卫 | `scripts/check-boundaries.mjs` + [structure.md](./structure.md) + `AGENTS.md` |
-| 改内核补丁校验 | `scripts/check-kernel-drift.mjs` + `docs/KERNEL-PATCHES.md` |
-| 改上游同步 | `scripts/sync-upstream.mjs` |
-| 截图 / 巡检 | `scripts/dev/shot.mjs`、`scripts/dev/verify.mjs`（见 [verify.md](./verify.md)） |
+| 改四区守卫 | `scripts/check-boundaries.ts` + [structure.md](./structure.md) + `AGENTS.md` |
+| 改内核补丁校验 | `scripts/check-kernel-drift.ts` + `docs/KERNEL-PATCHES.md` |
+| 改上游同步 | `scripts/sync-upstream.ts` |
+| 截图 / 巡检 | `scripts/dev/shot.ts`、`scripts/dev/verify.ts`（见 [verify.md](./verify.md)） |
 | 改开发栈 | `scripts/devstack/**` + `docs/DEVSTACK.md` |
 | 改文档 | `README.md`、`AGENTS.md`、`agents/**`、`docs/**` |
 

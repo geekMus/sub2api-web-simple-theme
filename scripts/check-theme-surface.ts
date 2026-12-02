@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * scripts/check-theme-surface.mjs —— 用户端「底色 / 高度口径」守卫
+ * scripts/check-theme-surface.ts —— 用户端「底色 / 高度口径」守卫
  * ================================================================
  *
  * 防的是这类回归：页面底部漏出一条颜色不对的横条。
@@ -10,7 +10,7 @@
  *   --st-canvas（#0b0c10 近黑）。移动端 100vh ≠ 100dvh（地址栏收放），.st-root 比 body
  *   矮一截，底部就漏出 body 那层蓝 —— 看起来像「布局漏底」。
  *
- * 四条规则（零依赖，Node >= 20）：
+ * 四条规则（零依赖，Bun 直接跑 TS）：
  *
  *   R1 画布兜底：simple-theme.css 必须把 html / body 也刷成 --st-canvas。
  *   R2 高度口径：用户端里定高的 vh（height / min-height）必须给出同值 dvh，
@@ -19,9 +19,9 @@
  *   R4 全屏遮罩底色：fixed inset-0 的遮罩不要用浅色底且无暗色覆盖。
  *
  * 用法：
- *   node scripts/check-theme-surface.mjs            # 人类可读；有违规 exit 1
- *   node scripts/check-theme-surface.mjs --json     # 机器可读
- *   node scripts/check-theme-surface.mjs --help
+ *   bun scripts/check-theme-surface.ts            # 人类可读；有违规 exit 1
+ *   bun scripts/check-theme-surface.ts --json     # 机器可读
+ *   bun scripts/check-theme-surface.ts --help
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -33,16 +33,33 @@ const ROOT = resolve(SCRIPT_DIR, '..')
 const THEME_DIR = join(ROOT, 'src', 'theme')
 const THEME_CSS = join(THEME_DIR, 'styles', 'simple-theme.css')
 
-function fail(message, code = 2) {
+/** 规则编号 */
+type RuleId = 'R1' | 'R2' | 'R3' | 'R4'
+
+/** 一条口径问题 */
+interface SurfaceIssue {
+  rule: RuleId
+  file: string
+  line?: number
+  detail: string
+}
+
+/** 命令行选项 */
+interface Options {
+  json: boolean
+  help: boolean
+}
+
+function fail(message: string, code = 2): never {
   console.error('✗ ' + message)
   process.exit(code)
 }
 
-function printHelp() {
+function printHelp(): void {
   console.log(
     [
       '用法：',
-      '  node scripts/check-theme-surface.mjs [选项]',
+      '  bun scripts/check-theme-surface.ts [选项]',
       '',
       '选项：',
       '  --json      输出机器可读 JSON',
@@ -54,8 +71,8 @@ function printHelp() {
   )
 }
 
-function parseArgs(argv) {
-  const opts = { json: false, help: false }
+function parseArgs(argv: string[]): Options {
+  const opts: Options = { json: false, help: false }
   for (const arg of argv) {
     if (arg === '--json') opts.json = true
     else if (arg === '--help' || arg === '-h') opts.help = true
@@ -64,8 +81,8 @@ function parseArgs(argv) {
   return opts
 }
 
-function listFiles(dir, base = dir) {
-  const out = []
+function listFiles(dir: string, base: string = dir): string[] {
+  const out: string[] = []
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
@@ -77,7 +94,7 @@ function listFiles(dir, base = dir) {
   return out.sort()
 }
 
-function isCommentLine(trimmed) {
+function isCommentLine(trimmed: string): boolean {
   return (
     trimmed.startsWith('*') ||
     trimmed.startsWith('//') ||
@@ -87,8 +104,8 @@ function isCommentLine(trimmed) {
 }
 
 /** R1：html / body 是否也被刷成 --st-canvas */
-function checkCanvasBacking() {
-  const issues = []
+function checkCanvasBacking(): SurfaceIssue[] {
+  const issues: SurfaceIssue[] = []
   if (!existsSync(THEME_CSS)) {
     issues.push({ rule: 'R1', file: 'src/theme/styles/simple-theme.css', detail: '文件不存在' })
     return issues
@@ -122,8 +139,8 @@ function checkCanvasBacking() {
  *   2. 附近若干行内出现同值 dvh（渐进覆盖写法）；
  *   3. 附近出现 `@supports not (height: 1dvh)`（老浏览器兜底）。
  */
-function checkViewportUnits(files) {
-  const issues = []
+function checkViewportUnits(files: string[]): SurfaceIssue[] {
+  const issues: SurfaceIssue[] = []
   for (const rel of files) {
     const text = readFileSync(join(THEME_DIR, rel), 'utf8')
     const lines = text.split(/\r?\n/)
@@ -164,8 +181,8 @@ function checkViewportUnits(files) {
 }
 
 /** R3：用户端组件不要用 h-screen / min-h-screen */
-function checkScreenHeight(files) {
-  const issues = []
+function checkScreenHeight(files: string[]): SurfaceIssue[] {
+  const issues: SurfaceIssue[] = []
   for (const rel of files) {
     if (!rel.endsWith('.vue')) continue
     const text = readFileSync(join(THEME_DIR, rel), 'utf8')
@@ -185,8 +202,8 @@ function checkScreenHeight(files) {
 }
 
 /** R4：fixed inset-0 遮罩不要用浅色底且无暗色覆盖 */
-function checkFullscreenOverlay(files) {
-  const issues = []
+function checkFullscreenOverlay(files: string[]): SurfaceIssue[] {
+  const issues: SurfaceIssue[] = []
   for (const rel of files) {
     if (!rel.endsWith('.vue')) continue
     const text = readFileSync(join(THEME_DIR, rel), 'utf8')
@@ -208,7 +225,14 @@ function checkFullscreenOverlay(files) {
   return issues
 }
 
-function main() {
+const RULE_LABELS: Record<RuleId, string> = {
+  R1: '画布兜底',
+  R2: '高度口径',
+  R3: 'h-screen',
+  R4: '全屏遮罩底色',
+}
+
+function main(): void {
   const opts = parseArgs(process.argv.slice(2))
   if (opts.help) {
     printHelp()
@@ -217,7 +241,7 @@ function main() {
   if (!existsSync(THEME_DIR)) fail('找不到 src/theme')
 
   const files = listFiles(THEME_DIR)
-  const issues = [
+  const issues: SurfaceIssue[] = [
     ...checkCanvasBacking(),
     ...checkViewportUnits(files),
     ...checkScreenHeight(files),
@@ -238,9 +262,8 @@ function main() {
     console.log('✔ 底色与高度口径一致：html / body / .st-root 三层同底色，定高都给了 dvh 口径。')
     return
   }
-  const labels = { R1: '画布兜底', R2: '高度口径', R3: 'h-screen', R4: '全屏遮罩底色' }
   for (const issue of issues) {
-    console.log('✘ [' + issue.rule + ' ' + labels[issue.rule] + '] ' + issue.file + (issue.line ? ':' + issue.line : ''))
+    console.log('✘ [' + issue.rule + ' ' + RULE_LABELS[issue.rule] + '] ' + issue.file + (issue.line ? ':' + issue.line : ''))
     console.log('   ' + issue.detail)
   }
   console.log('')

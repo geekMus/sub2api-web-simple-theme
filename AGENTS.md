@@ -12,7 +12,7 @@
 | --- | --- |
 | `src/api/**` | axios 实例、拦截器、token 刷新、错误分类 = 后端契约 |
 | `src/types/**` | 后端契约的类型映射 |
-| `src/upstream/**` | `scripts/sync-upstream.mjs` 生成，手改会被覆盖 |
+| `src/upstream/**` | `scripts/sync-upstream.ts` 生成，手改会被覆盖 |
 | `src/upstream/views/admin/**`、`AppLayout`/`AppSidebar`/`AppHeader` | 管理端冻结，须与上游逐像素一致 |
 
 即使「为了让类型编译通过」也不许动前两项。需要后端没给的字段时，在
@@ -36,8 +36,8 @@ bun run lint:check     # eslint
 bun run typecheck      # vue-tsc --noEmit
 ```
 
-按改动追加：改 import → `bun scripts/check-boundaries.mjs`；动内核 → `bun scripts/check-kernel-drift.mjs`；
-改用户端样式或高度 → `bun scripts/check-theme-surface.mjs`。
+按改动追加：改 import → `bun scripts/check-boundaries.ts`；动内核 → `bun scripts/check-kernel-drift.ts`；
+改用户端样式或高度 → `bun scripts/check-theme-surface.ts`。
 
 本项目**不写单元测试**，不要引入测试框架。
 

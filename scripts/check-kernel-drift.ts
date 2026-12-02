@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * scripts/check-kernel-drift.mjs —— 内核区漂移检查
+ * scripts/check-kernel-drift.ts —— 内核区漂移检查
  * ================================================
  *
  * 对比本仓库内核区：
@@ -19,11 +19,11 @@
  *   未登记的「我们改过的文件」会让脚本 exit 1。
  *
  * 用法：
- *   node scripts/check-kernel-drift.mjs
- *   node scripts/check-kernel-drift.mjs --json
- *   node scripts/check-kernel-drift.mjs --source .devstack/upstream
+ *   bun scripts/check-kernel-drift.ts
+ *   bun scripts/check-kernel-drift.ts --json
+ *   bun scripts/check-kernel-drift.ts --source .devstack/upstream
  *
- * 零依赖，Node >= 20。
+ * 零依赖，Bun 直接跑 TS。
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -37,11 +37,44 @@ const ROOT = resolve(SCRIPT_DIR, '..')
 const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
+/** 命令行选项 */
+interface Options {
+  json: boolean
+  source: string | null
+  help: boolean
+}
+
+/** docs/KERNEL-PATCHES.md 里登记的一条补丁 */
+interface KernelPatch {
+  file: string
+  summary: string
+  reason: string
+}
+
+/** 补丁登记文档的读取结果 */
+interface PatchInfo {
+  exists: boolean
+  patches: KernelPatch[]
+}
+
+/** upstream.lock.json 的最小形状 */
+interface UpstreamLock {
+  repo?: string
+  ref?: string
+  version?: string
+  versionBase?: string
+  commitsAhead?: number
+  commitDate?: string
+  commitSubject?: string
+  syncedAt?: string
+  fileCount?: number
+}
+
 /**
  * 定位上游源码快照：默认用项目内的 `.devstack/upstream`（由 `bun check:kernel` 按需拉取），
  * 不再依赖开发者电脑上预先存在的同级目录。可用 `--source <dir>` 显式覆盖。
  */
-function resolveUpstream(root, explicit) {
+function resolveUpstream(root: string, explicit: string | null): string | null {
   if (explicit) {
     const dir = resolve(root, explicit)
     if (!existsSync(join(dir, 'frontend', 'src', 'main.ts'))) {
@@ -55,16 +88,16 @@ function resolveUpstream(root, explicit) {
 }
 const PATCH_DOC = join(ROOT, 'docs', 'KERNEL-PATCHES.md')
 
-function fail(message, code = 2) {
+function fail(message: string, code = 2): never {
   console.error('✗ ' + message)
   process.exit(code)
 }
 
-function printHelp() {
+function printHelp(): void {
   console.log(
     [
       '用法：',
-      '  node scripts/check-kernel-drift.mjs [选项]',
+      '  bun scripts/check-kernel-drift.ts [选项]',
       '',
       '选项：',
       '  --json            输出机器可读 JSON',
@@ -77,8 +110,8 @@ function printHelp() {
   )
 }
 
-function parseArgs(argv) {
-  const opts = { json: false, source: null, help: false }
+function parseArgs(argv: string[]): Options {
+  const opts: Options = { json: false, source: null, help: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--json') {
@@ -86,7 +119,7 @@ function parseArgs(argv) {
     } else if (arg === '--help' || arg === '-h') {
       opts.help = true
     } else if (arg === '--source') {
-      opts.source = argv[i + 1]
+      opts.source = argv[i + 1] ?? null
       i += 1
       if (!opts.source) fail('--source 需要一个目录参数')
     } else if (arg.startsWith('--source=')) {
@@ -99,16 +132,16 @@ function parseArgs(argv) {
   return opts
 }
 
-function normalizeText(buffer) {
+function normalizeText(buffer: Buffer): string {
   let text = buffer.toString('utf8')
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
 }
 
-function listFiles(dir) {
-  const files = []
+function listFiles(dir: string): string[] {
+  const files: string[] = []
   if (!existsSync(dir)) return files
-  const walk = (current) => {
+  const walk = (current: string): void => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       if (entry.name === '__tests__' || entry.name === 'node_modules') continue
       const full = join(current, entry.name)
@@ -124,18 +157,18 @@ function listFiles(dir) {
   return files.sort()
 }
 
-function isKernelFile(filePath) {
+function isKernelFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/')
   return KERNEL_DIRS.some((dir) => normalized.startsWith(dir + '/')) && /\.[A-Za-z0-9]+$/.test(normalized)
 }
 
-function parsePatches(markdown) {
-  const patches = new Map()
+function parsePatches(markdown: string): KernelPatch[] {
+  const patches = new Map<string, KernelPatch>()
   const lines = markdown.split(/\r?\n/)
-  let current = null
+  let current: KernelPatch | null = null
   const quotedPath = /^\x60([^\x60]+)\x60$/
 
-  const commitCurrent = () => {
+  const commitCurrent = (): void => {
     if (current && current.file) patches.set(current.file, current)
     current = null
   }
@@ -194,15 +227,15 @@ function parsePatches(markdown) {
   return [...patches.values()].sort((a, b) => a.file.localeCompare(b.file))
 }
 
-function readPatches() {
+function readPatches(): PatchInfo {
   if (!existsSync(PATCH_DOC)) {
     return { exists: false, patches: [] }
   }
   return { exists: true, patches: parsePatches(readFileSync(PATCH_DOC, 'utf8')) }
 }
 
-function readTree(root) {
-  const tree = new Map()
+function readTree(root: string): Map<string, Buffer> {
+  const tree = new Map<string, Buffer>()
   for (const dir of KERNEL_DIRS) {
     const dirRoot = join(root, dir)
     for (const relPath of listFiles(dirRoot)) {
@@ -212,17 +245,17 @@ function readTree(root) {
   return tree
 }
 
-function compare(ours, upstream) {
-  const modified = []
-  const upstreamOnly = []
-  const oursOnly = []
+function compare(ours: Map<string, Buffer>, upstream: Map<string, Buffer>) {
+  const modified: string[] = []
+  const upstreamOnly: string[] = []
+  const oursOnly: string[] = []
 
-  const allKeys = new Set([...ours.keys(), ...upstream.keys()])
+  const allKeys = new Set<string>([...ours.keys(), ...upstream.keys()])
   for (const file of [...allKeys].sort()) {
     const oursExists = ours.has(file)
     const upstreamExists = upstream.has(file)
     if (oursExists && upstreamExists) {
-      if (normalizeText(ours.get(file)) !== normalizeText(upstream.get(file))) modified.push(file)
+      if (normalizeText(ours.get(file) as Buffer) !== normalizeText(upstream.get(file) as Buffer)) modified.push(file)
     } else if (upstreamExists) {
       upstreamOnly.push(file)
     } else {
@@ -232,7 +265,7 @@ function compare(ours, upstream) {
   return { modified, upstreamOnly, oursOnly }
 }
 
-async function main() {
+async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2))
   if (opts.help) {
     printHelp()
@@ -261,8 +294,8 @@ async function main() {
   const { modified, upstreamOnly, oursOnly } = compare(ours, upstream)
 
   const patchInfo = readPatches()
-  const registered = new Map(patchInfo.patches.map((patch) => [patch.file, patch]))
-  const modifiedSet = new Set(modified)
+  const registered = new Map<string, KernelPatch>(patchInfo.patches.map((patch) => [patch.file, patch]))
+  const modifiedSet = new Set<string>(modified)
   const unregistered = modified.filter((file) => !registered.has(file))
   const stalePatches = [...registered.keys()].filter((file) => !modifiedSet.has(file))
 
@@ -299,13 +332,12 @@ async function main() {
     return
   }
 
-  const lock = (() => {
-    try {
-      return JSON.parse(readFileSync(join(ROOT, 'upstream.lock.json'), 'utf8'))
-    } catch {
-      return null
-    }
-  })()
+  let lock: UpstreamLock | null = null
+  try {
+    lock = JSON.parse(readFileSync(join(ROOT, 'upstream.lock.json'), 'utf8')) as UpstreamLock
+  } catch {
+    lock = null
+  }
   if (lock && lock.version) console.log('上游版本：' + lock.version + (lock.commitDate ? '（' + lock.commitDate.slice(0, 10) + '）' : ''))
   console.log('内核漂移检查：src/{' + KERNEL_DIRS.join(',') + '} ↔ ' + result.upstream)
   console.log('补丁登记：' + result.patchDoc + (patchInfo.exists ? '（' + patchInfo.patches.length + ' 条）' : '（文件不存在）'))

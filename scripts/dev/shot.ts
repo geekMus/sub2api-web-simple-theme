@@ -1,14 +1,14 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * scripts/dev/shot.mjs
- * 无头 Edge 截图 + 登录态/主题注入工具（纯 Node，不引入任何新依赖）。
+ * scripts/dev/shot.ts
+ * 无头 Edge 截图 + 登录态/主题注入工具（Bun 直接跑 TS，不引入任何新依赖）。
  *
  * 用法:
- *   node scripts/dev/shot.mjs --url http://localhost:3000/home --out .tmp-shots/home.png 
+ *   bun scripts/dev/shot.ts --url http://localhost:3000/home --out .tmp-shots/home.png
  *     [--width 1440] [--height 900] [--wait 1200] [--theme dark|light] [--token <jwt>] [--user <json>]
  *
  * 实现要点:
- *   - 用 msedge.exe --headless=new 起一个独立临时 profile，CDP over WebSocket（Node 全局 WebSocket）驱动；
+ *   - 用 msedge.exe --headless=new 起一个独立临时 profile，CDP over WebSocket（全局 WebSocket）驱动；
  *     全程无窗口、不抢焦点、不置顶（绝不传 --headless=false）。
  *   - --token / --user / --theme 会先导航到同源根路径，用 Runtime.evaluate 写入 localStorage，再导航到 --url，
  *     这样应用启动时（src/main.ts initThemeClass、src/router/index.ts 的 checkAuth）就能读到注入值。
@@ -19,9 +19,9 @@
  */
 
 import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
 
 const EDGE_PATH = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
@@ -36,7 +36,7 @@ const STUB_USER = { id: 0, username: 'dev-screenshot', email: 'dev@example.inval
 const DEFAULTS = { width: 1440, height: 900, wait: 1200 }
 
 const USAGE = [
-  '用法: node scripts/dev/shot.mjs --url <url> --out <png> [选项]',
+  '用法: bun scripts/dev/shot.ts --url <url> --out <png> [选项]',
   '',
   '必填:',
   '  --url <url>            要截图的页面，例如 http://localhost:3000/home',
@@ -54,20 +54,131 @@ const USAGE = [
   '  EDGE_PATH              覆盖 msedge.exe 路径',
   '',
   '示例:',
-  '  node scripts/dev/shot.mjs --url http://localhost:3000/home --out .tmp-shots/home.png --theme dark',
-  '  node scripts/dev/shot.mjs --url http://localhost:3000/dashboard --out .tmp-shots/dash.png --token "$JWT" --user @user.json',
+  '  bun scripts/dev/shot.ts --url http://localhost:3000/home --out .tmp-shots/home.png --theme dark',
+  '  bun scripts/dev/shot.ts --url http://localhost:3000/dashboard --out .tmp-shots/dash.png --token "$JWT" --user @user.json',
 ].join('\n')
 
-function sleep(ms) {
+/** 命令行选项（--user 解析成对象后存在 user 里） */
+interface Options {
+  url: string | null
+  out: string | null
+  width: number
+  height: number
+  wait: number
+  theme: 'dark' | 'light' | null
+  token: string | null
+  user: Record<string, unknown> | null
+  help: boolean
+}
+
+/** 解析参数时的宽松形状：值先是字符串，随后归一化 */
+interface RawOptions {
+  url: string | null
+  out: string | null
+  width: number | string
+  height: number | string
+  wait: number | string
+  theme: string | null
+  token: string | null
+  user: string | Record<string, unknown> | null
+  help: boolean
+}
+
+/** 注入 localStorage 的内容 */
+interface InjectOptions {
+  token: string | null
+  userJson: string | null
+  theme: string | null
+}
+
+/** 回读 localStorage 的结果 */
+interface ReadBack {
+  token: string | null
+  user: string | null
+  theme: string | null
+  expiresAt: string | null
+}
+
+/** 页面布局指标 */
+interface Layout {
+  innerWidth: number
+  innerHeight: number
+  clientWidth: number
+  clientHeight?: number
+  scrollWidth: number
+  scrollHeight: number
+  devicePixelRatio: number
+  readyState: string
+}
+
+/** CDP 目标（/json/list 的一项） */
+interface CdpTarget {
+  type?: string
+  webSocketDebuggerUrl?: string
+}
+
+/** CDP 响应里的 error 字段 */
+interface CdpError {
+  message?: string
+  [key: string]: unknown
+}
+
+/** CDP 响应帧 */
+interface CdpMessage {
+  id?: number
+  method?: string
+  result?: Record<string, unknown>
+  error?: CdpError
+  params?: Record<string, unknown>
+}
+
+/** 一次待完成的 CDP 调用 */
+interface PendingCall {
+  method: string
+  resolve: (value: Record<string, unknown>) => void
+  reject: (error: Error) => void
+}
+
+/** 事件等待者 */
+interface Waiter {
+  resolve: (params: Record<string, unknown>) => void
+}
+
+/** launchEdge 的入参 */
+interface LaunchOptions {
+  port: number
+  profileDir: string
+  width: number
+  height: number
+}
+
+/** 截图脚本最终输出 */
+interface ShotSummary {
+  ok: boolean
+  url: string | null
+  finalUrl: string | null
+  out: string
+  width: number
+  height: number
+  theme: string | null
+  tokenInjected: boolean
+  userInjected: boolean
+  storage: ReadBack | null
+  layout: Layout | null
+  bytes: number
+  elapsedMs: number
+}
+
+function sleep(ms: number): Promise<void> {
   return new Promise(function (resolve) { setTimeout(resolve, ms) })
 }
 
-function fail(message) {
+function fail(message: string): never {
   throw new Error(message)
 }
 
-function parseArgs(argv) {
-  const opts = {
+function parseArgs(argv: string[]): RawOptions {
+  const opts: RawOptions = {
     url: null,
     out: null,
     width: DEFAULTS.width,
@@ -89,8 +200,8 @@ function parseArgs(argv) {
     }
     if (!arg.startsWith('--')) fail('无法识别的参数: ' + arg)
 
-    let key
-    let value
+    let key: string
+    let value: string
     const eq = arg.indexOf('=')
     if (eq !== -1) {
       key = arg.slice(2, eq)
@@ -104,48 +215,13 @@ function parseArgs(argv) {
     }
 
     if (known.indexOf(key) === -1) fail('未知参数: --' + key + '（--help 查看用法）')
-    opts[key] = value
-  }
-
-  if (opts.help) return opts
-
-  if (!opts.url) fail('缺少 --url')
-  if (!opts.out) fail('缺少 --out')
-
-  opts.width = toPositiveInt(opts.width, '--width')
-  opts.height = toPositiveInt(opts.height, '--height')
-  opts.wait = toPositiveInt(opts.wait, '--wait', true)
-
-  if (opts.theme !== null) {
-    if (opts.theme !== 'dark' && opts.theme !== 'light') fail('--theme 只能是 dark 或 light')
-  }
-
-  if (opts.user !== null) {
-    let raw = opts.user
-    if (raw.startsWith('@')) {
-      const file = raw.slice(1)
-      try {
-        raw = fs.readFileSync(file, 'utf8')
-      } catch (error) {
-        fail('读取 --user 文件失败: ' + file + ' (' + error.message + ')')
-      }
-    }
-    let parsed
-    try {
-      parsed = JSON.parse(raw)
-    } catch (error) {
-      fail('--user 不是合法 JSON: ' + error.message)
-    }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      fail('--user 必须是 JSON 对象，例如 {"id":1,"username":"dev","role":"admin"}')
-    }
-    opts.user = parsed
+    ;(opts as unknown as Record<string, string | number | boolean | null>)[key] = value
   }
 
   return opts
 }
 
-function toPositiveInt(value, name, allowZero) {
+function toPositiveInt(value: number | string, name: string, allowZero = false): number {
   const n = Number(value)
   const min = allowZero ? 0 : 1
   if (!Number.isFinite(n) || !Number.isInteger(n) || n < min) {
@@ -154,7 +230,56 @@ function toPositiveInt(value, name, allowZero) {
   return n
 }
 
-function getFreePort() {
+/** 参数归一化：把字符串值转成正式类型并做校验 */
+function normalizeArgs(raw: RawOptions): Options {
+  const opts: Options = {
+    url: raw.url,
+    out: raw.out,
+    width: toPositiveInt(raw.width, '--width'),
+    height: toPositiveInt(raw.height, '--height'),
+    wait: toPositiveInt(raw.wait, '--wait', true),
+    theme: null,
+    token: raw.token,
+    user: null,
+    help: raw.help
+  }
+
+  if (raw.help) return opts
+
+  if (!opts.url) fail('缺少 --url')
+  if (!opts.out) fail('缺少 --out')
+
+  if (raw.theme !== null) {
+    if (raw.theme !== 'dark' && raw.theme !== 'light') fail('--theme 只能是 dark 或 light')
+    opts.theme = raw.theme
+  }
+
+  if (raw.user !== null) {
+    let text = typeof raw.user === 'string' ? raw.user : JSON.stringify(raw.user)
+    if (text.startsWith('@')) {
+      const file = text.slice(1)
+      try {
+        text = fs.readFileSync(file, 'utf8')
+      } catch (error) {
+        fail('读取 --user 文件失败: ' + file + ' (' + (error instanceof Error ? error.message : String(error)) + ')')
+      }
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch (error) {
+      fail('--user 不是合法 JSON: ' + (error instanceof Error ? error.message : String(error)))
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      fail('--user 必须是 JSON 对象，例如 {"id":1,"username":"dev","role":"admin"}')
+    }
+    opts.user = parsed as Record<string, unknown>
+  }
+
+  return opts
+}
+
+function getFreePort(): Promise<number> {
   return new Promise(function (resolve, reject) {
     const server = net.createServer()
     server.unref()
@@ -170,11 +295,11 @@ function getFreePort() {
   })
 }
 
-function removeProfileDir(dir) {
+function removeProfileDir(dir: string): boolean {
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
       fs.rmSync(dir, { recursive: true, force: true })
-    } catch (error) {
+    } catch {
       /* Windows 上 msedge 退出后文件句柄可能短暂占用，稍后重试 */
     }
     if (!fs.existsSync(dir)) return true
@@ -183,7 +308,7 @@ function removeProfileDir(dir) {
     while (Date.now() < until) {
       try {
         fs.statSync(dir)
-      } catch (error) {
+      } catch {
         return true
       }
     }
@@ -191,25 +316,25 @@ function removeProfileDir(dir) {
   return !fs.existsSync(dir)
 }
 
-async function waitForDevToolsTarget(port, timeoutMs) {
+async function waitForDevToolsTarget(port: number, timeoutMs: number): Promise<CdpTarget> {
   const deadline = Date.now() + timeoutMs
-  let lastError = null
+  let lastError: Error | null = null
 
   while (Date.now() < deadline) {
     try {
       const response = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(2000) })
       if (response.ok) {
-        const targets = await response.json()
+        const targets = (await response.json()) as CdpTarget[]
         const page = Array.isArray(targets)
-          ? targets.find(function (t) { return t && t.type === 'page' && t.webSocketDebuggerUrl })
-          : null
+          ? targets.find(function (t) { return Boolean(t && t.type === 'page' && t.webSocketDebuggerUrl) })
+          : undefined
         if (page) return page
         lastError = new Error('DevTools 已就绪但没有可用的 page target')
       } else {
         lastError = new Error('GET /json/list -> HTTP ' + response.status)
       }
     } catch (error) {
-      lastError = error
+      lastError = error instanceof Error ? error : new Error(String(error))
     }
     await sleep(200)
   }
@@ -218,11 +343,17 @@ async function waitForDevToolsTarget(port, timeoutMs) {
 }
 
 class CdpSession {
-  constructor(ws) {
+  ws: WebSocket
+  nextId: number
+  pending: Map<number, PendingCall>
+  waiters: Map<string, Waiter[]>
+  closed: boolean
+
+  constructor(ws: WebSocket) {
     this.ws = ws
     this.nextId = 1
-    this.pending = new Map()
-    this.waiters = new Map()
+    this.pending = new Map<number, PendingCall>()
+    this.waiters = new Map<string, Waiter[]>()
     this.closed = false
 
     ws.addEventListener('message', (event) => this.onMessage(event.data))
@@ -236,11 +367,11 @@ class CdpSession {
     })
   }
 
-  onMessage(data) {
-    let message
+  onMessage(data: unknown): void {
+    let message: CdpMessage
     try {
-      message = JSON.parse(typeof data === 'string' ? data : String(data))
-    } catch (error) {
+      message = JSON.parse(typeof data === 'string' ? data : String(data)) as CdpMessage
+    } catch {
       return
     }
 
@@ -259,13 +390,13 @@ class CdpSession {
     if (message && message.method) {
       const queue = this.waiters.get(message.method)
       if (queue && queue.length > 0) {
-        const waiter = queue.shift()
+        const waiter = queue.shift() as Waiter
         waiter.resolve(message.params || {})
       }
     }
   }
 
-  send(method, params, timeoutMs) {
+  send(method: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<Record<string, unknown>> {
     const timeout = timeoutMs || 30000
     return new Promise((resolve, reject) => {
       if (this.closed) {
@@ -293,16 +424,16 @@ class CdpSession {
       } catch (error) {
         clearTimeout(timer)
         this.pending.delete(id)
-        reject(error)
+        reject(error instanceof Error ? error : new Error(String(error)))
       }
     })
   }
 
-  waitEvent(method, timeoutMs) {
+  waitEvent(method: string, timeoutMs?: number): Promise<Record<string, unknown>> {
     const timeout = timeoutMs || 30000
     return new Promise((resolve, reject) => {
       const queue = this.waiters.get(method) || []
-      const waiter = {
+      const waiter: Waiter = {
         resolve: (params) => {
           clearTimeout(timer)
           resolve(params)
@@ -319,28 +450,29 @@ class CdpSession {
     })
   }
 
-  close() {
+  close(): void {
     try {
       this.ws.close()
-    } catch (error) {
+    } catch {
       /* ignore */
     }
   }
 }
-function connectCdp(wsUrl, timeoutMs) {
+
+function connectCdp(wsUrl: string, timeoutMs: number): Promise<CdpSession> {
   return new Promise(function (resolve, reject) {
     let settled = false
-    let ws
+    let ws: WebSocket
     try {
       ws = new WebSocket(wsUrl)
     } catch (error) {
-      reject(error)
+      reject(error instanceof Error ? error : new Error(String(error)))
       return
     }
     const timer = setTimeout(function () {
       if (settled) return
       settled = true
-      try { ws.close() } catch (error) { /* ignore */ }
+      try { ws.close() } catch { /* ignore */ }
       reject(new Error('CDP WebSocket 连接超时 (' + timeoutMs + 'ms)'))
     }, timeoutMs)
 
@@ -360,7 +492,7 @@ function connectCdp(wsUrl, timeoutMs) {
   })
 }
 
-function launchEdge(options) {
+function launchEdge(options: LaunchOptions): ChildProcess {
   if (!fs.existsSync(EDGE_PATH)) {
     fail('找不到 msedge.exe: ' + EDGE_PATH + '（可用 EDGE_PATH 环境变量覆盖）')
   }
@@ -390,56 +522,63 @@ function launchEdge(options) {
   return child
 }
 
-async function evaluate(session, expression, timeoutMs) {
+async function evaluate(session: CdpSession, expression: string, timeoutMs?: number): Promise<unknown> {
   const result = await session.send(
     'Runtime.evaluate',
     { expression: expression, awaitPromise: true, returnByValue: true, userGesture: true },
     timeoutMs || 15000
   )
-  if (result && result.exceptionDetails) {
-    const detail = result.exceptionDetails
-    const text = (detail.exception && (detail.exception.description || detail.exception.value)) || detail.text || '未知异常'
+  const exceptionDetails = result.exceptionDetails as
+    | { exception?: { description?: string; value?: unknown }; text?: string }
+    | undefined
+  if (exceptionDetails) {
+    const text =
+      (exceptionDetails.exception && (exceptionDetails.exception.description || String(exceptionDetails.exception.value))) ||
+      exceptionDetails.text ||
+      '未知异常'
     fail('页面内脚本执行失败: ' + text)
   }
-  return result && result.result ? result.result.value : undefined
+  const inner = result.result as { value?: unknown } | undefined
+  return inner ? inner.value : undefined
 }
 
-async function waitForDocumentReady(session, timeoutMs) {
+async function waitForDocumentReady(session: CdpSession, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     try {
       const state = await evaluate(session, 'document.readyState', 5000)
       if (state === 'complete') return
     } catch (error) {
-      if (error && /CDP 连接已关闭/.test(error.message)) throw error
+      if (error instanceof Error && /CDP 连接已关闭/.test(error.message)) throw error
     }
     await sleep(100)
   }
   fail('页面在 ' + timeoutMs + 'ms 内未进入 readyState=complete')
 }
 
-async function navigate(session, url, timeoutMs) {
+async function navigate(session: CdpSession, url: string, timeoutMs: number): Promise<void> {
   const loaded = session.waitEvent('Page.loadEventFired', timeoutMs).catch(function () { return null })
   const result = await session.send('Page.navigate', { url: url }, timeoutMs)
-  if (result && result.errorText) fail('导航失败: ' + result.errorText + ' (' + url + ')')
+  const errorText = result.errorText as string | undefined
+  if (errorText) fail('导航失败: ' + errorText + ' (' + url + ')')
   await loaded
   await waitForDocumentReady(session, timeoutMs)
 }
 
-async function settlePage(session) {
+async function settlePage(session: CdpSession): Promise<void> {
   try {
     await evaluate(
       session,
       'new Promise(function (resolve) { function done() { requestAnimationFrame(function () { requestAnimationFrame(function () { resolve(true) }) }) } if (document.fonts && document.fonts.ready) { document.fonts.ready.then(done, done) } else { done() } })',
       10000
     )
-  } catch (error) {
+  } catch {
     /* 字体/动画收敛失败不应阻断截图 */
   }
 }
 
-async function captureScreenshot(session, timeoutMs) {
-  let lastError = null
+async function captureScreenshot(session: CdpSession, timeoutMs: number): Promise<string> {
+  let lastError: Error | null = null
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const shot = await session.send(
@@ -447,18 +586,19 @@ async function captureScreenshot(session, timeoutMs) {
         { format: 'png', fromSurface: true, captureBeyondViewport: false },
         timeoutMs
       )
-      if (shot && shot.data) return shot.data
+      const data = shot.data as string | undefined
+      if (data) return data
       lastError = new Error('截图返回为空')
     } catch (error) {
-      lastError = error
+      lastError = error instanceof Error ? error : new Error(String(error))
     }
     await sleep(300)
   }
   throw lastError || new Error('截图失败')
 }
 
-function buildInjectExpression(options) {
-  const statements = []
+function buildInjectExpression(options: InjectOptions): string | null {
+  const statements: string[] = []
 
   if (options.token) {
     statements.push('localStorage.setItem(' + JSON.stringify(LS_TOKEN) + ', ' + JSON.stringify(options.token) + ')')
@@ -481,7 +621,7 @@ function buildInjectExpression(options) {
   return '(function () { ' + statements.join('; ') + '; return true })()'
 }
 
-function buildReadBackExpression() {
+function buildReadBackExpression(): string {
   return (
     '(function () { return { ' +
     'token: localStorage.getItem(' + JSON.stringify(LS_TOKEN) + '), ' +
@@ -492,25 +632,25 @@ function buildReadBackExpression() {
   )
 }
 
-function killProcessTree(child) {
+function killProcessTree(child: ChildProcess): void {
   if (!child || !child.pid) return
   try {
     spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
-  } catch (error) {
+  } catch {
     /* ignore */
   }
   try {
     child.kill()
-  } catch (error) {
+  } catch {
     /* ignore */
   }
 }
 
-async function waitForExit(child, timeoutMs) {
+async function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   if (!child || child.exitCode !== null) return true
   return new Promise(function (resolve) {
-    let timer = null
-    function finish(value) {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    function finish(value: boolean): void {
       if (timer) clearTimeout(timer)
       resolve(value)
     }
@@ -519,16 +659,16 @@ async function waitForExit(child, timeoutMs) {
   })
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2))
+async function main(): Promise<number> {
+  const opts = normalizeArgs(parseArgs(process.argv.slice(2)))
   if (opts.help) {
     console.log(USAGE)
     return 0
   }
 
-  const targetUrl = new URL(opts.url)
+  const targetUrl = new URL(opts.url as string)
   const origin = targetUrl.origin
-  const outPath = path.resolve(process.cwd(), opts.out)
+  const outPath = path.resolve(process.cwd(), opts.out as string)
 
   const userJson = opts.user
     ? JSON.stringify(opts.user)
@@ -542,21 +682,36 @@ async function main() {
     )
   }
 
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-shot-'))
+  // 临时 profile 落在项目内（.gitignore 已覆盖 .tmp-edge-profile/），不再写到系统盘 Temp：
+  // 每个 profile 约 15-120MB / 数百到上千个文件，落在 C 盘会快速堆积。
+  const profileRoot = path.join(process.cwd(), '.tmp-edge-profile')
+  fs.mkdirSync(profileRoot, { recursive: true })
+  // 清掉上次异常退出（崩溃 / 被 kill）遗留的陈旧 profile。
+  // 只删超过 1 小时的，避免误删并发运行中的其他实例的 profile。
+  const staleBefore = Date.now() - 60 * 60 * 1000
+  for (const name of fs.readdirSync(profileRoot)) {
+    const dir = path.join(profileRoot, name)
+    try {
+      if (fs.statSync(dir).mtimeMs < staleBefore) fs.rmSync(dir, { recursive: true, force: true })
+    } catch {
+      /* ignore */
+    }
+  }
+  const profileDir = fs.mkdtempSync(path.join(profileRoot, 'edge-shot-'))
   const port = await getFreePort()
   const startedAt = Date.now()
 
-  let child = null
-  let session = null
-  let storage = null
-  let finalUrl = null
-  let layout = null
+  let child: ChildProcess | null = null
+  let session: CdpSession | null = null
+  let storage: ReadBack | null = null
+  let finalUrl: string | null = null
+  let layout: Layout | null = null
   let bytes = 0
 
   try {
     child = launchEdge({ port: port, profileDir: profileDir, width: opts.width, height: opts.height })
     const targetInfo = await waitForDevToolsTarget(port, 30000)
-    session = await connectCdp(targetInfo.webSocketDebuggerUrl, 15000)
+    session = await connectCdp(targetInfo.webSocketDebuggerUrl as string, 15000)
     await session.send('Page.enable', {}, 10000)
     await session.send('Runtime.enable', {}, 10000)
     await session.send(
@@ -569,7 +724,7 @@ async function main() {
     if (injectExpression) {
       await navigate(session, origin + '/', 30000)
       await evaluate(session, injectExpression, 10000)
-      storage = await evaluate(session, buildReadBackExpression(), 10000)
+      storage = (await evaluate(session, buildReadBackExpression(), 10000)) as ReadBack
       if (opts.token && storage && storage.token !== opts.token) {
         fail('localStorage.auth_token 写入校验失败，实际值: ' + String(storage.token))
       }
@@ -578,16 +733,16 @@ async function main() {
       }
     }
 
-    await navigate(session, opts.url, 30000)
+    await navigate(session, opts.url as string, 30000)
     if (opts.wait > 0) await sleep(opts.wait)
     await settlePage(session)
 
-    finalUrl = await evaluate(session, 'location.href', 10000)
-    layout = await evaluate(
+    finalUrl = (await evaluate(session, 'location.href', 10000)) as string
+    layout = (await evaluate(
       session,
       '(function () { var d = document.documentElement; return { innerWidth: window.innerWidth, innerHeight: window.innerHeight, clientWidth: d.clientWidth, scrollWidth: d.scrollWidth, scrollHeight: d.scrollHeight, devicePixelRatio: window.devicePixelRatio, readyState: document.readyState } })()',
       10000
-    )
+    )) as Layout
     const data = await captureScreenshot(session, 60000)
     const buffer = Buffer.from(data, 'base64')
     if (buffer.length < 100) fail('截图内容异常，字节数: ' + buffer.length)
@@ -598,7 +753,7 @@ async function main() {
     if (session) {
       try {
         await session.send('Browser.close', {}, 3000)
-      } catch (error) {
+      } catch {
         /* Edge 可能已自行退出 */
       }
       session.close()
@@ -615,7 +770,7 @@ async function main() {
     }
   }
 
-  const summary = {
+  const summary: ShotSummary = {
     ok: true,
     url: opts.url,
     finalUrl: finalUrl,
@@ -639,7 +794,7 @@ main().then(
     process.exitCode = code || 0
   },
   function (error) {
-    console.error('[shot] 失败: ' + (error && error.stack ? error.stack : error))
+    console.error('[shot] 失败: ' + (error instanceof Error && error.stack ? error.stack : String(error)))
     process.exitCode = 1
   }
 )

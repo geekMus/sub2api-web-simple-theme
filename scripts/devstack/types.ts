@@ -50,12 +50,19 @@ export interface TaskContext {
   title(text: string): void
   /** 更新状态 + 可选文字 */
   status(status: TaskStatus, text?: string): void
+  /** 只更新本行右侧的次要信息（端口 / 大小 / 进度条），不影响左侧文字 */
+  detail(text: string): void
 }
+
+/** 任务类型：决定运行中用哪个图标（下载用 Bun 的 🚚，其余用月相转轮） */
+export type TaskKind = 'download' | 'other'
 
 /** 任务板上的一项 */
 export interface Task {
   name: string
   title: string
+  /** 默认 other */
+  kind?: TaskKind
   run(context: TaskContext): void | Promise<void>
 }
 
@@ -64,12 +71,16 @@ export type PlanPhase = Task[] | (() => Task[] | null)
 
 /** 任务板：登记任务、维护每行状态、驱动重绘 */
 export interface TaskBoard {
-  add(name: string, title: string): void
+  add(name: string, title: string, kind?: TaskKind): void
   setStatus(name: string, status: TaskStatus, text?: string): void
   setText(name: string, text: string): void
+  /** 右侧次要信息（端口 / 下载进度 / 耗时） */
+  setDetail(name: string, detail: string): void
   /** 任务正常返回时补默认完成态；已自报 ok/skip 的不覆盖 */
   finishOk(name: string): void
   redraw(): void
+  /** 停止动画定时器（runPlan 收尾时调用，防止进程被 interval 挂住） */
+  dispose(): void
 }
 
 /** runPlan 的返回 */
@@ -79,14 +90,18 @@ export interface PlanResult {
   errors: unknown[]
 }
 
-/** 进度输出流：只用到 write 与 isTTY 判断 */
+/** 进度输出流：只用到 write、isTTY 与终端列数 */
 export interface ProgressStream {
   isTTY?: boolean
+  /** 终端列数；拿不到时为 undefined，此时不做右对齐 */
+  columns?: number
   write(chunk: string): boolean
 }
 
 /** 多行原地刷新渲染器 */
 export interface Renderer {
+  /** 是否在原地刷新（TTY 且未禁用）。非交互时任务板不启动动画，只逐行输出状态变化 */
+  readonly enabled: boolean
   render(lines: string[]): void
   /** 收尾：擦掉任务区并确保光标可见。可重复调用 */
   done(options?: { clear?: boolean }): void

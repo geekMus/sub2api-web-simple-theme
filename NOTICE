@@ -11,7 +11,7 @@ Upstream component:
 
 Derived portions:
   - src/upstream/** - generated from sub2api frontend/src by
-    scripts/sync-upstream.mjs, pinned ref
+    scripts/sync-upstream.ts, pinned ref
     81ce8356d9a289411987bdefeddc9710340d6d52
   - src/{api,types,stores,i18n,utils,composables,constants}/** - derived
     from sub2api frontend/src; local changes are documented in

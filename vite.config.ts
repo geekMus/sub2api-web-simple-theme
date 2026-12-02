@@ -182,6 +182,10 @@ export default defineConfig(() => {
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // 上游管理端 AccountsView 是冻结文件，无法在页面内做异步拆分；
+    // 它是当前唯一的超大 chunk（约 864 kB / gzip 180 kB），阈值定在 900 kB：
+    // 以后再冒出来超过 900 kB 的包，说明新增了需要拆分的东西。
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
         /**
@@ -200,8 +204,13 @@ export default defineConfig(() => {
               return 'vendor-vue'
             }
 
+            // xlsx 只在导出报表时按需加载，单独成块，避免把 vendor-ui 撑大
+            if (id.includes('/xlsx/')) {
+              return 'vendor-xlsx'
+            }
+
             // UI 工具库（较大，单独分离）
-            if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
+            if (id.includes('/@vueuse/')) {
               return 'vendor-ui'
             }
 

@@ -14,10 +14,10 @@
 │                               bun run dev 自动建号；.env 设 STACK_SETUP=1 走安装向导、不建号
 ├── scripts/
 │   ├── devstack/               开发栈：安装、启停、进度、日志、上游源码快照
-│   ├── sync-upstream.mjs       生成 src/upstream/**
-│   ├── check-boundaries.mjs    四区 import 守卫
-│   ├── check-kernel-drift.mjs  内核补丁登记守卫
-│   ├── check-theme-surface.mjs 底色与高度口径守卫
+│   ├── sync-upstream.ts       生成 src/upstream/**
+│   ├── check-boundaries.ts    四区 import 守卫
+│   ├── check-kernel-drift.ts  内核补丁登记守卫
+│   ├── check-theme-surface.ts 底色与高度口径守卫
 │   └── dev/                    截图、巡检、端口清理
 ├── docs/ agents/               文档
 └── src/                        见第 2 节
@@ -64,7 +64,7 @@ ext 与 compose 不受限。守卫脚本按 `@/` 别名与相对路径解析真�
 
 1. 改代码；
 2. 在 `docs/KERNEL-PATCHES.md` 补一行（文件 / 改动摘要 / 原因）；
-3. 跑 `bun scripts/check-kernel-drift.mjs`，必须 exit 0。
+3. 跑 `bun scripts/check-kernel-drift.ts`，必须 exit 0。
 
 脚本自动发现父目录里的原版 sub2api 仓库（优先 `../sub2api`），也可用 `--source <dir>` 指定。
 未登记的改动 → exit 1；登记了但无差异的陈旧行也会提示清理。上游没有、我们新增的内核文件不算补丁，
@@ -73,8 +73,8 @@ ext 与 compose 不受限。守卫脚本按 `@/` 别名与相对路径解析真�
 ## 5. 上游同步
 
 ```bash
-bun scripts/sync-upstream.mjs --dry-run     # 先看会变什么
-bun scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
+bun scripts/sync-upstream.ts --dry-run     # 先看会变什么
+bun scripts/sync-upstream.ts --ref <sha>   # 重新生成并更新 lock
 ```
 
 范围：上游 `frontend/src/{views/admin, views/setup, components, features, assets}` → `src/upstream/`。
@@ -103,14 +103,14 @@ bun scripts/sync-upstream.mjs --ref <sha>   # 重新生成并更新 lock
 半透明面会透出背后内容，300ms 内要换实底。按 computed style 动态发现（`data-st-vt-glass`），
 **不要改回手写选择器清单**。
 
-由 `scripts/check-theme-surface.mjs` 静态校验，有违规 exit 1。
+由 `scripts/check-theme-surface.ts` 静态校验，有违规 exit 1。
 
 ## 7. 守卫脚本
 
 ```bash
-bun scripts/check-boundaries.mjs          # 越界 exit 1；加 --json 出机器可读
-bun scripts/check-kernel-drift.mjs        # 未登记内核改动 exit 1；加 --json
-bun scripts/check-theme-surface.mjs       # 底色/高度不一致 exit 1
+bun scripts/check-boundaries.ts          # 越界 exit 1；加 --json 出机器可读
+bun scripts/check-kernel-drift.ts        # 未登记内核改动 exit 1；加 --json
+bun scripts/check-theme-surface.ts       # 底色/高度不一致 exit 1
 ```
 
 零依赖（Bun 内置的 Node 兼容模块，Bun >= 1.3）。

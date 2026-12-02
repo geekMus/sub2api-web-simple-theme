@@ -93,9 +93,9 @@ src/
 ```bash
 bun run lint:check                      # eslint
 bun run typecheck                       # vue-tsc
-bun scripts/check-boundaries.mjs    # 四区 import 方向
-bun scripts/check-kernel-drift.mjs  # 内核补丁登记
-bun scripts/check-theme-surface.mjs # 用户端底色与高度
+bun scripts/check-boundaries.ts    # 四区 import 方向
+bun scripts/check-kernel-drift.ts  # 内核补丁登记
+bun scripts/check-theme-surface.ts # 用户端底色与高度
 ```
 
 不写单元测试；界面改动用真实截图验收（见 [agents/verify.md](./agents/verify.md)）。

@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * scripts/check-boundaries.mjs —— 四区边界守卫
+ * scripts/check-boundaries.ts —— 四区边界守卫
  * =====================================================
  *
  * 扫描 `src/` 下所有 `.vue` / `.ts` 文件，解析其中的 import 语句路径
@@ -8,12 +8,12 @@
  * `import('x')`，支持 `@/` 别名与相对路径），解析成 `src/` 下的真实
  * 相对路径，再按「四区模型」判定 import 方向是否合法。
  *
- * 用法（在仓库根目录执行，不需要安装任何依赖，Node >= 20，ESM）：
+ * 用法（在仓库根目录执行，不需要安装任何依赖，Bun 直接跑 TS）：
  *
- *   node scripts/check-boundaries.mjs            # 人类可读报告；有违规 exit 1
- *   node scripts/check-boundaries.mjs --json     # 机器可读输出（CI / 生成报告用）
- *   node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）
- *   node scripts/check-boundaries.mjs --help     # 用法
+ *   bun scripts/check-boundaries.ts            # 人类可读报告；有违规 exit 1
+ *   bun scripts/check-boundaries.ts --json     # 机器可读输出（CI / 生成报告用）
+ *   bun scripts/check-boundaries.ts --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）
+ *   bun scripts/check-boundaries.ts --help     # 用法
  *
  * 分区（详见 agents/structure.md「四区 + 组装区」）：
  *
@@ -51,30 +51,54 @@ const SRC = join(ROOT, 'src')
 // 分区定义
 // ---------------------------------------------------------------------------
 
+/** 四区 + 组装区的区名 */
+type Zone = 'upstream' | 'theme' | 'ext' | 'compose' | 'kernel'
+
+/** 一条越界引用 */
+interface Violation {
+  type: string
+  from: string
+  line: number
+  spec: string
+  to: string
+  fromZone: Zone
+  toZone: Zone
+}
+
+/** 违规类型表的一行 */
+interface ViolationType {
+  key: string
+  from: Zone
+  to: Zone
+  heading: string
+}
+
+/** 从源码里抽出来的一条 import 目标 */
+interface ImportRef {
+  spec: string
+  line: number
+}
+
+/** 解析后的 src 内路径；非 src 内模块返回 null */
+interface ResolvedSpec {
+  rel: string
+  resolved: boolean
+}
+
 /** 内核目录：src/<dir>/**（内核必须保持中立） */
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
 
 /** 内核根文件 */
-const KERNEL_ROOT_FILES = new Set(['src/style.css'])
+const KERNEL_ROOT_FILES = new Set<string>(['src/style.css'])
 
 /** 组装区：路由表 + 应用根 + 入口，允许引用所有区 */
-const COMPOSE_ROOT_FILES = new Set(['src/App.vue', 'src/main.ts'])
-
-/** 区的中文名，用于报告 */
-const ZONE_LABELS = {
-  upstream: 'upstream（上游 UI 区）',
-  theme: 'theme（主题区）',
-  ext: 'upstream-ext（扩展区）',
-  compose: 'compose（组装区）',
-  kernel: 'kernel（内核区）',
-}
+const COMPOSE_ROOT_FILES = new Set<string>(['src/App.vue', 'src/main.ts'])
 
 /**
  * 判定一个 `src/` 下相对路径属于哪个区。
- * @param {string} relPosix 形如 "src/theme/views/HomeView.vue"
- * @returns {'upstream'|'theme'|'ext'|'compose'|'kernel'|null}
+ * @param relPosix 形如 "src/theme/views/HomeView.vue"
  */
-function classify(relPosix) {
+function classify(relPosix: string): Zone | null {
   if (relPosix === 'src/upstream' || relPosix.startsWith('src/upstream/')) return 'upstream'
   if (relPosix === 'src/theme' || relPosix.startsWith('src/theme/')) return 'theme'
   if (relPosix === 'src/upstream-ext' || relPosix.startsWith('src/upstream-ext/')) return 'ext'
@@ -87,11 +111,8 @@ function classify(relPosix) {
   return null
 }
 
-/**
- * 违规类型表：顺序即报告分组顺序。
- * @type {Array<{key: string, from: string, to: string, heading: string}>}
- */
-const VIOLATION_TYPES = [
+/** 违规类型表：顺序即报告分组顺序 */
+const VIOLATION_TYPES: ViolationType[] = [
   {
     key: 'theme->upstream',
     from: 'theme',
@@ -118,15 +139,13 @@ const VIOLATION_TYPES = [
   },
 ]
 
-const VIOLATION_TYPE_ORDER = new Map(VIOLATION_TYPES.map((type, index) => [type.key, index]))
+const VIOLATION_TYPE_ORDER = new Map<string, number>(VIOLATION_TYPES.map((type, index) => [type.key, index]))
 
 /**
  * 判断 fromZone -> toZone 是否违规。
- * @param {string} fromZone
- * @param {string} toZone
- * @returns {string|null} 违规类型 key；合法则 null
+ * @returns 违规类型 key；合法则 null
  */
-function violationType(fromZone, toZone) {
+function violationType(fromZone: Zone, toZone: Zone): string | null {
   if (fromZone === 'theme' && toZone === 'upstream') return 'theme->upstream'
   if (fromZone === 'upstream' && toZone === 'theme') return 'upstream->theme'
   if (fromZone === 'kernel' && toZone === 'upstream') return 'kernel->upstream'
@@ -139,11 +158,9 @@ function violationType(fromZone, toZone) {
 // 工具函数
 // ---------------------------------------------------------------------------
 
-/** @param {string} p */
-const toPosix = (p) => p.split(sep).join('/')
+const toPosix = (p: string): string => p.split(sep).join('/')
 
-/** @param {string} p */
-function isFile(p) {
+function isFile(p: string): boolean {
   try {
     return statSync(p).isFile()
   } catch {
@@ -151,12 +168,8 @@ function isFile(p) {
   }
 }
 
-/**
- * 递归收集 src 下的 .vue / .ts 文件。
- * @param {string} dirAbs
- * @param {string[]} out
- */
-function walk(dirAbs, out = []) {
+/** 递归收集 src 下的 .vue / .ts 文件 */
+function walk(dirAbs: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dirAbs, { withFileTypes: true })) {
     const abs = join(dirAbs, entry.name)
     if (entry.isDirectory()) {
@@ -172,12 +185,9 @@ function walk(dirAbs, out = []) {
 /**
  * 从源码文本里提取 import 语句的目标字符串及其行号。
  * 覆盖：import ... from 'x' / export ... from 'x' / import 'x' / import('x')
- * @param {string} source
- * @returns {Array<{ spec: string, line: number }>}
  */
-function extractImports(source) {
-  /** @type {Array<{spec: string, line: number}>} */
-  const found = []
+function extractImports(source: string): ImportRef[] {
+  const found: ImportRef[] = []
 
   // 预先算好每行起点，避免每个 match 都从头遍历源码。
   const lineStarts = [0]
@@ -185,8 +195,7 @@ function extractImports(source) {
     if (source.charCodeAt(i) === 10) lineStarts.push(i + 1)
   }
 
-  /** @param {number} index */
-  const lineOf = (index) => {
+  const lineOf = (index: number): number => {
     let lo = 0
     let hi = lineStarts.length - 1
     while (lo <= hi) {
@@ -207,14 +216,14 @@ function extractImports(source) {
   ]
 
   for (const pattern of patterns) {
-    let match
+    let match: RegExpExecArray | null
     while ((match = pattern.exec(source)) !== null) {
       found.push({ spec: match[1].trim(), line: lineOf(match.index) })
     }
   }
 
   // 去重（同一行同一目标可能被多条正则命中）
-  const seen = new Set()
+  const seen = new Set<string>()
   return found.filter((item) => {
     const key = item.line + '|' + item.spec
     if (seen.has(key)) return false
@@ -225,13 +234,11 @@ function extractImports(source) {
 
 /**
  * 把 import 说明符解析成 src 下的真实路径。
- * @param {string} fromAbsFile
- * @param {string} spec
- * @returns {{ rel: string, resolved: boolean } | null} 非 src 内模块返回 null
+ * @returns 非 src 内模块返回 null
  */
-function resolveSpec(fromAbsFile, spec) {
+function resolveSpec(fromAbsFile: string, spec: string): ResolvedSpec | null {
   const clean = spec.replace(/[?#].*$/, '')
-  let base = null
+  let base: string
   if (clean.startsWith('@/')) {
     base = join(SRC, clean.slice(2))
   } else if (clean.startsWith('.')) {
@@ -271,7 +278,7 @@ function resolveSpec(fromAbsFile, spec) {
 // 主流程
 // ---------------------------------------------------------------------------
 
-function main() {
+function main(): number {
   const argv = process.argv.slice(2)
   if (argv.includes('--help') || argv.includes('-h')) {
     printHelp()
@@ -279,7 +286,7 @@ function main() {
   }
 
   // --strict 是旧版白名单模式的遗留参数；四区模型没有白名单，保留它只为不打断旧命令。
-  const knownFlags = new Set(['--json', '--strict', '--help', '-h'])
+  const knownFlags = new Set<string>(['--json', '--strict', '--help', '-h'])
   const unknownFlags = argv.filter((arg) => !knownFlags.has(arg))
   if (unknownFlags.length) {
     console.error('[check-boundaries] 未知参数：' + unknownFlags.join(' '))
@@ -295,12 +302,8 @@ function main() {
   }
 
   const files = walk(SRC)
-  /** @type {Record<string, number>} */
-  const zoneFiles = { upstream: 0, theme: 0, ext: 0, compose: 0, kernel: 0, unknown: 0 }
-  /**
-   * @type {Array<{type: string, from: string, line: number, spec: string, to: string, fromZone: string, toZone: string}>}
-   */
-  const violations = []
+  const zoneFiles: Record<string, number> = { upstream: 0, theme: 0, ext: 0, compose: 0, kernel: 0, unknown: 0 }
+  const violations: Violation[] = []
   let importCount = 0
 
   for (const absFile of files) {
@@ -337,7 +340,7 @@ function main() {
       a.line - b.line,
   )
 
-  const byType = new Map(VIOLATION_TYPES.map((type) => [type.key, 0]))
+  const byType = new Map<string, number>(VIOLATION_TYPES.map((type) => [type.key, 0]))
   for (const violation of violations) {
     byType.set(violation.type, (byType.get(violation.type) ?? 0) + 1)
   }
@@ -381,16 +384,16 @@ function main() {
 // 输出
 // ---------------------------------------------------------------------------
 
-function printHelp() {
+function printHelp(): void {
   console.log(
     [
       '四区边界守卫',
       '',
       '用法：',
-      '  node scripts/check-boundaries.mjs            # 人类可读报告；有违规 exit 1',
-      '  node scripts/check-boundaries.mjs --json     # 机器可读输出（CI / 生成报告用）',
-      '  node scripts/check-boundaries.mjs --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）',
-      '  node scripts/check-boundaries.mjs --help     # 本说明',
+      '  bun scripts/check-boundaries.ts            # 人类可读报告；有违规 exit 1',
+      '  bun scripts/check-boundaries.ts --json     # 机器可读输出（CI / 生成报告用）',
+      '  bun scripts/check-boundaries.ts --strict   # 兼容旧参数，等价于默认（四区模型没有白名单）',
+      '  bun scripts/check-boundaries.ts --help     # 本说明',
       '',
       '分区：upstream / theme / upstream-ext / compose / kernel（详见 agents/structure.md）',
       '违规：theme→upstream、upstream→theme、kernel→upstream、kernel→theme；',
@@ -399,13 +402,18 @@ function printHelp() {
   )
 }
 
-/**
- * @param {{files: string[], importCount: number, zoneFiles: Record<string, number>, violations: Array<any>, byType: Map<string, number>}} data
- */
-function printHuman({ files, importCount, zoneFiles, violations, byType }) {
-  const out = []
-  const title = (text) => out.push('', text, '-'.repeat(Math.max(8, [...text].length)))
-  const fmt = (v) => {
+interface HumanReport {
+  files: string[]
+  importCount: number
+  zoneFiles: Record<string, number>
+  violations: Violation[]
+  byType: Map<string, number>
+}
+
+function printHuman({ files, importCount, zoneFiles, violations, byType }: HumanReport): void {
+  const out: string[] = []
+  const title = (text: string) => out.push('', text, '-'.repeat(Math.max(8, [...text].length)))
+  const fmt = (v: Violation) => {
     return '  ' + v.from + ':' + v.line + '  →  ' + v.to + '   (import "' + v.spec + '")'
   }
 
@@ -430,11 +438,9 @@ function printHuman({ files, importCount, zoneFiles, violations, byType }) {
       ' 条 src 内 import。',
   )
 
-  let hasRows = false
   for (const type of VIOLATION_TYPES) {
     const rows = violations.filter((violation) => violation.type === type.key)
     if (!rows.length) continue
-    hasRows = true
     title(type.heading + '（共 ' + rows.length + ' 条）')
     for (const row of rows) out.push(fmt(row))
   }
@@ -458,11 +464,11 @@ function printHuman({ files, importCount, zoneFiles, violations, byType }) {
   console.log(out.join('\n'))
 }
 
-let exitCode
+let exitCode: number
 try {
   exitCode = main()
 } catch (error) {
-  console.error('[check-boundaries] 运行失败：' + (error && error.stack ? error.stack : error))
+  console.error('[check-boundaries] 运行失败：' + (error instanceof Error && error.stack ? error.stack : String(error)))
   exitCode = 2
 }
 process.exitCode = exitCode

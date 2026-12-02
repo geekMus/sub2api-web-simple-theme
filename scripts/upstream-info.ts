@@ -1,10 +1,10 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * scripts/upstream-info.mjs —— 查看当前基于哪个上游版本，以及有没有更新
+ * scripts/upstream-info.ts —— 查看当前基于哪个上游版本，以及有没有更新
  * ==================================================================
  *
  * 用法：
- *   node scripts/upstream-info.mjs
+ *   bun scripts/upstream-info.ts
  *   bun upstream:info
  *
  * 输出：
@@ -24,9 +24,27 @@ import { PATHS } from './devstack/paths.ts'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCK = join(ROOT, 'upstream.lock.json')
 
-function readLock() {
+/** upstream.lock.json 的最小形状 */
+interface UpstreamLock {
+  repo?: string
+  ref?: string
+  version?: string
+  versionBase?: string
+  commitsAhead?: number
+  commitDate?: string
+  commitSubject?: string
+  syncedAt?: string
+  fileCount?: number
+}
+
+/** 快照目录里的 .snapshot.json 的最小形状 */
+interface SnapshotMeta {
+  ref?: string
+}
+
+function readLock(): UpstreamLock {
   try {
-    return JSON.parse(readFileSync(LOCK, 'utf8'))
+    return JSON.parse(readFileSync(LOCK, 'utf8')) as UpstreamLock
   } catch {
     console.error('✗ 读不到 upstream.lock.json')
     process.exit(1)
@@ -52,7 +70,7 @@ console.log('')
 const snapshotFile = join(PATHS.upstream, '.snapshot.json')
 if (existsSync(snapshotFile)) {
   try {
-    const meta = JSON.parse(readFileSync(snapshotFile, 'utf8'))
+    const meta = JSON.parse(readFileSync(snapshotFile, 'utf8')) as SnapshotMeta
     const fresh = meta.ref === lock.ref
     console.log('  本地快照    ' + (meta.ref || '').slice(0, 12) + (fresh ? '（与 lock 一致）' : '（与 lock 不一致，需重拉）'))
     console.log('')
@@ -65,14 +83,16 @@ if (existsSync(snapshotFile)) {
 }
 
 try {
-  const latest = await latestReleaseTag(lock.repo)
+  const latest = await latestReleaseTag(lock.repo ?? null)
   console.log('  上游最新 tag  ' + (latest || '(查不到)'))
   const currentBase = lock.versionBase || ''
   if (latest && currentBase && latest !== currentBase) {
     // 从当前锁定的 commit 算，而不是从 base tag：这样「落后多少」和实际要 review 的量一致
-    const behind = (await commitsBetween(lock.ref, latest, lock.repo)) ?? (await commitsBetween(currentBase, latest, lock.repo))
+    const behind =
+      (await commitsBetween(lock.ref ?? currentBase, latest, lock.repo ?? null)) ??
+      (await commitsBetween(currentBase, latest, lock.repo ?? null))
     console.log('  → 有更新：' + latest + ' 比当前 commit 多 ' + (behind ?? '?') + ' 个提交。')
-    console.log('    升级：node scripts/sync-upstream.mjs --ref ' + latest)
+    console.log('    升级：bun scripts/sync-upstream.ts --ref ' + latest)
   } else if (latest && currentBase === latest) {
     console.log('  → 已基于最新 tag（' + latest + '）。')
   } else {
