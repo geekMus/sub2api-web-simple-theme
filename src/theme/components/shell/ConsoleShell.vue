@@ -1,5 +1,5 @@
 <template>
-  <div class="st-root st-grain cc">
+  <div class="st-root st-root--user-palette st-grain cc">
     <div class="cc__rail-column" :class="{ 'cc__rail-column--collapsed': railCollapsed }">
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">

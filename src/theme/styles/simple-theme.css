@@ -23,7 +23,7 @@
   --st-line: #e6e6e8;
   --st-line-2: #d2d2d6;
 
-  /* 用户端基础强调色，首页和控制台可用预设覆盖。 */
+  /* 用户端基础强调色由用户外壳的预设覆盖。 */
   --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
   --st-brand-soft: rgba(201, 242, 74, 0.16);
@@ -124,7 +124,7 @@
   --st-atmos-noise: 0.045;
 }
 
-/* 首页和控制台的配色在根节点生效，图表和挂载到 body 的弹窗共用这些令牌。 */
+/* 用户外壳启用根节点配色，图表和挂载到 body 的弹窗共用这些令牌。 */
 :root {
   --st-palette-blue: #0961e8;
   --st-palette-lime: #c9f24a;
@@ -148,7 +148,7 @@
   --st-palette-line-strength: 32%;
 }
 
-:root:not(.st-palette-lime):has(.st-root.cc, .st-root > .nv--home) {
+:root:not(.st-palette-lime):has(.st-root--user-palette) {
   --st-brand: var(--st-selected-accent, var(--st-palette-blue));
   --st-brand-ink: var(--st-selected-ink, var(--st-palette-blue-ink));
   --st-brand-text: var(--st-selected-text, var(--st-palette-blue-text));
@@ -164,8 +164,8 @@
   --st-selected-text: var(--st-palette-iris-text);
 }
 
-/* 暗色首页和控制台沿用同一明度层级，画布、卡片和浮层从当前预设取色。 */
-:root.dark:has(.st-root.cc, .st-root > .nv--home) {
+/* 暗色用户页面的画布、卡片和浮层从当前预设取色。 */
+:root.dark:has(.st-root--user-palette) {
   --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
   --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
   --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
@@ -212,6 +212,15 @@ body:has(.st-root) {
   min-height: 100dvh;
 }
 
+.st-palette-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.st-palette-tools .palette-trigger { border: 1px solid var(--st-line); background: var(--st-bg); }
+
 .st-root ::selection { background: var(--st-brand); color: var(--st-brand-ink); }
 
 .st-atmos { display: none; }
@@ -219,7 +228,7 @@ body:has(.st-root) {
 
 /* 全局背景：一层「打光」+ 一层细噪点。
    亮色：右上品牌光 + 左侧/右下冷光，保持通透；
-   暗色：首页和控制台右上角的光晕跟随当前预设色。
+   暗色：用户页面右上角的光晕跟随当前预设色。
    强度全部走 --st-atmos-* 变量（见 :root / .dark），调色只改那几行。 */
 .st-root::before {
   content: "";
@@ -236,7 +245,7 @@ body:has(.st-root) {
   background:
     radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
 }
-.dark .st-root:is(.cc, :has(> .nv--home))::before {
+.dark .st-root--user-palette::before {
   background: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
 }
 

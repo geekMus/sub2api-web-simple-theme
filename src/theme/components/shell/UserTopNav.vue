@@ -2,7 +2,7 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--home': isHomeRoute, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
   >
     <div class="st-shell nv__in">
       <BrandMark class="nv__brand" :to="user ? '/dashboard' : '/home'" />
@@ -12,13 +12,11 @@
       </nav>
 
       <div class="nv__right">
-        <!-- 首页工具组：明暗、配色、语言。 -->
+        <!-- 用户端工具组：明暗、配色、语言。 -->
         <div class="nv__tools">
           <span class="nv__tools-cell"><ThemeToggle /></span>
-          <template v-if="isHomeRoute">
-            <span class="nv__tools-sep" aria-hidden="true"></span>
-            <PaletteSwitcher />
-          </template>
+          <span class="nv__tools-sep" aria-hidden="true"></span>
+          <PaletteSwitcher />
           <span class="nv__tools-sep" aria-hidden="true"></span>
           <span class="nv__tools-cell nv__tools-cell--lang"><LocaleSwitcher /></span>
         </div>
@@ -288,10 +286,10 @@ onBeforeUnmount(() => {
   .nv__tools :deep(.ls__chev) { display: none; }
   .nv__tools :deep(.ls__trigger) { padding-inline: 5px; gap: 0; }
   .nv__tools-cell--lang { padding-inline: 4px; }
-  .nv--home .nv__brand { flex: 0 1 auto; min-width: 0; }
-  .nv--home .nv__brand :deep(.bm__mark) { flex: none; }
-  .nv--home .nv__tools-cell { padding-inline: 2px; }
-  .nv--home .nv__auth { padding-inline: 10px; white-space: nowrap; }
+  .nv__brand { flex: 0 1 auto; min-width: 0; }
+  .nv__brand :deep(.bm__mark) { flex: none; }
+  .nv__tools-cell { padding-inline: 2px; }
+  .nv__auth { white-space: nowrap; }
 }
 .nv__tools :deep(.ls__trigger:hover) { background: var(--st-bg-soft); }
 /* 中线：细竖线，两侧各留一点呼吸 */
@@ -545,7 +543,7 @@ onBeforeUnmount(() => {
   .nv__auth {
     display: inline-flex;
     height: 34px;
-    padding-inline: 14px;
+    padding-inline: 10px;
     margin-left: 0;
     font-size: 0.82rem;
   }

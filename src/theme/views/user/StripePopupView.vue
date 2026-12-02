@@ -1,6 +1,7 @@
 <template>
-  <div class="st-root stripe-pop">
+  <div class="st-root st-root--user-palette stripe-pop">
     <div class="stripe-pop__wrap">
+      <div class="st-palette-tools"><PaletteSwitcher /></div>
       <div class="stripe-pop__panel st-card st-card--pad">
         <div v-if="amount" class="stripe-pop__amount">
           <p class="st-eyebrow">{{ t('payment.actualPay') }}</p>
@@ -37,6 +38,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import PaletteSwitcher from '@/theme/components/shell/PaletteSwitcher.vue'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { buildApiUrl } from '@/api/client'

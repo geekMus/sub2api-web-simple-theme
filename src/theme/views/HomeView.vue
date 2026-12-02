@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hasHomeContent" class="st-root">
+  <div v-if="hasHomeContent" class="st-root st-root--user-palette">
     <!-- 高度用 dvh：h-screen 写死 100vh，移动端地址栏收放时会比可视区高，底部被工具栏挡住 -->
     <iframe v-if="isHomeContentUrl" :src="homeContent.trim()" class="home-frame w-full border-0" title="home" />
     <div v-else v-html="homeContent"></div>
@@ -64,11 +64,13 @@
 import { computed, onMounted } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import { useUserPalette } from '@/theme/components/shell/userPalette'
 import TerminalArt from '@/theme/components/shell/art/TerminalArt.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 
+useUserPalette()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { c } = useSimpleCopy()
