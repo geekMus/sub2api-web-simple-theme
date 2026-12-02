@@ -25,12 +25,12 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，Bun 1.3。
 
 ## 快速开始
 
-只需 **Bun 1.3+**。PostgreSQL、Redis、后端二进制全在 `.devstack/`（已 gitignore）；
+安装 **Bun 1.3+** 和 **Node.js 22.18+**（如 Node.js 24 LTS）。开发栈用 Bun 启动，Vite 子进程默认用 PATH 中的 Node.js。PostgreSQL、Redis、后端二进制由 `.devstack/` 管理；
 上游源码按需拉取（`sync:upstream` / `check:kernel`），日常 `bun run dev` 用不到它。
 
 ```bash
 bun install
-bun run dev              # 首次下载约 350MB，之后复用
+bun run dev              # 首次下载缺失的组件，之后复用
 ```
 
 启动命令只有三条：
@@ -51,12 +51,12 @@ bun run dev              # 首次下载约 350MB，之后复用
 已有进程继续运行。前端从 `3000` 开始找空闲端口，访问启动输出中的前端地址。
 维护命令和日志位置见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
-开发栈、Vite 开发、构建和预览统一读取项目根目录的 `.env`。将 [.env.example](./.env.example) 复制为 `.env` 即可开始配置。
+需要自定义配置时，将 [env.example](./env.example) 复制为项目根目录的 `.env`。变量的默认值、作用阶段和覆盖顺序见 [开发栈环境配置](./docs/DEVSTACK.md#环境配置)。
 
 要在本地前端调试**别人已部署的 sub2api 中转站**，在 `.env` 设
 `VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `bun run dev:web`。前端开发服务器会把 `/api`、
 `/v1`、`/setup` 反代过去。
-对方开了 Cloudflare Turnstile 时另需 `VITE_DEV_SESSION_TOKEN` 注入登录态。
+`VITE_DEV_SESSION_TOKEN` 可选，仅用于在本机开发服务中载入已有会话。
 
 ## 构建与部署
 

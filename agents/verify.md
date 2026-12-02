@@ -67,7 +67,7 @@ bun scripts/dev/shot-session.mjs --url http://localhost:3000/dashboard --out .tm
 ```
 
 `shot.mjs` 参数：`--theme dark|light`、`--width`、`--height`、`--wait`、`--token`、`--user`。
-需要登录态时用 `shot-session.mjs`，它从 `.tmp-shots/session.json` 读 token 与用户信息。
+需要登录态时用 `shot-session.mjs`，它从 `.tmp-shots/session.json` 读 token 与用户信息。 Edge 安装在其他位置时，可通过 `EDGE_PATH` 覆盖截图脚本使用的可执行文件。
 
 ### 全量巡检
 

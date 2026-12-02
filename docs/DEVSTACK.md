@@ -1,7 +1,7 @@
 # 自包含开发栈（.devstack）
 
 PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `bun run dev` 自动安装。
-开发者电脑只需 **Bun 1.3+**（不需要 git、不需要预装数据库或后端）。
+安装 **Bun 1.3+**。需要启动前端时，还需 PATH 中有支持直接运行 TypeScript 的 **Node.js 22.18+**（如 Node.js 24 LTS）。数据库和后端使用开发栈提供的组件。
 
 上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
 只有 `bun run sync:upstream` 与 `bun run check:kernel` 会按需拉取。
@@ -31,7 +31,7 @@ PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 git
 
 ```bash
 bun install
-bun run dev          # 首次下载约 350MB，之后复用
+bun run dev          # 首次下载缺失的组件，之后复用
 ```
 
 前端默认地址为 http://localhost:3000。若端口顺延，以终端打印的地址为准。
@@ -90,51 +90,55 @@ bun run dev                # 或 bun run dev:backend
 
 ## 环境配置
 
-项目只读取根目录的 `.env`，可从 [.env.example](../.env.example) 复制。已设置的进程环境变量优先于文件中的同名值。
-文件中的值按字面读取，变量引用请写成具体值。修改后重启开发服务。
+首次需要自定义配置时，把 [env.example](../env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
 
-## 反代到别人的中转站（本地开发）
+项目的 dotenv 加载器只显式读取根目录的 `.env`。Vite 关闭了自身的多文件加载与自动公开变量功能。已进入进程环境的同名变量优先，包括由终端、CI 或 Bun 预加载的变量。配置值按字面读取，请填写实际值。开发服务器和预览需要重新启动才能读取配置，构建到浏览器里的值需要重新构建。
 
-前端默认连接本机开发栈后端 `http://localhost:8080`。要调试**别人已经部署好的 sub2api 中转站**，
-在根目录 `.env`（不进版本库）写：
+### Vite 和浏览器
 
-```bash
-VITE_DEV_PROXY_TARGET=https://别人的中转站域名
+| 变量 | 默认行为 | 生效范围 |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | 同源 `/api/v1` | 浏览器业务请求。可用相对路径或带 `/api/v1` 的完整 URL。改变生产环境的浏览器请求地址需要重建产物。 |
+| `VITE_DEV_PROXY_TARGET` | `http://localhost:8080` | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
+| `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
+| `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
+
+前端通过 `VITE_*` 读取公开配置。开发会话系列 `VITE_DEV_SESSION_*` 被排除在浏览器变量映射之外，其中实际读取的是 `VITE_DEV_SESSION_TOKEN`。会话凭据应放在本地 `.env` 或进程环境，示例留空。
+
+### 开发栈、终端与截图
+
+| 变量 | 默认行为 | 说明 |
+| --- | --- | --- |
+| `STACK_SETUP` | 关闭 | `1`、`true`、`yes`、`on` 在后端尚未初始化时启用安装向导，大小写不敏感。 |
+| `DEVSTACK_VITE_RUNTIME` | 由 Bun 启动时使用 PATH 中的 `node` | 覆盖 Vite 子进程可执行文件，可填路径或命令名。若开发栈入口直接用 Node 执行，则默认沿用当前可执行文件。 |
+| `STACK_DEBUG` | 关闭 | 非空即开启启动和退出诊断，包括填 `0`。关闭时删除或留空。 |
+| `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
+| `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
+| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.mjs` 和 `shot-session.mjs` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.mjs` 使用内置路径。 |
+
+下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
+
+## 本地联调后端
+
+要连接已部署的 Sub2API 后端，在根目录的 `.env` 中设置：
+
+```dotenv
+VITE_DEV_PROXY_TARGET=https://gateway.example.com
 ```
 
-运行 `bun run dev:web`。前端开发服务器会把以下路径转到该后端。
+运行 `bun run dev:web`。保持浏览器 API 地址为默认的同源 `/api/v1`，开发服务器会把 `/api`、`/v1` 和 `/setup` 转发到该后端，其中 `/api` 支持 WebSocket。`bun run preview` 也使用这些代理规则。
 
-| 路径 | 用途 |
-| --- | --- |
-| `/api/v1/**` | 业务接口（含 WebSocket） |
-| `/v1/**` | OpenAI 兼容网关 |
-| `/setup/**` | 安装向导 |
+联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-其余路径仍由 vite 自己处理，前端代码、热更新都不受影响。
-
-### 对方开了 Cloudflare Turnstile 时
-
-Turnstile 的 sitekey 绑定线上域名，`localhost` 渲染不出验证码，登录会被拒。
-这时改用已有的登录态直接进控制台：
+排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
 
 ```bash
-# .env（token 等同凭据，不要提交）
-VITE_DEV_SESSION_TOKEN=<从线上浏览器 localStorage.auth_token 取的 token>
+curl -fsS https://gateway.example.com/api/v1/settings/public
+curl -fsS http://localhost:3000/api/v1/settings/public
 ```
 
-dev server 会把它预置进 `localStorage`，打开页面直接是登录态。只对来自本机的请求注入，
-不污染 `import.meta.env`，只在 `vite dev` 生效。不写就完全不注入。
+独立构建产物的浏览器请求地址由 `VITE_API_BASE_URL` 决定。同源部署通常使用默认值，并由部署服务器转发。
 
-### 反代目标必须可达
-
-目标后端不可达时，请求会由 vite 返回 **500**。排查顺序：
-
-```bash
-curl -I https://别人的中转站域名/api/v1/settings/public
-curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/public
-```
-
-`VITE_DEV_PROXY_TARGET` 只影响 dev / preview server 的转发目标，**不影响构建产物**。
 
 ## 三个组件是什么
 
@@ -193,9 +197,7 @@ curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/v1/settings/publ
 
 ### 首屏预热
 
-vite dev 按需编译，首次访问要转换 180+ 个模块（实测 4~5s）。两层预热：
-`vite.config.ts` 的 `server.warmup.clientFiles` + 启动脚本主动请求关键模块，
-全部拿到才提示就绪。实测首屏 **4966ms → 386ms**。
+Vite 使用 `server.warmup.clientFiles` 预编译首屏文件。启动脚本在端口就绪后主动请求关键模块，并在任务板报告预热结果。
 
 ## 端口
 
@@ -218,19 +220,16 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 下载源
 
-**默认只连官方源**：PostgreSQL 走 Maven Central，Redis / 后端 / 上游源码归档走 github.com。
-想加速就自己配，**每项只能配 1 个**：
+默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。镜像变量每项只接受一个 HTTP(S) 地址。留空或填 `off` 使用官方源。
 
-| 变量 | 作用 |
-| --- | --- |
-| `STACK_MIRROR_GITHUB` | GitHub 文件加速前缀（release / archive / raw / blob） |
-| `STACK_MIRROR_MAVEN` | Maven 仓库地址，形如 `https://maven.aliyun.com/repository/public` |
-| `STACK_MIRROR_GIT` | 解析 ref 时 `git ls-remote` 的加速前缀 |
-| `STACK_DOWNLOAD_STALL_MS` | 多久没收到字节算卡死（默认 20s） |
+| 变量 | 默认值 | 行为 |
+| --- | --- | --- |
+| `STACK_MIRROR_GITHUB` | 留空 | 下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
+| `STACK_MIRROR_MAVEN` | 留空 | 替换 Maven Central 仓库根地址，例如 `https://maven.aliyun.com/repository/public`。设值时只用该镜像。 |
+| `STACK_MIRROR_GIT` | 留空 | 预留项，当前下载链路使用归档，`status` 可显示此设置。 |
+| `STACK_DOWNLOAD_STALL_MS` | `60000` | 连续未收到字节的毫秒阈值，适用于等待响应及接收正文。 |
 
-配置了镜像时**镜像优先、官方兜底**。连不上、非 200、或超时内一个字节都没收到即换源；
-**不做速度评判**。填 `off`（或留空）走官方源；地址必须以 `http(s)://` 开头；
-**填多个直接报错**。`bun run devstack status` 打印当前生效的源。
+连接失败、HTTP 状态非 200 或下载超过停滞阈值时，有下一候选源就继续尝试。`bun run devstack status` 可查看镜像配置。
 
 ## Ctrl+C
 
@@ -259,7 +258,7 @@ bun run upstream:info                          # 当前版本 + 上游最新 tag
 
 ## 跨平台
 
-所有脚本是 Node `.mjs`，没有 `.sh` / `.ps1`，三平台同一套命令。
+开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。截图和部分校验工具使用 `.mjs`。
 Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git Bash 里的 GNU tar 会把
 `D:\...` 当远程主机，且不支持 zip。
 
@@ -267,21 +266,21 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 
 | 文件 | 职责 |
 | --- | --- |
-| `run.mjs` | 三条启动命令的统一入口：检测 → 并行下载（如需）→ 启动 |
-| `index.mjs` | 维护命令：stop / status / reset / clean |
-| `paths.mjs` | 路径、端口契约、.env 装载、STACK_SETUP 解析 |
-| `registry.mjs` | 组件清单（下载源 / 版本）与本地检测 detectComponents |
-| `postgres.mjs` / `redis.mjs` / `backend.mjs` | 各组件的安装 / 启动 / 停止 |
-| `frontend.mjs` + `vite-worker.mjs` | Vite 子进程（IPC 优雅停止、端口顺延） |
-| `seed-users.mjs` + `seed-data.mjs` | 三个开发账号与 USD 用户全页面数据 |
-| `process.mjs` | 受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底 |
-| `session.mjs` | 会话互斥与远程停止 |
-| `progress.mjs` | 任务板渲染（固定几行原地刷新，无第三方依赖） |
-| `ports.mjs` | 端口检查 |
-| `mirrors.mjs` | 下载源配置 |
-| `util.mjs` | 下载 / 解压 / 日志 / ACL / 批处理宿主清理 |
-| `run-log.mjs` | 会话日志落盘 |
-| `upstream.mjs` | 上游源码快照（与启动流程无关） |
+| `run.ts` | 三条启动命令的统一入口：检测 → 并行下载（如需）→ 启动 |
+| `index.ts` | 维护命令：stop / status / reset / clean |
+| `paths.ts` | 路径、端口契约、.env 装载、STACK_SETUP 解析 |
+| `registry.ts` | 组件清单（下载源 / 版本）与本地检测 detectComponents |
+| `postgres.ts` / `redis.ts` / `backend.ts` | 各组件的安装 / 启动 / 停止 |
+| `frontend.ts` + `vite-worker.ts` | Vite 子进程（IPC 优雅停止、端口顺延） |
+| `seed-users.ts` + `seed-data.ts` | 三个开发账号与 USD 用户全页面数据 |
+| `process.ts` | 受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底 |
+| `session.ts` | 会话互斥与远程停止 |
+| `progress.ts` | 任务板渲染（固定几行原地刷新，无第三方依赖） |
+| `ports.ts` | 端口检查 |
+| `mirrors.ts` | 下载源配置 |
+| `util.ts` | 下载 / 解压 / 日志 / ACL / 批处理宿主清理 |
+| `run-log.ts` | 会话日志落盘 |
+| `upstream.ts` | 上游源码快照（与启动流程无关） |
 
 ## 重置与排查
 

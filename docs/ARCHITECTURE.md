@@ -8,14 +8,14 @@ vue-i18n 11（runtime-only，无 `unsafe-eval`）、Tailwind 3 + CSS 变量。
 ## 启动链路
 
 ```
-index.html                      Vite 注入 window.__APP_CONFIG__（公开配置）与开发登录态
+index.html                      Vite 开发时注入公开配置，可选注入本机开发会话
 └─ src/main.ts                  initThemeClass → createApp → pinia → 注入配置 → i18n → router → mount
    └─ src/App.vue               全局壳：ConsoleShell、Toast、公告弹窗、合规弹窗
       └─ src/router/index.ts    路由 → theme 视图 / upstream 视图
          └─ src/theme/views/**  用户端页面（多数套 UserShell）
 ```
 
-路由是 **HTML5 history 模式**，独立部署必须配 SPA 回退，否则刷新子路由 404。
+路由是 **HTML5 history 模式**，独立部署必须配 SPA 回退，否则刷新子路由 404。浏览器业务接口默认走同源 `/api/v1`，构建时可用 `VITE_API_BASE_URL` 指定。开发和预览的反代由 `VITE_DEV_PROXY_TARGET` 配置。详见 [环境配置](./DEVSTACK.md#环境配置)。
 
 ## 四区
 
