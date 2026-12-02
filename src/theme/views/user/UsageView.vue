@@ -260,7 +260,7 @@
                   <thead>
                     <tr>
                       <th
-                        v-for="col in orderedLogColumns"
+                        v-for="col in visibleColumns"
                         :key="col.key"
                         class="ulog-sk__th"
                         :class="'ulog-sk__th--' + col.key"
@@ -270,7 +270,7 @@
                   <tbody>
                     <tr v-for="i in pagination.page_size" :key="i" class="ulog-sk__row">
                       <td
-                        v-for="col in orderedLogColumns"
+                        v-for="col in visibleColumns"
                         :key="col.key"
                         class="ulog-sk__td"
                         :class="'ulog-sk__td--' + col.key"
@@ -296,7 +296,7 @@
             <UsageLogsTable
               v-else
               :logs="usageLogs"
-              :columns="orderedLogColumns"
+              :columns="visibleColumns"
               :time-sort-order="sortState.sort_order"
               @toggle-time-sort="toggleTimeSort"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
@@ -423,18 +423,6 @@ const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value
 
 /** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
 const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length === 0)
-
-/** 骨架表头要与 UsageLogsTable 的列顺序完全一致，否则表头文字会跳位 */
-const LOG_COLUMN_ORDER = [
-  'created_at', 'api_key', 'model', 'tokens', 'latency', 'cost',
-  'reasoning_effort', 'ip_address', 'group', 'stream', 'billing_mode', 'endpoint', 'user_agent',
-]
-const orderedLogColumns = computed(() =>
-  visibleColumns.value
-    .filter((col) => LOG_COLUMN_ORDER.includes(col.key))
-    .slice()
-    .sort((a, b) => LOG_COLUMN_ORDER.indexOf(a.key) - LOG_COLUMN_ORDER.indexOf(b.key)),
-)
 
 const summaryCards = computed(() => {
   const stats = usageStats.value
@@ -975,27 +963,25 @@ const exportToCSV = async () => {
 }
 
 const ALWAYS_VISIBLE = ['created_at']
-/* 默认只显示一眼要看的：时间 / 模型 / Key / 端点 / Token / 延迟 / 费用。
-   分组、IP、流式、计费模式、User-Agent 属于排查时才关心的，默认收起，
-   在「显示字段」里按需打开——避免每行堆成一大串。 */
-/* IP 与归属地是排查的核心信息，默认展示；只有真正冗长的字段才默认收起。 */
+/* 端点和 User-Agent 默认收起，用户可在「显示字段」中开启。 */
 const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'endpoint']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
 const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v4'].join('-')
 
+/* 列定义顺序供表格、加载骨架和字段菜单共用。 */
 const allColumns = computed<Column[]>(() => [
+  { key: 'created_at', label: t('usage.time'), sortable: true },
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
+  { key: 'group', label: t('admin.usage.group'), sortable: false },
   { key: 'model', label: t('usage.model'), sortable: true },
   { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false },
-  { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
   { key: 'ip_address', label: 'IP', sortable: false },
-  { key: 'group', label: t('admin.usage.group'), sortable: false },
+  { key: 'tokens', label: t('usage.tokens'), sortable: false },
+  { key: 'latency', label: t('usage.latency'), sortable: false },
+  { key: 'cost', label: t('usage.cost'), sortable: false },
   { key: 'stream', label: t('usage.type'), sortable: false },
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
-  { key: 'tokens', label: t('usage.tokens'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
-  { key: 'latency', label: t('usage.latency'), sortable: false },
-  { key: 'created_at', label: t('usage.time'), sortable: true },
+  { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
 ])
 
