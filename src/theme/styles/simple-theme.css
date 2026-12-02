@@ -164,6 +164,19 @@
   --st-selected-text: var(--st-palette-iris-text);
 }
 
+/* 暗色控制台沿用同一明度层级，画布、卡片和浮层从当前预设取色。 */
+:root.dark:has(.st-root.cc) {
+  --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
+  --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
+  --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
+  --st-bg-soft: color-mix(in oklab, #222222 88%, var(--st-brand));
+  --st-line: color-mix(in oklab, #303030 87%, var(--st-brand));
+  --st-line-2: color-mix(in oklab, #414141 84%, var(--st-brand));
+  --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
+  --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
+  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
+}
+
 /* ------------------------------------------------------------------ 骨架 */
 
 .st-root {
@@ -206,7 +219,7 @@ body:has(.st-root) {
 
 /* 全局背景：一层「打光」+ 一层细噪点。
    亮色：右上品牌光 + 左侧/右下冷光，保持通透；
-   暗色：公开页仅保留一层低亮度灰色背景光，控制台使用实色画布。
+   暗色：控台右上角的光晕跟随当前预设色，公开页使用低亮度灰色光。
    强度全部走 --st-atmos-* 变量（见 :root / .dark），调色只改那几行。 */
 .st-root::before {
   content: "";
@@ -223,7 +236,9 @@ body:has(.st-root) {
   background:
     radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
 }
-.dark .st-root.cc { --st-atmos-brand: transparent; }
+.dark .st-root.cc::before {
+  background: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
+}
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */
 .st-root::after {
