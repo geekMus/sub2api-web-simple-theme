@@ -281,7 +281,6 @@ const railGroups = computed(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
-      { to: '/topup', label: c('nav.recharge') },
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },
@@ -291,6 +290,7 @@ const railGroups = computed(() => [
     key: 'other',
     label: t('dashboard.consoleResources'),
     items: [
+      { to: '/topup', label: c('nav.recharge') },
       { to: '/activities', label: t('dashboard.activityCenter') },
       { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
     ],
@@ -566,8 +566,13 @@ let toastAlignObserver: ResizeObserver | null = null
 function syncToastAlign() {
   const el = topRef.value
   if (!el) return
-  const gap = Math.max(8, Math.round(window.innerWidth - el.getBoundingClientRect().right))
+  const rect = el.getBoundingClientRect()
+  const gap = Math.max(8, Math.round(window.innerWidth - rect.right))
   document.documentElement.style.setProperty('--cc-top-right', gap + 'px')
+  // 页面级吸顶元素的下限：顶栏吸顶偏移 + 顶栏高度 + 遮挡层下探 16px + 4px 间距。
+  const stickyTop = Number.parseFloat(getComputedStyle(el).top) || 0
+  const safeTop = Math.round(stickyTop + rect.height + 20)
+  document.documentElement.style.setProperty('--cc-top-safe', safeTop + 'px')
 }
 
 onMounted(() => {
@@ -606,6 +611,7 @@ onBeforeUnmount(() => {
   toastAlignObserver = null
   window.removeEventListener('resize', syncToastAlign)
   document.documentElement.style.removeProperty('--cc-top-right')
+  document.documentElement.style.removeProperty('--cc-top-safe')
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)

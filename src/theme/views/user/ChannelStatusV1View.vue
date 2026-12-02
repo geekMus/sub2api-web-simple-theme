@@ -9,6 +9,7 @@ import {
   type UserMonitorView,
 } from '@/api/channelMonitor'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import ChannelStatusCardGrid from '@/theme/components/user/ChannelStatusCardGrid.vue'
 import ChannelStatusListView from '@/theme/components/user/ChannelStatusListView.vue'
 import MonitorDetailDialog from '@/theme/components/user/MonitorDetailDialog.vue'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
@@ -17,9 +18,22 @@ import { useMiscCopy } from '@/composables/copy/misc'
 
 const { t, locale } = useI18n()
 const { c } = useMiscCopy()
+const lc = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const appStore = useAppStore()
 
 // ── State ──
+type ViewMode = 'cards' | 'list'
+const VIEW_MODE_STORAGE_KEY = 'channel-status-view-mode'
+
+function readStoredViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_STORAGE_KEY) === 'list' ? 'list' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+
+const viewMode = ref<ViewMode>(readStoredViewMode())
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
 const updatedAt = shallowRef('')
@@ -104,6 +118,15 @@ function toggleAutoRefresh() {
   autoRefresh.setEnabled(!autoRefresh.enabled.value)
 }
 
+function setViewMode(mode: ViewMode) {
+  viewMode.value = mode
+  try {
+    localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode)
+  } catch {
+    // localStorage 不可用时只保留当前会话内的选择
+  }
+}
+
 function openDetail(row: UserMonitorView) {
   detailTarget.value = row
   showDetail.value = true
@@ -148,6 +171,38 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="board__controls">
+              <div class="board__view-toggle" role="group" :aria-label="lc('显示方式', 'View mode')">
+                <button
+                  type="button"
+                  class="board__view-btn"
+                  :class="{ 'is-active': viewMode === 'cards' }"
+                  :aria-pressed="viewMode === 'cards'"
+                  :title="lc('卡片视图', 'Card view')"
+                  :aria-label="lc('卡片视图', 'Card view')"
+                  @click="setViewMode('cards')"
+                >
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="board__view-btn"
+                  :class="{ 'is-active': viewMode === 'list' }"
+                  :aria-pressed="viewMode === 'list'"
+                  :title="lc('列表视图', 'List view')"
+                  :aria-label="lc('列表视图', 'List view')"
+                  @click="setViewMode('list')"
+                >
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round" />
+                  </svg>
+                </button>
+              </div>
+
               <button
                 type="button"
                 class="st-btn st-btn--quiet st-btn--sm board__countdown st-num"
@@ -210,12 +265,25 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <ChannelStatusListView
+        <div
           v-else-if="items.length > 0 || loading"
-          :items="items"
-          :loading="loading"
-          @select="openDetail"
-        />
+          class="board__content"
+          :aria-busy="loading && items.length === 0"
+          aria-live="polite"
+        >
+          <ChannelStatusCardGrid
+            v-if="viewMode === 'cards'"
+            :items="items"
+            :loading="loading"
+            @select="openDetail"
+          />
+          <ChannelStatusListView
+            v-else
+            :items="items"
+            :loading="loading"
+            @select="openDetail"
+          />
+        </div>
 
         <div v-else class="board__state st-card st-card--pad">
           <span class="board__state-mark" aria-hidden="true">
@@ -249,7 +317,40 @@ onBeforeUnmount(() => {
   --tone-bad: var(--st-danger);
 }
 
-.board__hero { margin-bottom: var(--st-console-gap, 16px); }
+.board__hero {
+  position: sticky;
+  top: var(--cc-top-safe, 84px);
+  z-index: 30;
+  margin-bottom: var(--st-console-gap, 16px);
+  padding: 10px 14px;
+  border-radius: var(--st-r-md);
+}
+/* 吸顶刷新栏的遮挡层：圆角卡片左右和上方会露出滚动内容，补一层页面底色色块；
+   卡片本身的底色/描边放到 ::after，避免被遮挡层覆盖。 */
+.board__hero::before,
+.board__hero::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.board__hero::before {
+  z-index: -2;
+  top: -24px;
+  right: calc(-1 * var(--st-gutter));
+  bottom: -12px;
+  left: calc(-1 * var(--st-gutter));
+  background: var(--st-canvas);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+}
+.board__hero::after {
+  z-index: -1;
+  inset: 0;
+  border: 1px solid var(--st-line);
+  border-radius: inherit;
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
 .board__top,
 .board__overview {
   display: flex;
@@ -283,12 +384,43 @@ onBeforeUnmount(() => {
 .board__legend-dot--bad { background: var(--tone-bad); }
 
 .board__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board__view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+  background: var(--st-bg-soft);
+}
+.board__view-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--st-ink-3);
+  background: transparent;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease),
+    box-shadow var(--st-t-fast) var(--st-ease);
+}
+.board__view-btn:hover { color: var(--st-ink); }
+.board__view-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+.board__view-btn.is-active {
+  color: var(--st-ink);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
 .board__countdown { min-inline-size: 13ch; }
 .board__refresh { min-inline-size: 36px; }
 .board__autodot { width: 6px; height: 6px; border-radius: 50%; background: var(--tone-ok); }
 .board__autodot--off { background: var(--st-ink-3); }
 .board__spin { animation: board-spin 900ms linear infinite; }
 @keyframes board-spin { to { transform: rotate(360deg); } }
+.board__content { min-width: 0; }
 
 .board__state {
   display: flex;
@@ -313,6 +445,7 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .board__controls .st-btn { min-height: 44px; }
   .board__refresh { min-inline-size: 44px; }
+  .board__view-btn { width: 34px; height: 34px; }
   .board__state { padding-block: 18px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
