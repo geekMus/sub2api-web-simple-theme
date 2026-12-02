@@ -26,7 +26,6 @@
         </svg>
       </span>
       <h2 class="st-display-3">{{ c('topup.emptyTitle') }}</h2>
-      <p class="st-body">{{ c('topup.emptyBody') }}</p>
     </div>
 
     <!-- 嵌入的第三方卡密商城 -->
