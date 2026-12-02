@@ -39,7 +39,7 @@
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。MCP 入口由控制台工作台负责。
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
-- `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入。
+- `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
 
 ## 校验
 

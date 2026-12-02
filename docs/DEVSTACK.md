@@ -131,7 +131,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份。预览和生产构建不提供导入入口。
+启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份。预览和生产构建不提供导入入口。DeepSeek Harness 使用 YAML 文档节点更新，保留其他配置和注释，无法识别的结构停止写入；ZCode 仅接受兼容的配置结构与 schemaVersion 1。导入结果分别提示配置已保存、已发起启动或已打开待确认窗口，启动失败不会伪报导入完成。
 
 排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
 

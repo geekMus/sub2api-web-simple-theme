@@ -152,6 +152,9 @@ export default {
       zcode: 'ZCode',
       zcodeDesc: '写入 ZCode 供应商配置',
       restartHint: '配置写入后，若目标程序已打开，请重启该程序。',
+      handoff: '已打开 {agent} 的导入窗口，请在客户端完成确认。',
+      savedAndLaunched: '已保存 {agent} 的 {count} 个模型配置，并发起客户端启动。',
+      savedManualStart: '已保存 {agent} 的 {count} 个模型配置，请手动启动或重启客户端。',
       successWithCount: '已导入到 {agent}（{count} 个模型）',
       failed: '{agent} 导入失败：{message}'
     },

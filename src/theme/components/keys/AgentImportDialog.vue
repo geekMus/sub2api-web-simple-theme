@@ -112,7 +112,7 @@ const emit = defineEmits<{
   error: [message: string]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const models = ref<string[]>([])
 const selectedModels = ref<string[]>([])
@@ -245,9 +245,8 @@ async function importToAgent(target: AgentImportTarget) {
       keyName: row.name,
       codexUnavailable: codexUnavailable.value,
     })
-    const successMessage = locale.value === 'zh' && result.message
-      ? result.message
-      : t('keys.agentImport.successWithCount', { agent: label, count: selectedModelNames.length })
+    const messageKey = result.status === 'handoff' ? 'handoff' : result.launched ? 'savedAndLaunched' : 'savedManualStart'
+    const successMessage = t('keys.agentImport.' + messageKey, { agent: label, count: selectedModelNames.length })
     emit('success', successMessage)
     emit('close')
   } catch (error) {

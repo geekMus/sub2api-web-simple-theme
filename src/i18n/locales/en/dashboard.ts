@@ -152,6 +152,9 @@ export default {
       zcode: 'ZCode',
       zcodeDesc: 'Write a ZCode provider configuration',
       restartHint: 'If the app is open, restart it after writing the configuration.',
+      handoff: 'Opened the {agent} import window. Complete the import in the app.',
+      savedAndLaunched: 'Saved {count} models for {agent} and requested app startup.',
+      savedManualStart: 'Saved {count} models for {agent}. Start or restart the app manually.',
       successWithCount: 'Imported to {agent} ({count} models)',
       failed: '{agent} import failed: {message}'
     },

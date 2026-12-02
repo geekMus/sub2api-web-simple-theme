@@ -14,6 +14,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
+import { AgentImportError, buildDshSettings, validateZCodeConfig } from './agent-import-config'
 
 const AGENT_IMPORT_TARGETS = ['magpie', 'workbuddy', 'dsh', 'zcode'] as const
 
@@ -35,10 +36,9 @@ interface AgentImportResult {
   ok: true
   target: AgentImportTarget
   launched: boolean
+  status: 'saved' | 'handoff'
   message: string
 }
-
-class AgentImportError extends Error {}
 
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -241,22 +241,19 @@ function findMagpieCli(): string | null {
   ])
 }
 
-function launchDetached(executable: string, args: string[] = []): void {
-  const child = spawn(executable, args, {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
+async function launchDetached(executable: string, args: string[] = []): Promise<boolean> {
+  return new Promise(resolve => {
+    const child = spawn(executable, args, { detached: true, stdio: 'ignore', windowsHide: false })
+    child.once('error', () => resolve(false))
+    child.once('spawn', () => { child.unref(); resolve(true) })
   })
-  child.on('error', () => undefined)
-  child.unref()
 }
 
-function openProtocolLink(link: string): void {
-  if (process.platform === 'win32') {
-    launchDetached('rundll32.exe', ['url.dll,FileProtocolHandler', link])
-    return
-  }
-  launchDetached(process.platform === 'darwin' ? 'open' : 'xdg-open', [link])
+async function openProtocolLink(link: string): Promise<void> {
+  const executable = process.platform === 'win32' ? 'rundll32.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
+  const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', link] : [link]
+  const result = await runCommand(executable, args, 10000)
+  if (result.code !== 0) throw new AgentImportError('无法打开 Agent 导入窗口，请确认已安装客户端并注册导入协议')
 }
 
 function runCommand(executable: string, args: string[], timeoutMs: number): Promise<{ code: number; stderr: string }> {
@@ -341,21 +338,23 @@ async function importToMagpie(input: AgentImportInput): Promise<AgentImportResul
   if (cli) {
     const result = await runCommand(cli, ['import', '-y', link], 10000)
     if (result.code === 0 && !/Access is denied/i.test(result.stderr)) {
-      if (app) launchDetached(app)
+      const launched = app ? await launchDetached(app) : false
       return {
         ok: true,
         target: 'magpie',
-        launched: Boolean(app),
+        launched,
+        status: 'saved',
         message: '已写入 Magpie 供应商配置',
       }
     }
   }
 
-  openProtocolLink(link)
+  await openProtocolLink(link)
   return {
     ok: true,
     target: 'magpie',
     launched: true,
+    status: 'handoff',
     message: '已打开 Magpie 的导入确认窗口',
   }
 }
@@ -371,7 +370,7 @@ function modelIdSuffix(model: string): string {
   return readable + '-' + hash
 }
 
-function importToWorkBuddy(input: AgentImportInput): AgentImportResult {
+async function importToWorkBuddy(input: AgentImportInput): Promise<AgentImportResult> {
   const configDir = join(homedir(), '.workbuddy')
   const configPath = join(configDir, 'models.json')
   if (!existsSync(configDir)) throw new AgentImportError('未检测到 WorkBuddy（缺少 ~/.workbuddy 目录）')
@@ -401,14 +400,15 @@ function importToWorkBuddy(input: AgentImportInput): AgentImportResult {
 
   writeJsonFile(configPath, kept)
   const exe = findWorkBuddyExecutable()
-  if (exe) launchDetached(exe)
+  const launched = exe ? await launchDetached(exe) : false
   return {
     ok: true,
     target: 'workbuddy',
-    launched: Boolean(exe),
-    message: exe
-      ? `已写入 WorkBuddy 的 ${entries.length} 个模型并启动 WorkBuddy`
-      : `已写入 WorkBuddy 的 ${entries.length} 个模型，但未找到 WorkBuddy.exe`,
+    launched,
+    status: 'saved',
+    message: launched
+      ? `已写入 WorkBuddy 的 ${entries.length} 个模型，并发起 WorkBuddy 启动`
+      : `已写入 WorkBuddy 的 ${entries.length} 个模型，请手动启动或重启 WorkBuddy`,
   }
 }
 
@@ -420,13 +420,13 @@ function ensureArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : []
 }
 
-function importToZCode(input: AgentImportInput): AgentImportResult {
+async function importToZCode(input: AgentImportInput): Promise<AgentImportResult> {
   const configDir = join(homedir(), '.zcode', 'v2')
   const configPath = join(configDir, 'provider_config.json')
   if (!existsSync(configDir)) throw new AgentImportError('未检测到 ZCode（缺少 ~/.zcode/v2 目录）')
 
-  const raw = readJsonFile(configPath, null)
-  const root = ensureObject(raw)
+  const raw = readJsonFile(configPath, { schemaVersion: 1, config: {} })
+  const root = validateZCodeConfig(raw)
   const config = ensureObject(root.config)
   root.schemaVersion = root.schemaVersion ?? 1
   root.config = config
@@ -511,99 +511,25 @@ function importToZCode(input: AgentImportInput): AgentImportResult {
 
   writeJsonFile(configPath, root)
   const exe = findZCodeExecutable()
-  if (exe) launchDetached(exe)
+  const launched = exe ? await launchDetached(exe) : false
   return {
     ok: true,
     target: 'zcode',
-    launched: Boolean(exe),
-    message: exe
-      ? `已写入 ZCode 的 ${input.models.length} 个模型并启动 ZCode`
-      : `已写入 ZCode 的 ${input.models.length} 个模型，但未找到 ZCode.exe`,
+    launched,
+    status: 'saved',
+    message: launched
+      ? `已写入 ZCode 的 ${input.models.length} 个模型，并发起 ZCode 启动`
+      : `已写入 ZCode 的 ${input.models.length} 个模型，请手动启动或重启 ZCode`,
   }
-}
-
-function yamlQuote(value: string): string {
-  return JSON.stringify(value)
 }
 
 function upsertDshSettings(configPath: string, input: AgentImportInput): void {
-  const providerId = providerIdFor(input)
-  const markerStart = `# >>> ${providerId} (auto-generated)`
-  const markerEnd = `# <<< ${providerId}`
   const original = existsSync(configPath) ? readFileSync(configPath, 'utf8') : ''
-  const lines = original.split(/\r?\n/)
-  const markerStartIndex = lines.indexOf(markerStart)
-  const markerEndIndex = lines.indexOf(markerEnd)
-  if (markerStartIndex !== -1 || markerEndIndex !== -1) {
-    if (markerStartIndex === -1 || markerEndIndex <= markerStartIndex) {
-      throw new AgentImportError('DeepSeek Harness 的导入配置区块不完整')
-    }
-    lines.splice(markerStartIndex, markerEndIndex - markerStartIndex + 1)
-  }
-
-  const baseUrl = normalizeBaseUrl(input.baseUrl)
-  let text: string
-  const providersIndex = lines.findIndex((line) => /^providers\s*:/.test(line))
-
-  if (providersIndex >= 0) {
-    if (!/^providers\s*:\s*(?:\[\]\s*)?(?:#.*)?$/.test(lines[providersIndex])) {
-      throw new AgentImportError('DeepSeek Harness 的 providers 格式不支持自动导入')
-    }
-    lines[providersIndex] = lines[providersIndex].replace(/(:\s*)\[\]\s*/, '$1')
-    let insertAt = lines.length
-    for (let index = providersIndex + 1; index < lines.length; index += 1) {
-      if (/^[A-Za-z_][\w-]*:/.test(lines[index])) {
-        insertAt = index
-        break
-      }
-    }
-    const firstItem = lines
-      .slice(providersIndex + 1, insertAt)
-      .find((line) => /^\s*-\s/.test(line))
-    const itemIndent = firstItem ? (firstItem.match(/^\s*/) || ['  '])[0] : '  '
-    const modelLines = input.models.flatMap((model) => [
-      `${itemIndent}    - id: ${yamlQuote(model)}`,
-      `${itemIndent}      name: ${yamlQuote(model)}`,
-    ])
-    const block = [
-      markerStart,
-      `${itemIndent}- id: ${providerId}`,
-      `${itemIndent}  name: ${yamlQuote(input.siteName || 'Sub2API')}`,
-      `${itemIndent}  baseURL: ${yamlQuote(baseUrl)}`,
-      `${itemIndent}  api_key: ${yamlQuote(input.apiKey)}`,
-      `${itemIndent}  api_mode: openai`,
-      `${itemIndent}  models:`,
-      ...modelLines,
-      markerEnd,
-    ]
-    lines.splice(insertAt, 0, ...block)
-    text = lines.join('\n')
-  } else {
-    const modelLines = input.models.flatMap((model) => [
-      `      - id: ${yamlQuote(model)}`,
-      `        name: ${yamlQuote(model)}`,
-    ])
-    const block = [
-      '',
-      'providers:',
-      markerStart,
-      `  - id: ${providerId}`,
-      `    name: ${yamlQuote(input.siteName || 'Sub2API')}`,
-      `    baseURL: ${yamlQuote(baseUrl)}`,
-      `    api_key: ${yamlQuote(input.apiKey)}`,
-      '    api_mode: openai',
-      '    models:',
-      ...modelLines,
-      markerEnd,
-      '',
-    ]
-    const remaining = lines.join('\n').trimEnd()
-    text = remaining ? remaining + '\n' + block.join('\n') : block.join('\n')
-  }
+  const text = buildDshSettings(original, providerIdFor(input), { ...input, baseUrl: normalizeBaseUrl(input.baseUrl) })
   writeFileAtomic(configPath, text)
 }
 
-function importToDsh(input: AgentImportInput): AgentImportResult {
+async function importToDsh(input: AgentImportInput): Promise<AgentImportResult> {
   const dshHome = process.env.DSH_HOME?.trim() || join(homedir(), '.dsh')
   const configPath = join(dshHome, 'settings.yaml')
   const dshOnPath = findOnPath(process.platform === 'win32' ? 'dsh.exe' : 'dsh')
@@ -617,14 +543,15 @@ function importToDsh(input: AgentImportInput): AgentImportResult {
     join(localAppDataDir(), 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
     join(process.env.ProgramFiles || 'C:\\Program Files', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
   ])
-  if (exe) launchDetached(exe)
-  else if (dshOnPath) launchDetached(dshOnPath)
+  const executable = exe || dshOnPath
+  const launched = executable ? await launchDetached(executable) : false
   return {
     ok: true,
     target: 'dsh',
-    launched: Boolean(exe || dshOnPath),
-    message: exe || dshOnPath
-      ? `已写入 DeepSeek Harness 的 ${input.models.length} 个模型并启动 DeepSeek Harness`
+    launched,
+    status: 'saved',
+    message: launched
+      ? `已写入 DeepSeek Harness 的 ${input.models.length} 个模型，并发起 DeepSeek Harness 启动`
       : `已写入 DeepSeek Harness 的 ${input.models.length} 个模型，请手动启动 DeepSeek Harness`,
   }
 }

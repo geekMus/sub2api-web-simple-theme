@@ -18,6 +18,7 @@ export interface AgentImportResult {
   ok: boolean
   target: AgentImportTarget
   launched?: boolean
+  status: 'saved' | 'handoff'
   message?: string
 }
 
