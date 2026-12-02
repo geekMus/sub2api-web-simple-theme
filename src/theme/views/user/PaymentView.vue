@@ -1,6 +1,6 @@
 <template>
   <UserShell>
-    <section class="st-section--tight pay">
+    <section class="st-section--tight pay" :class="{ 'pay--embedded': isEmbeddedShopView }">
       <div class="st-shell pay__wrap">
         <div v-if="loading" class="pay__loading" aria-busy="true">
           <div class="pay__grid">
@@ -643,6 +643,10 @@ const tabs = computed(() => {
   return result
 })
 const activeTab = computed(() => tabs.value.find(tab => tab.key === requestedTab.value)?.key ?? tabs.value[0]?.key)
+const isEmbeddedShopView = computed(() => !loading.value
+  && paymentPhase.value === 'select'
+  && (activeTab.value === 'card' || !activeTab.value)
+  && shops.value.length > 0)
 const showOwnedSubscriptions = computed(() => activeTab.value === 'subscription' && canViewSubscriptions.value &&
   route.query.view === 'owned')
 
@@ -1426,6 +1430,33 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 
 <style scoped>
 .pay__wrap { --cc-panel-max: 980px; max-width: var(--cc-panel-max); }
+/* 卡密商城使用控制台剩余空间；表单、订阅及结算仍使用阅读宽度。 */
+:global(.cc__body:has(.pay--embedded)) {
+  height: calc(100dvh - var(--cc-desktop-top));
+  min-height: 0;
+}
+:global(.cc__main:has(.pay--embedded)) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  padding-bottom: var(--st-console-gap);
+}
+:global(.cc__page:has(.pay--embedded)) { flex: 1 1 auto; min-height: 0; }
+:global(.cc:has(.pay--embedded) .cc__footer) { display: none; }
+.pay--embedded { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.pay--embedded .pay__wrap {
+  --cc-panel-max: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pay--embedded :deep(.topup__frame-wrap),
+.pay--embedded :deep(.topup__frame) { min-height: 0; }
+@media (max-width: 1023px) {
+  :global(.cc__body:has(.pay--embedded)) { height: calc(100dvh - 12px); }
+}
 .pay__hero { max-width: 60ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
 .pay__title { margin-top: 14px; }
 .pay__lede { margin-top: 12px; }

@@ -1,22 +1,5 @@
 <template>
   <section class="topup__wrap" :aria-label="c('topup.methods')">
-    <!-- 渠道切换：来自后端 custom_menu_items，不写死在代码里 -->
-    <div v-if="shops.length > 1" class="topup__tabs st-reveal">
-      <div class="st-seg" role="group" :aria-label="c('topup.methods')">
-        <button
-          v-for="shop in shops"
-          :key="shop.id"
-          type="button"
-          class="st-seg__item"
-          :class="{ 'st-seg__item--active': activeId === shop.id }"
-          :aria-pressed="activeId === shop.id"
-          @click="selectShop(shop.id)"
-        >
-          {{ shop.label }}
-        </button>
-      </div>
-    </div>
-
     <!-- 无可用渠道 -->
     <div v-if="!shops.length" class="st-card st-card--pad topup__state">
       <span class="topup__mark" aria-hidden="true">
@@ -29,11 +12,25 @@
     </div>
 
     <!-- 嵌入的第三方卡密商城 -->
-    <div v-else class="topup__stage st-reveal">
-      <div class="topup__bar">
-        <span class="topup__meta">
-          <span class="topup__hint">{{ c('topup.hint') }}</span>
-        </span>
+    <template v-else>
+      <div class="topup__toolbar st-reveal">
+        <!-- 渠道名称及地址均来自后端 custom_menu_items。 -->
+        <div v-if="shops.length > 1" class="topup__tabs">
+          <div class="st-seg" role="group" :aria-label="c('topup.methods')">
+            <button
+              v-for="shop in shops"
+              :key="shop.id"
+              type="button"
+              class="st-seg__item"
+              :class="{ 'st-seg__item--active': activeId === shop.id }"
+              :aria-pressed="activeId === shop.id"
+              @click="selectShop(shop.id)"
+            >
+              {{ shop.label }}
+            </button>
+          </div>
+        </div>
+        <span class="topup__hint">{{ c('topup.hint') }}</span>
         <a
           :href="activeShop?.url"
           target="_blank"
@@ -57,7 +54,7 @@
           allow="clipboard-write"
         ></iframe>
       </div>
-    </div>
+    </template>
   </section>
 </template>
 
@@ -78,14 +75,12 @@ function selectShop(id: string): void {
 </script>
 
 <style scoped>
-.topup__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); }
+.topup__wrap { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; min-height: 0; }
+.topup__toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.topup__toolbar > .st-btn { flex: none; }
 .topup__tabs { display: flex; }
 .topup__tabs .st-seg { flex-wrap: wrap; }
-
-.topup__stage { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); flex: 1 1 auto; min-height: 0; }
-.topup__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.topup__meta { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.topup__hint { font-size: 0.76rem; color: var(--st-ink-3); }
+.topup__hint { flex: 1 1 180px; min-width: 0; font-size: 0.76rem; color: var(--st-ink-3); }
 
 
 /* 外框沿用卡片的圆角与描边，iframe 内部是第三方页面，无法跟随主题。
