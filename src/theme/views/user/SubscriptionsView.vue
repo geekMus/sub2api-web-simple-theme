@@ -1,189 +1,185 @@
 <template>
-  <UserShell>
-    <section class="st-section plans-sec">
-      <div class="st-shell">
-        <div v-if="loadError" class="st-card st-card--pad error-state">
-          <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
-          <div class="error-state__copy">
-            <h2 class="st-display-3">{{ c('plans.errorTitle') }}</h2>
-            <p class="st-body">{{ c('plans.errorBody') }}</p>
-          </div>
-          <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="loadSubscriptions">{{ c('plans.retry') }}</button>
-        </div>
-
-        <div v-else-if="!loading && subscriptions.length === 0" class="st-card st-card--pad st-card--halo empty st-reveal" style="--i: 2">
-          <span class="empty__art" aria-hidden="true">
-            <span class="empty__ring empty__ring--outer"></span>
-            <span class="empty__ring empty__ring--inner"></span>
-            <Icon name="creditCard" size="xl" class="empty__icon" />
-          </span>
-          <h2 class="st-display-3">{{ c('plans.emptyTitle') }}</h2>
-          <p class="st-body">{{ c('plans.emptyBody') }}</p>
-          <RouterLink to="/purchase?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
-        </div>
-
-        <!-- 订阅列表：骨架与真实卡片共用同一个 .subs 容器，数据到达后原地替换，避免整块跳动 -->
-        <div v-else class="subs" :aria-busy="showSubsSkeleton">
-          <!-- 骨架：与真实 .sub 卡逐块同构（标签行 / 名称 / 描述 / 费率 / 到期行 + 三条额度行 + 进度条 / 底部按钮），
-               各块尺寸按真实元素量出来，加载前后卡片高度一致 -->
-          <template v-if="showSubsSkeleton">
-          <article v-for="i in 2" :key="'sub-sk-' + i" class="st-card st-card--pad sub sub--skeleton" aria-hidden="true">
-            <header class="sub__head">
-              <div class="sub__id">
-                <div class="sub__tags">
-                  <span class="st-skeleton sub-sk__pill"></span>
-                  <span class="st-skeleton sub-sk__pill sub-sk__pill--sm"></span>
-                </div>
-                <span class="st-skeleton sub-sk__name"></span>
-                <span class="st-skeleton sub-sk__desc"></span>
-              </div>
-              <div class="sub__rate">
-                <span class="st-skeleton sub-sk__rate-label"></span>
-                <span class="st-skeleton sub-sk__rate-value"></span>
-              </div>
-            </header>
-            <div class="sub__benefits">
-              <p class="sub__section"><span class="st-skeleton sub-sk__eyebrow"></span></p>
-              <div class="st-list sub__rows">
-                <div class="st-row sub__row">
-                  <span class="st-skeleton sub-sk__row-label"></span>
-                  <span class="st-skeleton sub-sk__row-value"></span>
-                </div>
-                <div v-for="r in 3" :key="r" class="st-row sub__quota sub-sk__quota">
-                  <span class="sub__quota-head">
-                    <span class="st-skeleton sub-sk__row-label"></span>
-                    <span class="st-skeleton sub-sk__row-meta"></span>
-                  </span>
-                  <span class="bar"><span class="sub-sk__bar"></span></span>
-                </div>
-              </div>
-            </div>
-            <footer class="sub__foot">
-              <span class="st-skeleton sub-sk__cta"></span>
-            </footer>
-          </article>
-          </template>
-
-          <template v-else>
-            <article
-              v-for="(subscription, index) in subscriptions"
-              :key="subscription.id"
-              class="st-card st-card--lift sub"
-              :class="{ 'st-card--halo': subscription.status === 'active', 'sub--featured': index === 0 && subscription.status === 'active' }"
-            >
-              <header class="sub__head">
-                <div class="sub__id">
-                  <div class="sub__tags">
-                    <span class="st-pill">{{ platformLabel(subscription.group?.platform || '') }}</span>
-                    <span
-                      class="st-pill st-pill--dot"
-                      :class="subscription.status === 'active' ? 'st-pill--accent' : 'sub__tag--muted'"
-                    >{{ t('userSubscriptions.status.' + subscription.status) }}</span>
-                    <span v-if="index === 0 && subscription.status === 'active'" class="st-pill st-pill--accent">{{ c('plans.featured') }}</span>
-                  </div>
-                  <h2 class="st-display-2 sub__name">
-                    {{ subscription.group?.name || 'Group #' + subscription.group_id }}
-                  </h2>
-                  <p v-if="subscription.group?.description" class="sub__desc">{{ subscription.group.description }}</p>
-                </div>
-                <div class="sub__rate">
-                  <span class="sub__rate-label">{{ c('plans.rate') }}</span>
-                  <span class="sub__rate-value st-num">×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
-                  <span v-if="subscriptionHasPeakRate(subscription)" class="sub__peak">{{ subscriptionPeakRateLabel(subscription) }}</span>
-                </div>
-              </header>
-
-              <div class="sub__benefits">
-                <p class="sub__section"><span class="st-eyebrow">{{ c('plans.benefits') }}</span></p>
-                <div class="st-list sub__rows">
-                <div class="st-row sub__row">
-                  <span class="st-row__title">{{ c('plans.expires') }}</span>
-                  <span :class="['sub__val', getExpirationTone(subscription.expires_at)]">
-                    {{ subscription.expires_at ? formatExpirationDate(subscription.expires_at) : t('userSubscriptions.noExpiration') }}
-                  </span>
-                </div>
-
-                <div v-if="subscription.group?.daily_limit_usd" class="st-row sub__quota">
-                  <span class="sub__quota-head">
-                    <span class="st-row__title">{{ t('userSubscriptions.daily') }}</span>
-                    <span class="st-row__meta">
-                      ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.daily_limit_usd.toFixed(2) }}
-                      <template v-if="subscription.daily_window_start"> · {{ formatDailyUsageWindow(subscription) }}</template>
-                    </span>
-                  </span>
-                  <span class="bar">
-                    <span
-                      class="bar__fill"
-                      :class="'bar--' + getProgressTone(subscription.daily_usage_usd, subscription.group.daily_limit_usd)"
-                      :style="{ width: getProgressWidth(subscription.daily_usage_usd, subscription.group.daily_limit_usd) }"
-                    ></span>
-                  </span>
-                </div>
-
-                <div v-if="subscription.group?.weekly_limit_usd" class="st-row sub__quota">
-                  <span class="sub__quota-head">
-                    <span class="st-row__title">{{ t('userSubscriptions.weekly') }}</span>
-                    <span class="st-row__meta">
-                      ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.weekly_limit_usd.toFixed(2) }}
-                      <template v-if="subscription.weekly_window_start"> · {{ t('userSubscriptions.resetIn', { time: formatResetTime(subscription.weekly_window_start, 168) }) }}</template>
-                    </span>
-                  </span>
-                  <span class="bar">
-                    <span
-                      class="bar__fill"
-                      :class="'bar--' + getProgressTone(subscription.weekly_usage_usd, subscription.group.weekly_limit_usd)"
-                      :style="{ width: getProgressWidth(subscription.weekly_usage_usd, subscription.group.weekly_limit_usd) }"
-                    ></span>
-                  </span>
-                </div>
-
-                <div v-if="subscription.group?.monthly_limit_usd" class="st-row sub__quota">
-                  <span class="sub__quota-head">
-                    <span class="st-row__title">{{ t('userSubscriptions.monthly') }}</span>
-                    <span class="st-row__meta">
-                      ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.monthly_limit_usd.toFixed(2) }}
-                      <template v-if="subscription.monthly_window_start"> · {{ t('userSubscriptions.resetIn', { time: formatResetTime(subscription.monthly_window_start, 720) }) }}</template>
-                    </span>
-                  </span>
-                  <span class="bar">
-                    <span
-                      class="bar__fill"
-                      :class="'bar--' + getProgressTone(subscription.monthly_usage_usd, subscription.group.monthly_limit_usd)"
-                      :style="{ width: getProgressWidth(subscription.monthly_usage_usd, subscription.group.monthly_limit_usd) }"
-                    ></span>
-                  </span>
-                </div>
-
-                <div
-                  v-if="!subscription.group?.daily_limit_usd && !subscription.group?.weekly_limit_usd && !subscription.group?.monthly_limit_usd"
-                  class="sub__unlimited"
-                >
-                  <span class="sub__unlimited-mark">∞</span>
-                  <span>
-                    <span class="sub__unlimited-title">{{ t('userSubscriptions.unlimited') }}</span>
-                    <span class="sub__unlimited-body">{{ c('plans.unlimitedHint') }}</span>
-                  </span>
-                </div>
-                </div>
-              </div>
-
-              <footer v-if="subscription.status === 'active'" class="sub__foot">
-                <button
-                  class="st-btn st-btn--primary st-btn--lg sub__cta"
-                  @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })"
-                >
-                  <span>{{ c('plans.renew') }}</span>
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                    <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </button>
-              </footer>
-            </article>
-          </template>
-        </div>
+  <section :aria-label="t('userSubscriptions.title')">
+    <div v-if="loadError" class="st-card st-card--pad error-state">
+      <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
+      <div class="error-state__copy">
+        <h2 class="st-display-3">{{ c('plans.errorTitle') }}</h2>
+        <p class="st-body">{{ c('plans.errorBody') }}</p>
       </div>
-    </section>
-  </UserShell>
+      <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="loadSubscriptions">{{ c('plans.retry') }}</button>
+    </div>
+
+    <div v-else-if="!loading && subscriptions.length === 0" class="st-card st-card--pad st-card--halo empty st-reveal" style="--i: 2">
+      <span class="empty__art" aria-hidden="true">
+        <span class="empty__ring empty__ring--outer"></span>
+        <span class="empty__ring empty__ring--inner"></span>
+        <Icon name="creditCard" size="xl" class="empty__icon" />
+      </span>
+      <h2 class="st-display-3">{{ c('plans.emptyTitle') }}</h2>
+      <p class="st-body">{{ c('plans.emptyBody') }}</p>
+      <RouterLink v-if="allowPurchase" to="/topup?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
+    </div>
+
+    <!-- 订阅列表：骨架与真实卡片共用同一个 .subs 容器，数据到达后原地替换，避免整块跳动 -->
+    <div v-else class="subs" :aria-busy="showSubsSkeleton">
+      <!-- 骨架：与真实 .sub 卡逐块同构（标签行 / 名称 / 描述 / 费率 / 到期行 + 三条额度行 + 进度条 / 底部按钮），
+           各块尺寸按真实元素量出来，加载前后卡片高度一致 -->
+      <template v-if="showSubsSkeleton">
+      <article v-for="i in 2" :key="'sub-sk-' + i" class="st-card st-card--pad sub sub--skeleton" aria-hidden="true">
+        <header class="sub__head">
+          <div class="sub__id">
+            <div class="sub__tags">
+              <span class="st-skeleton sub-sk__pill"></span>
+              <span class="st-skeleton sub-sk__pill sub-sk__pill--sm"></span>
+            </div>
+            <span class="st-skeleton sub-sk__name"></span>
+            <span class="st-skeleton sub-sk__desc"></span>
+          </div>
+          <div class="sub__rate">
+            <span class="st-skeleton sub-sk__rate-label"></span>
+            <span class="st-skeleton sub-sk__rate-value"></span>
+          </div>
+        </header>
+        <div class="sub__benefits">
+          <p class="sub__section"><span class="st-skeleton sub-sk__eyebrow"></span></p>
+          <div class="st-list sub__rows">
+            <div class="st-row sub__row">
+              <span class="st-skeleton sub-sk__row-label"></span>
+              <span class="st-skeleton sub-sk__row-value"></span>
+            </div>
+            <div v-for="r in 3" :key="r" class="st-row sub__quota sub-sk__quota">
+              <span class="sub__quota-head">
+                <span class="st-skeleton sub-sk__row-label"></span>
+                <span class="st-skeleton sub-sk__row-meta"></span>
+              </span>
+              <span class="bar"><span class="sub-sk__bar"></span></span>
+            </div>
+          </div>
+        </div>
+        <footer class="sub__foot">
+          <span class="st-skeleton sub-sk__cta"></span>
+        </footer>
+      </article>
+      </template>
+
+      <template v-else>
+        <article
+          v-for="(subscription, index) in subscriptions"
+          :key="subscription.id"
+          class="st-card st-card--lift sub"
+          :class="{ 'st-card--halo': subscription.status === 'active', 'sub--featured': index === 0 && subscription.status === 'active' }"
+        >
+          <header class="sub__head">
+            <div class="sub__id">
+              <div class="sub__tags">
+                <span class="st-pill">{{ platformLabel(subscription.group?.platform || '') }}</span>
+                <span
+                  class="st-pill st-pill--dot"
+                  :class="subscription.status === 'active' ? 'st-pill--accent' : 'sub__tag--muted'"
+                >{{ t('userSubscriptions.status.' + subscription.status) }}</span>
+                <span v-if="index === 0 && subscription.status === 'active'" class="st-pill st-pill--accent">{{ c('plans.featured') }}</span>
+              </div>
+              <h2 class="st-display-2 sub__name">
+                {{ subscription.group?.name || 'Group #' + subscription.group_id }}
+              </h2>
+              <p v-if="subscription.group?.description" class="sub__desc">{{ subscription.group.description }}</p>
+            </div>
+            <div class="sub__rate">
+              <span class="sub__rate-label">{{ c('plans.rate') }}</span>
+              <span class="sub__rate-value st-num">×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
+              <span v-if="subscriptionHasPeakRate(subscription)" class="sub__peak">{{ subscriptionPeakRateLabel(subscription) }}</span>
+            </div>
+          </header>
+
+          <div class="sub__benefits">
+            <p class="sub__section"><span class="st-eyebrow">{{ c('plans.benefits') }}</span></p>
+            <div class="st-list sub__rows">
+            <div class="st-row sub__row">
+              <span class="st-row__title">{{ c('plans.expires') }}</span>
+              <span :class="['sub__val', getExpirationTone(subscription.expires_at)]">
+                {{ subscription.expires_at ? formatExpirationDate(subscription.expires_at) : t('userSubscriptions.noExpiration') }}
+              </span>
+            </div>
+
+            <div v-if="subscription.group?.daily_limit_usd" class="st-row sub__quota">
+              <span class="sub__quota-head">
+                <span class="st-row__title">{{ t('userSubscriptions.daily') }}</span>
+                <span class="st-row__meta">
+                  ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.daily_limit_usd.toFixed(2) }}
+                  <template v-if="subscription.daily_window_start"> · {{ formatDailyUsageWindow(subscription) }}</template>
+                </span>
+              </span>
+              <span class="bar">
+                <span
+                  class="bar__fill"
+                  :class="'bar--' + getProgressTone(subscription.daily_usage_usd, subscription.group.daily_limit_usd)"
+                  :style="{ width: getProgressWidth(subscription.daily_usage_usd, subscription.group.daily_limit_usd) }"
+                ></span>
+              </span>
+            </div>
+
+            <div v-if="subscription.group?.weekly_limit_usd" class="st-row sub__quota">
+              <span class="sub__quota-head">
+                <span class="st-row__title">{{ t('userSubscriptions.weekly') }}</span>
+                <span class="st-row__meta">
+                  ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.weekly_limit_usd.toFixed(2) }}
+                  <template v-if="subscription.weekly_window_start"> · {{ t('userSubscriptions.resetIn', { time: formatResetTime(subscription.weekly_window_start, 168) }) }}</template>
+                </span>
+              </span>
+              <span class="bar">
+                <span
+                  class="bar__fill"
+                  :class="'bar--' + getProgressTone(subscription.weekly_usage_usd, subscription.group.weekly_limit_usd)"
+                  :style="{ width: getProgressWidth(subscription.weekly_usage_usd, subscription.group.weekly_limit_usd) }"
+                ></span>
+              </span>
+            </div>
+
+            <div v-if="subscription.group?.monthly_limit_usd" class="st-row sub__quota">
+              <span class="sub__quota-head">
+                <span class="st-row__title">{{ t('userSubscriptions.monthly') }}</span>
+                <span class="st-row__meta">
+                  ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{ subscription.group.monthly_limit_usd.toFixed(2) }}
+                  <template v-if="subscription.monthly_window_start"> · {{ t('userSubscriptions.resetIn', { time: formatResetTime(subscription.monthly_window_start, 720) }) }}</template>
+                </span>
+              </span>
+              <span class="bar">
+                <span
+                  class="bar__fill"
+                  :class="'bar--' + getProgressTone(subscription.monthly_usage_usd, subscription.group.monthly_limit_usd)"
+                  :style="{ width: getProgressWidth(subscription.monthly_usage_usd, subscription.group.monthly_limit_usd) }"
+                ></span>
+              </span>
+            </div>
+
+            <div
+              v-if="!subscription.group?.daily_limit_usd && !subscription.group?.weekly_limit_usd && !subscription.group?.monthly_limit_usd"
+              class="sub__unlimited"
+            >
+              <span class="sub__unlimited-mark">∞</span>
+              <span>
+                <span class="sub__unlimited-title">{{ t('userSubscriptions.unlimited') }}</span>
+                <span class="sub__unlimited-body">{{ c('plans.unlimitedHint') }}</span>
+              </span>
+            </div>
+            </div>
+          </div>
+
+          <footer v-if="allowPurchase && subscription.status === 'active'" class="sub__foot">
+            <button
+              class="st-btn st-btn--primary st-btn--lg sub__cta"
+              @click="router.push({ path: '/topup', query: { tab: 'subscription', group: String(subscription.group_id) } })"
+            >
+              <span>{{ c('plans.renew') }}</span>
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </footer>
+        </article>
+      </template>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -194,7 +190,6 @@ import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import Icon from '@/theme/components/icons/Icon.vue'
-import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -205,6 +200,8 @@ import {
   isOneTimeDailyQuota,
   type RemainingDurationParts
 } from '@/utils/subscriptionQuota'
+
+defineProps<{ allowPurchase: boolean }>()
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
@@ -329,7 +326,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.plans-sec { padding-top: clamp(8px, 1vw, 12px); }
 @media (max-width: 719px) and (max-height: 740px) {
   .plans-empty, .plans-card { padding: 18px; }
 }

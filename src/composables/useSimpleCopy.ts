@@ -48,6 +48,10 @@ const zh: Dict = {
   'nav.recharge': '充值中心',
   // 用户卡片余额旁的快捷入口：只保留「充值」二字，仍然跳 /topup 充值中心页
   'nav.rechargeShort': '充值',
+  'recharge.balance': '余额充值',
+  'recharge.subscription': '订阅',
+  'recharge.plans': '购买套餐',
+  'recharge.cards': '第三方卡密',
   // ── 充值（第三方卡密商城嵌入） ──
   'topup.methods': '充值渠道',
   'topup.hint': '由第三方卡密商城完成支付，购买后到「兑换」里兑换。',
@@ -242,6 +246,10 @@ const en: Dict = {
   'nav.balance': 'Balance',
   'nav.recharge': 'Top Up Center',
   'nav.rechargeShort': 'Top Up',
+  'recharge.balance': 'Balance top-up',
+  'recharge.subscription': 'Subscriptions',
+  'recharge.plans': 'Buy a plan',
+  'recharge.cards': 'Third-party codes',
   'topup.methods': 'Top-up channels',
   'topup.hint': 'Payment is handled by a third-party card shop; redeem the code afterwards.',
   'topup.openExternal': 'Open in new tab',
