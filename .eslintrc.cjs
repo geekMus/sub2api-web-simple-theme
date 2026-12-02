@@ -33,4 +33,15 @@ module.exports = {
     "vue/multi-word-component-names": "off",
     "vue/no-use-v-if-with-v-for": "off",
   },
+  // scripts/ 下的 TS 是从 JS 迁来的，比 src/ 严一档：禁止 any 糊类型，
+  // 类型导入统一 import type（Bun 运行时擦得更干净，也避免循环引用副作用）。
+  overrides: [
+    {
+      files: ["scripts/**/*.ts"],
+      rules: {
+        "@typescript-eslint/no-explicit-any": "warn",
+        "@typescript-eslint/consistent-type-imports": ["warn", { prefer: "type-imports", fixStyle: "inline-type-imports" }],
+      },
+    },
+  ],
 };

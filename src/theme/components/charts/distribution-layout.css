@@ -1,0 +1,67 @@
+/* Model and group distributions share the same panel-width layout. */
+.distribution-panel { container: distribution / inline-size; }
+.distribution-layout {
+  --distribution-ring: clamp(104px, 25cqi, 176px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.distribution-ring {
+  position: relative;
+  justify-self: center;
+  width: var(--distribution-ring);
+  height: var(--distribution-ring);
+}
+.distribution-table-wrap {
+  position: relative;
+  min-width: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.st-root .distribution-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.76rem;
+  color: var(--st-ink-2);
+}
+.st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 6px 3px;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  font-size: inherit;
+}
+.st-root .distribution-table > thead > tr > th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--st-bg);
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 500;
+}
+.st-root .distribution-table > :is(thead, tbody) > tr > :first-child { text-align: start; }
+.distribution-table > thead > tr > :first-child { width: 30%; }
+.distribution-table > thead > tr > :nth-child(2) { width: 13%; }
+.distribution-table > thead > tr > :nth-child(3) { width: 19%; }
+.st-root .distribution-table .chart-money { color: var(--st-brand-text); }
+.st-root .distribution-table .chart-account { color: var(--st-warn); }
+.st-root .distribution-table .chart-dim { color: var(--st-ink-3); }
+.st-root .distribution-table .chart-strong { color: var(--st-ink); }
+.st-root .distribution-table .chart-link { color: var(--st-brand-text); }
+.distribution-series { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.distribution-series__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.distribution-series__dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
+@container distribution (max-width: 360px) {
+  .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 2px; }
+}
+@container distribution (min-width: 445px) {
+  .distribution-layout { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
+  .distribution-ring { justify-self: start; }
+}

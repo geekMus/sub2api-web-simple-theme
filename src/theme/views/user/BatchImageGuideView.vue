@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section bi">
       <div class="st-shell">
-        <header class="bi__hero">
-          <p class="st-eyebrow">{{ c('batch.eyebrow') }}</p>
-          <h1 class="st-display-2">{{ c('batch.title') }}</h1>
-          <p class="st-lede">{{ c('batch.lede') }}</p>
-        </header>
-
         <TablePage>
           <template #filters>
         <div class="bi-filters" :class="{ 'bi-filters--open': filtersOpen }">
@@ -739,12 +733,6 @@
 
     <BaseDialog :show="showGuideModal" :title="t('batchImage.guide.title')" width="wide" @close="showGuideModal = false">
       <div class="guide">
-        <header class="guide__head">
-          <p class="st-eyebrow">{{ c('guide.eyebrow') }}</p>
-          <h3 class="st-display-3">{{ c('guide.title') }}</h3>
-          <p class="st-body">{{ c('guide.lede') }}</p>
-        </header>
-
         <ol class="guide__steps">
           <li v-for="step in [1, 2, 3, 4]" :key="step" class="guide__step">
             <span class="guide__num st-num">{{ step }}</span>
@@ -2723,9 +2711,6 @@ onBeforeUnmount(() => {
 }
 
 /* —— 页面视觉：筛选 / 批量条 / 空态 / 表格适配 —— */
-.bi__hero { max-width: 60ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
-.bi__hero .st-display-2 { margin-top: 12px; }
-.bi__hero .st-lede { margin-top: 12px; }
 
 .bi-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .bi-filters__toggle { display: none; }
@@ -2817,9 +2802,6 @@ onBeforeUnmount(() => {
   .bi-filters__search { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  .bi__hero { margin-bottom: 16px; }
-  .bi__hero .st-display-2 { margin-top: 8px; }
-  .bi__hero .st-lede { margin-top: 8px; }
   /* 手机端：筛选默认收起，先把任务列表露出来 */
   .bi-filters__toggle { display: inline-flex; width: 100%; justify-content: center; min-height: 42px; }
   .bi-filters__fields { display: none; grid-template-columns: 1fr; }
@@ -2844,7 +2826,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .guide { display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 18px); }
-.guide__head { display: flex; flex-direction: column; gap: 8px; }
 .guide__steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2910,9 +2891,6 @@ onBeforeUnmount(() => {
 
 /* 矮屏手机：把首屏收紧到一屏内 */
 @media (max-width: 719px) and (max-height: 740px) {
-  .bi__hero .st-lede { display: none; }
-  .bi__hero { margin-bottom: 8px; }
-  .bi__hero .st-display-2 { margin-top: 6px; }
   .bi-filters { gap: 6px; }
   .bi-filters__toggle { min-height: 34px; }
   .bi-filters__actions .st-btn { height: 32px; font-size: 0.76rem; padding-inline: 8px; }
@@ -2926,8 +2904,6 @@ onBeforeUnmount(() => {
   /* 空态卡片收矮，省掉中间的大片留白 */
   .table-page-layout--user :deep(.table-scroll-container) { min-height: 0; }
   .bi-empty { justify-content: flex-start; }
-  .bi__hero .st-eyebrow { display: none; }
-  .bi__hero { margin-bottom: 6px; }
   .bi-empty__mark { width: 38px; height: 38px; }
   .table-page-layout--user { gap: 8px; }
   .table-page-layout--user :deep(.dt-empty-cell) { padding-top: 18px !important; padding-bottom: 18px !important; }

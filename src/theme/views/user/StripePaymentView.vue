@@ -1,7 +1,8 @@
 <template>
-  <component :is="isPopup ? 'div' : UserShell" :class="isPopup ? 'st-root stripe-pay stripe-pay--popup' : ''">
+  <component :is="isPopup ? 'div' : UserShell" :class="isPopup ? 'st-root st-root--user-palette stripe-pay stripe-pay--popup' : ''">
     <section class="st-section--tight stripe-pay__section">
       <div class="st-shell stripe-pay__wrap">
+        <div v-if="isPopup" class="st-palette-tools"><PaletteSwitcher /></div>
         <div v-if="loading" class="stripe-pay__skeleton" aria-busy="true">
           <div class="st-card st-card--pad stripe-pay__card">
             <div class="st-skeleton stripe-pay__sk stripe-pay__sk--head"></div>
@@ -106,6 +107,7 @@ import { PAYMENT_RECOVERY_STORAGE_KEY, readPaymentRecoverySnapshot } from '@/the
 import type { PaymentOrder } from '@/types/payment'
 import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import PaletteSwitcher from '@/theme/components/shell/PaletteSwitcher.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 
 const i18n = useI18n()

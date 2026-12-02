@@ -18,14 +18,12 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
-              <p class="st-eyebrow result__eyebrow">{{ c('result.eyebrow') }}</p>
               <h1 class="st-display-2 result__title">{{ statusTitle }}</h1>
               <p class="st-lede result__lede">{{ statusBody }}</p>
             </div>
 
             <div class="result__actions">
               <button class="st-btn st-btn--primary st-btn--lg result__btn" @click="router.push('/purchase')">{{ c('result.back') }}</button>
-              <button class="st-btn st-btn--quiet st-btn--lg result__btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
             </div>
           </section>
 

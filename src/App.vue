@@ -191,5 +191,5 @@ onMounted(async () => {
   <RouterView v-else />
   <Toast />
   <AnnouncementPopup />
-  <AdminComplianceDialog />
+  <AdminComplianceDialog v-if="route.meta.requiresAdmin === true" />
 </template>

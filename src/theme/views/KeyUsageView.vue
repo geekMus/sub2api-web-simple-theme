@@ -4,19 +4,7 @@
       <div class="st-shell ku__wrap">
         <div class="ku-hero" :class="{ 'ku-hero--results': showResults }">
           <header class="ku-head">
-            <p class="st-eyebrow st-reveal">{{ c('keyUsage.eyebrow') }}</p>
-            <h1 class="st-display-2 st-reveal" style="--i: 1">{{ c('keyUsage.title') }}</h1>
-            <p class="st-lede st-reveal" style="--i: 2">{{ c('keyUsage.lede') }}</p>
-
-            <div v-if="!showResults" class="ku-pre st-reveal" style="--i: 3">
-              <div v-for="(item, i) in preItems" :key="item.title" class="ku-pre__item">
-                <span class="ku-pre__idx">{{ String(i + 1).padStart(2, '0') }}</span>
-                <div class="ku-pre__copy">
-                  <h2 class="st-display-4">{{ item.title }}</h2>
-                  <p class="st-body">{{ item.body }}</p>
-                </div>
-              </div>
-            </div>
+            <h1 class="st-display-2 st-reveal" style="--i: 1">{{ t('keyUsage.title') }}</h1>
           </header>
 
           <div class="st-card st-card--pad st-card--halo ku-query st-reveal" style="--i: 2">
@@ -275,17 +263,12 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import { buildGatewayUrl } from '@/api/client'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatDateLocalInput } from '@/utils/format'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 
 const { t, locale } = useI18n()
 const { c } = useBillingCopy()
 const appStore = useAppStore()
 const subscriptionFeatureEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
-
-const preItems = computed(() => [
-  { title: c('keyUsage.pre1Title'), body: c('keyUsage.pre1Body') },
-  { title: c('keyUsage.pre2Title'), body: c('keyUsage.pre2Body') },
-  { title: c('keyUsage.pre3Title'), body: c('keyUsage.pre3Body') },
-])
 
 const queryError = ref('')
 
@@ -743,7 +726,7 @@ async function queryKey() {
   } catch (err) {
     showResults.value = false
     showLoading.value = false
-    queryError.value = (err as Error).message || t('keyUsage.queryFailedRetry')
+    queryError.value = extractI18nErrorMessage(err, t, 'keyUsage.errors', t('keyUsage.queryFailedRetry'))
     appStore.showError(queryError.value)
   } finally {
     isQuerying.value = false
@@ -783,13 +766,6 @@ onUnmounted(() => {
 .ku-hero--results { gap: 16px; }
 .ku-head { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ku-head .st-display-2 { margin-top: 2px; }
-.ku-head .st-lede { margin-top: 2px; }
-.ku-pre { display: flex; flex-direction: column; margin-top: 10px; }
-.ku-pre__item { display: flex; gap: 16px; padding: 15px 0; border-top: 1px solid var(--st-line); }
-.ku-pre__idx { flex-shrink: 0; padding-top: 3px; font-family: var(--st-font-display); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; color: var(--st-ink-3); }
-.ku-pre__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ku-pre__copy .st-display-4 { margin: 0; }
-.ku-pre__copy .st-body { font-size: 0.84rem; }
 .ku-query { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 520px; }
 .ku-form { display: flex; flex-direction: column; gap: 10px; }
 .ku-field { position: relative; display: flex; align-items: center; min-width: 0; }
@@ -874,8 +850,6 @@ onUnmounted(() => {
   .ku-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 719px) and (max-height: 740px) {
-  .ku-pre__item { padding: 10px 0; }
-  .ku-pre__copy .st-body { display: none; }
   .ku { padding-top: 20px; }
   .ku-query { gap: 10px; }
 }

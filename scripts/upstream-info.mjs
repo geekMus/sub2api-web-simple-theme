@@ -5,33 +5,24 @@
  *
  * 用法：
  *   node scripts/upstream-info.mjs
- *   pnpm upstream:info
+ *   bun upstream:info
  *
  * 输出：
  *   - upstream.lock.json 记录的仓库 / 版本 / 提交时间 / 同步时间；
- *   - 上游仓库里比当前更新的 tag（如果有）；
- *   - 升级提示。
+ *   - 上游最新 release tag（有更新时给出升级命令）。
+ *
+ * 不 clone 仓库、也不需要 git：走 GitHub API（未认证 60 次/小时，手动命令完全够用），
+ * API 不可用时退回 `git ls-remote`（0.6s，只在有 git 的机器上）。
  */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { commitsBetween, latestReleaseTag } from './devstack/upstream.ts'
+import { PATHS } from './devstack/paths.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCK = join(ROOT, 'upstream.lock.json')
-
-/** 上游仓库目录：默认 .devstack/upstream，可用 --source <dir> 覆盖 */
-function resolveUpstreamDir() {
-  const i = process.argv.indexOf('--source')
-  if (i !== -1 && process.argv[i + 1]) return resolve(ROOT, process.argv[i + 1])
-  return join(ROOT, '.devstack', 'upstream')
-}
-const UPSTREAM = resolveUpstreamDir()
-
-function git(args, cwd) {
-  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim()
-}
 
 function readLock() {
   try {
@@ -57,22 +48,30 @@ console.log('  同步时间    ' + (lock.syncedAt || '(未知)'))
 console.log('  文件数      ' + (lock.fileCount ?? '?'))
 console.log('')
 
-if (!existsSync(join(UPSTREAM, '.git'))) {
-  console.log('  提示：本地还没有上游仓库（.devstack/upstream），无法检查更新。')
-  console.log('  运行 pnpm devstack install 会自动克隆。')
+// 本地快照状态：只读 .snapshot.json，不联网
+const snapshotFile = join(PATHS.upstream, '.snapshot.json')
+if (existsSync(snapshotFile)) {
+  try {
+    const meta = JSON.parse(readFileSync(snapshotFile, 'utf8'))
+    const fresh = meta.ref === lock.ref
+    console.log('  本地快照    ' + (meta.ref || '').slice(0, 12) + (fresh ? '（与 lock 一致）' : '（与 lock 不一致，需重拉）'))
+    console.log('')
+  } catch {
+    /* 快照文件坏了：当作没有 */
+  }
+} else {
+  console.log('  本地快照    未拉取（bun sync:upstream / bun check:kernel 会按需拉取）')
   console.log('')
-  process.exit(0)
 }
 
 try {
-  git(['fetch', '--tags', '--quiet', 'origin'], UPSTREAM)
-  const tags = git(['tag', '--sort=-v:refname'], UPSTREAM).split(/\r?\n/).filter(Boolean)
-  const latest = tags[0]
+  const latest = await latestReleaseTag(lock.repo)
+  console.log('  上游最新 tag  ' + (latest || '(查不到)'))
   const currentBase = lock.versionBase || ''
-  console.log('  上游最新 tag  ' + (latest || '(无)'))
   if (latest && currentBase && latest !== currentBase) {
-    const behind = git(['rev-list', '--count', lock.ref + '..' + latest], UPSTREAM)
-    console.log('  → 有更新：' + latest + ' 比当前版本多 ' + behind + ' 个提交。')
+    // 从当前锁定的 commit 算，而不是从 base tag：这样「落后多少」和实际要 review 的量一致
+    const behind = (await commitsBetween(lock.ref, latest, lock.repo)) ?? (await commitsBetween(currentBase, latest, lock.repo))
+    console.log('  → 有更新：' + latest + ' 比当前 commit 多 ' + (behind ?? '?') + ' 个提交。')
     console.log('    升级：node scripts/sync-upstream.mjs --ref ' + latest)
   } else if (latest && currentBase === latest) {
     console.log('  → 已基于最新 tag（' + latest + '）。')

@@ -1,125 +1,159 @@
 <template>
-  <div class="st-root st-grain cc">
-    <aside class="cc__rail">
-      <div class="cc__rail-head">
-        <BrandMark to="/dashboard" class="cc__brand" />
-      </div>
+  <div class="st-root st-root--user-palette st-grain cc">
+    <div class="cc__rail-column" :class="{ 'cc__rail-column--collapsed': railCollapsed }">
+      <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
+        <div class="cc__rail-head">
+          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
+          <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
+        </div>
 
-      <nav ref="railNavEl" class="cc__rail-nav" aria-label="console">
-        <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
-        <router-link
-          v-for="item in railLinks"
-          :key="item.to"
-          :to="item.to"
-          :ref="(el: unknown) => setRailItemRef(item.to, el)"
-          class="cc__rail-item"
-          :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
-          @pointerenter="preloadRouteFromEvent(item.to)"
-          @pointerdown="preloadRouteFromEvent(item.to)"
-        >
-          <span class="cc__rail-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65">
-              <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
+          <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
+          <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
+            <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+            <router-link
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              :ref="(el: unknown) => setRailItemRef(item.to, el)"
+              class="cc__rail-item"
+              :aria-label="item.label"
+              :title="railCollapsed ? item.label : undefined"
+              :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+              @pointerenter="preloadRouteFromEvent(item.to)"
+              @pointerdown="preloadRouteFromEvent(item.to)"
+            >
+              <span class="cc__rail-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
+                  <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="cc__rail-label">{{ item.label }}</span>
+            </router-link>
+          </div>
+        </nav>
+
+        <div class="cc__rail-prefs">
+          <div class="cc__rail-theme">
+            <div class="cc__rail-theme-tabs" :inert="railCollapsed" :aria-hidden="railCollapsed">
+              <ThemeToggle variant="tabs" />
+            </div>
+            <div class="cc__rail-theme-icon" :inert="!railCollapsed" :aria-hidden="!railCollapsed">
+              <ThemeToggle variant="icon" />
+            </div>
+          </div>
+          <button
+            type="button"
+            class="cc__rail-toggle"
+            aria-controls="cc-rail-nav"
+            :aria-expanded="!railCollapsed"
+            :aria-label="railToggleLabel"
+            :title="railToggleLabel"
+            @click="railCollapsed = !railCollapsed"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+              <path d="M9 5v14" />
+              <path class="cc__rail-toggle-chevron" d="m16 9-3 3 3 3" />
             </svg>
-          </span>
-          <span class="cc__rail-label">{{ item.label }}</span>
-        </router-link>
-      </nav>
-
-      <div class="cc__rail-prefs">
-        <span class="cc__rail-pref-label">{{ c('console.theme') }}</span>
-        <ThemeToggle variant="tabs" class="cc__rail-theme" />
-        <span class="cc__rail-pref-label">{{ c('console.language') }}</span>
-        <LocaleSwitcher block class="cc__rail-lang" />
-      </div>
-    </aside>
+          </button>
+        </div>
+      </aside>
+    </div>
 
     <div class="cc__body">
       <header ref="topRef" class="cc__top">
         <div class="cc__top-inner">
-          <button
-            ref="burgerRef"
-            class="cc__burger"
-            type="button"
-            :aria-label="c('nav.menu')"
-            :aria-expanded="drawerOpen"
-            @click="drawerOpen = !drawerOpen"
-          >
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path v-if="!drawerOpen" d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke-linecap="round" />
-              <path v-else d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
-            </svg>
-          </button>
           <div class="cc__page-head">
+            <button
+              ref="burgerRef"
+              class="cc__burger"
+              type="button"
+              :aria-label="c('nav.menu')"
+              :aria-expanded="drawerOpen"
+              aria-controls="cc-drawer"
+              @click="drawerOpen = !drawerOpen"
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path v-if="!drawerOpen" d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke-linecap="round" />
+                <path v-else d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
+              </svg>
+            </button>
             <span class="cc__page-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
                 <path v-for="(d, i) in pageIcon" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
-            <h1 class="cc__page-title">{{ pageTitle }}</h1>
+            <h1 class="cc__page-title" :title="pageTitle">{{ pageTitle }}</h1>
           </div>
 
-          <!-- 右侧工具组：公告铃铛紧挨用户入口，自成一组 -->
           <div class="cc__top-right">
-            <AnnouncementPopover />
+            <ConsoleBalance v-if="user && isDesktop" :available="user.balance" :frozen="user.frozen_balance" />
+            <LocaleSwitcher v-if="isDesktop" class="cc__top-lang" />
+            <AnnouncementPopover class="cc__top-announcement" />
 
             <div ref="userRef" class="cc__user">
-            <button
-              ref="avatarRef"
-              class="cc__user-trigger"
-              :class="{ 'cc__user-trigger--open': menuOpen }"
-              type="button"
-              :aria-label="c('nav.account')"
-              aria-haspopup="menu"
-              :aria-expanded="menuOpen"
-              @click="menuOpen = !menuOpen"
-            >
-              <span class="cc__avatar" aria-hidden="true">
-                <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-                <span v-else>{{ initial }}</span>
-              </span>
-              <span class="cc__user-copy">
-                <span class="cc__user-name">{{ displayName }}</span>
-              </span>
-              <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
+              <button
+                ref="avatarRef"
+                class="cc__user-trigger"
+                :class="{ 'cc__user-trigger--open': menuOpen }"
+                type="button"
+                :aria-label="c('nav.account')"
+                :aria-expanded="menuOpen"
+                @click="menuOpen = !menuOpen"
+              >
+                <span class="cc__avatar" aria-hidden="true">
+                  <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                  <span v-else>{{ initial }}</span>
+                </span>
+                <span class="cc__user-copy">
+                  <span class="cc__user-name">{{ displayName }}</span>
+                </span>
+                <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
 
-            <transition name="cc-pop">
-              <UserAccountCard
-                v-if="menuOpen"
-                ref="menuRef"
-                class="cc__user-card"
-                :style="cardStyle"
-                @click.stop
-                @navigate="menuOpen = false"
-                @logout="signOut"
-              />
+              <transition name="cc-pop">
+                <UserAccountCard
+                  v-if="menuOpen"
+                  ref="menuRef"
+                  class="cc__user-card"
+                  :style="cardStyle"
+                  :palette="palette"
+                  :palette-name="paletteName"
+                  @select-palette="palette = $event"
+                  @click.stop
+                  @navigate="menuOpen = false"
+                  @logout="signOut"
+                />
               </transition>
             </div>
           </div>
         </div>
           <transition name="cc-drawer">
-            <div v-if="drawerOpen" ref="drawerRef" class="cc__drawer" role="menu" @click.stop>
-              <div class="cc__drawer-links" aria-label="console">
-                <router-link
-                  v-for="item in railLinks"
-                  :key="item.to"
-                  :to="item.to"
-                  class="cc__drawer-item"
-                  :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
-                  @pointerenter="preloadRouteFromEvent(item.to)"
-                  @pointerdown="preloadRouteFromEvent(item.to)"
-                >
-                  <span class="cc__drawer-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
-                      <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </span>
-                  <span class="cc__drawer-label">{{ item.label }}</span>
-                </router-link>
-              </div>
+            <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
+              <nav class="cc__drawer-links" :aria-label="c('console.navigation')">
+                <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
+                  <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+                  <router-link
+                    v-for="item in group.items"
+                    :key="item.to"
+                    :to="item.to"
+                    class="cc__drawer-item"
+                    :class="{ 'cc__drawer-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
+                    @pointerenter="preloadRouteFromEvent(item.to)"
+                    @pointerdown="preloadRouteFromEvent(item.to)"
+                  >
+                    <span class="cc__drawer-ico" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
+                        <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                    <span class="cc__drawer-label">{{ item.label }}</span>
+                  </router-link>
+                </div>
+              </nav>
               <div class="cc__drawer-prefs">
                 <div class="cc__drawer-row">
                   <span class="cc__drawer-row-label">{{ c('console.theme') }}</span>
@@ -140,7 +174,7 @@
         </div>
       </main>
 
-      <UserFooter v-if="showFooter" />
+      <UserFooter v-if="showFooter" class="cc__footer" />
     </div>
   </div>
 </template>
@@ -149,15 +183,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useLocalStorage } from '@vueuse/core'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { mcpAPI } from '@/api/mcp'
 import BrandMark from './BrandMark.vue'
 import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
+import { useUserPalette } from './userPalette'
 import ThemeToggle from './ThemeToggle.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
+import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import UserFooter from './UserFooter.vue'
-import { useAuthStore } from '@/stores'
+import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { provideUserShell } from '@/composables/useUserShell'
 
@@ -172,6 +211,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const appStore = useAppStore()
+const brandName = computed(() => appStore.siteName || 'Sub2API')
+const railVersion = computed(() => {
+  const version = appStore.siteVersion.trim()
+  return /^\d/.test(version) ? 'v' + version : version
+})
 
 const user = computed(() => authStore.user)
 const displayName = computed(() => user.value?.username || user.value?.email?.split('@')[0] || '')
@@ -183,28 +228,75 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + '/')
 }
 
-/* ---- 侧栏导航：用户端固定九项（仪表盘 / API Key / 充值 / 使用记录 / 可用渠道 /
-   渠道状态 / 兑换 / 邀请返利 / 个人资料）。
-   这组入口由产品直接指定，不按后端 feature flags 过滤——功能页自己处理空状态。 */
-interface RailItem {
-  to: string
-  label: string
-}
+// 桌面折叠状态与移动端抽屉状态独立，跨断点时保留桌面偏好。
+const railCollapsed = useLocalStorage('st-console-rail-collapsed', false)
+const railToggleLabel = computed(() => c(railCollapsed.value ? 'console.expand' : 'console.collapse'))
 
-const railLinks = computed<RailItem[]>(() => {
-  const items: RailItem[] = [
-    { to: '/dashboard', label: c('nav.overview') },
-    { to: '/keys', label: c('nav.passes') },
-    { to: '/topup', label: c('nav.recharge') },
-    { to: '/redeem', label: c('account.redeem') },
-    { to: '/usage', label: c('nav.usageRecords') },
-    { to: '/available-channels', label: c('nav.channels') },
-    { to: '/monitor', label: t('nav.channelStatus') },
-    { to: '/affiliate', label: c('account.affiliate') },
-    { to: '/profile', label: c('nav.profile') },
-  ]
-  return items
+const mcpEnabled = computed(() => appStore.cachedPublicSettings?.mcp_enabled === true)
+const canUseMcp = ref(false)
+const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const userId = computed(() => authStore.isAuthenticated ? user.value?.id : undefined)
+
+watch([userId, mcpEnabled], async ([id, enabled], _, onCleanup) => {
+  canUseMcp.value = false
+  if (id === undefined || !enabled) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const config = await mcpAPI.getConnectionConfig()
+    if (current) canUseMcp.value = Boolean(sanitizeUrl(config?.resource ?? ''))
+  } catch {
+    // 连接配置不可用时，入口保持隐藏。
+  }
+}, { immediate: true })
+
+watch(userId, () => { void refreshBatchImageAccess(true) }, { immediate: true })
+watch(() => route.name, (name, previous) => {
+  if (previous === 'Keys' && name !== 'Keys') void refreshBatchImageAccess(true)
 })
+
+// 桌面侧栏和移动抽屉共用菜单。
+const railGroups = computed(() => [
+  {
+    key: 'workspace',
+    label: c('console.groups.workspace'),
+    items: [
+      { to: '/dashboard', label: c('nav.overview') },
+      { to: '/usage', label: c('nav.usageRecords') },
+      ...(canUseMcp.value ? [{ to: '/settings/mcp', label: t('mcp.title') }] : []),
+      ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
+    ],
+  },
+  {
+    key: 'models',
+    label: c('console.groups.models'),
+    items: [
+      { to: '/keys', label: c('nav.passes') },
+      { to: '/model-plaza', label: t('modelPlaza.title') },
+      { to: '/available-channels', label: c('nav.channels') },
+      { to: '/monitor', label: t('nav.channelStatus') },
+    ],
+  },
+  {
+    key: 'account',
+    label: c('console.groups.account'),
+    items: [
+      { to: '/topup', label: c('nav.recharge') },
+      { to: '/redeem', label: c('account.redeem') },
+      { to: '/affiliate', label: c('account.affiliate') },
+      { to: '/profile', label: c('nav.profile') },
+    ],
+  },
+  {
+    key: 'other',
+    label: t('dashboard.consoleResources'),
+    items: [
+      { to: '/activities', label: t('dashboard.activityCenter') },
+      { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
+    ],
+  },
+])
+const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
 const activeItem = computed(() => railLinks.value.find((item) => isActive(item.to)))
 const pageIcon = computed(() => iconFor(activeItem.value?.to ?? route.path))
@@ -247,6 +339,9 @@ const railNavEl = ref<HTMLElement | null>(null)
 const railSliderEl = ref<HTMLElement | null>(null)
 const railItemEls = new Map<string, HTMLElement>()
 const railSlider = ref({ y: 0, h: 0, ready: false })
+let railSliderAnimation: Animation | null = null
+let railLayoutFrame = 0
+let railLayoutAnimating = false
 function setRailItemRef(to: string, el: unknown) {
   const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
   if (dom) railItemEls.set(to, dom)
@@ -263,28 +358,64 @@ async function syncRailSlider() {
   const nav = railNavEl.value
   const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
   // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
-  if (!nav || !el || nav.offsetWidth === 0) return
-  const navRect = nav.getBoundingClientRect()
-  const rect = el.getBoundingClientRect()
-  const to = { y: rect.top - navRect.top + nav.scrollTop, h: rect.height }
-  const from = railSlider.value.ready ? railSlider.value : null
+  if (!nav || nav.offsetWidth === 0) return
+  if (!el) {
+    railSliderAnimation?.cancel()
+    railSliderAnimation = null
+    railSlider.value = { y: 0, h: 0, ready: false }
+    return
+  }
+  // 点击缩放只改变视觉尺寸，定位使用稳定的布局尺寸。
+  const to = { y: el.offsetTop, h: el.offsetHeight }
+  if (railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
+  const slider = railSliderEl.value
+  const fromY = railSlider.value.ready && slider && !railLayoutAnimating
+    ? slider.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
+    : null
+  railSliderAnimation?.cancel()
+  railSliderAnimation = null
   railSlider.value = { y: to.y, h: to.h, ready: true }
-  if (from && railSliderEl.value && (from.y !== to.y || from.h !== to.h)) {
+  if (fromY !== null && slider && Math.abs(fromY - to.y) > 0.5) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    railSliderEl.value.animate(
-      [{ transform: `translateY(${from.y - to.y}px)`, height: `${from.h}px` }, { transform: 'translateY(0)', height: `${to.h}px` }],
+    railSliderAnimation = slider.animate(
+      [{ transform: `translateY(${fromY - to.y}px)` }, { transform: 'translateY(0)' }],
       { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
   }
 }
-watch([() => route.path, () => pendingTo.value, () => railLinks.value.length, isDesktop], syncRailSlider, { immediate: true })
+watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], syncRailSlider, { immediate: true })
+
+// 标题和间距一起收起时，滑块逐帧贴合真实菜单位置。
+watch(railCollapsed, () => {
+  cancelAnimationFrame(railLayoutFrame)
+  const nav = railNavEl.value
+  if (!nav || !isDesktop.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    railLayoutAnimating = false
+    return
+  }
+  railLayoutAnimating = true
+  const duration = parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration'))
+  const end = performance.now() + duration + 34
+  const followLayout = () => {
+    void syncRailSlider()
+    if (performance.now() < end) railLayoutFrame = requestAnimationFrame(followLayout)
+    else {
+      railLayoutAnimating = false
+      railLayoutFrame = 0
+    }
+  }
+  railLayoutFrame = requestAnimationFrame(followLayout)
+}, { flush: 'sync' })
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
-const menuRef = ref<HTMLElement | null>(null)
+const palette = useUserPalette()
+const paletteName = computed(() => c('console.palette.' + palette.value))
+const menuRef = ref<InstanceType<typeof UserAccountCard> | null>(null)
 const avatarRef = ref<HTMLElement | null>(null)
 /** 用户入口容器（胶囊 + 弹出的卡片）：点击其中任意位置都不应关闭 */
 const userRef = ref<HTMLElement | null>(null)
+
 
 /** 把 ref 解析成真实 DOM：卡片 ref 挂在组件上时拿到的是组件实例，需要取 $el */
 function toElement(value: unknown): HTMLElement | null {
@@ -303,6 +434,7 @@ function closeMenuOnOutside(e: MouseEvent) {
   if (
     toElement(userRef.value)?.contains(target) ||
     toElement(menuRef.value)?.contains(target) ||
+    menuRef.value?.containsPaletteTarget(target) ||
     toElement(avatarRef.value)?.contains(target)
   ) return
   menuOpen.value = false
@@ -328,7 +460,7 @@ function closeDrawerOnOutside(e: MouseEvent) {
     const target = e.target as Node | null
     return !!target && target.isConnected && el.contains(target)
   }
-  if (isInside(drawerRef.value) || isInside(burgerRef.value) || isInside(avatarRef.value)) return
+  if (isInside(drawerRef.value) || isInside(burgerRef.value)) return
   drawerOpen.value = false
 }
 // 切换路由后抽屉自动收起；宽度跨回桌面端（侧栏回归）时也收起，避免抽屉悬空
@@ -453,8 +585,8 @@ onMounted(() => {
     if (typeof railMq.addEventListener === 'function') railMq.addEventListener('change', syncRailDesktop)
     else railMq.addListener?.(syncRailDesktop)
   }
-  document.addEventListener('click', closeMenuOnOutside)
-  document.addEventListener('click', closeDrawerOnOutside)
+  document.addEventListener('click', closeMenuOnOutside, true)
+  document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeMenuOnEsc)
   window.addEventListener('resize', syncRailSlider)
   window.addEventListener('resize', positionUserCard)
@@ -466,6 +598,10 @@ function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
+  cancelAnimationFrame(railLayoutFrame)
+  railLayoutAnimating = false
+  railSliderAnimation?.cancel()
+  railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
   window.removeEventListener('resize', syncToastAlign)
@@ -475,8 +611,8 @@ onBeforeUnmount(() => {
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
   else railMq?.removeListener?.(syncRailDesktop)
   railMq = null
-  document.removeEventListener('click', closeMenuOnOutside)
-  document.removeEventListener('click', closeDrawerOnOutside)
+  document.removeEventListener('click', closeMenuOnOutside, true)
+  document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeMenuOnEsc)
   window.removeEventListener('resize', syncRailSlider)
   window.removeEventListener('resize', positionUserCard)
@@ -485,26 +621,37 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .cc {
+  --cc-rail-inset: clamp(14px, 1.53vw, 22px);
+  --cc-content-gutter: clamp(26px, 2.5vw, 36px);
+  --cc-desktop-top: 14px;
   flex-direction: row;
   align-items: flex-start;
-  gap: 16px;
-  padding: 14px 16px 0 22px;
+  gap: var(--cc-content-gutter);
+  padding-block: var(--cc-desktop-top) 0;
+  padding-inline: var(--cc-rail-inset) var(--cc-content-gutter);
   /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
   min-width: var(--st-min-width);
 }
 
-/* ---- 左侧功能胶囊 ---- */
+/* 保留侧栏列宽，侧栏本身与文档滚动独立。 */
+.cc__rail-column {
+  --cc-rail-width: 236px;
+  --cc-rail-duration: 360ms;
+  --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  flex: none;
+  width: var(--cc-rail-width);
+  transition: width var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__rail-column--collapsed { --cc-rail-width: 72px; }
 .cc__rail {
-  position: sticky;
-  /* 吸附位置必须等于自然位置（.cc 的 padding-top），否则从页顶起滚/滚回页顶时会跳 2px */
-  top: 14px;
+  position: fixed;
+  inset-block: var(--cc-desktop-top);
+  inset-inline-start: var(--cc-rail-inset);
   z-index: 45;
   display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
   gap: 8px;
-  width: 236px;
-  height: calc(100dvh - 28px);
+  width: var(--cc-rail-width);
   padding: 12px;
   border: 1px solid var(--st-line);
   border-radius: 28px;
@@ -512,67 +659,135 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-2);
   backdrop-filter: blur(22px) saturate(160%);
   user-select: none;
+  transition: width var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease);
 }
+.cc__rail--collapsed { padding-inline: 9px; }
 .cc__rail-head {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  height: 43px;
   padding: 2px 8px 10px;
   /* 头部与功能区的分界：极淡内缩分隔线，比偏好区的分隔线更弱 */
   border-bottom: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
   margin-bottom: 2px;
+  transition: padding-inline var(--cc-rail-duration) var(--cc-rail-ease),
+    gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
-/* ---- 侧栏底部偏好区：和顶部首页工具组区分开 ---- */
+.cc__brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-start: 0;
+  transition: gap var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline-start var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__brand :deep(.bm__mark) { flex: none; }
+.cc__brand :deep(.bm__name) {
+  min-width: 0;
+  max-width: 160px;
+  opacity: 1;
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+}
+.cc__rail--collapsed .cc__rail-head { padding-inline: 0; gap: 0; }
+.cc__rail--collapsed .cc__brand { gap: 0; padding-inline-start: calc(50% - 15px); }
+.cc__rail--collapsed .cc__brand :deep(.bm__name) { max-width: 0; opacity: 0; }
+.cc__rail-version {
+  flex: none;
+  max-width: 5rem;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-xs);
+  background: var(--st-bg-sink);
+  color: var(--st-ink-2);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease),
+    border-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+}
+.cc__rail--collapsed .cc__rail-version { max-width: 0; padding-inline: 0; border-width: 0; opacity: 0; }
 .cc__rail-prefs {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  position: relative;
+  flex: none;
+  height: 47px;
   border-top: 1px solid var(--st-line);
+  transition: height var(--cc-rail-duration) var(--cc-rail-ease);
 }
-.cc__rail-pref-label {
-  padding: 0 2px;
-  color: var(--st-ink-3);
-  font-size: 0.72rem;
-}
+.cc__rail--collapsed .cc__rail-prefs { height: 87px; }
 .cc__rail-theme {
-  width: 100%;
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: calc(100% - 44px);
+  height: 38px;
+  transition: left var(--cc-rail-duration) var(--cc-rail-ease),
+    width var(--cc-rail-duration) var(--cc-rail-ease), height var(--cc-rail-duration) var(--cc-rail-ease);
 }
+.cc__rail-theme-tabs, .cc__rail-theme-icon {
+  position: absolute;
+  inset: 0;
+  transition: opacity 160ms ease, transform 240ms var(--cc-rail-ease);
+}
+.cc__rail-theme-tabs { overflow: hidden; border-radius: var(--st-r-sm); opacity: 1; transform: none; }
+.cc__rail-theme-icon { display: grid; place-items: center; opacity: 0; pointer-events: none; transform: translateY(6px) scale(0.9); }
+.cc__rail--collapsed .cc__rail-theme-tabs { opacity: 0; pointer-events: none; transform: translateY(-6px) scale(0.9); }
+.cc__rail--collapsed .cc__rail-theme-icon { opacity: 1; pointer-events: auto; transform: none; }
 .cc__rail-theme :deep(.ttg-tabs) {
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--st-r-sm);
   background: var(--st-bg-sink);
 }
 .cc__rail-theme :deep(.ttg-tabs__seg) {
   height: 30px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
-.cc__rail-theme :deep(.ttg-tabs__label) {
-  display: none;
-}
-.cc__rail-theme :deep(.ttg-tabs__ico) {
-  width: 16px;
-  height: 16px;
-}
+.cc__rail-theme :deep(.ttg-tabs__label) { display: none; }
+.cc__rail-theme :deep(.ttg-tabs__ico) { width: 16px; height: 16px; }
 .cc__rail-theme :deep(.ttg-tabs__seg--on) {
-  background: var(--st-brand);
-  color: var(--st-brand-ink);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
   box-shadow: none;
 }
-.cc__rail-lang {
-  width: 100%;
+.cc__rail-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
+  transition: right var(--cc-rail-duration) var(--cc-rail-ease),
+    color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
-.cc__rail-lang :deep(.ls__trigger) {
-  height: 32px;
-  padding-inline: 12px;
-  border-radius: 10px;
-  font-size: 0.8rem;
+.cc__rail-toggle-chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--cc-rail-duration) var(--cc-rail-ease); }
+.cc__rail--collapsed .cc__rail-toggle-chevron { transform: rotate(180deg); }
+.cc__rail--collapsed .cc__rail-toggle { right: calc(50% - 18px); }
+.cc__rail-toggle:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.cc__rail-toggle:focus-visible,
+.cc__rail-item:focus-visible,
+.cc__drawer-item:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.cc__rail--collapsed .cc__rail-theme { left: calc(50% - 18px); width: 36px; height: 36px; }
+.cc__rail-theme-icon :deep(.ttg) {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg-soft);
 }
+.cc__rail-theme-icon :deep(.ttg:hover) { background: var(--st-brand-soft); }
+
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
 .cc__rail-nav {
@@ -580,13 +795,52 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 5px;
+  gap: 14px;
   min-height: 0;
-  margin-right: -2px;
-  padding: 2px 2px 2px 2px;
-  overflow-y: auto;
+  padding: 2px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
+  transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
+.cc__rail-group,
+.cc__drawer-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+}
+.cc__rail-group { gap: 5px; }
+.cc__rail-group + .cc__rail-group {
+  padding-top: 0;
+  border-top: 0 solid var(--st-line);
+  transition: padding-top var(--cc-rail-duration) var(--cc-rail-ease),
+    border-top-width var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__nav-caption {
+  padding: 4px 12px 2px;
+  color: var(--st-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cc__rail--collapsed .cc__rail-group + .cc__rail-group {
+  padding-top: 8px;
+  border-top: 1px solid var(--st-line);
+}
+.cc__rail--collapsed .cc__rail-nav { gap: 8px; }
+.cc__rail-nav .cc__nav-caption {
+  flex: none;
+  height: calc(1.35em + 6px);
+  opacity: 1;
+  transition: height var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-block var(--cc-rail-duration) var(--cc-rail-ease),
+    margin-bottom var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+}
+.cc__rail--collapsed .cc__nav-caption { height: 0; padding-block: 0; margin-bottom: -5px; opacity: 0; }
+.cc__rail--collapsed .cc__rail-label { max-width: 0; opacity: 0; transform: translateX(-4px); }
+.cc__rail--collapsed .cc__rail-item { gap: 0; padding-inline: calc((100% - 22px) / 2); }
 .cc__rail-item {
   display: flex;
   position: relative;
@@ -596,16 +850,17 @@ onBeforeUnmount(() => {
   gap: 10px;
   min-height: 40px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--st-r-sm);
   color: var(--st-ink-2);
-  font-size: 0.86rem;
+  font-size: 0.93rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   /* 只过渡文字颜色；背景色不过渡——激活切换瞬时完成，旧项不会渐隐闪烁 */
-  transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease), gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail-item:hover {
   color: var(--st-ink);
@@ -614,10 +869,10 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
-/* 激活底色由 .cc__rail-slider 滑动胶囊承担，项本身只切文字颜色与字重 */
+/* 滑块绘制底色和标记，链接负责文字、焦点和点击。 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
-  color: var(--st-brand-ink);
+  color: var(--st-brand-text);
   background: transparent;
   font-weight: 600;
 }
@@ -626,12 +881,20 @@ onBeforeUnmount(() => {
   left: 2px;
   right: 2px;
   z-index: 0;
-  border-radius: 999px;
-  background: var(--st-brand);
-  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+  border-radius: var(--st-r-sm);
+  background: var(--st-brand-soft);
   pointer-events: none;
   transition: opacity 200ms var(--st-ease);
   will-change: transform, height;
+}
+.cc__rail-slider::before {
+  content: '';
+  position: absolute;
+  inset-block: 11px;
+  inset-inline-start: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--st-brand-text);
 }
 .cc__rail-ico {
   display: grid;
@@ -641,12 +904,25 @@ onBeforeUnmount(() => {
   height: 22px;
 }
 .cc__rail-label {
+  min-width: 0;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 1;
+  transform: translateX(0);
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease,
+    transform 240ms var(--cc-rail-ease);
 }
 
 /* ---- 右侧内容列 ---- */
+/* 保留滚动条宽度，短页和长页切换时内容边线保持一致。 */
+:global(html:has(.st-root.cc)) { scrollbar-gutter: stable; }
+
 .cc__body {
+  --cc-content-width: min(100%, 2200px);
+  --cc-top-outset: clamp(0px, calc(4vw - 48px), 8px);
+  --st-console-gap: 16px;
+  --cc-footer-gap: 40px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -655,38 +931,55 @@ onBeforeUnmount(() => {
 }
 
 .cc__top {
+  --cc-top-block-height: 46px;
   position: sticky;
-  /* 同 .cc__rail：吸附位置对齐 .cc 的 padding-top，避免滚动起始抖动 */
-  top: 14px;
+  top: var(--cc-desktop-top);
   z-index: 40;
   flex: 0 0 auto;
-  /* 顶栏在内容列内浮动：跟随 gutter 内缩，超宽屏封顶居中，避免拉满整屏、用户入口贴边 */
-  width: calc(100% - 2 * var(--st-gutter));
-  max-width: 1560px;
+  align-self: center;
+  width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
+}
+.cc__main,
+.cc__footer {
+  width: var(--cc-content-width);
   margin-inline: auto;
 }
-.cc__top-inner {
+.cc__top-inner,
+.cc__top-right {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 50px;
-  padding: 0 18px;
-  border: 1px solid var(--st-line);
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--st-bg) 66%, transparent);
-  box-shadow: var(--st-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  gap: 8px;
 }
-/* 标题区吃掉所有富余宽度，公告铃铛与用户入口因此被稳定推到最右侧，
-   不依赖 space-between 的三等分（那样中间项会落在正中）。 */
-.cc__page-head {
+.cc__top-right { flex: none; }
+.cc__page-head,
+.cc__user-trigger {
   display: flex;
-  flex: 1 1 auto;
   align-items: center;
-  gap: 12px;
+}
+.cc__page-head,
+.cc__user-trigger,
+.cc__top-lang :deep(.ls__trigger),
+.cc__top-announcement :deep(.ann__btn) {
+  height: var(--cc-top-block-height);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
+.cc__page-head {
+  flex: 1 1 auto;
+  gap: 10px;
   min-width: 0;
+  padding: 0 14px 0 8px;
+}
+.cc__top-lang :deep(.ls__trigger) { padding-inline: 11px; }
+.cc__top-announcement :deep(.ann__btn) { width: var(--cc-top-block-height); }
+.cc__top-lang :deep(.ls__trigger:hover),
+.cc__top-lang.ls--open :deep(.ls__trigger),
+.cc__top-announcement :deep(.ann__btn:hover),
+.cc__top-announcement :deep(.ann__btn--active) {
+  border-color: var(--st-line-2);
+  background: var(--st-bg-soft);
 }
 .cc__page-ico {
   display: grid;
@@ -718,22 +1011,10 @@ onBeforeUnmount(() => {
   flex: none;
   align-items: center;
 }
-/* 右侧工具组：铃铛与用户入口只隔 8px，不再跟着顶栏的 20px 大间距 */
-.cc__top-right {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
 .cc__user-trigger {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  max-width: 280px;
-  padding: 4px 12px 4px 5px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
+  gap: 8px;
+  max-width: 180px;
+  padding: 0 10px 0 7px;
   color: inherit;
   font-family: inherit;
   cursor: pointer;
@@ -741,7 +1022,7 @@ onBeforeUnmount(() => {
 }
 .cc__user-trigger:hover,
 .cc__user-trigger--open {
-  border-color: var(--st-line);
+  border-color: var(--st-line-2);
   background: var(--st-bg-soft);
 }
 .cc__user-trigger:focus-visible {
@@ -799,6 +1080,9 @@ onBeforeUnmount(() => {
   right: 0;
   z-index: 80;
   width: 280px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .cc__card-head {
   display: flex;
@@ -964,30 +1248,22 @@ onBeforeUnmount(() => {
 .cc-pop-enter-from { opacity: 0; transform: translateY(-6px) scale(0.97); }
 .cc-pop-leave-to { opacity: 0; transform: translateY(-4px) scale(0.98); }
 
-/* ---- 内容 + 页面过渡 ---- */
+/* 外壳统一处理内容首尾和区块间距。页面只决定内部排版。 */
 .cc__main {
   flex: 1 0 auto;
-  width: 100%;
   min-height: 0;
-  padding-top: 4px;
-  /* 功能页与页脚的统一间距：各页不再自己写 padding-bottom，
-     这里一份变量统一收口，页面最后一节的底部内边距同时清零。 */
-  padding-bottom: var(--st-page-bottom);
+  padding-block: var(--st-console-gap) var(--cc-footer-gap);
 }
-/* 页面是插槽内容，属于父组件作用域，需用 :deep 穿透才能命中 */
-.cc__main .cc__page > :deep(section:last-child) { padding-bottom: 0 !important; }
-/* 控制台内容列放宽：与顶栏同一量级（略窄一点即可），不再被 1200px 的阅读宽度卡住。
-   公开页/营销页仍用 --st-max 的窄栏，保持长文可读性。 */
-.cc__main :deep(.st-shell) {
-  max-width: min(1560px, 100%);
+.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
+.cc__page > :deep(section) { padding-block: 0; }
+.cc__page > :deep(.st-shell),
+.cc__page > :deep(section > .st-shell) {
+  max-width: var(--cc-panel-max, 100%);
+  padding: 0;
 }
-/* 方向语义与纵向侧栏一致：点下方项 → 新页自下而上进场、旧页向上退；
-   点上方项 → 新页自上而下进场、旧页向下退 */
+.cc__footer :deep(.st-shell) { padding-inline: 0; }
 
 
-@media (max-width: 1180px) {
-  .cc { gap: 16px; padding-inline: 14px; }
-}
 /* ---- 移动端菜单按钮：默认隐藏，<1024px 才出现 ---- */
 .cc__burger {
   display: none;
@@ -1028,8 +1304,8 @@ onBeforeUnmount(() => {
 .cc__drawer-links {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: 52dvh;
+  gap: 8px;
+  max-height: min(60dvh, max(8rem, calc(100dvh - 220px)));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1049,10 +1325,10 @@ onBeforeUnmount(() => {
 .cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
 .cc__drawer-item--on,
 .cc__drawer-item--on:hover {
-  color: var(--st-brand-ink);
-  background: var(--st-brand);
+  color: var(--st-brand-text);
+  background: var(--st-brand-soft);
   font-weight: 600;
-  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--st-brand) 80%, transparent);
+  box-shadow: inset 2px 0 var(--st-brand-text);
 }
 .cc__drawer-ico { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
 .cc__drawer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1077,9 +1353,12 @@ onBeforeUnmount(() => {
   width: 148px;
   min-width: 0;
 }
+.cc__drawer-lang :deep(.ls__trigger) {
+  height: 36px;
+  border-radius: var(--st-r-sm);
+}
 .cc__drawer-theme :deep(.ttg-tabs__label) { display: none; }
 .cc__drawer-theme :deep(.ttg-tabs__seg) { height: 30px; }
-.cc__drawer-lang :deep(.ls__trigger) { height: 30px; width: 100%; padding-inline: 10px; border-radius: 999px; font-size: 0.8rem; }
 /* 抽屉进出场：自上而下展开 */
 .cc-drawer-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .cc-drawer-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
@@ -1090,35 +1369,29 @@ onBeforeUnmount(() => {
 @media (max-width: 1023px) {
   .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px 0; }
   /* 侧栏整体隐藏：功能入口由抽屉接管 */
-  .cc__rail { display: none; }
+  .cc__rail-column { display: none; }
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { width: 100%; max-width: none; top: 12px; }
-  .cc__top-inner { min-height: 48px; padding: 0 14px; gap: 12px; }
-  /* 标题紧挨菜单按钮居左，用户入口贴右 */
-  .cc__page-head { flex: 1 1 auto; min-width: 0; }
+  .cc__top { --cc-top-block-height: 42px; top: 12px; }
+  .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
   .cc__body { min-height: calc(100dvh - 12px); }
-  .cc__main { padding-top: 0; }
-  /* 用户入口窄屏只留头像圆钮，名字隐藏 */
-  /* 与首页顶栏保持一致：胶囊 38px、头像 32px */
-  .cc__user-trigger { padding: 2px; gap: 0; }
-  .cc__avatar { width: 32px; height: 32px; }
-  .cc__user-copy { display: none; }
+  .cc__user-trigger { justify-content: center; width: var(--cc-top-block-height); padding: 0; }
+  .cc__avatar { width: 30px; height: 30px; }
+  .cc__user-copy,
   .cc__user-chev { display: none; }
-  /* 手机上只留头像时，hover/展开的底色会在圆钮外画一圈「光环」，直接取消 */
-  .cc__user-trigger:hover,
-  .cc__user-trigger--open {
-    background: none;
-    border-color: transparent;
-  }
   /* 用户卡片：窄屏宽度自适应（位置由 JS 智能定位：放不下就翻转/夹取） */
   .cc__user-card { width: min(280px, calc(100vw - 24px)); }
 }
 
+@media (max-width: 639px) {
+  .cc__body { --st-console-gap: 12px; --cc-footer-gap: 24px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
+  .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
+  .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
 </style>

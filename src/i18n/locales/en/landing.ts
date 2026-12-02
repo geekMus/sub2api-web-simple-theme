@@ -188,6 +188,15 @@ export default {
     queryFailed: 'Query failed',
     queryFailedRetry: 'Query failed, please try again later',
     noDailyUsage: 'No daily usage data',
+    errors: {
+      API_KEY_NOT_FOUND: 'API key not found. Please check the key and try again.',
+      API_KEY_INACTIVE: 'This API key is not active.',
+      API_KEY_EXPIRED: 'This API key has expired.',
+      API_KEY_DISABLED: 'This API key is disabled.',
+      API_KEY_REQUIRED: 'Please enter an API Key.',
+      SERVICE_UNAVAILABLE: 'The service is temporarily unavailable. Please try again later.',
+      ERR_NETWORK: 'Network error. Please check your connection and try again.',
+    },
   },
 
   // Setup Wizard

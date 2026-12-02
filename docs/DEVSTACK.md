@@ -1,154 +1,295 @@
 # 自包含开发栈（.devstack）
 
-项目**不依赖开发者电脑上装了什么**。上游仓库、PostgreSQL、Redis、后端二进制、数据库文件，
-全部放在项目根目录的 `.devstack/` 下（已 gitignore），首次 `pnpm dev` 自动检测并下载安装。
+PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `bun run dev` 自动安装。
+安装 **Bun 1.3+**。需要启动前端时，还需 PATH 中有支持直接运行 TypeScript 的 **Node.js 22.18+**（如 Node.js 24 LTS）。数据库和后端使用开发栈提供的组件。
 
-开发者电脑只需要：**Node >= 20** + **git**。
+上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
+只有 `bun run sync:upstream` 与 `bun run check:kernel` 会按需拉取。
+
+## 启动命令（只有三条）
+
+| 命令 | 作用 |
+| --- | --- |
+| `bun run dev` | 同时启动前端与后端栈（PostgreSQL、Redis、sub2api） |
+| `bun run dev:web` | 只启动前端，可在后端未运行时使用 |
+| `bun run dev:backend` | 只启动 PostgreSQL、Redis 与后端 |
+
+三条命令都在当前终端前台运行，按 `Ctrl+C` 停止本次会话启动的服务。
+入口统一是 `scripts/devstack/run.ts`；是否走安装向导由 `.env` 的 `STACK_SETUP` 决定（见下），不是单独的命令。
+
+## 启动流程
+
+1. **检测**（纯本地，不联网）：后端栈固定端口是否可用、路径是否纯 ASCII、
+   三个组件是否已就位（PG 要求二进制 + 数据目录都齐）。
+2. **需要下载** → PostgreSQL / Redis / 后端**并行下载**（PG 下完立刻 initdb，
+   与另外两个下载重叠），全部就绪后才进入启动阶段。
+3. **不需要下载**（第二次及以后）→ 跳过整个下载阶段，直接启动。
+4. **启动**：PG 与 Redis 并行 → 后端（首次初始化自动预置三个开发账号）。
+   前端不依赖后端栈，从第一阶段就并行启动，vite 预热与数据库初始化重叠。
 
 ## 快速开始
 
 ```bash
-pnpm install
-pnpm dev          # 自动安装 .devstack（首次约 350MB）+ 起数据库/Redis/后端/前端
+bun install
+bun run dev          # 首次下载缺失的组件，之后复用
 ```
 
-打开 http://localhost:3000 ，用默认管理员登录：
+前端默认地址为 http://localhost:3000。若端口顺延，以终端打印的地址为准。
 
-| 账号 | 密码 |
+## 开发账号（首次初始化自动创建）
+
+| 角色 | 邮箱 | 密码 | 说明 |
+| --- | --- | --- | --- |
+| 超级管理员 | `admin@local.com` | `pw000000` | 管理端 `/admin/**` |
+| 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
+| USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，每个页面都预置了数据 |
+
+账号**写死在 `scripts/devstack/seed-users.ts` 与 `scripts/devstack/seed-data.ts`**，
+不读任何环境变量。要换账号就改这两个文件，然后 `bun run devstack reset && bun run dev`。
+
+> 后端 AUTO_SETUP 只建管理员；普通用户与 USD 演示用户由 seed 脚本通过管理接口补建，
+> 并代签本地合规声明（否则管理接口 423）。只作用于本机数据库。
+> USD 用户的数据铺设幂等：重复执行不会堆重复数据。
+
+登录不上 → 多半是 `.devstack` 是旧版本初始化的，`bun run devstack reset` 后重跑。
+
+## Setup 模式（安装向导，不自动建号）
+
+在根目录 `.env` 写：
+
+```bash
+STACK_SETUP=1
+```
+
+然后：
+
+```bash
+bun run devstack reset     # 清掉 config.yaml / .installed / 数据库，回到未初始化状态
+bun run dev                # 或 bun run dev:backend
+```
+
+- 启动时读取 `.env`：`STACK_SETUP=1` **且后端尚未初始化**时进入 Setup 模式——
+  后端启动环境不带 `AUTO_SETUP` / `ADMIN_*`，停在安装向导，**不自动创建任何账号**。
+- 已初始化的库不受影响：检测到已初始化就照常启动（打印「跳过安装向导」）。
+- 向导必须从**后端端口**打开：http://127.0.0.1:8080/setup（页面和 `/assets/**` 由后端内嵌前端提供，
+  走 vite 的 3000 端口会白屏）。填表用项目自带的数据库与缓存：
+
+| 项 | 值 |
 | --- | --- |
-| `admin@local.test` | `admin123456` |
+| PostgreSQL | `127.0.0.1:55432`，用户 / 密码 / 库 `sub2api` / `sub2api` / `postgres` |
+| Redis | `127.0.0.1:56379`，无密码，db `0` |
+| SSL 模式 | `disable` |
 
-可用 `.env` 里的 `STACK_ADMIN_EMAIL` / `STACK_ADMIN_PASSWORD` 覆盖（**只在首次初始化生效**）。
+- 检测到 `.installed` 后自动重启后端进入正常模式。管理员账号由你在向导里自己填，devstack 不参与。
 
-## 命令
+> 为什么需要 devstack 代为重启：`/setup/install` 结尾调用的 `sysutil.RestartServiceAsync()`
+> 只在 systemd（Linux）下真的退出重启；Windows / macOS 上进程仍停在 setup server
+> （没有 `/api/v1`），前端会全 404。
+
+接受 `1 / true / yes / on`（大小写不敏感），其余一律视为关闭。
+
+## 环境配置
+
+首次需要自定义配置时，把 [env.example](../env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
+
+项目的 dotenv 加载器只显式读取根目录的 `.env`。Vite 关闭了自身的多文件加载与自动公开变量功能。已进入进程环境的同名变量优先，包括由终端、CI 或 Bun 预加载的变量。配置值按字面读取，请填写实际值。开发服务器和预览需要重新启动才能读取配置，构建到浏览器里的值需要重新构建。
+
+### Vite 和浏览器
+
+| 变量 | 默认行为 | 生效范围 |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | 同源 `/api/v1` | 浏览器业务请求。可用相对路径或带 `/api/v1` 的完整 URL。改变生产环境的浏览器请求地址需要重建产物。 |
+| `VITE_DEV_PROXY_TARGET` | `http://localhost:8080` | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
+| `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
+| `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
+| `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，在本机密钥页启用 Agent 导入。 |
+
+前端通过 `VITE_*` 读取公开配置。开发会话系列 `VITE_DEV_SESSION_*` 被排除在浏览器变量映射之外，其中实际读取的是 `VITE_DEV_SESSION_TOKEN`。会话凭据应放在本地 `.env` 或进程环境，示例留空。
+
+### 开发栈、终端与截图
+
+| 变量 | 默认行为 | 说明 |
+| --- | --- | --- |
+| `STACK_SETUP` | 关闭 | `1`、`true`、`yes`、`on` 在后端尚未初始化时启用安装向导，大小写不敏感。 |
+| `DEVSTACK_VITE_RUNTIME` | 由 Bun 启动时使用 PATH 中的 `node` | 覆盖 Vite 子进程可执行文件，可填路径或命令名。若开发栈入口直接用 Node 执行，则默认沿用当前可执行文件。 |
+| `STACK_DEBUG` | 关闭 | 非空即开启启动和退出诊断，包括填 `0`。关闭时删除或留空。 |
+| `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
+| `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
+| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.mjs` 和 `shot-session.mjs` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.mjs` 使用内置路径。 |
+
+下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
+
+## 本地联调后端
+
+要连接已部署的 Sub2API 后端，在根目录的 `.env` 中设置：
+
+```dotenv
+VITE_DEV_PROXY_TARGET=https://gateway.example.com
+```
+
+运行 `bun run dev:web`。保持浏览器 API 地址为默认的同源 `/api/v1`，开发服务器会把 `/api`、`/v1` 和 `/setup` 转发到该后端，其中 `/api` 支持 WebSocket。`bun run preview` 也使用这些代理规则。
+
+联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
+
+启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份。预览和生产构建不提供导入入口。DeepSeek Harness 使用 YAML 文档节点更新，保留其他配置和注释，无法识别的结构停止写入；ZCode 仅接受兼容的配置结构与 schemaVersion 1。导入结果分别提示配置已保存、已发起启动或已打开待确认窗口，启动失败不会伪报导入完成。
+
+排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
+
+```bash
+curl -fsS https://gateway.example.com/api/v1/settings/public
+curl -fsS http://localhost:3000/api/v1/settings/public
+```
+
+独立构建产物的浏览器请求地址由 `VITE_API_BASE_URL` 决定。同源部署通常使用默认值，并由部署服务器转发。
+
+
+## 三个组件是什么
+
+| 组件 | 内容 | 为什么这样 |
+| --- | --- | --- |
+| PostgreSQL | zonky 便携包（约 22MB），解压到 `.devstack/postgres` | 免安装、版本固定、使用开发端口 `55432` |
+| Redis | Windows 便携版（约 12MB），macOS / Linux 用系统 `redis-server` | 使用开发端口 `56379` |
+| 后端 | **Go 预编译二进制**（压缩包约 39MB） | 上游是 Go 项目（211 个模块依赖），下载几秒 vs 编译几分钟 |
+| Mock 上游 | 内置的 OpenAI 兼容 mock 服务（`scripts/devstack/mock-upstream.ts`），端口 `18080` | USD 演示用户的用量只能由真实网关调用产生；seed 建一条 openai 账号 → mock 的链路，用 USD 用户的 Key 打几次网关，仪表盘 / 使用记录就有真数据 |
+
+**始终用项目自带版本**，不碰系统的 5432 / 6379。装过 / 没装 / 后来装 / 后来卸，行为一致。
+唯一例外：macOS / Linux 官方无 Redis 预编译包，项目内没有 `redis-server` 时退化用系统版本。
+
+## 维护命令
+
+日常启动只用上面的三条命令；维护操作走 `scripts/devstack/index.ts`：
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm dev` | 起完整环境（栈 + 前端），Ctrl+C 一起停 |
-| `pnpm dev:web` | 只起前端（假定后端已在跑） |
-| `pnpm devstack install` | 只安装依赖（下载 + 初始化数据库 + 克隆上游） |
-| `pnpm devstack start` | 起数据库 / Redis / 后端（不含前端） |
-| `pnpm devstack stop` | 停全部服务 |
-| `pnpm devstack status` | 看各服务状态 |
-| `pnpm devstack reset` | 清空数据库与数据（二进制保留） |
-| `pnpm devstack clean` | 删除整个 `.devstack/` |
-| `pnpm dev:reset` | 杀端口上的残留进程并重启前端 |
+| `bun run devstack stop` | 向当前开发栈的运行会话请求优雅停止 |
+| `bun run devstack status` | 服务状态 + 组件检测（会复用还是下载）+ 下载源 |
+| `bun run devstack reset` | 清空数据库与数据（二进制保留，下次启动重新初始化并重建账号） |
+| `bun run devstack clean` | 删除整个 `.devstack/` |
+| `bun run dev:reset [--port <端口>]` | 重启匹配端口的独立前端会话 |
 
-## 目录结构
+## 目录
 
 ```
 .devstack/
-├── manifest.json       安装记录（时间、端口、平台）
-├── cache/              下载缓存（zip，可安全删除）
-├── upstream/           上游 sub2api 仓库，按 upstream.lock.json 的 ref 检出
-├── postgres/           PostgreSQL 二进制（仅系统没装时下载）
-├── postgres-data/      数据库集群数据 ← 你的数据在这里
-├── redis/              Redis 二进制（仅系统没装时下载）
+├── manifest.json       安装记录
+├── cache/              下载缓存（可安全删除）
+├── upstream/           上游源码快照（sync:upstream / check:kernel 按需拉取）
+├── postgres/           PostgreSQL 二进制
+├── postgres-data/      数据库数据 ← 你的数据在这
+├── redis/              Redis 二进制
 ├── redis-data/         Redis 持久化
 ├── backend/            后端二进制 + config.yaml + data/
-└── logs/               各服务日志
+└── logs/               启动会话日志与服务日志
 ```
+
+## 启动输出与日志
+
+交互终端显示固定几行任务进度（spinner 与下载进度条原地刷新），全部完成后收掉再打印地址。
+非交互终端（重定向、CI）逐行输出。渲染由 `scripts/devstack/progress.ts` 自己实现（不依赖进度库）。
+`NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
+
+默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
+需要同时看后端日志时：`bun run dev --backend-logs`（或 `--verbose`），所有服务日志带
+`[前端]` / `[后端]` / `[数据库]` / `[缓存]` 前缀。
+
+| 文件（.devstack/logs/） | 内容 |
+| --- | --- |
+| `dev-start.log` | 最近一次完整环境或后端栈会话的输出 |
+| `dev-frontend-<PID>.log` | 独立前端会话的输出 |
+| `postgres.log`、`redis.log`、`backend.log` | 各服务的原始日志 |
+
+### 首屏预热
+
+Vite 使用 `server.warmup.clientFiles` 预编译首屏文件。启动脚本在端口就绪后主动请求关键模块，并在任务板报告预热结果。
 
 ## 端口
 
-都用非默认端口，避免和你机器上已有的服务冲突：
+| 服务 | 端口 | 占用时的行为 |
+| --- | --- | --- |
+| 前端 | `3000` | 依次尝试下一端口，以启动输出为准 |
+| 后端 | `8080` | 启动失败 |
+| PostgreSQL | `55432` | 启动失败 |
+| Redis | `56379` | 启动失败 |
+| Mock 上游 | `18080` | 已有实例则复用 |
 
-| 服务 | 端口 |
-| --- | --- |
-| 前端 | 3000 |
-| 后端 | 8080 |
-| PostgreSQL | 55432 |
-| Redis | 56379 |
+固定端口被占时命令报告冲突，外部进程继续运行，开发栈不接管。
+仍在运行的本项目会话可在原终端 `Ctrl+C`，或 `bun run devstack stop`。
 
-## 四种场景的行为（都已实测）
+## 路径含非 ASCII 字符
 
-| 场景 | 行为 |
-| --- | --- |
-| 用户已装 PostgreSQL / Redis | 仍用 `.devstack/` 自带版本，端口 55432 / 56379；系统服务（5432 / 6379）照常运行，两者互不影响 |
-| 用户没装 | 自动下载便携版到 `.devstack/`，无需预装任何数据库 |
-| 本来装了、后来卸了 | 无影响——项目从不读系统安装，启动照常 |
-| 本来没装、后来装了 | 无影响——项目仍用自己的版本，不会切到系统那份 |
+PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte sequence for encoding "UTF8"`。
+开发栈**不会自动换目录**，直接拒绝启动并说明原因。目录固定为 `<项目根>/.devstack`，
+唯一解决办法是把项目移到纯 ASCII 路径。`bun run devstack status` 会做路径检查。
 
-实测证据：系统 PostgreSQL（5432）与项目 PostgreSQL（55432）可同时监听，
-系统 Redis（6379）与项目 Redis（56379）同理；项目侧 PG 进程路径始终是
-`.devstack/postgres/bin/postgres.exe`。
+## 下载源
 
-## 数据库始终用项目自带的一份
+默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。取消 [env.example](../env.example) 里镜像预设的注释即可启用。每项只接受一个 HTTP(S) 地址，留空或填 `off` 使用官方源。
 
-**不管你的电脑上有没有装 PostgreSQL / Redis，都只用 `.devstack/` 里的那一份。**
+| 变量 | 默认值 | 行为 |
+| --- | --- | --- |
+| `STACK_MIRROR_GITHUB` | 留空 | 预设 `https://github.geekmus.com`。下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
+| `STACK_MIRROR_MAVEN` | 留空 | 预设 `https://maven.aliyun.com/repository/public`。下载先尝试镜像，失败后再尝试 Maven Central。 |
+| `STACK_MIRROR_GIT` | 留空 | 预留项，当前下载链路使用归档，`status` 可显示此设置。 |
+| `STACK_DOWNLOAD_STALL_MS` | `60000` | 连续未收到字节的毫秒阈值，适用于等待响应及接收正文。 |
 
-- 端口固定：PostgreSQL **55432**、Redis **56379**，不会碰系统的 5432 / 6379，天然不冲突；
-- 版本固定（PostgreSQL 16.9），数据目录与二进制永远匹配，不会出现「系统升级 PG 后起不来」；
-- 因此四种情况行为完全一致：装过 / 没装 / 后来装 / 后来卸 —— 都不影响本项目。
+连接失败、HTTP 状态非 200 或下载超过停滞阈值时，有下一候选源就继续尝试。`bun run devstack status` 可查看镜像配置。
 
-> 唯一的例外：macOS / Linux 官方不提供 Redis 预编译包，这两个平台在项目内没有
-> `redis-server` 时会退化为使用 `PATH` 里的系统版本（Windows 不受影响）。
+## Ctrl+C
 
-## 上游仓库
+在启动、等待安装向导或运行期间按 `Ctrl+C`，命令会取消正在进行的下载，关闭本次会话启动的服务。
+其他会话和外部服务继续运行。Windows 交互终端中退出无需回复 `终止批处理操作吗(Y/N)?`。
 
-`scripts/sync-upstream.mjs` 和 `scripts/check-kernel-drift.mjs` 默认读 `.devstack/upstream`，
-不再依赖开发者电脑上预先存在的同级目录。也可用 `--source <dir>` 显式指定。
+收到停止请求后终端**立刻恢复可用**，之后才逐个停服务（可能要十几秒）。收尾卡住时再按一次
+`Ctrl+C` 直接强制退出（退出码 130）；另有 20s 看门狗兜底。停止信号只走标准信号
+（`SIGINT` / `SIGTERM` / `SIGHUP`，Windows 加 `SIGBREAK`），**绝不碰 stdin / raw 模式**。
 
-```bash
-pnpm sync:upstream --ref <sha>   # 从 .devstack/upstream 重新生成 src/upstream/**
-pnpm check:kernel                # 内核区与 .devstack/upstream 的差异
-```
+也可在另一个终端 `bun run devstack stop`。该会话内的前端随会话退出，独立前端会话继续运行。
 
-## 上游版本与升级
+## 上游源码快照
 
-`upstream.lock.json` 记录我们基于哪个上游版本适配：
-
-```json
-{
-  "repo": "https://github.com/Wei-Shaw/sub2api",
-  "ref": "81ce8356d9a289411987bdefeddc9710340d6d52",
-  "version": "v0.2.25-49-g81ce8356d",
-  "versionBase": "v0.2.25",
-  "commitsAhead": 49,
-  "commitDate": "2026-11-26T12:06:32+08:00",
-  "commitSubject": "Merge pull request #9094 ...",
-  "syncedAt": "2026-11-29T17:47:28.874Z",
-  "fileCount": 334
-}
-```
-
-| 字段 | 含义 |
-| --- | --- |
-| `version` | `git describe --tags --long` 的结果：最近 tag + 之后的提交数 + commit 短 sha |
-| `versionBase` / `commitsAhead` | 直接看出「基于哪个 tag、往后第几个提交」 |
-| `commitDate` / `commitSubject` | 该 commit 的时间与标题，便于核对 |
-| `syncedAt` / `fileCount` | 上次同步时间与生成的文件数 |
-
-查看与升级：
+`scripts/sync-upstream.mjs` 与 `check-kernel-drift.mjs` 默认读 `.devstack/upstream`。
+快照由 `scripts/devstack/upstream.ts` 按需拉取（codeload 归档只解 `frontend/src`，
+约 14MB 下载 / 13MB 落盘，不需要 git）。是否重拉看 `.snapshot.json` 的 ref 与 digest 比对。
 
 ```bash
-pnpm upstream:info                          # 当前版本 + 上游最新 tag 对比
-pnpm sync:upstream --ref v0.2.26            # 升到某个 tag（或 --ref <sha>）
-pnpm check:kernel                           # 内核补丁是否都需要重新登记
+bun scripts/devstack/upstream.ts          # 手动拉取/校验
+bun scripts/devstack/upstream.ts --force  # 强制重下
+bun run sync:upstream --ref <sha>              # 重新生成 src/upstream/**
+bun run check:kernel                           # 内核区差异
+bun run upstream:info                          # 当前版本 + 上游最新 tag
 ```
-
-`sync-upstream` 每次同步都会重新计算并写入这些字段，不需要手工维护。
 
 ## 跨平台
 
-所有脚本都是 **Node .mjs**，没有 `.sh` / `.ps1`，Windows / macOS / Linux 用同一套命令。
-下载、进程管理、端口检测全部用 Node 内置能力实现；解压调用系统自带的 tar。
+开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。截图和部分校验工具使用 `.mjs`。
+Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git Bash 里的 GNU tar 会把
+`D:\...` 当远程主机，且不支持 zip。
 
-Windows 上解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar），**不受 PATH 顺序影响**：
-在 Git Bash / MSYS 终端里直接执行 `tar` 会命中 Git 自带的 GNU tar，它会把 `D:\...`
-当成远程主机而报 `tar: Cannot connect to D: resolve failed`，且不支持 zip。
+## 脚本结构（scripts/devstack/）
 
-## 数据在哪、怎么重置
+| 文件 | 职责 |
+| --- | --- |
+| `run.ts` | 三条启动命令的统一入口：检测 → 并行下载（如需）→ 启动 |
+| `index.ts` | 维护命令：stop / status / reset / clean |
+| `paths.ts` | 路径、端口契约、.env 装载、STACK_SETUP 解析 |
+| `registry.ts` | 组件清单（下载源 / 版本）与本地检测 detectComponents |
+| `postgres.ts` / `redis.ts` / `backend.ts` | 各组件的安装 / 启动 / 停止 |
+| `frontend.ts` + `vite-worker.ts` | Vite 子进程（IPC 优雅停止、端口顺延） |
+| `seed-users.ts` + `seed-data.ts` | 三个开发账号与 USD 用户全页面数据 |
+| `process.ts` | 受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底 |
+| `session.ts` | 会话互斥与远程停止 |
+| `progress.ts` | 任务板渲染（固定几行原地刷新，无第三方依赖） |
+| `ports.ts` | 端口检查 |
+| `mirrors.ts` | 下载源配置 |
+| `util.ts` | 下载 / 解压 / 日志 / ACL / 批处理宿主清理 |
+| `run-log.ts` | 会话日志落盘 |
+| `upstream.ts` | 上游源码快照（与启动流程无关） |
 
-- 数据库文件：`.devstack/postgres-data/`
-- 后端配置与上传：`.devstack/backend/`
-- 想回到全新状态：`pnpm devstack reset`（保留二进制）或 `pnpm devstack clean`（全删）
+## 重置与排查
 
-## 常见问题
-
-**端口被占**：`pnpm devstack stop` 后再起；前端端口冲突用 `pnpm dev:reset`。
-
-**初始化失败**：看 `.devstack/logs/backend.log`，删掉 `.devstack/backend/config.yaml` 和
-`.devstack/backend/.installed` 后重跑 `pnpm devstack reset && pnpm dev`。
-
-**想换开发栈目录**：设 `STACK_DIR`（相对项目根或绝对路径），默认 `.devstack`。
+- 数据库：`.devstack/postgres-data/`；后端配置与上传：`.devstack/backend/`
+- 回到全新状态：`bun run devstack reset`（保留二进制）或 `bun run devstack clean`（全删）
+- 固定端口被占：先确认占用者，当前会话可 `bun run devstack stop`
+- 重启独立前端：原终端退出重跑，或 `bun run dev:reset`（顺延时 `--port <实际端口>`）
+- 初始化失败：看 `.devstack/logs/backend.log`，再 `bun run devstack reset && bun run dev`
+  （`reset` 会连 `config.yaml` 一起删，后端才会重新初始化）

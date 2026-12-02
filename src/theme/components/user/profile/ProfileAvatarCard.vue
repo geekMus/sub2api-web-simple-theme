@@ -277,17 +277,23 @@ async function handleAvatarDelete() {
   font-family: var(--st-font-display); font-size: 1.9rem; font-weight: 600;
   overflow: hidden;
 }
-.profile-avatar__pic--sm { width: 60px; height: 60px; font-size: 1.35rem; border-radius: var(--st-r-md); }
+.profile-avatar__pic--sm { width: 54px; height: 54px; font-size: 1.35rem; border-radius: var(--st-r-md); }
+.profile-embed { container: profile-avatar / inline-size; }
+.profile-embed .profile-avatar { gap: 10px; }
+@container profile-avatar (min-width: 236px) {
+  .profile-embed .profile-avatar { flex-direction: row; align-items: flex-start; }
+}
 .profile-avatar__pic img { width: 100%; height: 100%; object-fit: cover; }
 .profile-avatar__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .profile-avatar__hint { font-size: 0.84rem; }
 .profile-avatar__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .profile-avatar__upload { position: relative; cursor: pointer; }
+.profile-avatar__upload:focus-within { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 .profile-avatar__file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 @media (min-width: 640px) {
   .profile-hero__top { flex-direction: row; align-items: flex-start; }
   .profile-hero__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .profile-avatar { flex-direction: row; align-items: flex-start; }
+  .profile-panel .profile-avatar { flex-direction: row; align-items: flex-start; }
 }
 @media (min-width: 900px) {
   .profile-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

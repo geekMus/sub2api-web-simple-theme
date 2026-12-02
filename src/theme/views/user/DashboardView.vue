@@ -1,237 +1,241 @@
-<template>
-  <UserShell>
-    <section class="st-section dash">
-      <div class="st-shell dash__inner">
-        <!-- 加载态：按真实结构铺骨架（统计区 + 底部双栏），避免加载完成时整页重排 -->
-        <div v-if="loading && !stats" class="dash__skeleton" aria-busy="true" aria-live="polite">
-          <div class="dash__sk-stats">
-            <article v-for="i in 4" :key="i" class="st-card st-card--pad dash__sk-stat">
-              <span class="st-skeleton dash__sk dash__sk--label"></span>
-              <span class="st-skeleton dash__sk dash__sk--value"></span>
-              <span class="st-skeleton dash__sk dash__sk--hint"></span>
-            </article>
-          </div>
-          <!-- 关键指标条：真实内容里统计卡下方还有这一条 -->
-          <article class="st-card st-card--pad dash__sk-metrics">
-            <span class="st-skeleton dash__sk dash__sk--title"></span>
-            <div class="dash__sk-metric-row">
-              <div v-for="i in 4" :key="i" class="dash__sk-metric">
-                <span class="st-skeleton dash__sk dash__sk--metric-icon"></span>
-                <div class="dash__sk-metric-copy">
-                  <span class="st-skeleton dash__sk dash__sk--metric-label"></span>
-                  <span class="st-skeleton dash__sk dash__sk--metric-value"></span>
-                </div>
-              </div>
-            </div>
-          </article>
-          <div class="dash__bottom">
-            <article class="st-card st-card--pad dash__sk-panel">
-              <span class="st-skeleton dash__sk dash__sk--title"></span>
-              <span class="st-skeleton dash__sk dash__sk--panel-body"></span>
-            </article>
-            <article class="st-card st-card--pad dash__sk-panel">
-              <span class="st-skeleton dash__sk dash__sk--title"></span>
-              <span v-for="i in 4" :key="i" class="st-skeleton dash__sk dash__sk--row"></span>
-            </article>
-          </div>
-        </div>
-        <!-- 加载失败 -->
-        <div v-else-if="error && !stats" class="st-card st-card--pad dash__error">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" class="dash__error-icon">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7.5v5M12 16.2h.01" stroke-linecap="round" />
-          </svg>
-          <h2 class="st-display-3">{{ c('usercore.errorTitle') }}</h2>
-          <p class="st-body">{{ c('usercore.errorBody') }}</p>
-          <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="refreshAll">{{ c('usercore.retry') }}</button>
-        </div>
-
-        <template v-else-if="stats">
-          <!-- 最新公告放第一块：进页面先看到站点在说什么，完整列表在顶栏铃铛里 -->
-          <article
-            v-if="latestAnnouncement"
-            class="st-card st-card--pad dash__ann st-reveal"
-            style="--i: 1"
-            role="button"
-            tabindex="0"
-            @click="announcementOpen = true"
-            @keydown.enter.prevent="announcementOpen = true"
-            @keydown.space.prevent="announcementOpen = true"
-          >
-            <header class="dash__ann-head">
-              <span class="dash__ann-dot" aria-hidden="true"></span>
-              <span class="dash__ann-label">{{ t('announcements.title') }}</span>
-              <span class="dash__ann-date st-num">{{ announcementDate }}</span>
-              <span class="dash__ann-more">
-                {{ t('announcements.detail') }}
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M6 3.5l5 4.5-5 4.5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </span>
-            </header>
-            <h3 class="dash__ann-title">{{ latestAnnouncement.title }}</h3>
-            <p class="dash__ann-body">{{ announcementExcerpt }}</p>
-          </article>
-
-          <AnnouncementDetailDialog
-            :show="announcementOpen"
-            :item="latestAnnouncement"
-            @close="announcementOpen = false"
-          />
-
-          <UserDashboardStats
-            class="st-reveal"
-            style="--i: 2"
-            :stats="stats"
-            :balance="user?.balance || 0"
-            :is-simple="authStore.isSimpleMode"
-          />
-
-          <div class="dash__bottom st-reveal" style="--i: 3">
-            <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" />
-            <UserDashboardQuickActions />
-          </div>
-        </template>
-      </div>
-    </section>
-  </UserShell>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { useClipboard } from '@/composables/useClipboard'
+import { useAnnouncementStore } from '@/stores/announcements'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
+import type { UsageLog } from '@/types'
+import { useUserCoreCopy } from '@/composables/copy/userCore'
+import { isChannelMonitorRouteEnabled } from '@/utils/featureFlags'
+import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
-import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDashboardRecentUsage.vue'
+import UserDashboardCharts from '@/theme/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardQuickActions from '@/theme/components/user/dashboard/UserDashboardQuickActions.vue'
-import { useAnnouncementStore } from '@/stores/announcements'
+import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDashboardRecentUsage.vue'
+import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
+import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
-import type { UsageLog } from '@/types'
-import { useI18n } from 'vue-i18n'
-import { useUserCoreCopy } from '@/composables/copy/userCore'
 
 const authStore = useAuthStore()
+const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
+const { copied: contactCopied, copyToClipboard } = useClipboard()
+const contactInfo = computed(() => appStore.contactInfo.trim())
 const { c } = useUserCoreCopy()
 const { t } = useI18n()
-const user = computed(() => authStore.user)
+const monitorEnabled = computed(isChannelMonitorRouteEnabled)
 
-/* ---- 最新公告：仪表盘只放一条摘要，点击看全文 ---- */
-const announcementOpen = ref(false)
+const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
-const announcementDate = computed(() => {
-  const value = latestAnnouncement.value?.created_at
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
-})
 const announcementExcerpt = computed(() => {
-  const text = String(latestAnnouncement.value?.content || '').replace(/\s+/g, ' ').trim()
+  const text = latestAnnouncement.value?.content?.replace(/\s+/g, ' ').trim() ?? ''
   return text.length > 160 ? text.slice(0, 160) + '…' : text
 })
 
-const stats = ref<UserStatsType | null>(null)
-const loading = ref(false)
-const loadingUsage = ref(false)
-const error = ref(false)
-const recentUsage = ref<UsageLog[]>([])
+const stats = shallowRef<UserStatsType | null>(null)
+const loadingStats = shallowRef(true)
+const recentUsage = shallowRef<UsageLog[]>([])
+const loadingUsage = shallowRef(true)
+const usageFailed = shallowRef(false)
+const { range, granularity, trend, models, loading: loadingCharts, failed: chartsFailed, load: loadCharts } = useDashboardCharts()
 
-const loadStats = async () => {
-  loading.value = true
-  error.value = false
+async function loadStats() {
+  loadingStats.value = true
   try {
     await authStore.refreshUser()
     stats.value = await usageAPI.getDashboardStats()
-  } catch (e) {
-    console.error(e)
-    error.value = true
+  } catch {
+    // 缺少统计数据时由概览位置展示重试入口。
   } finally {
-    loading.value = false
+    loadingStats.value = false
   }
 }
 
-const loadRecent = async () => {
+async function loadRecent() {
   loadingUsage.value = true
+  usageFailed.value = false
   try {
-    const res = await usageAPI.list(1, 12)
+    const res = await usageAPI.query({
+      ...getDashboardDateRange('last7Days'),
+      page: 1,
+      page_size: 12,
+      sort_by: 'created_at',
+      sort_order: 'desc',
+    })
     recentUsage.value = res.items ?? []
-  } catch (e) {
-    console.error(e)
+  } catch {
+    usageFailed.value = true
   } finally {
     loadingUsage.value = false
   }
 }
 
-const refreshAll = async () => {
-  await Promise.all([loadStats(), loadRecent()])
-}
-
 onMounted(() => {
-  void refreshAll()
+  void loadStats()
+  void loadRecent()
   void announcementStore.fetchAnnouncements()
 })
 </script>
 
+<template>
+  <UserShell>
+    <section class="st-section dash">
+      <div class="st-shell dash__inner">
+        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-support': contactInfo }">
+          <button
+            type="button"
+            class="st-card dash__notice"
+            :disabled="!latestAnnouncement"
+            :aria-haspopup="latestAnnouncement ? 'dialog' : undefined"
+            @click="announcementOpen = true"
+          >
+            <span class="dash__notice-tag">
+              <Icon name="bell" size="sm" aria-hidden="true" />
+              {{ t('announcements.title') }}
+            </span>
+            <span class="dash__notice-copy">
+              <strong v-if="latestAnnouncement" class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
+              <span v-else class="dash__notice-placeholder" role="status">{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</span>
+              <span v-if="announcementExcerpt" class="dash__notice-text">{{ announcementExcerpt }}</span>
+            </span>
+            <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
+          </button>
+          <button
+            v-if="contactInfo"
+            type="button"
+            class="st-card dash__contact"
+            :title="contactInfo"
+            :aria-label="t('common.contactSupport') + ' · ' + contactInfo + ' · ' + t('common.copy')"
+            @click="copyToClipboard(contactInfo)"
+          >
+            <span class="dash__contact-label">{{ t('common.contactSupport') }}</span>
+            <strong class="dash__contact-value">{{ contactInfo }}</strong>
+            <Icon :name="contactCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
+          </button>
+        </div>
+        <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
+
+        <div class="dash__overview">
+          <article v-if="loadingStats && !stats" class="st-card st-card--pad dash__loading" aria-busy="true" :aria-label="t('common.loading')">
+            <div v-for="i in 6" :key="i" class="dash__loading-cell" aria-hidden="true">
+              <span class="st-skeleton dash__loading-label"></span>
+              <span class="st-skeleton dash__loading-number"></span>
+            </div>
+          </article>
+          <UserDashboardStats v-else-if="stats" :stats="stats" :balance="authStore.user?.balance ?? 0" :is-simple="authStore.isSimpleMode" />
+          <article v-else class="st-card st-card--pad dash__error" role="status">
+            <h2 class="st-display-3">{{ c('usercore.errorTitle') }}</h2>
+            <p class="st-body">{{ c('usercore.errorBody') }}</p>
+            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="loadStats">{{ c('usercore.retry') }}</button>
+          </article>
+          <UserDashboardQuickActions />
+        </div>
+
+        <UserDashboardCharts
+          v-model:range="range"
+          v-model:granularity="granularity"
+          :loading="loadingCharts"
+          :failed="chartsFailed"
+          :trend="trend"
+          :models="models"
+          @refresh="loadCharts"
+        />
+
+        <div class="dash__bottom" :class="{ 'dash__bottom--with-status': monitorEnabled }">
+          <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" :failed="usageFailed" @retry="loadRecent" />
+          <UserDashboardServiceStatus v-if="monitorEnabled" />
+        </div>
+      </div>
+    </section>
+  </UserShell>
+</template>
+
 <style scoped>
-.dash { padding-top: clamp(16px, 2vw, 24px); }
-.dash__inner { display: flex; flex-direction: column; gap: 16px; }
-/* 加载态：一个居中的转圈卡片，不再铺满骨架 */
-.dash__skeleton { display: flex; flex-direction: column; gap: 16px; }
-.dash__sk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.dash__sk-stat { display: flex; flex-direction: column; gap: 8px; min-height: 118px; }
-.dash__sk-panel { display: flex; flex-direction: column; gap: 12px; min-height: 442px; }
-.dash__sk-metrics { display: flex; flex-direction: column; gap: 14px; }
-.dash__sk-metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.dash__sk-metric { display: flex; align-items: center; gap: 12px; padding-inline: 22px; border-left: 1px solid var(--st-line); }
-.dash__sk-metric:first-child { padding-left: 0; border-left: 0; }
-.dash__sk-metric-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.dash__sk--metric-icon { width: 34px; height: 34px; border-radius: 11px; flex: none; }
-.dash__sk--metric-label { width: 58px; height: 11px; }
-.dash__sk--metric-value { width: 76px; height: 18px; }
-.dash__sk--panel-body { width: 100%; height: 240px; }
-.dash__sk { display: block; border-radius: 6px; }
-.dash__sk--label { width: 64px; height: 12px; }
-.dash__sk--value { width: 112px; height: 30px; }
-.dash__sk--hint { width: 88px; height: 11px; margin-top: auto; }
-.dash__sk--title { width: 96px; height: 14px; }
-.dash__sk--row { width: 100%; height: 38px; }
-@media (max-width: 1023px) {
-  .dash__sk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* 最近调用为主，常用入口为辅；窄屏纵向堆叠 */
-.dash__bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
-
-/* 最新公告：一条摘要卡，不抢指标卡的视觉重量 */
-.dash__ann {
-  display: flex; flex-direction: column; gap: 6px;
-  border-color: var(--st-brand-line);
+.dash { padding-top: clamp(10px, 1vw, 16px); }
+.dash__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); container-type: inline-size; }
+.dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
+.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
+.dash__notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  border-radius: var(--st-r-md);
+  font: inherit;
+  text-align: start;
   cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
-.dash__ann:hover { background: var(--st-bg-soft); border-color: var(--st-brand); }
-.dash__ann:active { transform: scale(0.997); }
-.dash__ann:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.dash__ann-more {
-  display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;
-  font-size: 0.7rem; color: var(--st-ink-3);
-  transition: color var(--st-t-fast) var(--st-ease);
+.dash__notice:disabled { cursor: default; }
+.dash__notice:not(:disabled):hover,
+.dash__contact:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
+.dash__notice:focus-visible,
+.dash__contact:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.dash__contact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 9px 12px;
+  border-radius: var(--st-r-md);
+  color: var(--st-ink-2);
+  font-size: 0.8rem;
+  text-align: start;
+  cursor: pointer;
 }
-.dash__ann:hover .dash__ann-more { color: var(--st-brand-text); }
-.dash__ann-head { display: flex; align-items: center; gap: 7px; }
-.dash__ann-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.dash__ann-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.dash__ann-date { margin-left: auto; font-size: 0.7rem; color: var(--st-ink-3); }
-.dash__ann-title { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--st-ink); letter-spacing: -0.01em; }
-.dash__ann-body { margin: 0; font-size: 0.8rem; line-height: 1.6; color: var(--st-ink-3); }
+.dash__contact-label { flex: none; }
+.dash__contact-value { flex: 1; min-width: 0; overflow: hidden; color: var(--st-ink); text-overflow: ellipsis; white-space: nowrap; }
+.dash__contact svg { flex: none; color: var(--st-brand-text); }
+.dash__notice-placeholder { color: var(--st-ink-2); font-size: 0.8rem; }
+.dash__notice-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--st-r-xs);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dash__notice-copy { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.dash__notice-title, .dash__notice-text, .dash__notice-placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash__notice-title { flex: none; max-width: 60%; color: var(--st-ink); font-size: 0.86rem; }
+.dash__notice-text, .dash__notice-arrow { color: var(--st-ink-2); }
+.dash__notice-text { font-size: 0.78rem; }
+.dash__loading {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.dash__loading-cell { display: grid; align-content: center; gap: 10px; min-height: 58px; }
+.dash__loading-label, .dash__loading-number { display: block; border-radius: 6px; }
+.dash__loading-label { width: 50%; height: 12px; }
+.dash__loading-number { width: 70%; height: 24px; }
+.dash__error { display: grid; align-content: center; justify-items: start; gap: 10px; }
 
-.dash__error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.dash__error-icon { color: var(--st-danger); }
-
-@media (max-width: 1023px) {
-  .dash__skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash__bottom { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 860px) {
+  .dash__overview { grid-template-columns: minmax(0, 2.25fr) minmax(245px, 1fr); }
+  .dash__loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@container (min-width: 680px) {
+  .dash__notice-row--with-support { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
+}
+@container (min-width: 740px) {
+  .dash__bottom--with-status { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
+}
+@container (max-width: 540px) {
+  .dash__notice { gap: 8px; }
+  .dash__notice-title { max-width: 100%; }
+  .dash__notice-text { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .dash__notice { transition: none; } }
 </style>

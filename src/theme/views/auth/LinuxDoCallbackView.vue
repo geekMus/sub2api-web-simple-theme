@@ -238,6 +238,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 import AuthLayout from '@/theme/components/shell/AuthLayout.vue'
 import PendingOAuthCreateAccountForm, {
   type PendingOAuthCreateAccountPayload
@@ -541,8 +542,7 @@ function switchToCreateAccountMode() {
 }
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { message?: string; response?: { data?: { detail?: string; message?: string } } }
-  return err.response?.data?.detail || err.response?.data?.message || err.message || fallback
+  return extractI18nErrorMessage(error, t, 'auth.errors', fallback)
 }
 
 function isCreateAccountRecoveryError(error: unknown): boolean {

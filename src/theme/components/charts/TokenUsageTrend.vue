@@ -1,19 +1,19 @@
 <template>
   <div class="chart-box">
     <h3 class="chart-box__title chart-box__title--mb">
-      {{ t('admin.dashboard.tokenUsageTrend') }}
+      {{ t('dashboard.tokenUsageTrend') }}
     </h3>
     <div v-if="loading" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0 && chartData" class="chart-line">
-      <Line :data="chartData" :options="lineOptions" />
+      <Line :data="chartData" :options="lineOptions" dataset-id-key="id" />
     </div>
     <div
       v-else
       class="chart-empty"
     >
-      {{ t('admin.dashboard.noDataAvailable') }}
+      {{ t('dashboard.noDataAvailable') }}
     </div>
   </div>
 </template>
@@ -30,7 +30,8 @@ import {
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
+  type TooltipItem
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import type { TrendDataPoint } from '@/types'
@@ -46,7 +47,7 @@ ChartJS.register(
   Filler
 )
 
-const { t } = useI18n()
+const { t, n, locale } = useI18n()
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -57,7 +58,7 @@ onMounted(() => {
 })
 onUnmounted(() => { themeObserver?.disconnect() })
 
-// 颜色全部来自 src/styles/simple-theme.css 的设计令牌，fallback 与令牌取值保持一致
+// 颜色来自 src/theme/styles/simple-theme.css；缓存系列使用专用令牌。
 const readToken = (name: string, fallback: string): string => {
   void themeTick.value
   if (typeof document === 'undefined') return fallback
@@ -76,6 +77,8 @@ const chartTokens = computed(() => ({
   danger: readToken('--st-danger', '#dc2626'),
   ink2: readToken('--st-ink-2', '#55565c'),
   ink3: readToken('--st-ink-3', '#8a8b92'),
+  cacheRead: readToken('--st-chart-cache-read', '#06b6d4'),
+  cacheHitRate: readToken('--st-chart-cache-hit-rate', '#8b5cf6'),
 }))
 
 const withAlpha = (color: string, alpha: number): string => {
@@ -87,7 +90,8 @@ const withAlpha = (color: string, alpha: number): string => {
   if (/^[0-9a-f]{6}$/i.test(hex)) {
     return `rgba(${parse(hex.slice(0, 2))}, ${parse(hex.slice(2, 4))}, ${parse(hex.slice(4, 6))}, ${alpha})`
   }
-  return color
+  // 暗色与预设令牌可能是 color-mix()/rgb()；不能原样返回，否则填充会变成不透明。
+  return `color-mix(in srgb, ${color} ${alpha * 100}%, transparent)`
 }
 
 const props = defineProps<{
@@ -101,8 +105,8 @@ const chartColors = computed(() => ({
   input: chartTokens.value.brand,
   output: chartTokens.value.ok,
   cacheCreation: chartTokens.value.warn,
-  cacheRead: chartTokens.value.ink2,
-  cacheHitRate: chartTokens.value.ink3
+  cacheRead: chartTokens.value.cacheRead,
+  cacheHitRate: chartTokens.value.cacheHitRate
 }))
 
 const chartData = computed(() => {
@@ -112,7 +116,8 @@ const chartData = computed(() => {
     labels: props.trendData.map((d) => d.date),
     datasets: [
       {
-        label: 'Input',
+        id: 'input',
+        label: t('dashboard.input'),
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
         backgroundColor: withAlpha(chartColors.value.input, 0.12),
@@ -120,7 +125,8 @@ const chartData = computed(() => {
         tension: 0.3
       },
       {
-        label: 'Output',
+        id: 'output',
+        label: t('dashboard.output'),
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
         backgroundColor: withAlpha(chartColors.value.output, 0.12),
@@ -128,7 +134,8 @@ const chartData = computed(() => {
         tension: 0.3
       },
       {
-        label: 'Cache Creation',
+        id: 'cacheCreation',
+        label: t('usage.cacheCreationTokensLabel'),
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
         backgroundColor: withAlpha(chartColors.value.cacheCreation, 0.12),
@@ -136,21 +143,23 @@ const chartData = computed(() => {
         tension: 0.3
       },
       {
-        label: 'Cache Read',
+        id: 'cacheRead',
+        label: t('usage.cacheReadTokensLabel'),
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
-        backgroundColor: withAlpha(chartColors.value.cacheRead, 0.12),
+        backgroundColor: withAlpha(chartColors.value.cacheRead, 32 / 255),
         fill: true,
         tension: 0.3
       },
       {
-        label: 'Cache Hit Rate',
+        id: 'cacheHitRate',
+        label: t('usage.cacheHitRate'),
         data: props.trendData.map((d) => {
           const totalPromptTokens = d.input_tokens + d.cache_read_tokens + d.cache_creation_tokens
           return totalPromptTokens > 0 ? (d.cache_read_tokens / totalPromptTokens) * 100 : 0
         }),
         borderColor: chartColors.value.cacheHitRate,
-        backgroundColor: withAlpha(chartColors.value.cacheHitRate, 0.12),
+        backgroundColor: withAlpha(chartColors.value.cacheHitRate, 32 / 255),
         borderDash: [5, 5],
         fill: false,
         tension: 0.3,
@@ -161,6 +170,7 @@ const chartData = computed(() => {
 })
 
 const lineOptions = computed(() => ({
+  locale: locale.value,
   responsive: true,
   maintainAspectRatio: false,
   interaction: {
@@ -184,22 +194,26 @@ const lineOptions = computed(() => ({
       backgroundColor: chartTokens.value.ink,
       titleColor: chartTokens.value.bg,
       bodyColor: chartTokens.value.bg,
+      footerColor: chartTokens.value.bg,
       borderColor: chartTokens.value.border,
       borderWidth: 1,
       padding: 10,
       cornerRadius: 8,
       callbacks: {
-        label: (context: any) => {
-          if (context.dataset.yAxisID === 'yPercent') {
-            return `${context.dataset.label}: ${context.raw.toFixed(1)}%`
-          }
-          return `${context.dataset.label}: ${formatTokens(context.raw)}`
+        label: (context: TooltipItem<'line'>) => {
+          const value = context.parsed.y
+          if (value == null) return ''
+          const formatted = context.dataset.yAxisID === 'yPercent'
+            ? formatPercent(value, 1)
+            : formatTokens(value)
+          return context.dataset.label + ': ' + formatted
         },
-        footer: (tooltipItems: any) => {
+        footer: (tooltipItems: TooltipItem<'line'>[]) => {
           const dataIndex = tooltipItems[0]?.dataIndex
           if (dataIndex !== undefined && props.trendData[dataIndex]) {
             const data = props.trendData[dataIndex]
-            return `Actual: $${formatCost(data.actual_cost)} | Standard: $${formatCost(data.cost)}`
+            return t('dashboard.actual') + ': $' + formatCost(data.actual_cost)
+              + ' | ' + t('dashboard.standard') + ': $' + formatCost(data.cost)
           }
           return ''
         }
@@ -247,36 +261,28 @@ const lineOptions = computed(() => ({
         drawOnChartArea: false
       },
       ticks: {
-        color: chartColors.value.text,
+        color: chartColors.value.cacheHitRate,
         font: {
           size: 10
         },
-        callback: (value: string | number) => `${value}%`
+        callback: (value: string | number) => formatPercent(Number(value), 0)
       }
     }
   }
 }))
 
-const formatTokens = (value: number): string => {
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(2)}B`
-  } else if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(2)}M`
-  } else if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(2)}K`
-  }
-  return value.toLocaleString()
+function formatTokens(value: number): string {
+  return n(value, { notation: 'compact', maximumFractionDigits: 2 })
 }
 
-const formatCost = (value: number): string => {
-  if (value >= 1000) {
-    return (value / 1000).toFixed(2) + 'K'
-  } else if (value >= 1) {
-    return value.toFixed(2)
-  } else if (value >= 0.01) {
-    return value.toFixed(3)
-  }
-  return value.toFixed(4)
+function formatPercent(value: number, digits: number): string {
+  return n(value / 100, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+function formatCost(value: number): string {
+  if (value >= 1000) return formatTokens(value)
+  const digits = value >= 1 ? 2 : value >= 0.01 ? 3 : 4
+  return n(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 </script>
 

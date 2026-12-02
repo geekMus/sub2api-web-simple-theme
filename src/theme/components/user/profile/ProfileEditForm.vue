@@ -5,7 +5,7 @@
     </header>
     <form class="profile-form" @submit.prevent="handleUpdateProfile">
       <p v-if="props.embedded" class="st-display-4">{{ t('profile.editProfile') }}</p>
-      <div>
+      <div class="profile-form__field">
         <label for="username" class="st-label">{{ t('profile.username') }}</label>
         <input id="username" v-model="username" type="text" class="st-input" :placeholder="t('profile.enterUsername')" />
       </div>
@@ -127,10 +127,10 @@ const handleUpdateProfile = async () => {
 
 /* ---- 第二轮：字段行式排布，避免一屏输入框 ---- */
 .profile-form { gap: 12px; }
+.profile-form__field .st-input { width: 100%; min-width: 0; }
 @media (min-width: 560px) {
-  .profile-form > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: 6px 14px; }
-  .profile-form > div > .st-label { margin-bottom: 0; }
-  .profile-form > div > .profile-hint { grid-column: 2; margin-top: 0; }
-  .profile-form__actions { grid-column: 1 / -1; margin-top: 4px; }
+  .profile-panel .profile-form__field { display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: 6px 14px; }
+  .profile-panel .profile-form__field > .st-label { margin-bottom: 0; }
+  .profile-panel .profile-form__field > .profile-hint { grid-column: 2; margin-top: 0; }
 }
 </style>

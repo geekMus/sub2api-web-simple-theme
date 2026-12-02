@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-box">
+  <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">
         {{ !enableRankingView || activeView === 'model_distribution'
@@ -7,6 +7,7 @@
           : t('admin.dashboard.spendingRankingTitle') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
+        <slot name="controls" />
         <div
           v-if="showSourceToggle"
           class="chart-toggle"
@@ -101,16 +102,16 @@
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
-      class="chart-body"
+      class="distribution-layout"
     >
-      <div class="chart-doughnut">
+      <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="chart-tablewrap">
-        <table class="chart-table">
+      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.modelDistribution')">
+        <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
+              <th scope="col">{{ t('admin.dashboard.model') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
@@ -119,27 +120,28 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="model in displayModelStats" :key="model.model">
+            <template v-for="(model, index) in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr"
                 :class="enableBreakdown ? 'cursor-pointer chart-tr--click' : ''"
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
+                  class="font-medium"
                   :class="enableBreakdown ? 'chart-link' : 'chart-strong'"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <span class="distribution-series">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    {{ model.model }}
+                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span class="distribution-series__name">{{ model.model }}</span>
                   </span>
                 </td>
-                <td class="py-1.5 text-right chart-cell">
+                <td :data-label="t('admin.dashboard.requests')" class="py-1.5 text-right chart-cell">
                   {{ formatNumber(model.requests) }}
                 </td>
-                <td class="py-1.5 text-right chart-cell">
+                <td :data-label="t('admin.dashboard.tokens')" class="py-1.5 text-right chart-cell">
                   {{ formatTokens(model.total_tokens) }}
                 </td>
                 <td :data-label="t('admin.dashboard.actual')" class="py-1.5 text-right chart-money">
@@ -169,8 +171,9 @@
     <div
       v-else-if="activeView === 'model_distribution'"
       class="chart-empty"
+      role="status"
     >
-      {{ t('admin.dashboard.noDataAvailable') }}
+      {{ emptyMessage ?? t('admin.dashboard.noDataAvailable') }}
     </div>
 
     <div v-else-if="rankingLoading" class="chart-skeleton">
@@ -300,6 +303,8 @@ const props = withDefaults(defineProps<{
   rankingTotalRequests?: number
   rankingTotalTokens?: number
   loading?: boolean
+  emptyMessage?: string
+  showSeriesMarkers?: boolean
   metric?: DistributionMetric
   showSourceToggle?: boolean
   showMetricToggle?: boolean
@@ -384,6 +389,11 @@ const chartColors = computed(() => [
   chartTokens.value.ink3
 ])
 
+function seriesColor(index: number) {
+  const colors = chartColors.value
+  return colors[index % colors.length]
+}
+
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
     ? props.upstreamModelStats
@@ -404,7 +414,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: chartColors.value.slice(0, displayModelStats.value.length),
+        backgroundColor: displayModelStats.value.map((_, index) => seriesColor(index)),
         borderWidth: 0
       }
     ]
@@ -567,6 +577,8 @@ const formatCost = (value: number | null | undefined): string => {
   return safeValue.toFixed(4)
 }
 </script>
+
+<style src="./distribution-layout.css"></style>
 
 <style scoped>
 .chart-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

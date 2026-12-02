@@ -204,6 +204,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/activities',
+    name: 'ActivityCenter',
+    component: () => import('@/theme/views/user/ActivityCenterView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Activity Center', titleKey: 'dashboard.activityCenter' }
+  },
+  {
+    path: '/faq',
+    name: 'GettingStarted',
+    component: () => import('@/theme/views/user/FaqView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Getting Started', titleKey: 'dashboard.faq.tutorialTitle' }
+  },
+  {
     path: '/keys',
     name: 'Keys',
     component: () => import('@/theme/views/user/KeysView.vue'),
@@ -314,40 +326,23 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/subscriptions',
     name: 'Subscriptions',
-    component: () => import('@/theme/views/user/SubscriptionsView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'My Subscriptions',
-      titleKey: 'userSubscriptions.title',
-      descriptionKey: 'userSubscriptions.description',
-      requiresSubscription: true
-    }
+    redirect: to => ({ path: '/topup', query: { ...to.query, tab: 'subscription', view: 'owned' }, hash: to.hash })
   },
   {
-    // 充值：第三方卡密商城嵌入页（云猫 / 链动等，渠道来自后端 custom_menu_items）
     path: '/topup',
     name: 'TopUp',
-    component: () => import('@/theme/views/user/TopUpView.vue'),
+    component: () => import('@/theme/views/user/PaymentView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Top Up',
+      title: 'Top Up Center',
       titleKey: 'nav.recharge'
     }
   },
   {
     path: '/purchase',
     name: 'PurchaseSubscription',
-    component: () => import('@/theme/views/user/PaymentView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Purchase Subscription',
-      titleKey: 'nav.buySubscription',
-      descriptionKey: 'purchase.description',
-      requiresPayment: true
-    }
+    redirect: to => ({ path: '/topup', query: to.query, hash: to.hash })
   },
   {
     path: '/orders',
@@ -778,12 +773,13 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(_to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
     // Scroll to saved position when using browser back/forward
     if (savedPosition) {
       return savedPosition
     }
-    // Scroll to top for new routes
+    // Channel status stores its filters and selected view in the query.
+    if (to.name === 'ChannelStatus' && to.path === from.path && to.hash === from.hash) return false
     return { top: 0 }
   }
 })
@@ -886,15 +882,9 @@ router.beforeEach(async (to, _from, next) => {
         }
       }
       const plazaSettings = appStore.cachedPublicSettings
-      // 仅在设置成功加载且明确为 false 时拦截(瞬时加载失败视为未知,由后端 404 兜底)
-      if (appStore.publicSettingsLoaded && plazaSettings?.model_plaza_enabled === false) {
-        next(
-          authStore.isAuthenticated
-            ? authStore.isAdmin
-              ? '/admin/dashboard'
-              : '/dashboard'
-            : '/home'
-        )
+      // 关闭时公开页仍回首页。控制台保留入口，在页内说明状态。
+      if (!authStore.isAuthenticated && plazaSettings?.model_plaza_enabled === false) {
+        next('/home')
         return
       }
       if (plazaSettings?.model_plaza_require_auth === true && !authStore.isAuthenticated) {

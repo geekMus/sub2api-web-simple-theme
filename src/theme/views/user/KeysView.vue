@@ -2,8 +2,7 @@
   <UserShell>
     <section class="st-section keys">
       <div class="st-shell keys__inner">
-        <!-- 直接进内容：只保留数量与创建入口 -->
-        <div class="keys__head-actions keys__head-actions--bar st-reveal">
+        <div class="keys__toolbar st-card" role="group" :aria-label="t('nav.apiKeys')">
           <div class="keys__head-left">
             <!-- 全选：一个方框 + 一句文案。未选中显示「全选」，选中后同一位置变成「已选 N」，不额外插入色块 -->
             <label v-if="apiKeys.length" class="keys__selectall">
@@ -52,15 +51,6 @@
             </template>
             <span v-else class="keys__count">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
           </div>
-          <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-              <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
-            </svg>
-            {{ c('usercore.keys.create') }}
-          </button>
-        </div>
-
-        <div class="keys__toolbar st-reveal" style="--i: 4">
           <div class="keys__search">
             <SearchInput v-model="filterSearch" :placeholder="c('usercore.keys.search')" @search="onFilterChange" />
           </div>
@@ -76,13 +66,8 @@
             <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_by === 'current_concurrency' }" @click="handleSort('current_concurrency', 'asc')">{{ c('usercore.keys.sortConcurrency') }}</button>
           </div>
           <div class="keys__toolbar-end">
-            <EndpointPopover
-              v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
-              :api-base-url="publicSettings?.api_base_url || ''"
-              :custom-endpoints="publicSettings?.custom_endpoints || []"
-            />
             <div ref="columnDropdownRef" class="keys__cols">
-              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" @click="showColumnDropdown = !showColumnDropdown">
+              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                   <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
@@ -94,6 +79,7 @@
                   :key="col.key"
                   type="button"
                   class="keys__cols-item"
+                  :aria-pressed="isColumnVisible(col.key)"
                   @click="toggleColumn(col.key)"
                 >
                   <span>{{ col.label }}</span>
@@ -106,11 +92,27 @@
                 <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
+            <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
+              </svg>
+              {{ c('usercore.keys.create') }}
+            </button>
           </div>
         </div>
 
-        <!-- 空状态 -->
-        <div v-if="!loading && apiKeys.length === 0" class="keys__empty" data-test="keys-empty">
+        <EndpointPopover
+          v-if="publicSettings?.api_base_url || publicSettings?.custom_endpoints?.length"
+          :api-base-url="publicSettings?.api_base_url || ''"
+          :custom-endpoints="publicSettings?.custom_endpoints || []"
+        />
+
+        <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
+          <LoadingSpinner size="sm" class="keys__loading-spinner" aria-hidden="true" />
+          <span>{{ t('common.loading') }}</span>
+        </div>
+
+        <div v-else-if="!apiKeys.length" class="keys__empty" data-test="keys-empty">
           <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
             <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
             <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
@@ -142,39 +144,7 @@
           </button>
         </div>
 
-        <!-- 通行证卡片网格：加载时在同一个容器里换成骨架，数据到达原地替换，不切换外层容器 -->
-        <div v-else class="keys__grid" :aria-busy="loading && apiKeys.length === 0" aria-live="polite">
-          <!-- 骨架：与真实卡片共用外框与固定高度，头部 / 密钥行 / 指标区 / 按钮区一一对应 -->
-          <template v-if="loading && apiKeys.length === 0">
-            <article
-              v-for="i in 3"
-              :key="`keys-skeleton-${i}`"
-              class="st-card st-card--pad keys__card keys__card--sk"
-              aria-hidden="true"
-            >
-              <header class="keys__card-head">
-                <span class="st-skeleton keys__skel keys__skel--check"></span>
-                <span class="st-skeleton keys__skel keys__skel--name"></span>
-                <span class="st-skeleton keys__skel keys__skel--status"></span>
-              </header>
-              <span class="st-skeleton keys__skel keys__skel--row"></span>
-              <div class="keys__skbody">
-                <div class="keys__skstats">
-                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
-                  <span class="st-skeleton keys__skel keys__skel--stat"></span>
-                </div>
-                <div class="keys__skfacts">
-                  <span v-for="j in 4" :key="j" class="st-skeleton keys__skel keys__skel--fact"></span>
-                </div>
-              </div>
-              <footer class="keys__card-foot">
-                <span class="st-skeleton keys__skel keys__skel--group"></span>
-                <span class="keys__skactions">
-                  <span v-for="j in 3" :key="j" class="st-skeleton keys__skel keys__skel--action"></span>
-                </span>
-              </footer>
-            </article>
-          </template>
+        <div v-else class="keys__grid" :aria-busy="loading">
           <article
             v-for="row in apiKeys"
             :key="row.id"
@@ -218,101 +188,99 @@
               </button>
             </div>
 
-            <!-- 详情区：固定高度；SK 与分组之外的内容都在这里滚动 -->
             <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
-            <!-- 指标区：今日消耗 / 限额 / 并发 / 到期 / 时间等统一一套无框网格，
-                 不再「上面是卡片、下面是文字」，也不再卡片里套卡片 -->
-            <dl class="keys__metrics">
-              <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
-                <dt>{{ c('usercore.keys.todaySpend') }}</dt>
-                <dd class="st-num" data-test="usage">
-                  <template v-if="usageLoading && !usageStats[row.id]">
-                    <span data-test="usage-pending" class="st-skeleton keys__pending"></span>
-                  </template>
-                  <template v-else>
-                    ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
-                  </template>
-                </dd>
-              </div>
-              <div class="keys__metric keys__metric--wide">
-                <dt>{{ lc('限额', 'Limit') }}</dt>
-                <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
-                  <template v-if="row.quota > 0">
-                    ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
-                  </template>
-                  <template v-else>{{ lc('不限', 'Unlimited') }}</template>
-                </dd>
-              </div>
-              <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
-                <dt>{{ c('usercore.keys.concurrency') }}</dt>
-                <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
-              </div>
-              <div v-if="isColumnVisible('expires_at')" class="keys__metric">
-                <dt>{{ c('usercore.keys.expires') }}</dt>
-                <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
-                  {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
-                </dd>
-              </div>
-              <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
-                <dt>{{ t('keys.lastUsedAt') }}</dt>
-                <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
-              </div>
-              <div v-if="isColumnVisible('created_at')" class="keys__metric">
-                <dt>{{ t('keys.created') }}</dt>
-                <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
-              </div>
-              <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
-                <dt>{{ t('keys.lastUsedIP') }}</dt>
-                <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '-' }}</dd>
-              </div>
-            </dl>
-
-            <div
-              v-if="isColumnVisible('rate_limit')"
-              class="keys__ratelimit"
-              :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
-              :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
-            >
-              <div class="keys__rl-head">
-                <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                <span class="keys__rl-side">
-                  <button
-                    v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
-                    type="button"
-                    class="keys__textbtn"
-                    :title="t('keys.resetRateLimitUsage')"
-                    @click.stop="confirmResetRateLimitFromTable(row)"
-                  >
-                    {{ t('keys.resetUsage') }}
-                  </button>
-                  <span
-                    class="keys__rl-state"
-                    :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                  >
-                    {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
-                  </span>
-                </span>
-              </div>
-
-              <template v-if="hasRateLimits(row)">
-                <!-- 三个窗口并排成小格：比逐条堆叠省一半高度 -->
-                <div class="keys__rl-grid">
-                  <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
-                    <span class="keys__rl-w">{{ w.key }}</span>
-                    <span class="keys__rl-amt st-num">
-                      ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
-                    </span>
-                    <span class="keys__bar">
-                      <span
-                        class="keys__bar-fill"
-                        :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
-                      ></span>
-                    </span>
-                    <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
-                  </div>
+              <dl class="keys__metrics">
+                <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
+                  <dt>{{ c('usercore.keys.todaySpend') }}</dt>
+                  <dd class="st-num" data-test="usage">
+                    <template v-if="usageLoading && !usageStats[row.id]">
+                      <LoadingSpinner size="sm" class="keys__loading-spinner keys__loading-spinner--inline" data-test="usage-pending" />
+                    </template>
+                    <template v-else>
+                      ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
+                    </template>
+                  </dd>
                 </div>
-              </template>
-            </div>
+                <div class="keys__metric keys__metric--wide">
+                  <dt>{{ lc('限额', 'Limit') }}</dt>
+                  <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
+                    <template v-if="row.quota > 0">
+                      ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
+                    </template>
+                    <template v-else>{{ lc('不限', 'Unlimited') }}</template>
+                  </dd>
+                </div>
+                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
+                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
+                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
+                </div>
+                <div v-if="isColumnVisible('expires_at')" class="keys__metric">
+                  <dt>{{ c('usercore.keys.expires') }}</dt>
+                  <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
+                    {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
+                  </dd>
+                </div>
+                <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
+                  <dt>{{ t('keys.lastUsedAt') }}</dt>
+                  <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
+                </div>
+                <div v-if="isColumnVisible('created_at')" class="keys__metric">
+                  <dt>{{ t('keys.created') }}</dt>
+                  <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
+                </div>
+              </dl>
+
+              <div v-if="isColumnVisible('last_used_ip') || isColumnVisible('rate_limit')" class="keys__extras">
+                <dl v-if="isColumnVisible('last_used_ip')" class="keys__metric">
+                  <dt>{{ t('keys.lastUsedIP') }}</dt>
+                  <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
+                </dl>
+                <div
+                  v-if="isColumnVisible('rate_limit')"
+                  class="keys__ratelimit"
+                  :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
+                  :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
+                >
+                  <div class="keys__rl-head">
+                    <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
+                    <span class="keys__rl-side">
+                      <button
+                        v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
+                        type="button"
+                        class="keys__textbtn"
+                        :title="t('keys.resetRateLimitUsage')"
+                        @click.stop="confirmResetRateLimitFromTable(row)"
+                      >
+                        {{ t('keys.resetUsage') }}
+                      </button>
+                      <span
+                        class="keys__rl-state"
+                        :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
+                      >
+                        {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                      </span>
+                    </span>
+                  </div>
+
+                  <template v-if="hasRateLimits(row)">
+                    <div class="keys__rl-grid">
+                      <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
+                        <span class="keys__rl-w">{{ w.key }}</span>
+                        <span class="keys__rl-amt st-num">
+                          ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
+                        </span>
+                        <span class="keys__bar">
+                          <span
+                            class="keys__bar-fill"
+                            :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
+                          ></span>
+                        </span>
+                        <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
             </OverlayScrollbars>
 
             <footer class="keys__card-foot">
@@ -337,6 +305,20 @@
                 </svg>
               </button>
               <div class="keys__actions">
+                <button type="button" class="keys__action keys__action--use" :title="t('keys.useKey')" @click="usageKey = row">
+                  <Icon name="terminal" size="sm" aria-hidden="true" />
+                  <span class="keys__action-text">{{ t('keys.useKey') }}</span>
+                </button>
+                <button
+                  v-if="localAgentImportAvailable"
+                  type="button"
+                  class="keys__action"
+                  :title="t('keys.importToAgent')"
+                  @click="agentKey = row"
+                >
+                  <Icon name="sparkles" size="sm" aria-hidden="true" />
+                  <span class="keys__action-text">{{ t('keys.importToAgent') }}</span>
+                </button>
                 <button
                   type="button"
                   class="keys__action"
@@ -391,6 +373,27 @@
       </div>
     </section>
 
+
+    <UseKeyModal
+      v-if="usageKey"
+      :show="true"
+      :api-key="usageKey.key"
+      :base-url="endpointBaseUrl"
+      :platform="usageKey.group?.platform ?? null"
+      :claude-code-only="usageKey.group?.claude_code_only"
+      :allow-messages-dispatch="usageKey.group?.allow_messages_dispatch"
+      @close="usageKey = null"
+    />
+
+    <AgentImportDialog
+      :show="agentKey !== null"
+      :api-key="agentKey"
+      :api-base-url="endpointBaseUrl"
+      :site-name="publicSettings?.site_name"
+      @close="agentKey = null"
+      @success="appStore.showSuccess"
+      @error="appStore.showError"
+    />
 
     <!-- Create/Edit Modal -->
     <BaseDialog
@@ -1051,7 +1054,11 @@ function lc(zh: string, en: string): string {
 import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/api'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
+import UseKeyModal from '@/theme/components/keys/UseKeyModal.vue'
+import AgentImportDialog from '@/theme/components/keys/AgentImportDialog.vue'
+import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
@@ -1066,6 +1073,7 @@ import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import type { Column } from '@/theme/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
+import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
 import { osScrollbarOptions } from '@/utils/osTheme'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
@@ -1406,6 +1414,10 @@ const groupSelectorKeyId = ref<number | null>(null)
 const openDropdownWidth = ref(0)
 let dropdownEstWidth = 0
 const publicSettings = ref<PublicSettings | null>(null)
+const endpointBaseUrl = computed(() => publicSettings.value?.api_base_url?.trim() || window.location.origin)
+const usageKey = ref<ApiKey | null>(null)
+const localAgentImportAvailable = canUseLocalAgentImport()
+const agentKey = ref<ApiKey | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
@@ -2068,9 +2080,8 @@ const handleSubmit = async () => {
     }
     closeModals()
     loadApiKeys()
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
-    appStore.showError(errorMsg)
+  } catch (error: unknown) {
+    appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToSave')))
     // Don't advance tour on error
   } finally {
     submitting.value = false
@@ -2093,10 +2104,8 @@ const handleDelete = async () => {
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
     loadApiKeys()
-  } catch (error: any) {
-    // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
-    const errorMsg = error?.message || t('keys.failedToDelete')
-    appStore.showError(errorMsg)
+  } catch (error: unknown) {
+    appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToDelete')))
   } finally {
     setKeyPending(target.id, null)
   }
@@ -2155,8 +2164,8 @@ const resetQuotaUsed = async () => {
         formData.value.status = updatedKey.status === 'active' ? 'active' : 'inactive'
       }
     }
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetQuota')
+  } catch (error: unknown) {
+    const errorMsg = extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToResetQuota'))
     appStore.showError(errorMsg)
   }
 }
@@ -2186,8 +2195,8 @@ const resetRateLimitUsage = async () => {
     if (refreshedKey) {
       selectedKey.value = refreshedKey
     }
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToResetRateLimit')
+  } catch (error: unknown) {
+    const errorMsg = extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToResetRateLimit'))
     appStore.showError(errorMsg)
   }
 }
@@ -2258,10 +2267,7 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__head-actions--bar { justify-content: flex-end; margin-bottom: 0; }
-/* 页内节奏：标题行 → 工具条 → 卡片网格，前两段收紧，网格前保留呼吸感 */
-.keys__inner { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 14px); min-width: 0; }
-.keys__grid { margin-top: 6px; }
+.keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
@@ -2269,9 +2275,9 @@ onUnmounted(() => {
 .keys__lede { font-size: clamp(0.95rem, 1.2vw, 1.05rem); }
 .keys__head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.keys__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.keys__search { width: 100%; max-width: 280px; min-width: 0; }
-.keys__filter { width: 150px; max-width: 100%; }
+.keys__toolbar { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+.keys__search { flex: 1 1 150px; max-width: 280px; min-width: 0; }
+.keys__filter { flex: 0 1 120px; min-width: 110px; }
 .keys__sortseg { flex-wrap: wrap; }
 .keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
 .keys__cols { position: relative; }
@@ -2279,7 +2285,7 @@ onUnmounted(() => {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
   min-width: 210px; max-width: calc(100vw - 24px);
   /* 字段多时在手机上一屏放不下：给上限并在菜单内滚动 */
-  max-height: min(60vh, 420px);
+  max-height: min(60dvh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px;
@@ -2326,12 +2332,11 @@ onUnmounted(() => {
 }
 .keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
 
-/* 网格自动填充：每列 300~420px，卡片自身再限最大宽度，避免一张卡横向铺满 */
+/* 按内容区宽度增减列数，窄屏单列可缩至容器宽度。 */
 .keys__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 420px));
-  justify-content: start;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr));
+  gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -2362,41 +2367,30 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 事实区：与上方统计框共用同一条左侧基线（统计框内边距 12px），避免两套坐标系错位 */
-/* ---- 指标区：一套无框网格，不再卡片里套卡片 ----
-   两列等宽，靠对齐与留白分组；行与行之间只有极淡的细分隔线。 */
-.keys__metrics {
+/* 卡片内的指标与限速窗口共用两列，详情区负责垂直滚动。 */
+.keys__metrics,
+.keys__rl-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
+}
+.keys__metrics {
+  gap: 1px 14px;
   margin: 0;
-  border-top: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+  border-top: 1px solid var(--st-line);
 }
 .keys__metric {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 11px 0;
+  padding-block: 7px;
 }
-/* 分隔线画在「下一行」的顶边，而不是每行的底边：
-   这样行与行之间仍有细分隔线，但最后一行（如「最近使用 IP」）下面不会再拖一条，
-   避免和下方「速率限制」自己的顶线叠成双线。 */
-.keys__metric:nth-child(n + 3) {
-  border-top: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent);
-}
-/* 最后一行只剩一个指标时（如「最近使用 IP」），让它横跨两列：
-   否则它的顶部分隔线只有左半行，看起来像一条断掉的线。 */
-.keys__metric:last-child:nth-child(odd):not(:first-child) {
-  grid-column: 1 / -1;
-  padding-right: 0;
-}
-/* 两列之间留竖缝：右列整体右移，文字左缘对齐成一条线 */
-.keys__metric:nth-child(even) { padding-left: 18px; }
-.keys__metric:nth-child(odd) { padding-right: 18px; }
-/* 第一行（今日消耗 / 限额）数值更重，作为本区的主信息 */
-.keys__metric--wide dd { font-size: 1rem; }
-.keys__metric dt { font-size: 0.7rem; color: var(--st-ink-3); line-height: 1.4; }
+.keys__extras { display: grid; gap: 10px; padding-block: 8px 4px; }
+.keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
+.keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+/* 金额优先显示，详情继续在卡片中央滚动。 */
+.keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
+.keys__metric dt { font-size: 0.74rem; color: var(--st-ink-2); line-height: 1.35; }
 .keys__metric dd {
   margin: 0;
   font-size: 0.86rem;
@@ -2409,16 +2403,14 @@ onUnmounted(() => {
 }
 .keys__metric dd i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
 .keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__fact-muted { color: var(--st-ink) !important; font-size: 0.92rem !important; font-weight: 600; }
 .keys__fact-danger { color: var(--st-danger) !important; }
 .keys__fact-warn { color: var(--st-warn) !important; }
-.keys__pending { display: inline-block; width: 56px; height: 11px; }
 
 .keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
 .keys__rl-reset { font-size: 0.66rem; color: var(--st-ink-3); }
-/* 速率限制三格并排 */
-.keys__rl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.keys__rl-grid { gap: 6px; }
+.keys__rl-cell:only-child { grid-column: 1 / -1; }
 .keys__rl-cell {
   display: flex; flex-direction: column; gap: 4px; min-width: 0;
   padding: 7px 9px; border-radius: 9px;
@@ -2427,7 +2419,7 @@ onUnmounted(() => {
 .keys__rl-w { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .keys__rl-amt {
   font-size: 0.78rem; font-weight: 600; color: var(--st-ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .keys__rl-amt i { font-style: normal; font-weight: 400; color: var(--st-ink-3); }
 .keys__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2439,7 +2431,7 @@ onUnmounted(() => {
 /* 未启用时限成一行：标题 + 状态徽章，不再多占一行空提示 */
 .keys__ratelimit--off { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .keys__ratelimit--off .keys__rl-head { flex: 1 1 auto; }
-.keys__rl-side { display: inline-flex; align-items: center; gap: 8px; }
+.keys__rl-side { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
 .keys__rl-head .keys__textbtn { margin-top: 0; padding: 0 6px; }
 .keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
 .keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
@@ -2472,23 +2464,19 @@ onUnmounted(() => {
 .keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
 .keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 
-/* 加载骨架：外框复用 .keys__card（固定 430px），内部块高度按实测真实元素铺 */
-.keys__card--sk { pointer-events: none; }
-.keys__card--sk .keys__card-head { min-height: 26px; }
-.keys__skel { display: block; border-radius: 6px; }
-.keys__skel--check { width: 15px; height: 15px; border-radius: 4px; flex: none; }
-.keys__skel--name { width: 132px; height: 14px; }
-.keys__skel--status { width: 62px; height: 24px; margin-left: auto; flex: none; border-radius: 999px; }
-.keys__skel--row { height: 42px; border-radius: 10px; }
-.keys__skbody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-.keys__skstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.keys__skel--stat { height: 66px; border-radius: 10px; }
-.keys__skfacts { display: grid; grid-template-columns: 1fr; gap: 14px 24px; }
-@media (min-width: 1100px) { .keys__skfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.keys__skel--fact { height: 34px; }
-.keys__skel--group { height: 36px; border-radius: 10px; }
-.keys__skactions { display: flex; justify-content: flex-end; gap: 2px; }
-.keys__skel--action { width: 72px; height: 34px; border-radius: 10px; }
+.keys__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  color: var(--st-ink-2);
+}
+.keys__loading-spinner { flex: none; color: var(--st-brand-text); }
+.keys__loading-spinner--inline { width: 12px; height: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .keys__loading-spinner { animation: none; }
+}
 
 .keys__empty {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -2513,14 +2501,8 @@ onUnmounted(() => {
 }
 
 
-/* ---- 卡片重构：折叠态只露 SK / 今日消耗 / 限额 ---- */
-/* ---- 卡片固定高度，详情区内部滚动 ---- */
-/* 固定高度 + 内部滚动：事实区改成小卡片后单行更高。
-   524px = 头部 + SK + 两格指标 + 三行事实（58×3 + 10×2）+ 分组行 + 操作行，
-   内容再多也只在卡片内滚动，不会出现「半行被切」的观感 */
-/* 卡片高度跟内容走：字段全开时到 390 封顶（内部滚动），字段关掉几列时自动收缩，
-   不再出现「中间一大片空白」。390 这个上限正好切在第二行指标之后，不会切半行。 */
-.keys__card { height: auto; max-height: 390px; }
+/* 字段较少时卡片随内容收缩，超出上限时仅滚动详情。 */
+.keys__card { max-height: 340px; }
 /* 头/SK/底部不参与压缩，只有中间的滚动区吸收溢出 */
 .keys__card-head, .keys__sk, .keys__card-foot { flex: none; }
 /* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
@@ -2785,16 +2767,13 @@ onUnmounted(() => {
 @media (min-width: 720px) {
   .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .keys__head-actions { padding-bottom: 0; }
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 420px)); }
 }
 @media (min-width: 1100px) {
-  .keys__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 420px)); gap: 18px; }
   .keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; }
   .keys__card { min-height: 0; }
 }
 
 /* ---- 第二轮：卡片层级 / 触控目标 ---- */
-.keys__grid { gap: 16px; }
 .keys__card { gap: 12px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
 .keys__name { font-size: 1.06rem; letter-spacing: -0.02em; }
 .keys__status {
@@ -2824,11 +2803,14 @@ onUnmounted(() => {
 
   .keys__card-head { flex-wrap: wrap; }
   .keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
+  .keys__toolbar .keys__search { order: -1; flex-basis: 100%; max-width: none; }
+  .keys__toolbar .keys__head-left { flex-basis: 100%; }
+  .keys__toolbar .keys__filter { flex: 1 1 110px; }
+  .keys__toolbar-end { width: 100%; justify-content: flex-end; }
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
-  /* 手机卡片更窄、行更高：桌面 390 的封顶会切在半行上，413 正好落在第二行指标之后 */
-  .keys__card { max-height: 413px; }
+  .keys__card { max-height: 368px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
@@ -2870,6 +2852,7 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
+.keys__action--use { margin-inline-end: auto; }
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;
@@ -2893,7 +2876,7 @@ onUnmounted(() => {
 
 /* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
 .keys__grid { align-items: start; }
-.keys__card { gap: 18px; padding: clamp(18px, 1.6vw, 22px); }
+.keys__card { gap: 12px; padding: clamp(14px, 1.4vw, 18px); }
 .keys__card-head { gap: 9px; }
 .keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
 .keys__key { padding: 10px 12px; }
@@ -2910,13 +2893,13 @@ onUnmounted(() => {
 .keys__fact { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; }
 .keys__fact dt { margin: 0; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
-.keys__fact-muted { color: var(--st-ink-2) !important; font-size: 0.84rem !important; font-weight: 450; }
+.keys__metric dd.keys__fact-muted { color: var(--st-ink-2); font-size: 0.84rem; font-weight: 500; }
 .keys__fact-sub { margin-left: 3px; }
 /* 不再用一条横线把「速率限制」和上面的指标区隔开：那条线正好压在最后一行指标
    （最近使用 IP）下面，看着像多画了一条。改用间距分组，块与块之间靠留白区分。 */
 .keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
 .keys__rl-head { padding-bottom: 2px; }
-.keys__card-foot { gap: 12px; padding-top: 16px; }
+.keys__card-foot { gap: 8px; padding-top: 10px; }
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
 /* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */

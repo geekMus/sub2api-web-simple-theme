@@ -6,22 +6,19 @@
 
 C 端消费产品，不是管理后台：
 
-- 大标题、少表格、多留白；信息靠**排版层级**区分，不靠边框和色块堆叠。
-- 语气像在对人说话：「你的通行证」而不是「API 密钥管理」。
-- 一屏一件事，每节只讲一个意思。
-- 动效克制但顺滑：入场 600ms、悬停 280ms、按压缩放 0.985，缓动一律 `var(--st-ease)`。
+- 大标题、少表格、多留白；靠**排版层级**区分信息，不靠边框和色块堆叠。
+- 语气像对人说话：「你的通行证」而不是「API 密钥管理」。
+- 一屏一件事。动效克制：入场 600ms、悬停 280ms、按压缩放 0.985，缓动一律 `var(--st-ease)`。
 
 ## 2. 令牌与组件类
 
 颜色 / 圆角 / 间距 / 阴影 / 缓动一律用 CSS 变量（`--st-*`，定义在 `src/theme/styles/simple-theme.css`）。
-**禁止写死 hex**；需要新色时用 `color-mix(var(--st-accent) 12%, transparent)` 这类组合。
+**禁止写死 hex**；需要新色用 `color-mix(var(--st-accent) 12%, transparent)` 这类组合。
 
-常用令牌分组：`--st-bg / --st-bg-elev / --st-bg-soft / --st-canvas`（画布）、
+常用分组：`--st-bg / --st-bg-elev / --st-bg-soft / --st-canvas`（画布）、
 `--st-ink / --st-ink-2 / --st-ink-3 / --st-ink-faint`（文字）、`--st-line / --st-line-2`（描边）、
-`--st-accent / --st-brand / --st-ok / --st-danger`（强调）、`--st-r-* / --st-radius-*`（圆角）、
+`--st-accent / --st-brand / --st-ok / --st-danger`（强调）、`--st-r-*`（圆角）、
 `--st-ease / --st-dur*`（动效）、`--st-font-display / --st-font-body / --st-font-mono`（字体）。
-
-可用组件类：
 
 | 类别 | 类名 |
 | --- | --- |
@@ -35,10 +32,20 @@ C 端消费产品，不是管理后台：
 | 布局 | `.st-root`、`.st-shell`、`.st-section`（`--tight`）、`.st-hr`、`.st-rule-title` |
 | 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal`、`.st-hover-zoom`、`.st-marquee` |
 
-页面外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（那是管理端的壳）。
-图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新的图标库。
+外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（管理端的壳）。
+图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新图标库。
+
+普通卡片用实色表面、细描边和轻外阴影建立层级。用户端页面的暗色画布、卡片、浮层和边框随当前预设色调整，右上角叠加同色的径向光晕。表面保留由深到浅的层级，正文用高对比度浅色。
+
+用户端共用浏览器保存的默认蓝、柠檬绿和鸢尾紫三种预设。首页、登录注册和其他公开页的顶栏显示当前色样，窄屏只留色样。独立支付窗口也提供同一色样入口。控制台个人卡片通过「配色」二级菜单切换。桌面在触发项旁浮出菜单，窄屏在触发项下方展开。选色后收起二级菜单，个人卡片保持打开。默认蓝沿用北辰控制台的亮蓝和暗色天蓝，柠檬绿沿用原有强调色。配色即时更新控制台控件、弹窗和图表主色，以及暗色画布与光晕，亮暗模式、配色各自保存在本地浏览器。成功、警告和错误继续使用各自的状态色。
+
+仪表盘和使用记录共用 `TokenUsageTrend.vue`。缓存读取使用 `--st-chart-cache-read`（青色 `#06b6d4`），命中率使用 `--st-chart-cache-hit-rate`（紫色 `#8b5cf6`），统一定义在 `src/theme/styles/simple-theme.css`，两种主题及强调色预设共用这组语义颜色。读取曲线使用与 Sub2API 原版 `20` 十六进制透明度相同的填充（32/255），命中率使用无填充的虚线及右侧百分比轴。透明度处理同时支持十六进制和 CSS 颜色表达式，不能把文字灰度作为缓存系列颜色。
+
+明暗切换保留圆形过渡，并按顺序处理连续切换。快速连点时以最后一次选择为准。浏览器不支持过渡或系统启用了减少动态效果时，主题直接切换。
 
 ## 3. 页面骨架
+
+控制台正文和页脚共用左右边线。桌面正文到侧栏和页面右边使用同一内距，侧栏到屏幕左边留较小的外距。视口超过 1200px 时顶栏每侧逐渐比正文多出最多 8px，窄屏顶栏与正文等宽。正文离顶栏和页面主要区块之间使用 `--st-console-gap`，桌面 16px，手机 12px。卡片内的字段、说明和按钮保留较小间距。聚焦的支付页面可用 `--cc-panel-max` 居中限宽。
 
 ```vue
 <template>
@@ -55,36 +62,35 @@ C 端消费产品，不是管理后台：
 </template>
 ```
 
-## 4. 列表与表格
+## 4. 列表
 
-用户端**不许出现**传统数据表格：用 `.st-row` 行式列表（左标题+副信息，右数值/操作）或卡片网格。
-确实需要多维对比时才用极简两列。管理端表格保持上游原样。
+用户端**不许出现**传统数据表格：用 `.st-row` 行式列表或卡片网格。需要多维对比时才用极简两列。
+管理端表格保持上游原样。
 
 ## 5. 文案
 
 - 中文侧人话、动词开头、句子短；英文侧同义不逐字翻。
-- 用户端文案放 `src/composables/copy/*.ts`；通用 key 才动 `src/i18n/locales/**`，且只增不改已有 key 的语义。
-- 数字用 `.st-num`（等宽数字），金额/百分比带单位小字。
+- 用户端文案放 `src/composables/copy/*.ts`；通用 key 才动 `locales/**`，只增不改语义。
+- 数字用 `.st-num`（等宽），金额/百分比带单位小字。
 
-## 6. 支持范围（最小宽度）
+## 6. 支持范围
 
-**最小支持宽度 360px**（令牌 `--st-min-width`，定义在 `src/theme/styles/simple-theme.css`）。
+**最小支持宽度 360px**（`--st-min-width`）。
 
-- `.st-root` 与 `.cc`（控制台外壳）都带 `min-width: var(--st-min-width)`：视口窄于 360px 时布局**不再继续压缩**，
-  改为整页横向滚动。这是有意为之——无限兼容会把卡片、指标、表格挤到不可读。
-- 因此**不要**为 320px 及更窄的视口写专门断点，也不要为了"不滚动"去缩字号、缩间距或砍内容。
-- 需要适配时只考虑 ≥360px：390 / 412 / 430 是主流手机宽度，也是验收基准。
-- 装饰层（`hero__glow`、`auth__glow` 等出血光晕）超出视口属于设计效果，由 `.st-root { overflow-x: clip }` 裁掉，不算溢出。
+- `.st-root` 与 `.cc` 都带 `min-width: var(--st-min-width)`：窄于 360px 时布局不再压缩，改为整页横向滚动。
+- **不要**为 320px 及更窄写断点，也不要缩字号/间距去「不滚动」。
+- 390 / 412 / 430 是主流手机宽度，也是验收基准。
+- 装饰光晕超出视口由 `.st-root { overflow-x: clip }` 裁掉，不算溢出。
 
 ## 7. 硬边界
 
 1. 不改 `src/api/**`、`src/types/**`（接口契约）。
-2. 不改 `src/upstream/**`（管理端与上游组件）。
-3. 不改业务逻辑：请求参数、路由跳转目标、权限判断、表单校验、事件处理语义都保持原样。
+2. 不改 `src/upstream/**`。
+3. 不改业务逻辑：请求参数、路由跳转、权限判断、表单校验、事件语义保持原样。
    只允许改模板结构、class、scoped 样式、展示用 computed、import 外壳组件。
 4. 不新增 npm 依赖；不改已有 i18n key 的语义。
 
 ## 8. 参考实现
 
-`src/theme/views/HomeView.vue` 与 `src/theme/components/shell/UserTopNav.vue` 是本套设计语言的样板，
-照它们的语气、间距、卡片处理方式来写。验收方式见 [../agents/verify.md](../agents/verify.md)。
+`src/theme/views/HomeView.vue` 与 `src/theme/components/shell/UserTopNav.vue` 是样板，
+照它们的语气、间距、卡片处理方式写。验收见 [../agents/verify.md](../agents/verify.md)。

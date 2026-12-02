@@ -1,47 +1,76 @@
+<script setup lang="ts">
+import { computed, inject, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import UserShell from '@/theme/components/shell/UserShell.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
+import ModelPlazaContent from '@/theme/components/modelPlaza/ModelPlazaContent.vue'
+import PlazaCatalog from '@/theme/components/modelPlaza/PlazaCatalog.vue'
+import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
+import { useAppStore } from '@/stores/app'
+import { useMiscCopy } from '@/composables/copy/misc'
+
+const appStore = useAppStore()
+const { c } = useMiscCopy()
+const consoleShellActive = inject('consoleShellActive', false)
+const disabled = computed(() => appStore.cachedPublicSettings?.model_plaza_enabled === false)
+const data = shallowRef<ModelPlazaResponse | null>(null)
+const loading = shallowRef(false)
+const loadFailed = shallowRef(false)
+let request: AbortController | undefined
+
+async function loadPlaza() {
+  request?.abort()
+  if (disabled.value) {
+    data.value = null
+    loading.value = false
+    return
+  }
+  const controller = new AbortController()
+  request = controller
+  loading.value = true
+  loadFailed.value = false
+  try {
+    const response = await getModelPlaza({ signal: controller.signal })
+    if (!controller.signal.aborted) data.value = response
+  } catch {
+    if (!controller.signal.aborted) loadFailed.value = true
+  } finally {
+    if (request === controller) {
+      request = undefined
+      loading.value = false
+    }
+  }
+}
+
+watch(disabled, loadPlaza, { immediate: true })
+onMounted(() => { void appStore.fetchPublicSettings() })
+onBeforeUnmount(() => request?.abort())
+</script>
+
 <template>
-  <!-- 用户端模型广场：只走用户端外壳。管理端内嵌形态见 views/admin/ModelPlazaView.vue -->
   <UserShell>
-    <section class="st-section plaza-page">
+    <section class="st-section plaza-page" :class="{ 'plaza-page--console': consoleShellActive }">
       <div class="st-shell">
-        <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
+        <div v-if="disabled" class="st-card st-card--pad plaza-page__disabled" role="status">
+          <Icon name="grid" size="lg" aria-hidden="true" />
+          <h2 class="st-display-3">{{ c('plaza.disabledTitle') }}</h2>
+          <p class="st-body">{{ c('plaza.disabledBody') }}</p>
+        </div>
+        <PlazaCatalog v-else-if="consoleShellActive" :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
+        <ModelPlazaContent v-else :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
       </div>
     </section>
   </UserShell>
 </template>
 
-<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import UserShell from '@/theme/components/shell/UserShell.vue'
-import ModelPlazaContent from '@/theme/components/modelPlaza/ModelPlazaContent.vue'
-import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
-import { useAppStore } from '@/stores/app'
-
-const appStore = useAppStore()
-
-const data = ref<ModelPlazaResponse | null>(null)
-const loading = ref(true)
-const loadFailed = ref(false)
-
-/** 首屏与错误态重试共用同一份加载逻辑。 */
-async function loadPlaza() {
-  loading.value = true
-  loadFailed.value = false
-  try {
-    data.value = await getModelPlaza()
-  } catch {
-    loadFailed.value = true
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  // 独立形态导航条需要站点名/Logo；有 __APP_CONFIG__ 注入时同步命中缓存。
-  void appStore.fetchPublicSettings()
-  void loadPlaza()
-})
-</script>
-
 <style scoped>
 .plaza-page { padding-top: clamp(36px, 5vw, 72px); }
+.plaza-page--console { padding-top: clamp(10px, 1vw, 16px); }
+.plaza-page__disabled {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block: clamp(32px, 7vw, 64px);
+  text-align: center;
+}
+.plaza-page__disabled svg { color: var(--st-brand-text); }
 </style>

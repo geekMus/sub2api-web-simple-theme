@@ -12,7 +12,7 @@ coverage/
 .idea/
 
 # 自包含开发栈：上游仓库 / PostgreSQL / Redis / 后端二进制与数据
-# 首次 pnpm dev 自动下载安装，不进版本库
+# 首次 bun dev 自动下载安装，不进版本库
 .devstack/
 
 # 本地验证截图 / 浏览器临时 profile

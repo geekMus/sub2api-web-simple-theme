@@ -1,7 +1,7 @@
 <template>
   <!-- PC 控制台外壳由 App 层提供，这里只出内容，避免切页时导航重挂载 -->
   <slot v-if="consoleShellActive" />
-  <div v-else class="st-root st-grain" :class="{ 'st-root--tabbar': showTabBar }">
+  <div v-else class="st-root st-root--user-palette st-grain" :class="{ 'st-root--tabbar': showTabBar }">
     <div class="st-atmos" aria-hidden="true">
       <span class="st-aurora st-aurora--a"></span>
       <span class="st-aurora st-aurora--b"></span>

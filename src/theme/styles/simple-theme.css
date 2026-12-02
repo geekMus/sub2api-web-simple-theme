@@ -23,8 +23,8 @@
   --st-line: #e6e6e8;
   --st-line-2: #d2d2d6;
 
-  /* 强调：荧光柠檬绿（黑字压在上面） */
-  --st-brand: #c9f24a;
+  /* 用户端基础强调色由用户外壳的预设覆盖。 */
+  --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
   --st-brand-soft: rgba(201, 242, 74, 0.16);
   --st-brand-line: rgba(160, 200, 40, 0.45);
@@ -33,6 +33,9 @@
   /* 数据图形（图表线/进度条）：亮色下荧光绿在白底几乎看不见，改用可读的深绿 */
   --st-chart-1: #5c7a00;
   --st-chart-1-soft: rgba(92, 122, 0, 0.14);
+  /* 缓存系列沿用 Sub2API 色义，不复用文字灰度，也不随强调色预设变化。 */
+  --st-chart-cache-read: #06b6d4;
+  --st-chart-cache-hit-rate: #8b5cf6;
 
   /* 语义 */
   --st-ok: #16a34a;
@@ -58,7 +61,7 @@
   --st-shadow-1: 0 1px 2px rgba(16, 18, 24, 0.06);
   --st-shadow-2: 0 1px 3px rgba(16, 18, 24, 0.07), 0 10px 30px -16px rgba(16, 18, 24, 0.22);
   --st-shadow-3: 0 4px 14px rgba(16, 18, 24, 0.09), 0 40px 80px -40px rgba(16, 18, 24, 0.32);
-  --st-edge: inset 0 1px 0 rgba(255, 255, 255, 0);
+  --st-edge: inset 0 0 0 transparent;
 
   --st-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --st-t-fast: 120ms;
@@ -73,8 +76,9 @@
 
   /* ---- 背景氛围层（.st-root::before / ::after）：光色与强度只在这里调 ---- */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 20%, transparent);
-  --st-atmos-cool: rgba(104, 118, 255, 0.1);
-  --st-atmos-cool-alt: rgba(70, 200, 255, 0.06);
+  /* 冷光用中性灰蓝极弱，不再给暗色整体加蓝调 */
+  --st-atmos-cool: rgba(120, 128, 160, 0.06);
+  --st-atmos-cool-alt: rgba(140, 150, 170, 0.04);
   --st-atmos-noise: 0.045;
 }
 
@@ -84,23 +88,24 @@
  * 这里改成「深灰画布 + 抬起一层的卡片 + 更亮的悬停」，用明度差而不是描边来表达层级。
  */
 .dark {
-  --st-canvas: #0b0c10;
-  --st-bg: #171a20;
-  --st-bg-soft: #22262f;
-  --st-bg-sink: #101216;
-  --st-overlay: rgba(4, 5, 7, 0.72);
+  /* 表面、描边和文字使用中性灰阶，靠明度区分层级。 */
+  --st-canvas: #101010;
+  --st-bg: #181818;
+  --st-bg-soft: #232323;
+  --st-bg-sink: #131313;
+  --st-overlay: rgb(0 0 0 / 72%);
 
-  --st-ink: #f4f5f7;
-  --st-ink-2: #a8abb4;
-  --st-ink-3: #767a85;
-  --st-ink-inv: #08080a;
+  --st-ink: #f2f2f2;
+  --st-ink-2: #b2b2b2;
+  --st-ink-3: #909090;
+  --st-ink-inv: #080808;
 
-  --st-line: #2a2e38;
-  --st-line-2: #3b404d;
+  --st-line: #303030;
+  --st-line-2: #414141;
 
-  --st-brand: #c9f24a;
+  --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
-  --st-brand-soft: rgba(201, 242, 74, 0.12);
+  --st-brand-soft: color-mix(in srgb, var(--st-brand) var(--st-palette-soft-strength), transparent);
   --st-brand-line: rgba(201, 242, 74, 0.32);
   --st-brand-text: #c9f24a;
 
@@ -117,12 +122,62 @@
   --st-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
   --st-shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 16px 40px -22px rgba(0, 0, 0, 0.8);
   --st-shadow-3: 0 8px 24px rgba(0, 0, 0, 0.55), 0 48px 96px -48px rgba(0, 0, 0, 0.95);
-  /* 卡片顶部一道极淡的高光，模拟受光面，让块面「立」起来 */
-  --st-edge: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 
-  /* 暗色只留右上角一盏品牌光：其余三面留黑，给页面一个「地面」 */
-  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 16%, transparent);
+  --st-atmos-brand: color-mix(in srgb, var(--st-ink) 5%, transparent);
   --st-atmos-noise: 0.045;
+}
+
+/* 用户外壳启用根节点配色，图表和挂载到 body 的弹窗共用这些令牌。 */
+:root {
+  --st-palette-blue: #0961e8;
+  --st-palette-lime: #c9f24a;
+  --st-palette-iris: #6d51b3;
+  --st-palette-blue-text: #0755c8;
+  --st-palette-iris-text: #594096;
+  --st-palette-blue-ink: #ffffff;
+  --st-palette-iris-ink: #ffffff;
+  --st-palette-soft-strength: 13%;
+  --st-palette-line-strength: 42%;
+}
+
+:root.dark {
+  --st-palette-blue: #36b9ff;
+  --st-palette-iris: #b8a2ef;
+  --st-palette-blue-text: #75d2ff;
+  --st-palette-iris-text: #cbb8ff;
+  --st-palette-blue-ink: #061a29;
+  --st-palette-iris-ink: #21163b;
+  --st-palette-soft-strength: 10%;
+  --st-palette-line-strength: 32%;
+}
+
+:root:not(.st-palette-lime):has(.st-root--user-palette) {
+  --st-brand: var(--st-selected-accent, var(--st-palette-blue));
+  --st-brand-ink: var(--st-selected-ink, var(--st-palette-blue-ink));
+  --st-brand-text: var(--st-selected-text, var(--st-palette-blue-text));
+  --st-brand-soft: color-mix(in srgb, var(--st-brand) var(--st-palette-soft-strength), transparent);
+  --st-brand-line: color-mix(in srgb, var(--st-brand) var(--st-palette-line-strength), transparent);
+  --st-chart-1: var(--st-brand);
+  --st-chart-1-soft: color-mix(in srgb, var(--st-chart-1) 16%, transparent);
+}
+
+:root.st-palette-iris {
+  --st-selected-accent: var(--st-palette-iris);
+  --st-selected-ink: var(--st-palette-iris-ink);
+  --st-selected-text: var(--st-palette-iris-text);
+}
+
+/* 暗色用户页面的画布、卡片和浮层从当前预设取色。 */
+:root.dark:has(.st-root--user-palette) {
+  --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
+  --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
+  --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
+  --st-bg-soft: color-mix(in oklab, #222222 88%, var(--st-brand));
+  --st-line: color-mix(in oklab, #303030 87%, var(--st-brand));
+  --st-line-2: color-mix(in oklab, #414141 84%, var(--st-brand));
+  --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
+  --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
+  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
 }
 
 /* ------------------------------------------------------------------ 骨架 */
@@ -160,6 +215,15 @@ body:has(.st-root) {
   min-height: 100dvh;
 }
 
+.st-palette-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.st-palette-tools .palette-trigger { border: 1px solid var(--st-line); background: var(--st-bg); }
+
 .st-root ::selection { background: var(--st-brand); color: var(--st-brand-ink); }
 
 .st-atmos { display: none; }
@@ -167,7 +231,7 @@ body:has(.st-root) {
 
 /* 全局背景：一层「打光」+ 一层细噪点。
    亮色：右上品牌光 + 左侧/右下冷光，保持通透；
-   暗色：只留右上角一盏品牌光，其余三面留黑——四个角都发光会显脏。
+   暗色：用户页面右上角的光晕跟随当前预设色。
    强度全部走 --st-atmos-* 变量（见 :root / .dark），调色只改那几行。 */
 .st-root::before {
   content: "";
@@ -183,6 +247,9 @@ body:has(.st-root) {
 .dark .st-root::before {
   background:
     radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
+}
+.dark .st-root--user-palette::before {
+  background: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
 }
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */

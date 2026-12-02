@@ -3,9 +3,7 @@
     <!-- 页头（独立形态） -->
     <header v-if="!embedded" class="plaza__hero">
       <div class="plaza__intro">
-        <p class="st-eyebrow st-reveal">{{ c('plaza.eyebrow') }}</p>
-        <h1 class="st-display-2 plaza__title st-reveal" style="--i: 1">{{ c('plaza.title') }}</h1>
-        <p class="st-lede plaza__lede st-reveal" style="--i: 2">{{ c('plaza.lede') }}</p>
+        <h1 class="st-display-2 plaza__title st-reveal" style="--i: 1">{{ $t('modelPlaza.title') }}</h1>
         <!-- 控制台里已有导航，整块 CTA 都不显示 -->
         <div v-if="!consoleShellActive" class="plaza__cta st-reveal" style="--i: 3">
           <RouterLink v-if="isAuthenticated" :to="backTarget" class="st-btn st-btn--primary st-btn--lg">
@@ -232,7 +230,6 @@ function resetFilters() {
 .plaza__hero { display: grid; grid-template-columns: 1fr; gap: clamp(24px, 3.5vw, 44px); align-items: end; }
 .plaza__intro { max-width: 58ch; }
 .plaza__title { margin-top: 12px; }
-.plaza__lede { margin-top: 14px; }
 .plaza__cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .plaza__anon { margin-top: 12px; font-size: 0.8rem; line-height: 1.6; color: var(--st-ink-3); }
 
@@ -328,7 +325,6 @@ function resetFilters() {
 
 @media (max-width: 719px) and (max-height: 740px) {
   .plaza__hero { gap: 10px; }
-  .plaza__hero .st-lede { display: none; }
   .plaza__cta { margin-top: 10px; }
   .plaza__stats { gap: 10px; padding-top: 10px; }
   .plaza__state { padding: 14px; }

@@ -4,31 +4,31 @@
   "version": "1.0.0",
   "license": "LGPL-3.0-or-later",
   "type": "module",
-  "packageManager": "pnpm@10.15.0",
+  "packageManager": "bun@1.3.14",
   "engines": {
-    "node": ">=20"
+    "bun": ">=1.3"
   },
   "scripts": {
-    "dev": "node scripts/devstack/start-dev.mjs",
-    "dev:web": "vite",
+    "dev": "bun scripts/devstack/run.ts",
+    "dev:web": "bun scripts/devstack/run.ts --frontend-only",
+    "dev:backend": "bun scripts/devstack/run.ts --backend-only",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
     "lint:check": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts",
-    "typecheck": "vue-tsc --noEmit",
-    "devstack": "node scripts/devstack/index.mjs",
-    "devstack:install": "node scripts/devstack/index.mjs install",
-    "devstack:start": "node scripts/devstack/index.mjs start",
-    "devstack:stop": "node scripts/devstack/index.mjs stop",
-    "devstack:status": "node scripts/devstack/index.mjs status",
-    "devstack:reset": "node scripts/devstack/index.mjs reset",
-    "devstack:clean": "node scripts/devstack/index.mjs clean",
-    "dev:reset": "node scripts/dev/dev-reset.mjs",
-    "sync:upstream": "node scripts/sync-upstream.mjs",
-    "upstream:info": "node scripts/upstream-info.mjs",
-    "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check:kernel": "node scripts/check-kernel-drift.mjs",
-    "check:surface": "node scripts/check-theme-surface.mjs"
+    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.scripts.json",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "devstack": "bun scripts/devstack/index.ts",
+    "devstack:stop": "bun scripts/devstack/index.ts stop",
+    "devstack:status": "bun scripts/devstack/index.ts status",
+    "devstack:reset": "bun scripts/devstack/index.ts reset",
+    "devstack:clean": "bun scripts/devstack/index.ts clean",
+    "dev:reset": "bun scripts/dev/dev-reset.ts",
+    "sync:upstream": "bun scripts/sync-upstream.mjs",
+    "upstream:info": "bun scripts/upstream-info.mjs",
+    "check:boundaries": "bun scripts/check-boundaries.mjs",
+    "check:kernel": "bun scripts/check-kernel-drift.mjs",
+    "check:surface": "bun scripts/check-theme-surface.mjs"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",
@@ -36,7 +36,6 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
-    "@lobehub/icons": "^4.0.2",
     "@stripe/stripe-js": "^9.0.1",
     "@tanstack/vue-virtual": "^3.13.54",
     "@vueuse/core": "^10.7.0",
@@ -55,7 +54,7 @@
     "vue-draggable-plus": "^0.6.1",
     "vue-i18n": "^11.4.24",
     "vue-router": "^4.2.5",
-    "xlsx": "^0.18.5"
+    "xlsx": "npm:@e965/xlsx@0.20.3"
   },
   "devDependencies": {
     "@intlify/message-compiler": "11.4.24",
@@ -70,23 +69,29 @@
     "autoprefixer": "^10.7.1",
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.25.0",
-    "vue-eslint-parser": "^9.4.3",
+    "mri": "^1.2.0",
+    "picocolors": "^1.1.1",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.8",
     "vite-plugin-checker": "^1.1.0",
-    "vue-tsc": "^2.2.0"
+    "vue-eslint-parser": "^9.4.3",
+    "vue-tsc": "^2.2.0",
+    "yaml": "2.9.1"
   },
-  "pnpm": {
-    "overrides": {
-      "js-cookie": "3.0.7",
-      "form-data@<4.0.6": ">=4.0.6",
-      "postcss@<8.5.18": ">=8.5.18",
-      "dompurify@<3.4.17": ">=3.4.17",
-      "source-map-js@<1.2.2": ">=1.2.2",
-      "follow-redirects@<1.16.2": ">=1.16.2",
-      "decode-uri-component@<0.5.1": ">=0.5.1"
-    }
-  }
+  "overrides": {
+    "js-cookie": "3.0.7",
+    "form-data@<4.0.6": ">=4.0.6",
+    "postcss@<8.5.18": ">=8.5.18",
+    "dompurify@<3.4.17": ">=3.4.17",
+    "source-map-js@<1.2.2": ">=1.2.2",
+    "follow-redirects@<1.16.2": ">=1.16.2",
+    "decode-uri-component@<0.5.1": ">=0.5.1",
+    "xlsx": "npm:@e965/xlsx@0.20.3"
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "vue-demi"
+  ]
 }

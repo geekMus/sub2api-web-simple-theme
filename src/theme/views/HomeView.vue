@@ -1,24 +1,9 @@
 <template>
-  <div v-if="hasHomeContent" class="st-root">
+  <div v-if="hasHomeContent" class="st-root st-root--user-palette">
     <!-- 高度用 dvh：h-screen 写死 100vh，移动端地址栏收放时会比可视区高，底部被工具栏挡住 -->
     <iframe v-if="isHomeContentUrl" :src="homeContent.trim()" class="home-frame w-full border-0" title="home" />
     <div v-else v-html="homeContent"></div>
   </div>
-
-  <UserShell v-else-if="compactHomeEnabled">
-    <section class="st-section">
-      <div class="st-shell compact" data-testid="compact-home">
-        <img v-if="siteLogo" :src="siteLogo" alt="" class="compact__logo" />
-        <h1 class="st-display-1 compact__t">{{ siteName }}</h1>
-        <div class="compact__a">
-          <router-link :to="compactTarget" class="st-btn st-btn--primary st-btn--lg">
-            {{ isAuthenticated ? c('home.ctaConsole') : c('home.signIn') }}
-          </router-link>
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.models') }}</router-link>
-        </div>
-      </div>
-    </section>
-  </UserShell>
 
   <UserShell v-else :show-footer="false">
     <!-- ============ HERO：自带顶部栏，占满一屏 ============ -->
@@ -64,11 +49,13 @@
 import { computed, onMounted } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import { useUserPalette } from '@/theme/components/shell/userPalette'
 import TerminalArt from '@/theme/components/shell/art/TerminalArt.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 
+useUserPalette()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { c } = useSimpleCopy()
@@ -81,22 +68,16 @@ const isHomeContentUrl = computed(() => {
 })
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || '', { allowRelative: true }))
 const isAuthenticated = computed(() => authStore.isAuthenticated)
-const isAdmin = computed(() => authStore.isAdmin)
-const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
-const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }))
-const compactHomeEnabled = computed(
-  () => !hasHomeContent.value && appStore.cachedPublicSettings?.compact_home_enabled === true,
-)
-const primaryTarget = computed(() => (isAuthenticated.value ? (isAdmin.value ? '/admin/dashboard' : '/dashboard') : '/register'))
-const compactTarget = computed(() => (isAuthenticated.value ? (isAdmin.value ? '/admin/dashboard' : '/dashboard') : '/login'))
+const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const showModelPlazaEntry = computed(
   () => modelPlazaEnabled.value && (isAuthenticated.value || appStore.cachedPublicSettings?.model_plaza_require_auth !== true),
 )
 
 onMounted(() => {
-  if (!authStore.isAuthenticated || authStore.isAdmin) authStore.checkAuth?.()
-  if (!authStore.isAdmin) appStore.fetchPublicSettings?.()
+  if (!authStore.isAuthenticated) authStore.checkAuth?.()
+  appStore.fetchPublicSettings()
 })
 
 </script>
@@ -147,7 +128,7 @@ onMounted(() => {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--st-bg) 0%, transparent), transparent);
 }
 .hero__glow--a { width: 900px; height: 620px; right: -160px; top: -260px; background: var(--st-brand-soft); }
-.hero__glow--b { width: 760px; height: 520px; left: -220px; top: 30%; background: rgba(110, 130, 255, 0.1); }
+.hero__glow--b { width: 760px; height: 520px; left: -220px; top: 30%; background: color-mix(in srgb, var(--st-brand) 9%, transparent); }
 .hero__mesh {
   position: absolute; inset: 0;
   background-image:
@@ -215,11 +196,6 @@ onMounted(() => {
   }
   .hero__grid { padding-block: 0; }
 }
-
-.compact { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding-block: clamp(64px, 12vw, 140px); }
-.compact__logo { width: 44px; height: 44px; object-fit: contain; }
-.compact__t { margin: 0; }
-.compact__a { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (min-width: 900px) {
   .hero__grid { grid-template-columns: 0.72fr 1.28fr; gap: clamp(8px, 1.5vw, 24px); }

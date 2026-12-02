@@ -1,50 +1,47 @@
 <template>
   <div class="profile-info">
-    <section data-testid="profile-overview-hero" class="st-card st-card--pad profile-hero">
-      <div class="profile-hero__top">
-        <div class="profile-hero__avatar">
-          <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
-          <span v-else>{{ avatarInitial }}</span>
-        </div>
-        <div class="profile-hero__copy">
-          <div class="profile-hero__name">
-            <h2 class="st-display-3">{{ displayName }}</h2>
-            <span class="st-pill" :class="user?.role === 'admin' ? 'st-pill--accent' : ''">
-              {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
-            </span>
-            <span class="st-pill" :class="user?.status === 'active' ? 'st-pill--ok' : 'st-pill--danger'">
-              {{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}
-            </span>
-          </div>
-          <p v-if="primaryEmailDisplay" class="st-body profile-hero__email">{{ primaryEmailDisplay }}</p>
-          <div v-if="sourceHints.length" class="profile-hero__hints">
-            <span v-for="hint in sourceHints" :key="hint.key" class="st-pill">
-              <Icon name="link" size="sm" />
-              {{ hint.text }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <dl class="profile-hero__metrics">
-        <div data-testid="profile-overview-metric-balance">
-          <dt>{{ t('profile.accountBalance') }}</dt>
-          <dd class="st-num">{{ formatCurrency(user?.balance || 0) }}</dd>
-        </div>
-        <div data-testid="profile-overview-metric-concurrency">
-          <dt>{{ t('profile.concurrencyLimit') }}</dt>
-          <dd class="st-num">{{ user?.concurrency || 0 }}</dd>
-        </div>
-        <div data-testid="profile-overview-metric-member-since">
-          <dt>{{ t('profile.memberSince') }}</dt>
-          <dd>{{ memberSinceLabel }}</dd>
-        </div>
-      </dl>
-    </section>
-
-    <div class="profile-columns">
-      <div data-testid="profile-main-column" class="profile-columns__main">
     <div data-testid="profile-basics-panel" class="profile-basics">
+      <section data-testid="profile-overview-hero" class="st-card st-card--pad profile-hero">
+        <div class="profile-hero__top">
+          <div class="profile-hero__avatar">
+            <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
+            <span v-else>{{ avatarInitial }}</span>
+          </div>
+          <div class="profile-hero__copy">
+            <div class="profile-hero__name">
+              <h2 class="st-display-3">{{ displayName }}</h2>
+              <span class="st-pill" :class="user?.role === 'admin' ? 'st-pill--accent' : ''">
+                {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
+              </span>
+              <span class="st-pill" :class="user?.status === 'active' ? 'st-pill--ok' : 'st-pill--danger'">
+                {{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}
+              </span>
+            </div>
+            <p v-if="primaryEmailDisplay" class="st-body profile-hero__email">{{ primaryEmailDisplay }}</p>
+            <div v-if="sourceHints.length" class="profile-hero__hints">
+              <span v-for="hint in sourceHints" :key="hint.key" class="st-pill">
+                <Icon name="link" size="sm" />
+                {{ hint.text }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <dl class="profile-hero__metrics">
+          <div data-testid="profile-overview-metric-balance">
+            <dt>{{ t('profile.accountBalance') }}</dt>
+            <dd class="st-num">{{ formatCurrency(user?.balance || 0) }}</dd>
+          </div>
+          <div data-testid="profile-overview-metric-concurrency">
+            <dt>{{ t('profile.concurrencyLimit') }}</dt>
+            <dd class="st-num">{{ user?.concurrency || 0 }}</dd>
+          </div>
+          <div data-testid="profile-overview-metric-member-since">
+            <dt>{{ t('profile.memberSince') }}</dt>
+            <dd>{{ memberSinceLabel }}</dd>
+          </div>
+        </dl>
+      </section>
       <section class="st-card st-card--pad profile-basics__cell">
         <ProfileAvatarCard :user="user" embedded />
       </section>
@@ -53,20 +50,22 @@
       </section>
     </div>
 
-    <section data-testid="profile-auth-bindings-panel" class="st-card st-card--pad">
-      <ProfileIdentityBindingsSection
-        :user="user"
-        :linuxdo-enabled="linuxdoEnabled"
-        :dingtalk-enabled="dingtalkEnabled"
-        :oidc-enabled="oidcEnabled"
-        :oidc-provider-name="oidcProviderName"
-        :wechat-enabled="wechatEnabled"
-        :wechat-open-enabled="wechatOpenEnabled"
-        :wechat-mp-enabled="wechatMpEnabled"
-        embedded
-        compact
-      />
-    </section>
+    <div class="profile-columns">
+      <div data-testid="profile-main-column" class="profile-columns__main">
+        <section data-testid="profile-auth-bindings-panel" class="st-card st-card--pad">
+          <ProfileIdentityBindingsSection
+            :user="user"
+            :linuxdo-enabled="linuxdoEnabled"
+            :dingtalk-enabled="dingtalkEnabled"
+            :oidc-enabled="oidcEnabled"
+            :oidc-provider-name="oidcProviderName"
+            :wechat-enabled="wechatEnabled"
+            :wechat-open-enabled="wechatOpenEnabled"
+            :wechat-mp-enabled="wechatMpEnabled"
+            embedded
+            compact
+          />
+        </section>
       </div>
 
       <div data-testid="profile-side-column" class="profile-columns__side">
@@ -296,16 +295,16 @@ const sourceHints = computed(() => {
 </script>
 
 <style scoped>
-.profile-info { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; }
+.profile-info { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; container: profile-info / inline-size; }
 /* display:contents 让两个列容器直接在 .profile-info 里排，侧栏为空时不会撑出空白 */
 .profile-columns { display: contents; }
-.profile-columns__main { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; }
-.profile-columns__side { display: flex; flex-direction: column; gap: clamp(14px, 1.8vw, 20px); min-width: 0; }
-.profile-hero { display: flex; flex-direction: column; gap: 22px; }
-.profile-hero__top { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.profile-columns__main { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.profile-columns__side { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.profile-hero { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; }
+.profile-hero__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .profile-hero__avatar {
   display: grid; place-items: center; flex: none;
-  width: 68px; height: 68px; border-radius: var(--st-r-lg);
+  width: 54px; height: 54px; border-radius: var(--st-r-md);
   background: var(--st-brand); color: var(--st-brand-ink);
   font-family: var(--st-font-display); font-size: 1.5rem; font-weight: 600;
   overflow: hidden;
@@ -314,14 +313,18 @@ const sourceHints = computed(() => {
 .profile-hero__copy { min-width: 0; }
 .profile-hero__name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .profile-hero__name .st-display-3 { min-width: 0; overflow-wrap: anywhere; }
-.profile-hero__email { margin-top: 8px; overflow-wrap: anywhere; }
+.profile-hero__email { margin-top: 4px; overflow-wrap: anywhere; }
 .profile-hero__hints { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.profile-hero__metrics { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; padding-top: 18px; border-top: 1px solid var(--st-line); }
-.profile-hero__metrics dt { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
+.profile-hero__hints .st-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.profile-hero__hints svg { flex: none; }
+.profile-hero__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--st-line); overflow-wrap: anywhere; }
+.profile-hero__metrics > div { display: grid; grid-template-rows: 1fr auto; }
+.profile-hero__metrics dt { font-size: 0.73rem; color: var(--st-ink-2); }
 .profile-hero__metrics dd { margin: 4px 0 0; font-family: var(--st-font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-.profile-basics { display: grid; grid-template-columns: 1fr; gap: clamp(14px, 1.8vw, 20px); }
-.profile-basics__cell { min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+.profile-basics { display: grid; grid-template-columns: 1fr; gap: var(--st-console-gap, 16px); }
+.profile-basics__cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.profile-basics > .st-card { padding: clamp(14px, 1.45vw, 21px); }
 .profile-source { grid-template-columns: auto minmax(0, 1fr); }
 .profile-source__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--st-bg-sink); color: var(--st-ink-3); }
 .profile-source__text { font-size: 0.86rem; color: var(--st-ink-2); overflow-wrap: anywhere; }
@@ -345,18 +348,18 @@ const sourceHints = computed(() => {
 .profile-avatar__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .profile-avatar__upload { position: relative; cursor: pointer; }
 .profile-avatar__file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-@media (min-width: 640px) {
-  .profile-hero__top { flex-direction: row; align-items: flex-start; }
-  .profile-hero__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .profile-avatar { flex-direction: row; align-items: flex-start; }
-}
-@media (min-width: 900px) {
+@container profile-info (min-width: 700px) {
   .profile-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-hero { grid-column: 1 / -1; }
 }
-
-/* ---- 身份卡：更大字号、更松的呼吸 ---- */
-.profile-hero__name .st-display-3 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); }
-.profile-hero__metrics dd { font-size: clamp(1.2rem, 1.8vw, 1.45rem); }
+@media (min-width: 1024px) {
+  @container profile-info (min-width: 640px) {
+    .profile-basics { grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr) minmax(0, 1fr); }
+    .profile-hero { grid-column: auto; }
+  }
+}
+.profile-hero__name .st-display-3 { font-size: clamp(1.2rem, 1.65vw, 1.55rem); }
+.profile-hero__metrics dd { font-size: clamp(1rem, 1.25vw, 1.2rem); }
 .profile-basics__cell { transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease); }
 .profile-basics__cell:hover { border-color: var(--st-line-2); box-shadow: var(--st-shadow-3); }
 </style>

@@ -1,15 +1,26 @@
 <template>
-  <div class="ulog">
-    <!-- 批量获取 IP 归属地 -->
-    <div v-if="pendingGeoCount > 0" class="ulog__geo">
-      <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
-      <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
-        {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+  <div class="ulog" :class="{ 'ulog--with-footer': $slots.footer }">
+    <div v-if="timeSort || pendingGeoCount > 0" class="ulog__tools" :class="{ 'ulog__tools--with-geo': pendingGeoCount > 0 }">
+      <button
+        v-if="timeSort"
+        type="button"
+        class="ulog__card-sort"
+        :title="timeSort.nextLabel"
+        @click="emit('toggleTimeSort')"
+      >
+        <span class="ulog__sort-field">{{ t('usage.time') }}</span>
+        <span class="ulog__sort-direction" aria-live="polite">{{ timeSort.label }}</span>
+        <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
       </button>
+      <div v-if="pendingGeoCount > 0" class="ulog__geo">
+        <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
+          {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+        </button>
+      </div>
     </div>
 
-    <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
-         这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
+    <!-- 移动端用卡片展示记录。 -->
     <div class="ulog__cards">
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
         <header class="ulog__card-head">
@@ -40,14 +51,11 @@
           </div>
           <div v-if="isShown('tokens')" class="ulog__card-fact">
             <dt>{{ colLabel('tokens') }}</dt>
-            <dd class="st-num">
-              <span class="ulog__tok ulog__tok--in">↓{{ fmtCompact(log.input_tokens) }}</span>
-              <span class="ulog__tok ulog__tok--out">↑{{ fmtCompact(log.output_tokens) }}</span>
-            </dd>
+            <dd><UsageLogMetrics :log="log" kind="tokens" /></dd>
           </div>
           <div v-if="isShown('latency')" class="ulog__card-fact">
             <dt>{{ colLabel('latency') }}</dt>
-            <dd class="st-num">{{ fmtLatency(log.duration_ms) }}</dd>
+            <dd><UsageLogMetrics :log="log" kind="latency" /></dd>
           </div>
           <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
             <dt>{{ colLabel('billing_mode') }}</dt>
@@ -77,14 +85,30 @@
       <table class="ulog__table">
         <thead>
           <tr>
-            <th v-for="col in orderedColumns" :key="col.key" :class="'ulog__th ulog__th--' + col.key">
-              {{ col.label }}
+            <th
+              v-for="col in columns"
+              :key="col.key"
+              scope="col"
+              :class="'ulog__th ulog__th--' + col.key"
+              :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
+            >
+              <button
+                v-if="col.key === 'created_at' && timeSort"
+                type="button"
+                class="ulog__sort"
+                :title="timeSort.nextLabel"
+                @click="emit('toggleTimeSort')"
+              >
+                {{ col.label }}
+                <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
+              </button>
+              <template v-else>{{ col.label }}</template>
             </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="log in logs" :key="log.id" class="ulog__row">
-            <td v-for="col in orderedColumns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+            <td v-for="col in columns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
                   <b class="st-num">{{ fmtDate(log.created_at) }}</b>
@@ -93,13 +117,7 @@
               </template>
 
               <template v-else-if="col.key === 'api_key'">
-                <span v-if="log.api_key?.name" class="ulog__key" :title="log.api_key.name">
-                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                    <circle cx="10.5" cy="5.5" r="3" />
-                    <path d="M8.4 7.6L3 13v1.5h1.5l1-1h1.5v-1.5h1.5l1.6-1.6" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  <span>{{ log.api_key.name }}</span>
-                </span>
+                <span v-if="log.api_key?.name" class="ulog__key" :title="log.api_key.name">{{ log.api_key.name }}</span>
                 <span v-else class="ulog__muted">—</span>
               </template>
 
@@ -146,11 +164,7 @@
               </template>
 
               <template v-else-if="col.key === 'tokens'">
-                <span class="ulog__tokens">
-                  <span class="ulog__tok ulog__tok--in st-num" :title="c('usage.logs.tokensIn')"><i aria-hidden="true">↓</i>{{ fmtCompact(log.input_tokens) }}</span>
-                  <span class="ulog__tok ulog__tok--out st-num" :title="c('usage.logs.tokensOut')"><i aria-hidden="true">↑</i>{{ fmtCompact(log.output_tokens) }}</span>
-                  <span v-if="(log.cache_read_tokens ?? 0) > 0" class="ulog__tok ulog__tok--cache st-num" :title="c('usage.logs.tokensCache')"><i aria-hidden="true">⚡</i>{{ fmtCompact(log.cache_read_tokens) }}</span>
-                </span>
+                <UsageLogMetrics :log="log" kind="tokens" />
               </template>
 
               <template v-else-if="col.key === 'cost'">
@@ -158,13 +172,7 @@
               </template>
 
               <template v-else-if="col.key === 'latency'">
-                <span class="ulog__latency st-num">
-                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                    <circle cx="8" cy="8" r="6" />
-                    <path d="M8 4.6V8l2.2 1.4" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  {{ fmtLatency(log.duration_ms) }}
-                </span>
+                <UsageLogMetrics :log="log" kind="latency" />
               </template>
 
               <template v-else-if="col.key === 'endpoint'">
@@ -179,6 +187,10 @@
         </tbody>
       </table>
     </div>
+
+    <div v-if="$slots.footer" class="ulog__footer" :class="{ 'ulog__footer--attached': logs.length > 0 }">
+      <slot name="footer" />
+    </div>
   </div>
 </template>
 
@@ -189,6 +201,8 @@ import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
+import UsageLogMetrics from './UsageLogMetrics.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 
 interface Column { key: string; label: string }
@@ -196,22 +210,34 @@ interface Column { key: string; label: string }
 const props = defineProps<{
   logs: UsageLog[]
   columns: Column[]
+  timeSortOrder?: 'asc' | 'desc'
   /** 移动端隐藏次要列，只保留核心信息 */
   compact?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'ipGeoBatchFailed'): void
+  (e: 'toggleTimeSort'): void
+}>()
+
+defineSlots<{
+  footer?: () => unknown
 }>()
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
 
-/** 表格列顺序：时间在最前，UA 最后；其余按「看数据的视线」排 */
-const COLUMN_ORDER = [
-  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
-  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
-]
+const timeSort = computed(() => {
+  if (!props.timeSortOrder) return undefined
+
+  const ascending = props.timeSortOrder === 'asc'
+  return {
+    ariaSort: ascending ? 'ascending' : 'descending',
+    icon: ascending ? 'arrowUp' : 'arrowDown',
+    label: c(ascending ? 'usage.logs.oldest' : 'usage.logs.newest'),
+    nextLabel: c(ascending ? 'usage.logs.newest' : 'usage.logs.oldest'),
+  } as const
+})
 
 /** 移动端卡片里是否展示某个字段（跟随用户的列设置） */
 function isShown(key: string): boolean {
@@ -222,12 +248,6 @@ function isShown(key: string): boolean {
 function colLabel(key: string): string {
   return props.columns.find((col) => col.key === key)?.label ?? key
 }
-
-const orderedColumns = computed(() =>
-  props.columns
-    .filter((col) => COLUMN_ORDER.includes(col.key))
-    .sort((a, b) => COLUMN_ORDER.indexOf(a.key) - COLUMN_ORDER.indexOf(b.key)),
-)
 
 const geoIps = computed(() =>
   Array.from(new Set(props.logs.map((log) => log.ip_address).filter((ip): ip is string => Boolean(ip)))),
@@ -263,13 +283,6 @@ function fmtClock(raw: string | null | undefined): string {
   if (!date) return String(raw ?? '').slice(11, 16)
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
-function fmtLatency(ms: number | null | undefined): string {
-  if (ms == null) return '—'
-  const value = Number(ms)
-  if (!Number.isFinite(value)) return '—'
-  if (value < 1000) return Math.round(value) + ' ms'
-  return (value / 1000).toFixed(2) + ' s'
-}
 function billingText(mode: string | null | undefined): string {
   switch (mode) {
     case 'per_request':
@@ -287,18 +300,15 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   return '$' + Number(value ?? 0).toFixed(digits)
 }
 
-function fmtCompact(value: number | null | undefined): string {
-  const n = Number(value ?? 0)
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M'
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K'
-  return String(n)
-}
 </script>
 
 <style scoped>
 .ulog { display: flex; flex-direction: column; min-width: 0; }
 
-/* 批量归属地工具条 */
+.ulog__tools, .ulog__card-sort { display: none; }
+.ulog__tools--with-geo { display: block; }
+
+/* 桌面的归属地工具条与表格相接。 */
 .ulog__geo {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   padding: 8px 14px;
@@ -317,7 +327,7 @@ function fmtCompact(value: number | null | undefined): string {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
-.ulog__geo + .ulog__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
+.ulog__tools--with-geo ~ .ulog__scroll { border-start-start-radius: 0; border-start-end-radius: 0; }
 
 .ulog__table {
   width: 100%;
@@ -343,9 +353,18 @@ function fmtCompact(value: number | null | undefined): string {
   background: var(--st-bg-soft);
   border-bottom: 1px solid var(--st-line);
 }
-.ulog__th--tokens,
-.ulog__th--latency,
 .ulog__th--cost { text-align: right; }
+
+.ulog__sort {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--st-ink-2);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
+.ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
 .ulog__row { transition: background-color var(--st-t) var(--st-ease); }
@@ -353,7 +372,7 @@ function fmtCompact(value: number | null | undefined): string {
 
 .ulog__td {
   padding: 11px 14px;
-  vertical-align: top;
+  vertical-align: middle;
   border-top: 1px solid var(--st-line);
   color: var(--st-ink);
 }
@@ -368,20 +387,16 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
-.ulog__th--tokens, .ulog__td--tokens { min-width: 128px; }
+.ulog__th--tokens, .ulog__td--tokens { min-width: 108px; }
 .ulog__th--cost, .ulog__td--cost { min-width: 96px; }
-.ulog__th--latency, .ulog__td--latency { min-width: 86px; }
+.ulog__th--latency, .ulog__td--latency { min-width: 154px; }
 .ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
-.ulog__td--tokens,
-.ulog__td--latency,
 .ulog__td--cost { text-align: right; white-space: nowrap; }
 
 .ulog__time { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
 .ulog__time b { font-size: 0.8rem; font-weight: 600; color: var(--st-ink); }
 .ulog__time span { font-size: 0.7rem; color: var(--st-ink-3); }
-.ulog__key { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; font-size: 0.8rem; color: var(--st-ink-2); }
-.ulog__key svg { flex: none; color: var(--st-ink-3); }
-.ulog__key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulog__key { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--st-ink-2); }
 .ulog__model-wrap { display: inline-flex; align-items: center; gap: 7px; max-width: 230px; }
 .ulog__model-dot { flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
 .ulog__model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--st-ink); }
@@ -390,8 +405,6 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__badge--stream { border-color: var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); }
 .ulog__badge--sync { color: var(--st-ink-3); }
 .ulog__badge--billing { background: var(--st-bg-sink); }
-.ulog__latency { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--st-ink-2); }
-.ulog__latency svg { color: var(--st-ink-3); }
 .ulog__text { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-ink-2); }
 .ulog__muted { color: var(--st-ink-3); }
 .ulog__mono {
@@ -425,13 +438,6 @@ function fmtCompact(value: number | null | undefined): string {
   vertical-align: middle;
 }
 .ulog__tag--reason { margin-left: 6px; }
-
-.ulog__tokens { display: inline-flex; align-items: baseline; gap: 10px; justify-content: flex-end; }
-.ulog__tok { display: inline-flex; align-items: baseline; gap: 2px; font-size: 0.8rem; }
-.ulog__tok i { font-style: normal; font-size: 0.72rem; }
-.ulog__tok--in { color: var(--st-ok); }
-.ulog__tok--out { color: var(--st-warn); }
-.ulog__tok--cache { color: var(--st-ink-3); }
 
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
 .ulog__cost { font-weight: 600; }
@@ -470,8 +476,79 @@ function fmtCompact(value: number | null | undefined): string {
 .ulog__card-fact dd .ulog__mono,
 .ulog__card-fact dd .ulog__ua { max-width: 100%; font-size: 0.78rem; }
 
+.ulog__footer { min-width: 0; background: var(--st-bg); }
+
+@media (min-width: 720px) {
+  .ulog--with-footer {
+    overflow: clip;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-lg);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog--with-footer .ulog__geo {
+    border: 0;
+    border-bottom: 1px solid var(--st-line);
+    border-radius: 0;
+  }
+  .ulog--with-footer .ulog__scroll { border: 0; border-radius: 0; box-shadow: none; }
+}
+
 @media (max-width: 719px) {
+  .ulog__tools {
+    display: block;
+    margin-block-end: 10px;
+    padding: 0 12px;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-md);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog__card-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding-block: 6px;
+    text-align: start;
+    font-size: 0.8rem;
+  }
+  .ulog__card-sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+  .ulog__card-sort svg { color: var(--st-brand-text); }
+  .ulog__sort-field { color: var(--st-ink-2); }
+  .ulog__sort-direction { color: var(--st-ink); font-weight: 550; }
+  .ulog__tools .ulog__geo {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .ulog__card-sort + .ulog__geo { border-top: 1px solid var(--st-line); }
+  .ulog__geo .st-btn { min-height: 44px; margin-inline-start: auto; }
+  .ulog__card-fact :deep(.usage-metrics--latency dd) { white-space: normal; overflow-wrap: anywhere; }
   .ulog__cards { display: flex; }
   .ulog__scroll { display: none; }
+  .ulog--with-footer .ulog__card:last-child {
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    box-shadow: none;
+  }
+  .ulog__footer {
+    overflow: clip;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-md);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog__footer--attached {
+    border-top: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
 }
 </style>
