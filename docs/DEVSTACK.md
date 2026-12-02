@@ -220,12 +220,12 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 下载源
 
-默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。镜像变量每项只接受一个 HTTP(S) 地址。留空或填 `off` 使用官方源。
+默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。取消 [env.example](../env.example) 里镜像预设的注释即可启用。每项只接受一个 HTTP(S) 地址，留空或填 `off` 使用官方源。
 
 | 变量 | 默认值 | 行为 |
 | --- | --- | --- |
-| `STACK_MIRROR_GITHUB` | 留空 | 下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
-| `STACK_MIRROR_MAVEN` | 留空 | 替换 Maven Central 仓库根地址，例如 `https://maven.aliyun.com/repository/public`。设值时只用该镜像。 |
+| `STACK_MIRROR_GITHUB` | 留空 | 预设 `https://github.geekmus.com`。下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
+| `STACK_MIRROR_MAVEN` | 留空 | 预设 `https://maven.aliyun.com/repository/public`。下载先尝试镜像，失败后再尝试 Maven Central。 |
 | `STACK_MIRROR_GIT` | 留空 | 预留项，当前下载链路使用归档，`status` 可显示此设置。 |
 | `STACK_DOWNLOAD_STALL_MS` | `60000` | 连续未收到字节的毫秒阈值，适用于等待响应及接收正文。 |
 
