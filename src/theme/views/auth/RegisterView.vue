@@ -19,12 +19,6 @@
     </div>
 
     <div v-else class="auth-form">
-      <header v-if="!registrationClosed" class="auth-form__head">
-        <p class="st-eyebrow">{{ c('auth.register.eyebrow') }}</p>
-        <h2 class="st-display-3 auth-form__title">{{ c('auth.register.title') }}</h2>
-        <p class="st-body auth-form__lede">{{ c('auth.register.lede') }}</p>
-      </header>
-
       <!-- 注册关闭：一张图 + 一句话说明 + 出口，不再堆文字 -->
       <div v-if="registrationClosed" class="closed">
         <RegistrationClosedArt class="closed__art" />

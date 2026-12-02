@@ -51,12 +51,8 @@
                 <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v5m0 3.5h.01" /></svg>
               </span>
               <div class="pay__empty-content">
-                <p class="st-eyebrow">{{ c('pay.eyebrow') }}</p>
                 <p class="st-display-3 pay__empty-title">{{ t('payment.billingUnavailable') }}</p>
                 <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
-                <div class="pay__empty-actions">
-                  <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
-                </div>
               </div>
             </div>
 
@@ -76,12 +72,8 @@
                       <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2" /><path stroke-linecap="round" d="M3 10h18" /></svg>
                     </span>
                     <div class="pay__empty-content">
-                      <p class="st-eyebrow">{{ c('pay.methods') }}</p>
                       <p class="st-display-3 pay__empty-title">{{ t('payment.notAvailable') }}</p>
                       <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
-                      <div class="pay__empty-actions">
-                        <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
-                      </div>
                     </div>
                   </div>
                   <template v-else>
@@ -281,12 +273,10 @@
                     <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M6 7v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7" stroke-linecap="round" /><path d="M9 11h6" stroke-linecap="round" /></svg>
                   </span>
                   <div class="pay__empty-content">
-                    <p class="st-eyebrow">{{ c('plans.eyebrow') }}</p>
                     <p class="st-display-3 pay__empty-title">{{ t('payment.noPlans') }}</p>
                     <p class="st-body pay__empty-copy">{{ c('plans.emptyBody') }}</p>
-                    <div class="pay__empty-actions">
-                      <button v-if="tabs.length > 1" class="st-btn st-btn--primary pay__empty-btn" @click="activeTab = 'recharge'">{{ t('payment.tabTopUp') }}</button>
-                      <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
+                    <div v-if="tabs.length > 1" class="pay__empty-actions">
+                      <button class="st-btn st-btn--primary pay__empty-btn" @click="activeTab = 'recharge'">{{ t('payment.tabTopUp') }}</button>
                     </div>
                   </div>
                 </div>

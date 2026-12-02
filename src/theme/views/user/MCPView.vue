@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section--tight mcp">
       <div class="st-shell">
-        <header class="mcp__hero">
-          <p class="st-eyebrow st-reveal">{{ c('mcp.eyebrow') }}</p>
-          <h1 class="st-display-2 mcp__title st-reveal" style="--i: 1">{{ c('mcp.title') }}</h1>
-          <p class="st-lede mcp__lede st-reveal" style="--i: 2">{{ c('mcp.ledeShort') }}</p>
-        </header>
-
         <div class="mcp__grid">
           <!-- 连接信息 -->
           <section class="st-card st-card--pad mcp__connect st-reveal" style="--i: 2" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
@@ -173,10 +167,8 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
 import { formatDate } from '@/utils/format'
-import { useMiscCopy } from '@/composables/copy/misc'
 
 const { t, locale } = useI18n()
-const { c } = useMiscCopy()
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const endpoint = ref('')
@@ -295,9 +287,6 @@ onBeforeUnmount(() => { unmounted = true })
 
 <style scoped>
 .mcp { padding-top: clamp(8px, 1vw, 12px); }
-.mcp__hero { max-width: 58ch; margin-bottom: clamp(12px, 1.6vw, 20px); }
-.mcp__title { margin-top: 14px; }
-.mcp__lede { margin-top: 14px; }
 .mcp .st-card { box-shadow: var(--st-shadow-2); }
 .mcp .st-pill { font-size: 0.75rem; }
 .mcp .st-btn { min-height: 44px; }

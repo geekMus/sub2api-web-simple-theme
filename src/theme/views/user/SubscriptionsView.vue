@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section plans-sec">
       <div class="st-shell">
-        <header class="plans-head">
-          <p class="st-eyebrow st-reveal">{{ c('plans.eyebrow') }}</p>
-          <h1 class="st-display-2 st-reveal" style="--i: 1">{{ c('plans.title') }}</h1>
-          <p class="st-lede st-reveal" style="--i: 2">{{ c('plans.lede') }}</p>
-        </header>
-
         <div v-if="loadError" class="st-card st-card--pad error-state">
           <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
           <div class="error-state__copy">
@@ -23,7 +17,6 @@
             <span class="empty__ring empty__ring--inner"></span>
             <Icon name="creditCard" size="xl" class="empty__icon" />
           </span>
-          <p class="st-eyebrow">{{ c('plans.eyebrow') }}</p>
           <h2 class="st-display-3">{{ c('plans.emptyTitle') }}</h2>
           <p class="st-body">{{ c('plans.emptyBody') }}</p>
           <RouterLink to="/purchase?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
@@ -337,15 +330,9 @@ onMounted(() => {
 
 <style scoped>
 .plans-sec { padding-top: clamp(8px, 1vw, 12px); }
-.plans-head { max-width: 62ch; margin-bottom: clamp(14px, 1.8vw, 22px); }
 @media (max-width: 719px) and (max-height: 740px) {
-  .plans-head .st-lede { display: none; }
-  .plans-head { margin-bottom: 10px; }
-  .plans-head .st-display-2 { margin-top: 0; font-size: 1.5rem; }
   .plans-empty, .plans-card { padding: 18px; }
 }
-.plans-head .st-display-2 { margin-top: 0; }
-.plans-head .st-lede { margin-top: 14px; }
 
 .subs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
 .sk-card { height: 320px; border-radius: var(--st-r-lg); }
@@ -410,9 +397,6 @@ onMounted(() => {
 
 <style scoped>
 .plans-sec { padding-top: clamp(14px, 2vw, 24px); }
-.plans-head { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; margin-bottom: clamp(28px, 4vw, 56px); }
-.plans-head .st-display-2 { margin-top: 2px; }
-.plans-head .st-lede { margin-top: 2px; }
 .subs { gap: 18px; }
 /* 订阅卡骨架：复用真实 .sub 卡的结构与内边距，只把文字换成灰条。
    尺寸量自真实卡（1500px 视口）：pill 24、名称 32、描述 22、费率值 34、

@@ -30,7 +30,6 @@ export function useNavLinks() {
   const accountMenu = computed(() => {
     const settings = appStore.cachedPublicSettings
     const items = [{ to: '/profile', label: c('account.profile') }]
-    if (settings?.payment_enabled !== false) items.push({ to: '/orders', label: c('account.orders') })
     items.push({ to: '/redeem', label: c('account.redeem') })
     if (settings?.affiliate_enabled) items.push({ to: '/affiliate', label: c('account.affiliate') })
     if (settings?.mcp_enabled) items.push({ to: '/settings/mcp', label: c('account.mcp') })

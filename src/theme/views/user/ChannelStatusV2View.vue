@@ -1,12 +1,6 @@
 <template>
   <UserShell>
     <div class="st-shell monitor-v2">
-      <header class="monitor-v2__hero">
-        <p class="st-eyebrow">{{ c('status.eyebrow') }}</p>
-        <h1 class="st-display-2 monitor-v2__title">{{ t('channelMonitorV2.title') }}</h1>
-        <p class="st-lede">{{ c('status.lede') }}</p>
-      </header>
-
       <div v-if="loadError && !snapshot" class="monitor-v2__error st-card st-card--pad" role="alert">
         <Icon name="exclamationCircle" size="lg" />
         <div class="monitor-v2__error-copy">
@@ -966,8 +960,6 @@ details > summary::-webkit-details-marker {
   flex-direction: column;
   gap: var(--st-console-gap, 16px);
 }
-.monitor-v2__hero { max-width: 62ch; }
-.monitor-v2__hero .st-lede { margin-top: 14px; }
 .monitor-v2__error {
   display: flex;
   align-items: flex-start;
@@ -998,7 +990,6 @@ details > summary::-webkit-details-marker {
   border-bottom: 1px solid var(--st-line);
 }
 .monitor-v2__head > button { flex-shrink: 0; min-width: 40px; min-height: 40px; }
-.monitor-v2__title { font-size: clamp(1.4rem, 2.2vw, 1.9rem); }
 .monitor-v2__status {
   display: flex;
   flex-wrap: wrap;
