@@ -1,6 +1,8 @@
 # 自包含开发栈（.devstack）
 
 PostgreSQL、Redis、后端二进制、数据文件全在 `.devstack/`（已 gitignore），首次 `bun run dev` 自动安装。
+
+Windows 下，开发栈用 `huge_pages=off` 启动 PostgreSQL，避免普通终端创建大页共享内存时遇到错误 1314。此参数仅用于项目自带的本地 PostgreSQL。
 安装 **Bun 1.3+**。需要启动前端时，还需 PATH 中有支持直接运行 TypeScript 的 **Node.js 22.18+**（如 Node.js 24 LTS）。数据库和后端使用开发栈提供的组件。
 
 上游源码（`frontend/src` 快照）**不在安装阶段**：`src/upstream/**` 已入库，跑起来用不到它，
