@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 
 const { c } = useUserCoreCopy()
-const { t } = useI18n()
+const { t, n } = useI18n()
 
 const tokenPeriods = computed(() => {
   const { stats } = props
@@ -34,17 +34,21 @@ const tokenPeriods = computed(() => {
       cache: (stats.total_cache_creation_tokens ?? 0) + (stats.total_cache_read_tokens ?? 0),
     },
   ].map(({ label, total, input, output, cache }) => {
-    const parts = [
+    const counts = [
       { label: 'dashboard.input', color: 'dash-stats__input', value: input ?? 0 },
       { label: 'dashboard.output', color: 'dash-stats__output', value: output ?? 0 },
       { label: 'dashboard.cache', color: 'dash-stats__cache', value: cache },
-    ]
-    const positiveParts = parts.filter(({ value }) => Number.isFinite(value) && value > 0)
-    const breakdownTotal = positiveParts.reduce((sum, { value }) => sum + value, 0)
-    const segments = positiveParts.map(part => ({ ...part, width: (part.value / breakdownTotal) * 100 + '%' }))
-    return { label, total, parts, segments }
+    ].map(part => ({ ...part, value: Math.max(0, Number.isFinite(part.value) ? part.value : 0) }))
+    const breakdownTotal = counts.reduce((sum, { value }) => sum + value, 0)
+    const parts = counts.map(part => ({ ...part, share: breakdownTotal > 0 ? part.value / breakdownTotal : 0 }))
+    return { label, total, parts, segments: parts.filter(({ share }) => share > 0) }
   })
 })
+
+function formatShare(share: number): string {
+  const unit = { style: 'percent', maximumFractionDigits: 1 } as const
+  return share > 0 && share < 0.001 ? '<' + n(0.001, unit) : n(share, unit)
+}
 
 function formatBalance(value: number): string {
   return (Number.isFinite(value) ? value : 0).toLocaleString('en-US', {
@@ -123,13 +127,16 @@ function formatDuration(ms: number): string {
               :key="segment.label"
               class="dash-stats__token-segment"
               :class="segment.color"
-              :style="{ inlineSize: segment.width }"
+              :style="{ inlineSize: (segment.share * 100) + '%' }"
             ></span>
           </div>
           <dl class="dash-stats__token-breakdown">
             <div v-for="part in period.parts" :key="part.label" :class="part.color">
               <dt>{{ t(part.label) }}</dt>
-              <dd class="st-num" :title="formatNumber(part.value)">{{ formatCompactTokens(part.value) }}</dd>
+              <dd class="st-num">
+                <strong :title="formatNumber(part.value)">{{ formatCompactTokens(part.value) }}</strong>
+                <span class="dash-stats__token-share">{{ formatShare(part.share) }}</span>
+              </dd>
             </div>
           </dl>
         </div>
@@ -204,8 +211,15 @@ function formatDuration(ms: number): string {
 .dash-stats__input { --token-color: var(--st-chart-1); }
 .dash-stats__output { --token-color: var(--st-ok); }
 .dash-stats__cache { --token-color: var(--st-ink-3); }
-.dash-stats__token-breakdown { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; color: var(--st-ink-2); font-size: 0.72rem; }
-.dash-stats__token-breakdown > div { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.dash-stats__token-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  color: var(--st-ink-2);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.dash-stats__token-breakdown > div { min-width: 0; }
 .dash-stats__token-breakdown dt::before {
   content: '';
   display: inline-block;
@@ -216,7 +230,9 @@ function formatDuration(ms: number): string {
   background: var(--token-color);
   vertical-align: 0.12em;
 }
-.dash-stats__token-breakdown dd { color: var(--st-ink); font-weight: 600; }
+.dash-stats__token-breakdown dd { display: grid; margin-top: 2px; }
+.dash-stats__token-breakdown strong { color: var(--st-ink); font-weight: 600; }
+.dash-stats__token-share { color: var(--st-ink-2); white-space: nowrap; }
 
 .dash-stats__summary { display: grid; grid-auto-rows: 1fr; }
 .dash-stats__metric {
