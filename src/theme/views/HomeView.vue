@@ -147,7 +147,7 @@ onMounted(() => {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--st-bg) 0%, transparent), transparent);
 }
 .hero__glow--a { width: 900px; height: 620px; right: -160px; top: -260px; background: var(--st-brand-soft); }
-.hero__glow--b { width: 760px; height: 520px; left: -220px; top: 30%; background: rgba(110, 130, 255, 0.1); }
+.hero__glow--b { width: 760px; height: 520px; left: -220px; top: 30%; background: color-mix(in srgb, var(--st-brand) 9%, transparent); }
 .hero__mesh {
   position: absolute; inset: 0;
   background-image:

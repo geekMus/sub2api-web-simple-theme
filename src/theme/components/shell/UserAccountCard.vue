@@ -117,7 +117,7 @@ import { useNavLinks } from '@/composables/useNavLinks'
 import { iconForAccount } from './navIcons'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
-import type { ConsolePalette } from './consolePalette'
+import { paletteOptions, type UserPalette } from './userPalette'
 
 /**
  * 用在控制台顶栏和首页顶栏。
@@ -125,14 +125,14 @@ import type { ConsolePalette } from './consolePalette'
  * 不传则不显示配色项（首页顶栏）。
  */
 const props = defineProps<{
-  palette?: ConsolePalette
+  palette?: UserPalette
   paletteName?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'navigate'): void
   (e: 'logout'): void
-  (e: 'selectPalette', palette: ConsolePalette): void
+  (e: 'selectPalette', palette: UserPalette): void
 }>()
 
 /** 外壳直接绑定 class/style 到卡片根节点（不再额外包一层容器） */
@@ -146,7 +146,6 @@ const paletteOpen = ref(false)
 const paletteTrigger = ref<HTMLButtonElement | null>(null)
 const paletteMenu = ref<HTMLElement | null>(null)
 const paletteMenuId = useId()
-const paletteOptions: ConsolePalette[] = ['blue', 'lime', 'iris']
 const floatingPalette = useMediaQuery('(min-width: 640px)')
 const { floatingStyles, placement: palettePlacement } = useFloating(paletteTrigger, paletteMenu, {
   open: paletteOpen,
@@ -243,7 +242,7 @@ function onPaletteMenuKeydown(event: KeyboardEvent) {
   items[next]?.focus({ preventScroll: true })
 }
 
-function selectPalette(option: ConsolePalette) {
+function selectPalette(option: UserPalette) {
   emit('selectPalette', option)
   closePalette(true)
 }

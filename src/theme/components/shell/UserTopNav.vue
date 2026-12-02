@@ -2,19 +2,23 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
+    :class="{ 'nv--stuck': scrolled, 'nv--home': isHomeRoute, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
   >
     <div class="st-shell nv__in">
-      <BrandMark :to="user ? '/dashboard' : '/home'" />
+      <BrandMark class="nv__brand" :to="user ? '/dashboard' : '/home'" />
 
       <nav v-if="user && isAppRoute" class="nv__links" aria-label="primary">
         <router-link v-for="item in links" :key="item.to" :to="item.to" class="nv__link">{{ item.label }}</router-link>
       </nav>
 
       <div class="nv__right">
-        <!-- 工具组：主题 | 语言，中线分隔，各自独立内边距（移动端也保留） -->
+        <!-- 首页工具组：明暗、配色、语言。 -->
         <div class="nv__tools">
           <span class="nv__tools-cell"><ThemeToggle /></span>
+          <template v-if="isHomeRoute">
+            <span class="nv__tools-sep" aria-hidden="true"></span>
+            <PaletteSwitcher />
+          </template>
           <span class="nv__tools-sep" aria-hidden="true"></span>
           <span class="nv__tools-cell nv__tools-cell--lang"><LocaleSwitcher /></span>
         </div>
@@ -80,6 +84,7 @@ import BrandMark from './BrandMark.vue'
 import UserAccountCard from './UserAccountCard.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
 import ThemeToggle from './ThemeToggle.vue'
+import PaletteSwitcher from './PaletteSwitcher.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
@@ -283,6 +288,10 @@ onBeforeUnmount(() => {
   .nv__tools :deep(.ls__chev) { display: none; }
   .nv__tools :deep(.ls__trigger) { padding-inline: 5px; gap: 0; }
   .nv__tools-cell--lang { padding-inline: 4px; }
+  .nv--home .nv__brand { flex: 0 1 auto; min-width: 0; }
+  .nv--home .nv__brand :deep(.bm__mark) { flex: none; }
+  .nv--home .nv__tools-cell { padding-inline: 2px; }
+  .nv--home .nv__auth { padding-inline: 10px; white-space: nowrap; }
 }
 .nv__tools :deep(.ls__trigger:hover) { background: var(--st-bg-soft); }
 /* 中线：细竖线，两侧各留一点呼吸 */

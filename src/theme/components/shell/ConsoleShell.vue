@@ -181,7 +181,7 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import BrandMark from './BrandMark.vue'
 import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
-import { useConsolePalette } from './consolePalette'
+import { useUserPalette } from './userPalette'
 import ThemeToggle from './ThemeToggle.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
 import ConsoleBalance from './ConsoleBalance.vue'
@@ -342,7 +342,7 @@ watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length]
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
-const palette = useConsolePalette()
+const palette = useUserPalette()
 const paletteName = computed(() => c('console.palette.' + palette.value))
 const menuRef = ref<InstanceType<typeof UserAccountCard> | null>(null)
 const avatarRef = ref<HTMLElement | null>(null)
