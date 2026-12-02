@@ -13,6 +13,7 @@ export default {
       working: '后台聚合中…',
     },
     timeRange: '时间范围',
+    wheelZoomModifier: 'Alt + 滚轮缩放',
     clearFilters: '重置',
     refreshingFilters: '筛选条件已变化，正在刷新矩阵、趋势和明细…',
     switchingData: '正在切换筛选数据…',
@@ -30,7 +31,8 @@ export default {
     groupBy: {
       label: '展示维度', platform: '平台', platformGroup: '平台 / 分组', platformModel: '平台 / 模型', platformGroupModel: '平台 / 分组 / 模型'
     },
-    trendView: { label: '趋势视图', pulse: '色块矩阵', line: '折线图' },
+    trendView: { label: '趋势视图', pulse: '色块矩阵', line: '折线图', cards: '渠道卡片' },
+    cards: { title: '渠道概览', history: '近期状态', healthy: '健康', warning: '需关注', critical: '异常', unknown: '暂无样本' },
     healthMode: { label: '健康显示', overall: '综合', success: '错误率', ttft: '首 Token', cache: '缓存率' },
     tabs: { aria: '明细维度', models: '模型', errors: '错误原因', users: '用户排行' },
     metrics: {

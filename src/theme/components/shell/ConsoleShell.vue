@@ -178,6 +178,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { mcpAPI } from '@/api/mcp'
 import BrandMark from './BrandMark.vue'
 import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
@@ -223,6 +225,29 @@ function isActive(to: string) {
 const railCollapsed = useLocalStorage('st-console-rail-collapsed', false)
 const railToggleLabel = computed(() => c(railCollapsed.value ? 'console.expand' : 'console.collapse'))
 
+const mcpEnabled = computed(() => appStore.cachedPublicSettings?.mcp_enabled === true)
+const canUseMcp = ref(false)
+const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const userId = computed(() => authStore.isAuthenticated ? user.value?.id : undefined)
+
+watch([userId, mcpEnabled], async ([id, enabled], _, onCleanup) => {
+  canUseMcp.value = false
+  if (id === undefined || !enabled) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const config = await mcpAPI.getConnectionConfig()
+    if (current) canUseMcp.value = Boolean(sanitizeUrl(config?.resource ?? ''))
+  } catch {
+    // 连接配置不可用时，入口保持隐藏。
+  }
+}, { immediate: true })
+
+watch(userId, () => { void refreshBatchImageAccess(true) }, { immediate: true })
+watch(() => route.name, (name, previous) => {
+  if (previous === 'Keys' && name !== 'Keys') void refreshBatchImageAccess(true)
+})
+
 // 桌面侧栏和移动抽屉共用菜单。
 const railGroups = computed(() => [
   {
@@ -231,6 +256,8 @@ const railGroups = computed(() => [
     items: [
       { to: '/dashboard', label: c('nav.overview') },
       { to: '/usage', label: c('nav.usageRecords') },
+      ...(canUseMcp.value ? [{ to: '/settings/mcp', label: t('mcp.title') }] : []),
+      ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
     ],
   },
   {
@@ -247,6 +274,7 @@ const railGroups = computed(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
+      { to: '/topup', label: c('nav.recharge') },
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },

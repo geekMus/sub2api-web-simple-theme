@@ -20,14 +20,16 @@
         </div>
 
         <template v-else>
-          <div v-if="tabs.length > 1 && paymentPhase === 'select' && !selectedPlan" class="st-seg pay__tabs" role="tablist">
-            <button v-for="tab in tabs" :key="tab.key" type="button" role="tab"
-              :aria-selected="activeTab === tab.key"
-              class="st-seg__item pay__tab"
-              :class="{ 'st-seg__item--active': activeTab === tab.key }"
-              @click="activeTab = tab.key">{{ tab.label }}</button>
+          <div v-if="hasInternalCheckout && paymentPhase === 'select' && !selectedPlan" class="pay__toolbar">
+            <div v-if="tabs.length > 1" class="st-seg pay__tabs" role="group" :aria-label="navCopy('nav.recharge')">
+              <button v-for="tab in tabs" :key="tab.key" type="button" :data-recharge-tab="tab.key"
+                :aria-pressed="activeTab === tab.key"
+                class="st-seg__item pay__tab"
+                :class="{ 'st-seg__item--active': activeTab === tab.key }"
+                @click="selectTab(tab.key)">{{ tab.label }}</button>
+            </div>
+            <RouterLink to="/orders" class="st-btn st-btn--quiet st-btn--sm pay__orders">{{ t('nav.myOrders') }}</RouterLink>
           </div>
-
           <PaymentStatusPanel v-if="paymentPhase === 'paying'"
             :order-id="paymentState.orderId"
             :amount="paymentState.amount"
@@ -46,19 +48,7 @@
           />
 
           <template v-else>
-            <div v-if="tabs.length === 0" class="st-card st-card--pad pay__empty pay__empty--panel">
-              <span class="pay__empty-art" aria-hidden="true">
-                <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v5m0 3.5h.01" /></svg>
-              </span>
-              <div class="pay__empty-content">
-                <p class="st-eyebrow">{{ c('pay.eyebrow') }}</p>
-                <p class="st-display-3 pay__empty-title">{{ t('payment.billingUnavailable') }}</p>
-                <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
-                <div class="pay__empty-actions">
-                  <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
-                </div>
-              </div>
-            </div>
+            <RechargeCardShops v-if="activeTab === 'card' || !activeTab" :key="shopId" :shops="shops" :shop-id="shopId" />
 
             <template v-else-if="activeTab === 'recharge'">
               <div class="pay__grid" :class="{ 'pay__grid--empty': enabledMethods.length === 0 }">
@@ -76,12 +66,8 @@
                       <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2" /><path stroke-linecap="round" d="M3 10h18" /></svg>
                     </span>
                     <div class="pay__empty-content">
-                      <p class="st-eyebrow">{{ c('pay.methods') }}</p>
                       <p class="st-display-3 pay__empty-title">{{ t('payment.notAvailable') }}</p>
                       <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
-                      <div class="pay__empty-actions">
-                        <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
-                      </div>
                     </div>
                   </div>
                   <template v-else>
@@ -177,7 +163,14 @@
             </template>
 
             <template v-else-if="activeTab === 'subscription'">
-              <div v-if="selectedPlan" class="pay__grid">
+              <div v-if="canViewSubscriptions && subscriptionEnabled && !selectedPlan" class="st-seg pay__subscription-tabs" role="group" :aria-label="navCopy('recharge.subscription')">
+                <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': !showOwnedSubscriptions }"
+                  :aria-pressed="!showOwnedSubscriptions" @click="selectSubscriptionPane(false)">{{ navCopy('recharge.plans') }}</button>
+                <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': showOwnedSubscriptions }"
+                  :aria-pressed="showOwnedSubscriptions" @click="selectSubscriptionPane(true)">{{ t('userSubscriptions.title') }}</button>
+              </div>
+              <SubscriptionsView v-if="showOwnedSubscriptions" :allow-purchase="subscriptionEnabled" />
+              <div v-else-if="selectedPlan" class="pay__grid">
                 <div class="pay__col">
                   <div class="st-card st-card--pad pay__card">
                     <div class="pay__plan-head">
@@ -276,22 +269,8 @@
               </div>
 
               <template v-else>
-                <div v-if="checkout.plans.length === 0" class="st-card st-card--pad pay__empty pay__empty--panel">
-                  <span class="pay__empty-art" aria-hidden="true">
-                    <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M6 7v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7" stroke-linecap="round" /><path d="M9 11h6" stroke-linecap="round" /></svg>
-                  </span>
-                  <div class="pay__empty-content">
-                    <p class="st-eyebrow">{{ c('plans.eyebrow') }}</p>
-                    <p class="st-display-3 pay__empty-title">{{ t('payment.noPlans') }}</p>
-                    <p class="st-body pay__empty-copy">{{ c('plans.emptyBody') }}</p>
-                    <div class="pay__empty-actions">
-                      <button v-if="tabs.length > 1" class="st-btn st-btn--primary pay__empty-btn" @click="activeTab = 'recharge'">{{ t('payment.tabTopUp') }}</button>
-                      <button class="st-btn st-btn--quiet pay__empty-btn" @click="router.push('/orders')">{{ c('result.orders') }}</button>
-                    </div>
-                  </div>
-                </div>
-                <div v-else :class="planGridClass" class="pay__plans">
-                  <SubscriptionPlanCard v-for="plan in checkout.plans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
+                <div :class="planGridClass" class="pay__plans">
+                  <SubscriptionPlanCard v-for="plan in purchasablePlans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
                 </div>
 
                 <div v-if="activeSubscriptions.length > 0" class="st-card st-card--pad pay__card pay__subs">
@@ -318,7 +297,7 @@
               </template>
             </template>
 
-            <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="st-card st-card--pad pay__card pay__help">
+            <div v-if="(checkout.help_text || checkout.help_image_url) && activeTab !== 'card' && !showOwnedSubscriptions && !selectedPlan" class="st-card st-card--pad pay__card pay__help">
               <img v-if="checkout.help_image_url" :src="checkout.help_image_url" alt=""
                 class="pay__help-img" @click="previewImage = checkout.help_image_url" />
               <div v-if="checkout.help_text" class="markdown-body pay__help-text" v-html="renderedHelpText"></div>
@@ -391,6 +370,10 @@ import {
 import { platformBadgeLightClass, platformBadgeClass, platformTextClass, platformLabel } from '@/utils/platformColors'
 import SubscriptionPlanCard from '@/theme/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/theme/components/payment/PaymentStatusPanel.vue'
+import RechargeCardShops from '@/theme/components/payment/RechargeCardShops.vue'
+import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { sanitizeUrl } from '@/utils/url'
+import SubscriptionsView from './SubscriptionsView.vue'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/theme/components/payment/currency'
 import { planValiditySuffix as validitySuffixOf } from '@/theme/components/payment/validity'
 import type { PaymentMethodOption } from '@/theme/components/payment/PaymentMethodSelector.vue'
@@ -400,6 +383,7 @@ import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } 
 const i18n = useI18n()
 const { t } = i18n
 const { c } = useBillingCopy()
+const { c: navCopy } = useSimpleCopy()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -427,7 +411,8 @@ const loading = ref(true)
 const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
-const activeTab = ref<'recharge' | 'subscription'>('recharge')
+type RechargeTab = 'recharge' | 'subscription' | 'card'
+const checkoutReady = ref(false)
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
@@ -622,33 +607,54 @@ const renderedBonusNotice = computed(() => {
   return DOMPurify.sanitize(marked.parse(raw, { async: false, gfm: true, breaks: true }))
 })
 
-// 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
-// 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
-// 后台的「购买订阅入口」开关（purchase_subscription_enabled，缺省开）关掉时同样只留充值。
-const subscriptionEnabled = computed(
-  () =>
-    resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription) &&
-    appStore.cachedPublicSettings?.purchase_subscription_enabled !== false,
-)
-
-const tabs = computed(() => {
-  const result: { key: 'recharge' | 'subscription'; label: string }[] = []
-  if (!checkout.value.balance_disabled) result.push({ key: 'recharge', label: t('payment.tabTopUp') })
-  if (subscriptionEnabled.value) result.push({ key: 'subscription', label: t('payment.tabSubscribe') })
-  return result
-})
-
-// tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 tab，
-// 两个方向都覆盖：关闭订阅 → 回到充值；仅订阅站点重新打开订阅 → 进入订阅。列表为空时模板展示不可用提示。
-watch(tabs, (available) => {
-  if (available.some((tab) => tab.key === activeTab.value)) return
-  const leavingSubscription = activeTab.value === 'subscription'
-  activeTab.value = available[0]?.key ?? 'recharge'
-  if (leavingSubscription) selectedPlan.value = null
-})
-
+const paymentEnabled = computed(() => appStore.cachedPublicSettings?.payment_enabled !== false)
+const subscriptionsEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
 const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
+const hasPaymentMethods = computed(() => paymentEnabled.value && checkoutReady.value && enabledMethods.value.length > 0)
+const balanceRechargeEnabled = computed(() => hasPaymentMethods.value && !checkout.value.balance_disabled)
+const purchasablePlans = computed(() => checkout.value.plans.filter(plan => plan.for_sale !== false))
+const subscriptionEnabled = computed(() => hasPaymentMethods.value && subscriptionsEnabled.value &&
+  appStore.cachedPublicSettings?.purchase_subscription_enabled !== false && purchasablePlans.value.length > 0)
+const canViewSubscriptions = computed(() => subscriptionEnabled.value && !authStore.isSimpleMode)
+const hasInternalCheckout = computed(() => balanceRechargeEnabled.value || subscriptionEnabled.value)
+
+const shops = computed(() => (appStore.cachedPublicSettings?.custom_menu_items ?? [])
+  .flatMap(item => {
+    if (item.visibility === 'admin') return []
+    const url = sanitizeUrl(item.url || '', { allowRelative: true })
+    if (!url || !new URL(url, window.location.origin).pathname.startsWith('/shop/')) return []
+    return [{ ...item, url }]
+  })
+  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)))
+const shopId = computed(() => typeof route.query.shop === 'string' ? route.query.shop : undefined)
+const requestedTab = computed(() => route.query.tab ?? (shopId.value ? 'card' : undefined))
+const tabs = computed(() => {
+  const result: { key: RechargeTab; label: string }[] = []
+  if (balanceRechargeEnabled.value) {
+    result.push({ key: 'recharge', label: navCopy('recharge.balance') })
+  }
+  if (subscriptionEnabled.value) {
+    result.push({ key: 'subscription', label: navCopy('recharge.subscription') })
+  }
+  if (shops.value.length) {
+    result.push({ key: 'card', label: navCopy('recharge.cards') })
+  }
+  return result
+})
+const activeTab = computed(() => tabs.value.find(tab => tab.key === requestedTab.value)?.key ?? tabs.value[0]?.key)
+const showOwnedSubscriptions = computed(() => activeTab.value === 'subscription' && canViewSubscriptions.value &&
+  route.query.view === 'owned')
+
+function selectTab(tab: RechargeTab) {
+  if (tab === activeTab.value) return
+  void router.replace({ query: { ...route.query, tab, shop: undefined, view: undefined, group: undefined } })
+}
+
+function selectSubscriptionPane(owned: boolean) {
+  void router.replace({ query: { ...route.query, tab: 'subscription', view: owned ? 'owned' : undefined, group: undefined } })
+}
+
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
   const multiplier = checkout.value.balance_recharge_multiplier
@@ -664,7 +670,7 @@ const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.val
 
 // Adaptive grid: center single card, 2-col for 2 plans, 3-col for 3+
 const planGridClass = computed(() => {
-  const n = checkout.value.plans.length
+  const n = purchasablePlans.value.length
   if (n <= 2) return 'grid grid-cols-1 gap-5 sm:grid-cols-2'
   return 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
 })
@@ -860,7 +866,7 @@ const showRenewalModal = ref(false)
 const renewGroupId = ref<number | null>(null)
 const renewalPlans = computed(() => {
   if (renewGroupId.value == null) return []
-  return checkout.value.plans.filter(p => p.group_id === renewGroupId.value)
+  return purchasablePlans.value.filter(p => p.group_id === renewGroupId.value)
 })
 
 const planValiditySuffix = computed(() => {
@@ -1243,8 +1249,11 @@ async function resumeWechatPaymentFromQuery() {
 
 onMounted(async () => {
   try {
+    if (!appStore.publicSettingsLoaded) await appStore.fetchPublicSettings()
+    if (!paymentEnabled.value) return
     const res = await paymentAPI.getCheckoutInfo()
-    checkout.value = res.data
+    checkout.value = { ...res.data, methods: res.data.methods ?? {}, plans: res.data.plans ?? [] }
+    checkoutReady.value = true
     if (enabledMethods.value.length) {
       const order: readonly string[] = METHOD_ORDER
       const sorted = [...enabledMethods.value].sort((a, b) => {
@@ -1280,26 +1289,26 @@ onMounted(async () => {
       }
     }
     await resumeWechatPaymentFromQuery()
-    // balance_disabled → the tabs watcher above moves activeTab to the subscription tab (when enabled).
-    // Handle renewal navigation: ?tab=subscription&group=123 (ignored when subscriptions are disabled)
-    if (route.query.tab === 'subscription' && subscriptionEnabled.value) {
-      activeTab.value = 'subscription'
-      if (route.query.group) {
-        const groupId = Number(route.query.group)
-        const groupPlans = checkout.value.plans.filter(p => p.group_id === groupId)
-        if (groupPlans.length === 1) {
-          selectedPlan.value = groupPlans[0]
-        } else if (groupPlans.length > 1) {
-          renewGroupId.value = groupId
-          showRenewalModal.value = true
-        }
-      }
-    }
   } catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
   finally { loading.value = false }
   // Fetch active subscriptions (uses cache, non-blocking); skipped when the subscription feature is off
   if (subscriptionEnabled.value) {
     subscriptionStore.fetchActiveSubscriptions().catch(() => {})
+  }
+})
+
+// Renewals can arrive on first load or from the subscription panel on this page.
+watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([pending, tab, owned, group]) => {
+  if (pending || paymentPhase.value !== 'select') return
+  selectedPlan.value = null
+  closeRenewalModal()
+  if (tab !== 'subscription' || owned || !subscriptionEnabled.value || typeof group !== 'string') return
+  const groupId = Number(group)
+  const plans = purchasablePlans.value.filter(plan => plan.group_id === groupId)
+  if (plans.length === 1) selectedPlan.value = plans[0]
+  else if (plans.length > 1) {
+    renewGroupId.value = groupId
+    showRenewalModal.value = true
   }
 })
 </script>
@@ -1402,14 +1411,12 @@ onMounted(async () => {
   .pay__submit,
   .pay__back { min-height: 50px; }
   .pay__hero { margin-bottom: 14px; }
-  .pay__tabs { margin-bottom: 12px; }
 }
 
 /* 矮屏手机：把首屏收紧到一屏内 */
 @media (max-width: 719px) and (max-height: 740px) {
   .pay__hero { margin-bottom: 8px; }
   .pay__hero .st-lede { display: none; }
-  .pay__tabs { margin-bottom: 8px; }
   .pay__empty--panel { padding: 14px; gap: 8px; }
   .pay__empty-art { width: 46px; height: 46px; }
   .pay__empty-actions { margin-top: 0; }
@@ -1428,8 +1435,12 @@ onMounted(async () => {
 .pay__sk--sm { height: 44px; max-width: 320px; }
 .pay__sk--lg { height: 280px; max-width: none; }
 
-.pay__tabs { display: flex; width: 100%; margin-bottom: 16px; }
-.pay__tab { flex: 1 1 0; min-width: 0; }
+.pay__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-bottom: var(--st-console-gap, 16px); }
+.pay__tabs { display: flex; flex: 1 1 280px; min-width: 0; }
+.pay__orders { min-height: 44px; flex: none; }
+.pay__tab { flex: 1 1 0; min-width: 0; min-height: 40px; height: auto; padding: 6px 8px; white-space: normal; }
+.pay__subscription-tabs { display: inline-flex; margin-bottom: var(--st-console-gap, 16px); }
+.pay__subscription-tabs .st-seg__item { min-height: 36px; }
 
 .pay__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .pay__col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -31,9 +31,6 @@ const actions = computed(() => {
     { to: '/activities', icon: 'calendar', title: t('dashboard.activityCenter') },
     { to: '/faq', icon: 'book', title: t('dashboard.faq.tutorialTitle') },
   ]
-  if (appStore.cachedPublicSettings?.subscription_enabled !== false) {
-    items.push({ to: '/subscriptions', icon: 'badge', title: c('usercore.dash.quickPlanTitle') })
-  }
   items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
   if (canUseBatchImage.value) {
     items.push({ to: '/batch-image', icon: 'sparkles', title: c('usercore.dash.quickBatchTitle') })

@@ -6,6 +6,7 @@ import type { ApiKey } from '@/types'
 const loaded = ref(false)
 const loading = ref(false)
 const hasAllowedBatchImageKey = ref(false)
+const checkedUserId = ref<number>()
 let pendingLoad: Promise<boolean> | null = null
 const pageSize = 100
 
@@ -17,67 +18,67 @@ function keyAllowsBatchImage(key: ApiKey): boolean {
   )
 }
 
+async function findAllowedKey(): Promise<boolean> {
+  for (let page = 1; ; page += 1) {
+    const response = await keysAPI.list(page, pageSize, {
+      status: 'active',
+      sort_by: 'created_at',
+      sort_order: 'desc'
+    })
+    const items = response.items ?? []
+    if (items.some(keyAllowsBatchImage)) return true
+    if (page >= response.pages || items.length === 0) return false
+  }
+}
+
 async function loadBatchImageAccess(force = false): Promise<boolean> {
   const authStore = useAuthStore()
-  if (!authStore.isAuthenticated) {
-    loaded.value = true
+  const userId = authStore.isAuthenticated ? authStore.user?.id : undefined
+  if (checkedUserId.value !== userId || userId === undefined) {
+    checkedUserId.value = userId
     hasAllowedBatchImageKey.value = false
-    return false
+    loaded.value = false
+    loading.value = false
+    pendingLoad = null
   }
-
-  if (loaded.value && !force) {
-    return hasAllowedBatchImageKey.value
-  }
-
-  if (pendingLoad && !force) {
-    return pendingLoad
-  }
+  if (userId === undefined) return false
+  if (pendingLoad) return pendingLoad
+  if (loaded.value && !force) return hasAllowedBatchImageKey.value
 
   loading.value = true
-  pendingLoad = (async () => {
-    let page = 1
-    while (true) {
-      const response = await keysAPI.list(page, pageSize, {
-        status: 'active',
-        sort_by: 'created_at',
-        sort_order: 'desc'
-      })
-
-      if ((response.items || []).some(keyAllowsBatchImage)) {
-        hasAllowedBatchImageKey.value = true
-        loaded.value = true
-        return true
-      }
-
-      if (page >= response.pages || (response.items || []).length === 0) {
-        hasAllowedBatchImageKey.value = false
-        loaded.value = true
-        return false
-      }
-
-      page += 1
-    }
-  })()
+  const request = findAllowedKey()
+    .then(allowed => {
+      if (pendingLoad !== request || !authStore.isAuthenticated || authStore.user?.id !== userId) return false
+      hasAllowedBatchImageKey.value = allowed
+      loaded.value = true
+      return allowed
+    })
     .catch(() => {
-      hasAllowedBatchImageKey.value = false
-      loaded.value = false
+      if (pendingLoad === request) {
+        hasAllowedBatchImageKey.value = false
+        loaded.value = false
+      }
       return false
     })
     .finally(() => {
-      loading.value = false
-      pendingLoad = null
+      if (pendingLoad === request) {
+        loading.value = false
+        pendingLoad = null
+      }
     })
-
-  return pendingLoad
+  pendingLoad = request
+  return request
 }
 
 export function useBatchImageAccess() {
-  const canUseBatchImage = computed(() => hasAllowedBatchImageKey.value)
+  const authStore = useAuthStore()
+  const isCurrentUser = computed(() => authStore.isAuthenticated &&
+    checkedUserId.value !== undefined && authStore.user?.id === checkedUserId.value)
 
   return {
-    canUseBatchImage,
-    batchImageAccessLoaded: computed(() => loaded.value),
-    batchImageAccessLoading: computed(() => loading.value),
+    canUseBatchImage: computed(() => isCurrentUser.value && hasAllowedBatchImageKey.value),
+    batchImageAccessLoaded: computed(() => isCurrentUser.value && loaded.value),
+    batchImageAccessLoading: computed(() => isCurrentUser.value && loading.value),
     refreshBatchImageAccess: loadBatchImageAccess,
   }
 }

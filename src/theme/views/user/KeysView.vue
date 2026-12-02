@@ -2267,7 +2267,7 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; container: key-list / inline-size; }
+.keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
@@ -2332,16 +2332,12 @@ onUnmounted(() => {
 }
 .keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
 
-/* 桌面保留两列，列宽上限避免卡片随大屏横向拉伸。 */
+/* 按内容区宽度增减列数，窄屏单列可缩至容器宽度。 */
 .keys__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: start;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr));
+  gap: var(--st-console-gap, 16px);
   min-width: 0;
-}
-@container key-list (min-width: 620px) {
-  .keys__grid { grid-template-columns: repeat(2, minmax(0, 420px)); }
 }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -2778,7 +2774,6 @@ onUnmounted(() => {
 }
 
 /* ---- 第二轮：卡片层级 / 触控目标 ---- */
-.keys__grid { gap: var(--st-console-gap, 16px); }
 .keys__card { gap: 12px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
 .keys__name { font-size: 1.06rem; letter-spacing: -0.02em; }
 .keys__status {

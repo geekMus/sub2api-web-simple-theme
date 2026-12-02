@@ -2,12 +2,6 @@
   <UserShell>
     <section class="st-section--tight orders">
       <div class="st-shell orders__wrap">
-        <header class="orders__hero">
-          <p class="st-eyebrow st-reveal">{{ c('orders.eyebrow') }}</p>
-          <h1 class="st-display-2 orders__title st-reveal" style="--i: 1">{{ c('orders.title') }}</h1>
-          <p class="st-lede orders__lede st-reveal" style="--i: 2">{{ c('orders.lede') }}</p>
-        </header>
-
         <div class="orders__bar st-reveal" style="--i: 2">
           <Select v-model="currentFilter" :options="statusFilters" class="orders__select" @change="handlePageChange(1)" />
           <div class="orders__actions">
@@ -46,9 +40,7 @@
               </svg>
             </div>
             <div class="orders__empty-copy">
-              <p class="st-eyebrow">{{ c('orders.eyebrow') }}</p>
               <p class="st-display-3 orders__state-title">{{ c('orders.emptyTitle') }}</p>
-              <p class="st-body">{{ c('orders.emptyBody') }}</p>
             </div>
           </div>
           <div class="orders__empty-side">
@@ -315,9 +307,6 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
 <style scoped>
 .orders { padding-top: clamp(8px, 1vw, 12px); }
-.orders__hero { max-width: 56ch; margin-bottom: clamp(22px, 3vw, 34px); }
-.orders__title { margin-top: 14px; }
-.orders__lede { margin-top: 12px; }
 
 .orders__bar {
   display: flex;
