@@ -31,10 +31,12 @@
 | 20 | `i18n/locales/zh/channelMonitorV2.ts` | 增加渠道卡片标题和状态文案。 | 用户端渠道状态。 |
 | 21 | `i18n/locales/en/channelMonitorV2.ts` | 同步第 20 条英文 key。 | 中英文 key 一一对应。 |
 
+| 22 | `composables/useBatchImageAccess.ts` | 按当前用户隔离批量生图权限缓存并合并并发读取。 | 控制台导航和仪表盘共用权限检查。 |
+
 ## 本地新增（上游没有，不算补丁）
 
 - `composables/copy/`：用户端文案（auth / billing / misc / userCore）。
-- `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。
+- `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。MCP 入口由控制台工作台负责。
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
 

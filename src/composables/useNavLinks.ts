@@ -25,7 +25,6 @@ export function useNavLinks() {
     const items = [{ to: '/profile', label: c('account.profile') }]
     items.push({ to: '/redeem', label: c('account.redeem') })
     if (settings?.affiliate_enabled) items.push({ to: '/affiliate', label: c('account.affiliate') })
-    if (settings?.mcp_enabled) items.push({ to: '/settings/mcp', label: c('account.mcp') })
     return items
   })
 
