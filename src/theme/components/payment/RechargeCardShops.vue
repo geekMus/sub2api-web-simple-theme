@@ -157,8 +157,8 @@ function selectShop(id: string): void {
   }
   .topup__tabs .st-seg__item--active {
     border-color: var(--st-brand-line);
-    background: color-mix(in srgb, var(--st-brand) 12%, var(--st-bg));
-    color: var(--st-ink);
+    background: var(--st-seg-active-bg, color-mix(in srgb, var(--st-brand) 12%, var(--st-bg)));
+    color: var(--st-seg-active-text, var(--st-ink));
     font-weight: 600;
     box-shadow: none;
   }
