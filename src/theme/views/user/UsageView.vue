@@ -426,8 +426,8 @@ const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length 
 
 /** 骨架表头要与 UsageLogsTable 的列顺序完全一致，否则表头文字会跳位 */
 const LOG_COLUMN_ORDER = [
-  'created_at', 'api_key', 'model', 'reasoning_effort', 'ip_address', 'group',
-  'stream', 'billing_mode', 'tokens', 'cost', 'latency', 'endpoint', 'user_agent',
+  'created_at', 'api_key', 'model', 'tokens', 'latency', 'cost',
+  'reasoning_effort', 'ip_address', 'group', 'stream', 'billing_mode', 'endpoint', 'user_agent',
 ]
 const orderedLogColumns = computed(() =>
   visibleColumns.value
@@ -1285,12 +1285,10 @@ onUnmounted(() => {
 .ulog-sk__th--group, .ulog-sk__td--group { min-width: 170px; }
 .ulog-sk__th--stream, .ulog-sk__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog-sk__th--billing_mode, .ulog-sk__td--billing_mode { min-width: 84px; }
-.ulog-sk__th--tokens, .ulog-sk__td--tokens { min-width: 128px; }
+.ulog-sk__th--tokens, .ulog-sk__td--tokens { min-width: 254px; }
 .ulog-sk__th--cost, .ulog-sk__td--cost { min-width: 96px; }
-.ulog-sk__th--latency, .ulog-sk__td--latency { min-width: 86px; }
+.ulog-sk__th--latency, .ulog-sk__td--latency { min-width: 154px; }
 .ulog-sk__th--endpoint, .ulog-sk__td--endpoint { min-width: 150px; }
-.ulog-sk__td--tokens,
-.ulog-sk__td--latency,
 .ulog-sk__td--cost { text-align: right; }
 
 .ulog-sk__bar { display: inline-block; height: 12px; border-radius: 4px; vertical-align: middle; }
