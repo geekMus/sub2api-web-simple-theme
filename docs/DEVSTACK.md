@@ -117,7 +117,7 @@ bun run dev                # 或 bun run dev:backend
 | `STACK_DEBUG` | 关闭 | 非空即开启启动和退出诊断，包括填 `0`。关闭时删除或留空。 |
 | `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
 | `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
-| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.mjs` 和 `shot-session.mjs` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.mjs` 使用内置路径。 |
+| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.ts` 和 `shot-session.ts` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.ts` 使用内置路径。 |
 
 下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
 
@@ -249,7 +249,7 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 上游源码快照
 
-`scripts/sync-upstream.mjs` 与 `check-kernel-drift.mjs` 默认读 `.devstack/upstream`。
+`scripts/sync-upstream.ts` 与 `check-kernel-drift.ts` 默认读 `.devstack/upstream`。
 快照由 `scripts/devstack/upstream.ts` 按需拉取（codeload 归档只解 `frontend/src`，
 约 14MB 下载 / 13MB 落盘，不需要 git）。是否重拉看 `.snapshot.json` 的 ref 与 digest 比对。
 
@@ -263,7 +263,7 @@ bun run upstream:info                          # 当前版本 + 上游最新 tag
 
 ## 跨平台
 
-开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。截图和部分校验工具使用 `.mjs`。
+开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。全部维护脚本都是 TypeScript，由 Bun 直接执行（无需编译步骤）。
 Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git Bash 里的 GNU tar 会把
 `D:\...` 当远程主机，且不支持 zip。
 

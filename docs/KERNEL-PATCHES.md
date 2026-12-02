@@ -3,7 +3,7 @@
 内核区：`src/{api,types,stores,i18n,utils,composables,constants}/`。来自上游 `../sub2api/frontend/src`，
 只允许**登记过的**本地改动。
 
-每改一次内核文件：改代码 → 在下面补一行 → 跑 `bun scripts/check-kernel-drift.mjs` 必须 exit 0。
+每改一次内核文件：改代码 → 在下面补一行 → 跑 `bun scripts/check-kernel-drift.ts` 必须 exit 0。
 未登记 exit 1；登记了但无差异的陈旧行要删。`src/api/**`、`src/types/**` 仍冻结。
 
 | # | 文件 | 改动摘要 | 原因 |
@@ -44,6 +44,6 @@
 ## 校验
 
 ```bash
-bun scripts/check-kernel-drift.mjs          # 未登记 exit 1
-bun scripts/check-kernel-drift.mjs --json
+bun scripts/check-kernel-drift.ts          # 未登记 exit 1
+bun scripts/check-kernel-drift.ts --json
 ```
