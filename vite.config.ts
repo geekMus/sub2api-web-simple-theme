@@ -4,6 +4,7 @@ import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { loadEnvFile } from './scripts/env'
+import { devAgentImport } from './scripts/dev-agent-import'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -167,7 +168,8 @@ export default defineConfig(() => {
         vueTsc: true,
       }),
       injectPublicSettings(backendUrl),
-      injectDevSession(env)
+      injectDevSession(env),
+      ...(env.VITE_LOCAL_AGENT_IMPORT === '1' ? [devAgentImport()] : []),
     ],
   resolve: {
     alias: {

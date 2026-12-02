@@ -25,7 +25,7 @@
 | 15 | `i18n/locales/zh/dashboard.ts` | 同步第 14 条。 | 一一对应。 |
 | 16 | `i18n/locales/en/landing.ts` | 新增 `keyUsage.errors`。 | 密钥用量查询失败的本地化文案。 |
 | 17 | `i18n/locales/zh/landing.ts` | 同步第 16 条。 | 一一对应。 |
-| 18 | `i18n/locales/zh/dashboard.ts` | 新增活动中心（含空态）、教程和侧栏分组文案。 | 控制台入口和页面支持中英文。 |
+| 18 | `i18n/locales/zh/dashboard.ts` | 新增活动中心（含空态）、教程、侧栏分组和 Agent 导入文案。 | 控制台入口和页面支持中英文。 |
 | 19 | `i18n/locales/en/dashboard.ts` | 同步第 18 条英文 key。 | 中英文 key 一一对应。 |
 
 ## 本地新增（上游没有，不算补丁）
@@ -34,6 +34,7 @@
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
+- `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入。
 
 ## 校验
 
