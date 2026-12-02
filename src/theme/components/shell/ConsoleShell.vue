@@ -550,12 +550,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .cc {
-  --cc-rail-inset: 22px;
+  --cc-rail-inset: clamp(14px, 1.53vw, 22px);
+  --cc-content-gutter: clamp(26px, 2.5vw, 36px);
   --cc-desktop-top: 14px;
   flex-direction: row;
   align-items: flex-start;
-  gap: 16px;
-  padding: var(--cc-desktop-top) 16px 0 var(--cc-rail-inset);
+  gap: var(--cc-content-gutter);
+  padding-block: var(--cc-desktop-top) 0;
+  padding-inline: var(--cc-rail-inset) var(--cc-content-gutter);
   /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
   min-width: var(--st-min-width);
 }
@@ -777,7 +779,8 @@ onBeforeUnmount(() => {
 :global(html:has(.st-root.cc)) { scrollbar-gutter: stable; }
 
 .cc__body {
-  --cc-content-width: min(1560px, calc(100% - 2 * var(--st-gutter)));
+  --cc-content-width: min(100%, 2200px);
+  --cc-top-outset: clamp(0px, calc(4vw - 48px), 8px);
   --st-console-gap: 16px;
   --cc-footer-gap: 40px;
   display: flex;
@@ -793,8 +796,9 @@ onBeforeUnmount(() => {
   top: var(--cc-desktop-top);
   z-index: 40;
   flex: 0 0 auto;
+  align-self: center;
+  width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
 }
-.cc__top,
 .cc__main,
 .cc__footer {
   width: var(--cc-content-width);
@@ -1120,9 +1124,6 @@ onBeforeUnmount(() => {
 .cc__footer :deep(.st-shell) { padding-inline: 0; }
 
 
-@media (max-width: 1180px) {
-  .cc { --cc-rail-inset: 14px; padding-inline: var(--cc-rail-inset); }
-}
 /* ---- 移动端菜单按钮：默认隐藏，<1024px 才出现 ---- */
 .cc__burger {
   display: none;
@@ -1235,7 +1236,7 @@ onBeforeUnmount(() => {
   .cc__top { --cc-top-block-height: 42px; top: 12px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
-  .cc__body { --cc-content-width: 100%; min-height: calc(100dvh - 12px); }
+  .cc__body { min-height: calc(100dvh - 12px); }
   .cc__user-trigger { justify-content: center; width: var(--cc-top-block-height); padding: 0; }
   .cc__avatar { width: 30px; height: 30px; }
   .cc__user-copy,
