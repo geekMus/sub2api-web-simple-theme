@@ -32,12 +32,14 @@
 | 21 | `i18n/locales/en/channelMonitorV2.ts` | 同步第 20 条英文 key。 | 中英文 key 一一对应。 |
 
 | 22 | `composables/useBatchImageAccess.ts` | 按当前用户隔离批量生图权限缓存并合并并发读取。 | 控制台导航和仪表盘共用权限检查。 |
+| 23 | `i18n/index.ts` | `setLocale` 的页签标题同步改为调用新增的 `i18n/syncDocumentTitle.ts`。 | 原先逐个动态 import 的 router/stores 在别处都是静态导入，每次构建刷 5 条分包警告。 |
 
 ## 本地新增（上游没有，不算补丁）
 
 - `composables/copy/`：用户端文案（auth / billing / misc / userCore）。
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。MCP 入口由控制台工作台负责。
 - `constants/onboardingSteps.ts`：引导步骤常量。
+- `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
 - `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
 - `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
 
