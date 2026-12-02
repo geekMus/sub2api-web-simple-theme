@@ -118,6 +118,7 @@ bun run dev                # 或 bun run dev:backend
 | `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
 | `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
 | `STACK_NO_COLOR` | 关闭 | 设为 `1` 时连 `ui.ts` 自己的着色也关掉（和 `NO_COLOR` 叠加生效）。 |
+| `STACK_ASCII` | 关闭 | 设为 `1` 时任务板图标不用 emoji，退回 `○ ◐ ✓ ✕` 几何符号。 |
 | `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.ts` 和 `shot-session.ts` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.ts` 使用内置路径。 |
 
 下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
@@ -187,20 +188,22 @@ curl -fsS http://localhost:3000/api/v1/settings/public
 
 ## 启动输出与日志
 
-启动时先打一行横幅，然后是固定几行任务进度：进行中的任务左侧有旋转图标、右侧显示已耗时，
-下载中的行右侧换成进度条与速度；全部完成后整块收掉，换成带框的地址表。
+启动时先打一行横幅，然后是固定几行任务进度：进行中的任务左侧是转动的时钟 emoji、右侧显示已耗时，
+下载中的行换成 Bun 同款的 🚚 加进度条与速度；全部完成后整块收掉，换成带框的地址表。
+
+图标全程用 emoji，取自 Bun 包管理器输出的同一套语义（`🔍` 解析、`🚚` 下载、`📦` 安装、`⚙️` 执行、
+`✅` 完成、`❌` 失败、`⚪` 等待、`➖` 跳过），任务完成后把图标换成 ✅。
 
 ```
-  ● sub2api-web-simple-theme
+  📦 sub2api-web-simple-theme
     bun dev  ·  按 Ctrl+C 停止
 
-  ◐ 环境检测    检查端口与路径
-  ◓ 前端        启动 vite              1.2s
-  ○ PostgreSQL
-  ○ Redis
-  ○ 后端
+  🕐 环境检测    检查端口与路径
+  🚚 下载 PostgreSQL  ████████░░░░░░░░░░  42%  9.2 / 22.0MB · 1.4MB/s
+  ⚪ Redis
+  ⚪ 后端
 
-  ✓ 就绪  ·  耗时 5.1s
+  ✅ 就绪  ·  耗时 5.1s
   ╭──────────────────────────────────────────╮
   │ 前端        http://localhost:3000        │
   │ 后端        http://127.0.0.1:8080        │
@@ -210,6 +213,7 @@ curl -fsS http://localhost:3000/api/v1/settings/public
 ```
 
 非交互终端（重定向、CI）自动降级：不转动画、不画框、逐行输出状态变化。
+终端字体对 emoji 支持不好时，设 `STACK_ASCII=1` 退回几何符号版本（`○ ◐ ✓ ✕`）。
 渲染由 `scripts/devstack/progress.ts` 实现（不依赖进度库）；图标、颜色、进度条、横幅与地址框
 都集中在 `scripts/devstack/ui.ts`，换样式只改那一个文件。
 

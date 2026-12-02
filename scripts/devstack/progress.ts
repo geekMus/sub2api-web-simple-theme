@@ -18,7 +18,7 @@
  * 任一任务失败：同阶段其余任务继续收尾，后续阶段全部跳过。
  */
 
-import { ICON, c, bar, frame, icon, padEnd, visibleWidth } from './ui.ts'
+import { ICON, c, bar, icon, padEnd, runningIcon, visibleWidth } from './ui.ts'
 import type {
   PlanPhase, PlanResult, ProgressStream, Renderer, RunPlanOptions, SetDownloadProgressSink, Task, TaskBoard, TaskStatus,
 } from './types.ts'
@@ -39,6 +39,8 @@ interface TaskState {
   detail: string
   /** 进入 running 的时刻，用来显示已耗时 */
   startedAt: number | null
+  /** 任务类型：下载任务运行中固定显示 🚚 */
+  kind: 'download' | 'other'
 }
 
 /** attachDownloadProgress 的入参 */
@@ -58,6 +60,13 @@ export { bar }
 function seconds(ms: number): string {
   const s = ms / 1000
   return (s < 10 ? s.toFixed(1) : String(Math.round(s))) + 's'
+}
+
+/** 已耗时文本；不足 100ms 不显示（「0.0s」这种没信息量，只会闪一下） */
+function elapsedText(startedAt: number | null): string {
+  if (startedAt == null) return ''
+  const ms = Date.now() - startedAt
+  return ms < 100 ? '' : seconds(ms)
 }
 
 /**
@@ -114,9 +123,11 @@ export function createRenderer(stream: ProgressStream = process.stdout): Rendere
  * 一行拉成「名字 —— 一大段空白 —— 进度条」，读起来很散。
  */
 function layout(state: TaskState, tick: number, textWidth: number, animated: boolean): string {
-  // 逐行输出模式没有动画：运行中用「»」，比定格在 ◐ 更明确
+  // 逐行输出模式没有动画：运行中用静态箭头，比定格在某一帧更明确
   const glyph =
-    state.status === 'running' ? (animated ? frame(tick) : c.cyan(ICON.arrow)) : icon(state.status)
+    state.status === 'running'
+      ? (animated ? runningIcon(tick, state.kind) : c.cyan(ICON.arrow))
+      : icon(state.status)
   const text = state.status === 'pending' ? c.dim(state.text) : state.text
   const detail = state.detail ? c.dim(state.detail) : ''
   // 与横幅的 2 空格缩进对齐
@@ -131,7 +142,7 @@ function layout(state: TaskState, tick: number, textWidth: number, animated: boo
 export function startBootSpinner(renderer: Renderer, text: string): () => void {
   if (!renderer.enabled) return () => {}
   let tick = 0
-  const paint = (): void => renderer.render([INDENT + frame(tick) + ' ' + c.dim(text)])
+  const paint = (): void => renderer.render([INDENT + runningIcon(tick, 'other') + ' ' + c.dim(text)])
   paint()
   const timer = setInterval(() => {
     tick += 1
@@ -193,18 +204,19 @@ export function createTaskBoard(renderer: Renderer): TaskBoard {
       // 运行中的行显示实时耗时，让「卡住了」和「在干活」一眼可分。
       // 只在原地刷新时显示：逐行输出模式每秒一行「0.4s / 0.5s」没有意义。
       if (renderer.enabled && t.status === 'running' && t.startedAt != null && !t.detail) {
-        return layout({ ...t, detail: seconds(Date.now() - t.startedAt) }, tick, textWidth, renderer.enabled)
+        const elapsed = elapsedText(t.startedAt)
+        if (elapsed) return layout({ ...t, detail: elapsed }, tick, textWidth, renderer.enabled)
       }
       return layout(t, tick, textWidth, renderer.enabled)
     }))
   }
 
   return {
-    add(name, title) {
+    add(name, title, kind = 'other') {
       if (state.has(name)) return
       order.push(name)
       measure(title)
-      state.set(name, { status: 'pending', text: title, detail: '', startedAt: null })
+      state.set(name, { status: 'pending', text: title, detail: '', startedAt: null, kind })
     },
     setStatus(name, status, text) {
       const t = state.get(name)
@@ -242,7 +254,7 @@ export function createTaskBoard(renderer: Renderer): TaskBoard {
     finishOk(name) {
       const t = state.get(name)
       if (!t) return
-      const elapsed = t.startedAt != null ? seconds(Date.now() - t.startedAt) : ''
+      const elapsed = elapsedText(t.startedAt)
       if (t.status !== 'ok' && t.status !== 'skip') t.status = 'ok'
       t.startedAt = null
       if (elapsed && !t.detail) t.detail = elapsed

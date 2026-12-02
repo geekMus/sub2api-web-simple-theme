@@ -237,6 +237,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         {
           name: 'dl-postgres',
           title: '下载 PostgreSQL',
+          kind: 'download',
           run: async ({ status, detail }) => {
             if (!force && detected?.postgres) { status('skip', 'PostgreSQL'); detail('已就绪'); return }
             status('running', 'PostgreSQL  下载中')
@@ -250,6 +251,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         {
           name: 'dl-redis',
           title: '下载 Redis',
+          kind: 'download',
           run: async ({ status, detail }) => {
             if (!force && detected?.redis) { status('skip', 'Redis'); detail('已就绪'); return }
             status('running', 'Redis  下载中')
@@ -260,6 +262,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         {
           name: 'dl-backend',
           title: '下载后端',
+          kind: 'download',
           run: async ({ status, detail }) => {
             if (!force && detected?.backend) { status('skip', '后端'); detail('已就绪'); return }
             status('running', '后端  下载中')

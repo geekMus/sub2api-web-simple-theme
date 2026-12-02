@@ -5,11 +5,19 @@
  * 所有「长什么样」的判断都集中在这里，progress.ts 只负责排版与重绘。
  * 换图标、换配色、换进度条字符，只改这个文件。
  *
- * 设计口径（参考 Bun 的输出风格）：
- *   1. 图标只用**几何符号**（● ◐ ○ ✓ ✕ »），不用 emoji、不用装饰性字形；
- *      Windows 终端默认字体对盲文旋转符（⠋⣾）和 ⊘ 的渲染经常错位或变方框。
- *   2. 颜色只表达语义：绿=成功、红=失败、黄=进行中、青=标题、灰=次要信息。
- *   3. 进度条用块字符，宽度固定；百分比未知时画成空槽，避免行内跳动。
+ * 图标口径：**全程 emoji**，和 Bun 自己的包管理器输出保持一致。
+ * Bun 的 `ProgressStrings.rs` 在终端支持 ANSI 时就是用 emoji 打头的：
+ *
+ *   🔍 Resolving   🚚 Extracting   📦 Installing   🔒 Saving lockfile   ⚙️ Running script
+ *
+ * 我们沿用同一套语义：
+ *   🔍 检测 / 🚚 下载 / 📦 安装与初始化 / ⚙️ 启动服务 / 🌐 前端
+ *   ✅ 完成 / ❌ 失败 / ➖ 跳过 / ⚪ 等待
+ *
+ * 运行中的动画：下载用 🚚（Bun 的「小车」，配进度条），其余任务用月相
+ * 🕐🕑🕒…🕛 时钟转轮 —— 都是 emoji、都是双宽，行内不会跳。
+ *
+ * 不喜欢 emoji 或终端字体不支持时，设 `STACK_ASCII=1` 退回几何符号版本。
  */
 
 import color from 'picocolors'
@@ -17,6 +25,9 @@ import color from 'picocolors'
 /** STACK_NO_COLOR=1 时连 picocolors 也绕开（NO_COLOR / TERM=dumb 由 picocolors 自己判断） */
 const noColor = process.env.STACK_NO_COLOR === '1'
 const paint = (fn: (text: string) => string): ((text: string) => string) => (noColor ? (text: string) => text : fn)
+
+/** 纯文本模式：不用 emoji，退回几何符号（等宽字体下也能对齐） */
+const asciiOnly = process.env.STACK_ASCII === '1'
 
 export const c = {
   green: paint(color.green),
@@ -28,19 +39,41 @@ export const c = {
   gray: paint(color.gray),
 }
 
-/** 任务状态图标：纯几何符号，任何终端字体都能对齐 */
-export const ICON = {
+/** 任务的状态图标（emoji 版） */
+const EMOJI = {
+  pending: '⚪',
+  ok: '✅',
+  fail: '❌',
+  skip: '➖',
+  detect: '🔍',
+  download: '🚚',
+  install: '📦',
+  service: '⚙️',
+  frontend: '🌐',
+  bullet: '📦',
+  arrow: '➡️',
+  bar: '│',
+} as const
+
+/** 纯文本模式的同一套图标 */
+const ASCII = {
   pending: '○',
-  running: '◐',
   ok: '✓',
   fail: '✕',
   skip: '–',
+  detect: '?',
+  download: '↓',
+  install: '+',
+  service: '»',
+  frontend: '>',
   bullet: '●',
   arrow: '»',
   bar: '│',
 } as const
 
-export type IconName = keyof typeof ICON
+export const ICON = asciiOnly ? ASCII : EMOJI
+
+export type IconName = keyof typeof EMOJI
 
 /** 带颜色的状态图标 */
 export function icon(status: IconName): string {
@@ -49,28 +82,39 @@ export function icon(status: IconName): string {
       return c.green(ICON.ok)
     case 'fail':
       return c.red(ICON.fail)
-    case 'running':
-      return c.yellow(ICON.running)
     case 'skip':
       return c.dim(ICON.skip)
     case 'bullet':
       return c.green(ICON.bullet)
     case 'arrow':
       return c.cyan(ICON.arrow)
+    case 'detect':
+    case 'download':
+    case 'install':
+    case 'service':
+    case 'frontend':
+      return ICON[status]
     default:
       return c.dim(ICON.pending)
   }
 }
 
-/**
- * 动画帧：只转同一个字形所在的一组几何符号（◐ ◓ ◑ ◒）。
- * 不换字形集合、不换宽度，任何字体下都不会让行内跳动。
- */
-const FRAMES = ['◐', '◓', '◑', '◒']
+/** 时钟转轮：12 帧，全部 emoji、全部双宽，任何字号下都能看清「在转」 */
+const CLOCK_FRAMES = ['🕐', '🕑', '🕒', '🕓', '🕔', '🕕', '🕖', '🕗', '🕘', '🕙', '🕚', '🕛']
+/** 纯文本模式的转轮：同一个几何字形的四个方向 */
+const GEOMETRY_FRAMES = ['◐', '◓', '◑', '◒']
 
-/** 取一帧动画（tick 由调用方递增） */
-export function frame(tick: number): string {
-  return c.yellow(FRAMES[((tick % FRAMES.length) + FRAMES.length) % FRAMES.length])
+/**
+ * 运行中的图标。
+ * @param tick 帧序号
+ * @param kind 任务类型：下载任务固定用 Bun 的 🚚，其余用月相转轮
+ */
+export function runningIcon(tick: number, kind: 'download' | 'other' = 'other'): string {
+  if (asciiOnly) {
+    return c.yellow(GEOMETRY_FRAMES[((tick % GEOMETRY_FRAMES.length) + GEOMETRY_FRAMES.length) % GEOMETRY_FRAMES.length])
+  }
+  if (kind === 'download') return ICON.download
+  return CLOCK_FRAMES[((tick % CLOCK_FRAMES.length) + CLOCK_FRAMES.length) % CLOCK_FRAMES.length]
 }
 
 /**
@@ -84,29 +128,35 @@ export function bar(percent: number | null | undefined, width = 18): string {
   return c.green('█'.repeat(filled)) + c.dim('░'.repeat(width - filled))
 }
 
+/** 判断一个码点是否按 2 列显示（CJK + emoji） */
+function isWideCode(code: number): boolean {
+  return (
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2600 && code <= 0x27bf) ||
+    (code >= 0x2e80 && code <= 0xa4cf) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe6f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) ||
+    (code >= 0x1f000 && code <= 0x1faff) ||
+    (code >= 0x20000 && code <= 0x3fffd)
+  )
+}
+
 /**
- * 终端里的显示宽度：去掉 ANSI 序列，中文 / 全角字符按 2 列算。
+ * 终端里的显示宽度：去掉 ANSI 序列，中文 / 全角 / emoji 按 2 列算。
  *
- * 画框线必须用这个而不是 .length —— 汉字在等宽字体里占两格，
- * 按字符数补空格会让右边框整列错位。
+ * 画框线必须用这个而不是 .length —— 否则右边框整列错位。
  */
 export function visibleWidth(text: string): number {
   const plain = text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
   let width = 0
   for (const ch of plain) {
     const code = ch.codePointAt(0) ?? 0
-    // CJK 统一表意文字、全角标点、假名、谚文等按双宽处理
-    width +=
-      (code >= 0x1100 && code <= 0x115f) ||
-      (code >= 0x2e80 && code <= 0xa4cf) ||
-      (code >= 0xac00 && code <= 0xd7a3) ||
-      (code >= 0xf900 && code <= 0xfaff) ||
-      (code >= 0xfe30 && code <= 0xfe6f) ||
-      (code >= 0xff00 && code <= 0xff60) ||
-      (code >= 0xffe0 && code <= 0xffe6) ||
-      (code >= 0x20000 && code <= 0x3fffd)
-        ? 2
-        : 1
+    // U+FE0F 是变体选择符（把字符变成 emoji 呈现），本身不占宽度
+    if (code === 0xfe0f) continue
+    width += isWideCode(code) ? 2 : 1
   }
   return width
 }
@@ -117,7 +167,7 @@ export function padEnd(text: string, width: number): string {
   return gap > 0 ? text + ' '.repeat(gap) : text
 }
 
-/** 左侧补空格到指定可见宽度 */
+/** 左侧补空格到指定显示宽度 */
 export function padStart(text: string, width: number): string {
   const gap = width - visibleWidth(text)
   return gap > 0 ? ' '.repeat(gap) + text : text
@@ -128,7 +178,7 @@ export function row(label: string, value: string, width = 12): string {
   return '  ' + c.dim(padEnd(label, width)) + value
 }
 
-/** 一条淡色分隔线 */
+/** 一条淡色的分隔线 */
 export function divider(width = 46): string {
   return c.dim('─'.repeat(width))
 }

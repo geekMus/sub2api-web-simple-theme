@@ -62,10 +62,10 @@ const emit = (colorFn: (text: string) => string, prefix: string, msg: string, fa
 }
 
 export const log: Logger = {
-  step: (msg) => emit(color.cyan, '» ', msg, console.log),
-  ok: (msg) => emit(color.green, '✓ ', msg, console.log),
-  warn: (msg) => emit(color.yellow, '! ', msg, console.warn, { allowWhenMuted: true }),
-  err: (msg) => emit(color.red, '✕ ', msg, console.error, { allowWhenMuted: true }),
+  step: (msg) => emit(color.cyan, '🔹 ', msg, console.log),
+  ok: (msg) => emit(color.green, '✅ ', msg, console.log),
+  warn: (msg) => emit(color.yellow, '⚠️ ', msg, console.warn, { allowWhenMuted: true }),
+  err: (msg) => emit(color.red, '❌ ', msg, console.error, { allowWhenMuted: true }),
   dim: (msg) => emit(color.dim, '  ', msg, console.log),
 }
 

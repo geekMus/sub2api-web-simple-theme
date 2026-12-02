@@ -54,10 +54,15 @@ export interface TaskContext {
   detail(text: string): void
 }
 
+/** 任务类型：决定运行中用哪个图标（下载用 Bun 的 🚚，其余用月相转轮） */
+export type TaskKind = 'download' | 'other'
+
 /** 任务板上的一项 */
 export interface Task {
   name: string
   title: string
+  /** 默认 other */
+  kind?: TaskKind
   run(context: TaskContext): void | Promise<void>
 }
 
@@ -66,7 +71,7 @@ export type PlanPhase = Task[] | (() => Task[] | null)
 
 /** 任务板：登记任务、维护每行状态、驱动重绘 */
 export interface TaskBoard {
-  add(name: string, title: string): void
+  add(name: string, title: string, kind?: TaskKind): void
   setStatus(name: string, status: TaskStatus, text?: string): void
   setText(name: string, text: string): void
   /** 右侧次要信息（端口 / 下载进度 / 耗时） */
