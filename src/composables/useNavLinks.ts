@@ -1,11 +1,10 @@
 import { computed } from 'vue'
-import { useAppStore, useAuthStore } from '@/stores'
+import { useAppStore } from '@/stores'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 
 /** 主导航与账户菜单：导航栏和落地页顶部栏共用 */
 export function useNavLinks() {
   const appStore = useAppStore()
-  const authStore = useAuthStore()
   const { c } = useSimpleCopy()
 
   const links = computed(() => {
@@ -35,7 +34,6 @@ export function useNavLinks() {
     items.push({ to: '/redeem', label: c('account.redeem') })
     if (settings?.affiliate_enabled) items.push({ to: '/affiliate', label: c('account.affiliate') })
     if (settings?.mcp_enabled) items.push({ to: '/settings/mcp', label: c('account.mcp') })
-    if (authStore.isAdmin) items.push({ to: '/admin/dashboard', label: c('account.admin') })
     return items
   })
 

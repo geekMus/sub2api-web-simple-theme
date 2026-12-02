@@ -368,23 +368,7 @@
                 <Icon name="chevronDown" size="sm" :class="['monitor-v2__chevron transition-transform', expandedErrors.has(row.category) ? 'rotate-180' : '']" />
               </button>
               <div v-if="expandedErrors.has(row.category)" class="monitor-v2__error-detail mt-3 space-y-2 border-t pt-3">
-                <template v-if="isAdmin && (row.details || []).length">
-                  <div
-                    v-for="(detail, index) in row.details || []"
-                    :key="`${row.category}:${index}:${detail.message}`"
-                    class="monitor-v2__error-detail-item rounded-lg px-3 py-2 text-xs"
-                  >
-                    <div class="mb-1 flex flex-wrap items-center gap-2">
-                      <span class="badge badge-gray !px-1.5 !py-0 text-[10px]">{{ detail.platform || '-' }}</span>
-                      <span class="truncate font-medium">{{ detail.model || '-' }}</span>
-                      <span v-if="detail.status_code" class="monitor-v2__cell-sub">{{ t('channelMonitorV2.errorDetail.http', { code: detail.status_code }) }}</span>
-                      <span v-if="detail.upstream_status_code" class="monitor-v2__cell-sub">{{ t('channelMonitorV2.errorDetail.upstream', { code: detail.upstream_status_code }) }}</span>
-                      <span class="monitor-v2__cell-sub ml-auto">×{{ detail.count }}</span>
-                    </div>
-                    <p class="break-words leading-relaxed">{{ detail.message || detail.error_type || t('channelMonitorV2.errorDetail.noMessage') }}</p>
-                  </div>
-                </template>
-                <p v-else class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.errorDetail.empty') }}</p>
+                <p class="monitor-v2__cell-sub text-xs">{{ t('channelMonitorV2.errorDetail.empty') }}</p>
               </div>
             </div>
           </div>
@@ -482,7 +466,6 @@ import MetricCell from '@/theme/components/monitor/MetricCell.vue'
 import MonitorRankBadge from '@/theme/components/monitor/MonitorRankBadge.vue'
 import MonitorTrendChart from '@/theme/components/monitor/MonitorTrendChart.vue'
 import RelayPulseMatrix from '@/theme/components/monitor/RelayPulseMatrix.vue'
-import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { isChannelMonitorThroughputHidden, isChannelMonitorUserRankingHidden } from '@/utils/featureFlags'
@@ -519,15 +502,11 @@ type TrendView = 'pulse' | 'line'
 
 const route = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
 const appStore = useAppStore()
 const { t, te, locale } = useI18n()
-const isAdmin = computed(() => authStore.isAdmin)
-/** Admins always see RPM/TPM; users honor the hide-throughput system setting. */
 const { c } = useMiscCopy()
-const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
-/** Admins always see ranking; users honor the hide-user-ranking system setting. */
-const showUserRanking = computed(() => isAdmin.value || !isChannelMonitorUserRankingHidden())
+const showThroughput = computed(() => !isChannelMonitorThroughputHidden())
+const showUserRanking = computed(() => !isChannelMonitorUserRankingHidden())
 
 const ranges = computed(() => [
   { value: '90m' as MonitorRange, label: t('channelMonitorV2.ranges.90m') },
@@ -725,15 +704,15 @@ async function loadDimensions(signal?: AbortSignal, id = sequence) {
     groupIds: [],
     models: [],
   }
-  const next = await api.getDimensions(rangeOnly, isAdmin.value, signal)
+  const next = await api.getDimensions(rangeOnly, false, signal)
   if (id !== sequence) return
   dimensions.value = next
 }
 
 async function loadMetrics(signal?: AbortSignal, id = sequence) {
   const [nextSnapshot, nextMatrix] = await Promise.all([
-    api.getSnapshot(filter.value, isAdmin.value, signal),
-    api.getMatrix(filter.value, matrixGroupBy.value, isAdmin.value, signal),
+    api.getSnapshot(filter.value, false, signal),
+    api.getMatrix(filter.value, matrixGroupBy.value, false, signal),
   ])
   if (id !== sequence) return
   snapshot.value = nextSnapshot
@@ -796,11 +775,11 @@ async function loadTab(signal?: AbortSignal, id = sequence) {
   tabLoading.value = true
   try {
     if (activeTab.value === 'models') {
-      modelRows.value = (await api.getModels(filter.value, isAdmin.value, signal)).items || []
+      modelRows.value = (await api.getModels(filter.value, false, signal)).items || []
     } else if (activeTab.value === 'errors') {
-      errorRows.value = (await api.getErrors(filter.value, isAdmin.value, signal)).items || []
+      errorRows.value = (await api.getErrors(filter.value, false, signal)).items || []
     } else if (showUserRanking.value) {
-      userRows.value = (await api.getUsers(filter.value, isAdmin.value, signal)).items || []
+      userRows.value = (await api.getUsers(filter.value, false, signal)).items || []
     } else {
       userRows.value = []
     }
@@ -1075,7 +1054,6 @@ details > summary::-webkit-details-marker {
 .monitor-v2__bar-fill--muted { background: var(--st-ink-3); }
 .monitor-v2__chevron { color: var(--st-ink-3); }
 .monitor-v2__error-detail { border-color: var(--st-line); }
-.monitor-v2__error-detail-item { background: var(--st-bg-sink); color: var(--st-ink-2); }
 .monitor-v2__tab-state { color: var(--st-ink-3); }
 .monitor-v2 :deep(.tabs) { border-radius: var(--st-r-md); }
 .monitor-v2 :deep(.tab) { color: var(--st-ink-2); }

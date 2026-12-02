@@ -83,22 +83,22 @@ const isHomeContentUrl = computed(() => {
 })
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || '', { allowRelative: true }))
 const isAuthenticated = computed(() => authStore.isAuthenticated)
-const isAdmin = computed(() => authStore.isAdmin)
+const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
 const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }))
 const compactHomeEnabled = computed(
   () => !hasHomeContent.value && appStore.cachedPublicSettings?.compact_home_enabled === true,
 )
-const primaryTarget = computed(() => (isAuthenticated.value ? (isAdmin.value ? '/admin/dashboard' : '/dashboard') : '/register'))
-const compactTarget = computed(() => (isAuthenticated.value ? (isAdmin.value ? '/admin/dashboard' : '/dashboard') : '/login'))
+const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
+const compactTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const showModelPlazaEntry = computed(
   () => modelPlazaEnabled.value && (isAuthenticated.value || appStore.cachedPublicSettings?.model_plaza_require_auth !== true),
 )
 
 onMounted(() => {
-  if (!authStore.isAuthenticated || authStore.isAdmin) authStore.checkAuth?.()
-  if (!authStore.isAdmin) appStore.fetchPublicSettings?.()
+  if (!authStore.isAuthenticated) authStore.checkAuth?.()
+  appStore.fetchPublicSettings()
 })
 
 </script>
