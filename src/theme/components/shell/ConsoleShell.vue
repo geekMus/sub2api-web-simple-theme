@@ -4,13 +4,13 @@
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
           <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
-          <span v-if="!railCollapsed && railVersion" class="cc__rail-version st-num" :title="railVersion">{{ railVersion }}</span>
+          <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
         <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
           <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
-            <span v-if="!railCollapsed" class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
+            <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
             <router-link
               v-for="item in group.items"
               :key="item.to"
@@ -34,7 +34,14 @@
         </nav>
 
         <div class="cc__rail-prefs">
-          <ThemeToggle :variant="railCollapsed ? 'icon' : 'tabs'" class="cc__rail-theme" />
+          <div class="cc__rail-theme">
+            <div class="cc__rail-theme-tabs" :inert="railCollapsed" :aria-hidden="railCollapsed">
+              <ThemeToggle variant="tabs" />
+            </div>
+            <div class="cc__rail-theme-icon" :inert="!railCollapsed" :aria-hidden="!railCollapsed">
+              <ThemeToggle variant="icon" />
+            </div>
+          </div>
           <button
             type="button"
             class="cc__rail-toggle"
@@ -47,7 +54,7 @@
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
               <path d="M9 5v14" />
-              <path :d="railCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
+              <path class="cc__rail-toggle-chevron" d="m16 9-3 3 3 3" />
             </svg>
           </button>
         </div>
@@ -332,6 +339,9 @@ const railNavEl = ref<HTMLElement | null>(null)
 const railSliderEl = ref<HTMLElement | null>(null)
 const railItemEls = new Map<string, HTMLElement>()
 const railSlider = ref({ y: 0, h: 0, ready: false })
+let railSliderAnimation: Animation | null = null
+let railLayoutFrame = 0
+let railLayoutAnimating = false
 function setRailItemRef(to: string, el: unknown) {
   const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
   if (dom) railItemEls.set(to, dom)
@@ -350,23 +360,52 @@ async function syncRailSlider() {
   // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
   if (!nav || nav.offsetWidth === 0) return
   if (!el) {
+    railSliderAnimation?.cancel()
+    railSliderAnimation = null
     railSlider.value = { y: 0, h: 0, ready: false }
     return
   }
-  const navRect = nav.getBoundingClientRect()
-  const rect = el.getBoundingClientRect()
-  const to = { y: rect.top - navRect.top + nav.scrollTop, h: rect.height }
-  const from = railSlider.value.ready ? railSlider.value : null
+  // 点击缩放只改变视觉尺寸，定位使用稳定的布局尺寸。
+  const to = { y: el.offsetTop, h: el.offsetHeight }
+  if (railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
+  const slider = railSliderEl.value
+  const fromY = railSlider.value.ready && slider && !railLayoutAnimating
+    ? slider.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
+    : null
+  railSliderAnimation?.cancel()
+  railSliderAnimation = null
   railSlider.value = { y: to.y, h: to.h, ready: true }
-  if (from && railSliderEl.value && (from.y !== to.y || from.h !== to.h)) {
+  if (fromY !== null && slider && Math.abs(fromY - to.y) > 0.5) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    railSliderEl.value.animate(
-      [{ transform: `translateY(${from.y - to.y}px)`, height: `${from.h}px` }, { transform: 'translateY(0)', height: `${to.h}px` }],
+    railSliderAnimation = slider.animate(
+      [{ transform: `translateY(${fromY - to.y}px)` }, { transform: 'translateY(0)' }],
       { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
   }
 }
 watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], syncRailSlider, { immediate: true })
+
+// 标题和间距一起收起时，滑块逐帧贴合真实菜单位置。
+watch(railCollapsed, () => {
+  cancelAnimationFrame(railLayoutFrame)
+  const nav = railNavEl.value
+  if (!nav || !isDesktop.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    railLayoutAnimating = false
+    return
+  }
+  railLayoutAnimating = true
+  const duration = parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration'))
+  const end = performance.now() + duration + 34
+  const followLayout = () => {
+    void syncRailSlider()
+    if (performance.now() < end) railLayoutFrame = requestAnimationFrame(followLayout)
+    else {
+      railLayoutAnimating = false
+      railLayoutFrame = 0
+    }
+  }
+  railLayoutFrame = requestAnimationFrame(followLayout)
+}, { flush: 'sync' })
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -559,6 +598,10 @@ function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
+  cancelAnimationFrame(railLayoutFrame)
+  railLayoutAnimating = false
+  railSliderAnimation?.cancel()
+  railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
   window.removeEventListener('resize', syncToastAlign)
@@ -593,9 +636,11 @@ onBeforeUnmount(() => {
 /* 保留侧栏列宽，侧栏本身与文档滚动独立。 */
 .cc__rail-column {
   --cc-rail-width: 236px;
+  --cc-rail-duration: 360ms;
+  --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex: none;
   width: var(--cc-rail-width);
-  transition: width 240ms var(--st-ease);
+  transition: width var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail-column--collapsed { --cc-rail-width: 72px; }
 .cc__rail {
@@ -614,7 +659,8 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-2);
   backdrop-filter: blur(22px) saturate(160%);
   user-select: none;
-  transition: width 240ms var(--st-ease);
+  transition: width var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail--collapsed { padding-inline: 9px; }
 .cc__rail-head {
@@ -622,16 +668,31 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  height: 43px;
   padding: 2px 8px 10px;
   /* 头部与功能区的分界：极淡内缩分隔线，比偏好区的分隔线更弱 */
   border-bottom: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
   margin-bottom: 2px;
+  transition: padding-inline var(--cc-rail-duration) var(--cc-rail-ease),
+    gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
-.cc__brand { flex: 1 1 auto; min-width: 0; }
-.cc__rail--collapsed .cc__rail-head { justify-content: center; padding-inline: 0; }
-.cc__rail--collapsed .cc__brand { flex: none; }
-.cc__rail--collapsed .cc__brand :deep(.bm__name) { display: none; }
+.cc__brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-start: 0;
+  transition: gap var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline-start var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__brand :deep(.bm__mark) { flex: none; }
+.cc__brand :deep(.bm__name) {
+  min-width: 0;
+  max-width: 160px;
+  opacity: 1;
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+}
+.cc__rail--collapsed .cc__rail-head { padding-inline: 0; gap: 0; }
+.cc__rail--collapsed .cc__brand { gap: 0; padding-inline-start: calc(50% - 15px); }
+.cc__rail--collapsed .cc__brand :deep(.bm__name) { max-width: 0; opacity: 0; }
 .cc__rail-version {
   flex: none;
   max-width: 5rem;
@@ -644,18 +705,38 @@ onBeforeUnmount(() => {
   font-size: 0.68rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease),
+    border-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
 }
+.cc__rail--collapsed .cc__rail-version { max-width: 0; padding-inline: 0; border-width: 0; opacity: 0; }
 .cc__rail-prefs {
-  display: grid;
+  position: relative;
   flex: none;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
+  height: 47px;
   border-top: 1px solid var(--st-line);
+  transition: height var(--cc-rail-duration) var(--cc-rail-ease);
 }
-.cc__rail-theme { width: 100%; min-width: 0; }
-.cc__rail-theme.ttg-tabs {
+.cc__rail--collapsed .cc__rail-prefs { height: 87px; }
+.cc__rail-theme {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: calc(100% - 44px);
+  height: 38px;
+  transition: left var(--cc-rail-duration) var(--cc-rail-ease),
+    width var(--cc-rail-duration) var(--cc-rail-ease), height var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__rail-theme-tabs, .cc__rail-theme-icon {
+  position: absolute;
+  inset: 0;
+  transition: opacity 160ms ease, transform 240ms var(--cc-rail-ease);
+}
+.cc__rail-theme-tabs { overflow: hidden; border-radius: var(--st-r-sm); opacity: 1; transform: none; }
+.cc__rail-theme-icon { display: grid; place-items: center; opacity: 0; pointer-events: none; transform: translateY(6px) scale(0.9); }
+.cc__rail--collapsed .cc__rail-theme-tabs { opacity: 0; pointer-events: none; transform: translateY(-6px) scale(0.9); }
+.cc__rail--collapsed .cc__rail-theme-icon { opacity: 1; pointer-events: auto; transform: none; }
+.cc__rail-theme :deep(.ttg-tabs) {
   gap: 2px;
   padding: 3px;
   border-radius: var(--st-r-sm);
@@ -674,6 +755,9 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 .cc__rail-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   display: grid;
   place-items: center;
   width: 36px;
@@ -684,20 +768,25 @@ onBeforeUnmount(() => {
   background: var(--st-bg-soft);
   color: var(--st-ink-2);
   cursor: pointer;
+  transition: right var(--cc-rail-duration) var(--cc-rail-ease),
+    color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
+.cc__rail-toggle-chevron { transform-box: fill-box; transform-origin: center; transition: transform var(--cc-rail-duration) var(--cc-rail-ease); }
+.cc__rail--collapsed .cc__rail-toggle-chevron { transform: rotate(180deg); }
+.cc__rail--collapsed .cc__rail-toggle { right: calc(50% - 18px); }
 .cc__rail-toggle:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
 .cc__rail-toggle:focus-visible,
 .cc__rail-item:focus-visible,
 .cc__drawer-item:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-.cc__rail--collapsed .cc__rail-prefs { grid-template-columns: 1fr; justify-items: center; }
-.cc__rail--collapsed .cc__rail-theme {
+.cc__rail--collapsed .cc__rail-theme { left: calc(50% - 18px); width: 36px; height: 36px; }
+.cc__rail-theme-icon :deep(.ttg) {
   width: 36px;
   height: 36px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-sm);
   background: var(--st-bg-soft);
 }
-.cc__rail--collapsed .cc__rail-theme:hover { background: var(--st-brand-soft); }
+.cc__rail-theme-icon :deep(.ttg:hover) { background: var(--st-brand-soft); }
 
 
 /* ---- 侧栏功能列表：用浏览器原生滚动条，跟随全局样式（无箭头） ---- */
@@ -711,6 +800,7 @@ onBeforeUnmount(() => {
   padding: 2px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail-group,
 .cc__drawer-group {
@@ -720,6 +810,12 @@ onBeforeUnmount(() => {
   gap: 3px;
 }
 .cc__rail-group { gap: 5px; }
+.cc__rail-group + .cc__rail-group {
+  padding-top: 0;
+  border-top: 0 solid var(--st-line);
+  transition: padding-top var(--cc-rail-duration) var(--cc-rail-ease),
+    border-top-width var(--cc-rail-duration) var(--cc-rail-ease);
+}
 .cc__nav-caption {
   padding: 4px 12px 2px;
   color: var(--st-ink-2);
@@ -734,8 +830,17 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--st-line);
 }
 .cc__rail--collapsed .cc__rail-nav { gap: 8px; }
-.cc__rail--collapsed .cc__rail-label { display: none; }
-.cc__rail--collapsed .cc__rail-item { justify-content: center; padding-inline: 0; }
+.cc__rail-nav .cc__nav-caption {
+  flex: none;
+  height: calc(1.35em + 6px);
+  opacity: 1;
+  transition: height var(--cc-rail-duration) var(--cc-rail-ease),
+    padding-block var(--cc-rail-duration) var(--cc-rail-ease),
+    margin-bottom var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+}
+.cc__rail--collapsed .cc__nav-caption { height: 0; padding-block: 0; margin-bottom: -5px; opacity: 0; }
+.cc__rail--collapsed .cc__rail-label { max-width: 0; opacity: 0; transform: translateX(-4px); }
+.cc__rail--collapsed .cc__rail-item { gap: 0; padding-inline: calc((100% - 22px) / 2); }
 .cc__rail-item {
   display: flex;
   position: relative;
@@ -754,7 +859,8 @@ onBeforeUnmount(() => {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   /* 只过渡文字颜色；背景色不过渡——激活切换瞬时完成，旧项不会渐隐闪烁 */
-  transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
+  transition: color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease),
+    padding-inline var(--cc-rail-duration) var(--cc-rail-ease), gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail-item:hover {
   color: var(--st-ink);
@@ -798,8 +904,14 @@ onBeforeUnmount(() => {
   height: 22px;
 }
 .cc__rail-label {
+  min-width: 0;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 1;
+  transform: translateX(0);
+  transition: max-width var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease,
+    transform 240ms var(--cc-rail-ease);
 }
 
 /* ---- 右侧内容列 ---- */
@@ -1278,6 +1390,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
   .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
