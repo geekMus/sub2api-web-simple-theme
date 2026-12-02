@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * scripts/dev/dev-reset.mjs —— 重启独立前端会话
+ * scripts/dev/dev-reset.ts —— 重启独立前端会话
  *
  * 请求停止匹配端口的本项目独立前端会话，再以前台模式重新启动。
  * 端口顺延时用 --port 指定实际端口。
