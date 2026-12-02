@@ -386,7 +386,6 @@
     <AgentImportDialog
       :show="agentKey !== null"
       :api-key="agentKey"
-      :fallback-group="agentKey?.group ?? groups.find((group) => group.id === agentKey?.group_id) ?? null"
       :api-base-url="endpointBaseUrl"
       :site-name="publicSettings?.site_name"
       @close="agentKey = null"
