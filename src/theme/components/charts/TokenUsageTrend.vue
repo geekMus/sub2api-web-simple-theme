@@ -58,7 +58,7 @@ onMounted(() => {
 })
 onUnmounted(() => { themeObserver?.disconnect() })
 
-// 颜色全部来自 src/styles/simple-theme.css 的设计令牌，fallback 与令牌取值保持一致
+// 颜色来自 src/theme/styles/simple-theme.css；缓存系列使用专用令牌。
 const readToken = (name: string, fallback: string): string => {
   void themeTick.value
   if (typeof document === 'undefined') return fallback
@@ -77,6 +77,8 @@ const chartTokens = computed(() => ({
   danger: readToken('--st-danger', '#dc2626'),
   ink2: readToken('--st-ink-2', '#55565c'),
   ink3: readToken('--st-ink-3', '#8a8b92'),
+  cacheRead: readToken('--st-chart-cache-read', '#06b6d4'),
+  cacheHitRate: readToken('--st-chart-cache-hit-rate', '#8b5cf6'),
 }))
 
 const withAlpha = (color: string, alpha: number): string => {
@@ -88,7 +90,8 @@ const withAlpha = (color: string, alpha: number): string => {
   if (/^[0-9a-f]{6}$/i.test(hex)) {
     return `rgba(${parse(hex.slice(0, 2))}, ${parse(hex.slice(2, 4))}, ${parse(hex.slice(4, 6))}, ${alpha})`
   }
-  return color
+  // 暗色与预设令牌可能是 color-mix()/rgb()；不能原样返回，否则填充会变成不透明。
+  return `color-mix(in srgb, ${color} ${alpha * 100}%, transparent)`
 }
 
 const props = defineProps<{
@@ -102,8 +105,8 @@ const chartColors = computed(() => ({
   input: chartTokens.value.brand,
   output: chartTokens.value.ok,
   cacheCreation: chartTokens.value.warn,
-  cacheRead: chartTokens.value.ink2,
-  cacheHitRate: chartTokens.value.ink3
+  cacheRead: chartTokens.value.cacheRead,
+  cacheHitRate: chartTokens.value.cacheHitRate
 }))
 
 const chartData = computed(() => {
@@ -144,7 +147,7 @@ const chartData = computed(() => {
         label: t('usage.cacheReadTokensLabel'),
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
-        backgroundColor: withAlpha(chartColors.value.cacheRead, 0.12),
+        backgroundColor: withAlpha(chartColors.value.cacheRead, 32 / 255),
         fill: true,
         tension: 0.3
       },
@@ -156,7 +159,7 @@ const chartData = computed(() => {
           return totalPromptTokens > 0 ? (d.cache_read_tokens / totalPromptTokens) * 100 : 0
         }),
         borderColor: chartColors.value.cacheHitRate,
-        backgroundColor: withAlpha(chartColors.value.cacheHitRate, 0.12),
+        backgroundColor: withAlpha(chartColors.value.cacheHitRate, 32 / 255),
         borderDash: [5, 5],
         fill: false,
         tension: 0.3,
@@ -258,7 +261,7 @@ const lineOptions = computed(() => ({
         drawOnChartArea: false
       },
       ticks: {
-        color: chartColors.value.text,
+        color: chartColors.value.cacheHitRate,
         font: {
           size: 10
         },

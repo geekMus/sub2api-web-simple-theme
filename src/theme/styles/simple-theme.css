@@ -33,6 +33,9 @@
   /* 数据图形（图表线/进度条）：亮色下荧光绿在白底几乎看不见，改用可读的深绿 */
   --st-chart-1: #5c7a00;
   --st-chart-1-soft: rgba(92, 122, 0, 0.14);
+  /* 缓存系列沿用 Sub2API 色义，不复用文字灰度，也不随强调色预设变化。 */
+  --st-chart-cache-read: #06b6d4;
+  --st-chart-cache-hit-rate: #8b5cf6;
 
   /* 语义 */
   --st-ok: #16a34a;
