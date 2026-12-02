@@ -310,6 +310,16 @@
                   <span class="keys__action-text">{{ t('keys.useKey') }}</span>
                 </button>
                 <button
+                  v-if="localAgentImportAvailable"
+                  type="button"
+                  class="keys__action"
+                  :title="t('keys.importToAgent')"
+                  @click="agentKey = row"
+                >
+                  <Icon name="sparkles" size="sm" aria-hidden="true" />
+                  <span class="keys__action-text">{{ t('keys.importToAgent') }}</span>
+                </button>
+                <button
                   type="button"
                   class="keys__action"
                   :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
@@ -373,6 +383,16 @@
       :claude-code-only="usageKey.group?.claude_code_only"
       :allow-messages-dispatch="usageKey.group?.allow_messages_dispatch"
       @close="usageKey = null"
+    />
+
+    <AgentImportDialog
+      :show="agentKey !== null"
+      :api-key="agentKey"
+      :api-base-url="endpointBaseUrl"
+      :site-name="publicSettings?.site_name"
+      @close="agentKey = null"
+      @success="appStore.showSuccess"
+      @error="appStore.showError"
     />
 
     <!-- Create/Edit Modal -->
@@ -1037,6 +1057,8 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import UseKeyModal from '@/theme/components/keys/UseKeyModal.vue'
+import AgentImportDialog from '@/theme/components/keys/AgentImportDialog.vue'
+import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
@@ -1394,6 +1416,8 @@ let dropdownEstWidth = 0
 const publicSettings = ref<PublicSettings | null>(null)
 const endpointBaseUrl = computed(() => publicSettings.value?.api_base_url?.trim() || window.location.origin)
 const usageKey = ref<ApiKey | null>(null)
+const localAgentImportAvailable = canUseLocalAgentImport()
+const agentKey = ref<ApiKey | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
