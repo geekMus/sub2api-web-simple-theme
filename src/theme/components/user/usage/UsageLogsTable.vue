@@ -1,26 +1,27 @@
 <template>
   <div class="ulog" :class="{ 'ulog--with-footer': $slots.footer }">
-    <!-- 批量获取 IP 归属地 -->
-    <div v-if="pendingGeoCount > 0" class="ulog__geo">
-      <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
-      <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
-        {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
-      </button>
-    </div>
-
-    <!-- 移动端：表格换成卡片列表。13 列横向滚在手机上没法看，
-         这里按「时间 + 模型 + 费用」为主信息，其余字段折叠成两列小字。 -->
-    <div class="ulog__cards">
+    <div v-if="timeSort || pendingGeoCount > 0" class="ulog__tools" :class="{ 'ulog__tools--with-geo': pendingGeoCount > 0 }">
       <button
         v-if="timeSort"
         type="button"
-        class="st-btn st-btn--quiet st-btn--sm ulog__card-sort"
+        class="ulog__card-sort"
         :title="timeSort.nextLabel"
         @click="emit('toggleTimeSort')"
       >
-        {{ t('usage.time') }} · {{ timeSort.label }}
+        <span class="ulog__sort-field">{{ t('usage.time') }}</span>
+        <span class="ulog__sort-direction" aria-live="polite">{{ timeSort.label }}</span>
         <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
       </button>
+      <div v-if="pendingGeoCount > 0" class="ulog__geo">
+        <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
+          {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- 移动端用卡片展示记录。 -->
+    <div class="ulog__cards">
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
         <header class="ulog__card-head">
           <span class="ulog__card-time st-num">
@@ -304,7 +305,10 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 <style scoped>
 .ulog { display: flex; flex-direction: column; min-width: 0; }
 
-/* 批量归属地工具条 */
+.ulog__tools, .ulog__card-sort { display: none; }
+.ulog__tools--with-geo { display: block; }
+
+/* 桌面的归属地工具条与表格相接。 */
 .ulog__geo {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   padding: 8px 14px;
@@ -323,7 +327,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
-.ulog__geo + .ulog__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
+.ulog__tools--with-geo ~ .ulog__scroll { border-start-start-radius: 0; border-start-end-radius: 0; }
 
 .ulog__table {
   width: 100%;
@@ -440,7 +444,6 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 
 /* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
 .ulog__cards { display: none; flex-direction: column; gap: 10px; }
-.ulog__card-sort { align-self: flex-end; min-height: 44px; }
 .ulog__card {
   display: flex; flex-direction: column; gap: 10px;
   padding: 13px 14px;
@@ -492,6 +495,42 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 }
 
 @media (max-width: 719px) {
+  .ulog__tools {
+    display: block;
+    margin-block-end: 10px;
+    padding: 0 12px;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-r-md);
+    background: var(--st-bg);
+    box-shadow: var(--st-shadow-1);
+  }
+  .ulog__card-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding-block: 6px;
+    text-align: start;
+    font-size: 0.8rem;
+  }
+  .ulog__card-sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+  .ulog__card-sort svg { color: var(--st-brand-text); }
+  .ulog__sort-field { color: var(--st-ink-2); }
+  .ulog__sort-direction { color: var(--st-ink); font-weight: 550; }
+  .ulog__tools .ulog__geo {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .ulog__card-sort + .ulog__geo { border-top: 1px solid var(--st-line); }
+  .ulog__geo .st-btn { min-height: 44px; margin-inline-start: auto; }
+  .ulog__card-fact :deep(.usage-metrics--latency dd) { white-space: normal; overflow-wrap: anywhere; }
   .ulog__cards { display: flex; }
   .ulog__scroll { display: none; }
   .ulog--with-footer .ulog__card:last-child {
