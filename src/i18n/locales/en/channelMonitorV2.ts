@@ -30,7 +30,8 @@ export default {
     groupBy: {
       label: 'Group by', platform: 'Platform', platformGroup: 'Platform / Group', platformModel: 'Platform / Model', platformGroupModel: 'Platform / Group / Model'
     },
-    trendView: { label: 'Trend view', pulse: 'Pulse matrix', line: 'Line chart' },
+    trendView: { label: 'Trend view', pulse: 'Pulse matrix', line: 'Line chart', cards: 'Cards' },
+    cards: { title: 'Channel overview', history: 'Recent intervals', healthy: 'Healthy', warning: 'Needs attention', critical: 'Critical', unknown: 'No samples' },
     healthMode: { label: 'Health display', overall: 'Overall', success: 'Error rate', ttft: 'First token', cache: 'Cache rate' },
     tabs: { aria: 'Detail dimension', models: 'Models', errors: 'Error reasons', users: 'User ranking' },
     metrics: {

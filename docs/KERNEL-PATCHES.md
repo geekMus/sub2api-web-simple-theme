@@ -28,6 +28,9 @@
 | 18 | `i18n/locales/zh/dashboard.ts` | 新增活动中心（含空态）、教程和侧栏分组文案。 | 控制台入口和页面支持中英文。 |
 | 19 | `i18n/locales/en/dashboard.ts` | 同步第 18 条英文 key。 | 中英文 key 一一对应。 |
 
+| 20 | `i18n/locales/zh/channelMonitorV2.ts` | 增加渠道卡片标题和状态文案。 | 用户端渠道状态。 |
+| 21 | `i18n/locales/en/channelMonitorV2.ts` | 同步第 20 条英文 key。 | 中英文 key 一一对应。 |
+
 ## 本地新增（上游没有，不算补丁）
 
 - `composables/copy/`：用户端文案（auth / billing / misc / userCore）。

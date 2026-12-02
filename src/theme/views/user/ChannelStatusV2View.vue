@@ -11,16 +11,13 @@
         </div>
       </div>
 
-      <!-- Ops-style elevated shell: title toolbar + filters (mirrors OpsDashboardHeader) -->
+      <!-- 更新时间、覆盖状态和范围筛选。 -->
       <section class="st-card monitor-v2__toolbar">
         <header class="monitor-v2__head">
           <div class="min-w-0">
             <div class="monitor-v2__status">
-              <span class="relative flex h-2 w-2 shrink-0">
-                <span
-                  class="monitor-v2__dot relative inline-flex h-2 w-2 rounded-full"
-                  :class="loading || refreshing ? 'monitor-v2__dot--idle' : 'monitor-v2__dot--ok'"
-                ></span>
+              <span v-if="snapshot" class="st-pill st-pill--dot" :class="overallPill">
+                {{ t('channelMonitorV2.cards.' + overallState) }}
               </span>
               <span v-if="refreshing" class="monitor-v2__status-active inline-flex items-center gap-1">
                 <LoadingSpinner size="sm" />
@@ -29,7 +26,7 @@
               <span v-else-if="snapshot?.coverage.data_through">
                 {{ t('channelMonitorV2.updatedTo', { time: formatTime(snapshot.coverage.data_through) }) }}
               </span>
-              <span v-else class="st-muted">{{ t('common.loading') }}</span>
+              <span v-else class="st-muted">{{ loadError ? t('channelMonitorV2.loadFailed') : t('common.loading') }}</span>
               <span
                 v-if="snapshot && !snapshot.coverage.coverage_complete && !bootstrapActive"
                 class="badge badge-warning"
@@ -49,7 +46,8 @@
             class="btn btn-secondary btn-icon monitor-v2__refresh flex h-9 w-9 items-center justify-center"
             type="button"
             :title="t('common.refresh')"
-            :disabled="loading"
+            :aria-label="t('common.refresh')"
+            :disabled="refreshing"
             @click="reload(false)"
           >
             <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
@@ -91,106 +89,107 @@
           </div>
         </div>
 
-        <!-- Single compact toolbar row: range · filters · view controls -->
-        <div class="monitor-toolbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 py-3 sm:gap-2 sm:px-5">
-          <div
-            class="tabs inline-flex shrink-0"
-            role="group"
-            :aria-label="t('channelMonitorV2.timeRange')"
-          >
-            <button
-              v-for="option in ranges"
-              :key="option.value"
-              type="button"
-              class="tab !px-2 !py-1 text-xs sm:!px-2.5"
-              :class="filter.range === option.value ? 'tab-active' : ''"
-              @click="setRange(option.value)"
+        <div class="monitor-toolbar px-4 py-3 sm:px-5">
+          <div class="monitor-toolbar__primary">
+            <div
+              class="tabs inline-flex shrink-0"
+              role="group"
+              :aria-label="t('channelMonitorV2.timeRange')"
             >
-              {{ option.label }}
+              <button
+                v-for="option in ranges"
+                :key="option.value"
+                type="button"
+                class="tab !px-2 !py-1 text-xs sm:!px-2.5"
+                :class="filter.range === option.value ? 'tab-active' : ''"
+                @click="setRange(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+            <div
+              class="tabs inline-flex shrink-0"
+              role="group"
+              :aria-label="t('channelMonitorV2.trendView.label')"
+            >
+              <button
+                v-for="view in trendViews"
+                :key="view"
+                type="button"
+                class="tab !px-2 !py-1 text-xs"
+                :class="{ 'tab-active': trendView === view }"
+                :aria-pressed="trendView === view"
+                @click="trendView = view"
+              >
+                {{ t('channelMonitorV2.trendView.' + view) }}
+              </button>
+            </div>
+            <button
+              type="button"
+              class="st-btn st-btn--quiet st-btn--sm monitor-toolbar__toggle"
+              aria-controls="monitor-advanced-filters"
+              :aria-expanded="filtersExpanded"
+              @click="filtersExpanded = !filtersExpanded"
+            >
+              <Icon name="filter" size="sm" aria-hidden="true" />
+              {{ t('common.filter') }}<span v-if="hasDimensionFilter" class="st-pill st-pill--dot" aria-hidden="true"></span>
             </button>
           </div>
-
-          <span class="monitor-v2__divider mx-0.5 hidden h-5 w-px shrink-0 sm:block" aria-hidden="true"></span>
-
-          <FilterMultiSelect
-            v-model="filter.platforms"
-            compact
-            :label="t('channelMonitorV2.filters.platform')"
-            :all-label="t('channelMonitorV2.filters.allPlatforms')"
-            :options="platformOptions"
-          />
-          <FilterMultiSelect
-            v-model="selectedGroupIds"
-            compact
-            :label="t('channelMonitorV2.filters.group')"
-            :all-label="t('channelMonitorV2.filters.allGroups')"
-            :options="groupOptions"
-          />
-          <FilterMultiSelect
-            v-model="filter.models"
-            compact
-            :label="t('channelMonitorV2.filters.model')"
-            :all-label="t('channelMonitorV2.filters.allModels')"
-            :options="modelOptions"
-          />
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm shrink-0 !px-2 !py-1 text-xs"
-            :disabled="!hasDimensionFilter"
-            :class="!hasDimensionFilter ? 'opacity-40' : ''"
-            @click="clearDimensions"
-          >
-            {{ t('channelMonitorV2.clearFilters') }}
-          </button>
-
-          <span class="monitor-v2__divider mx-0.5 hidden h-5 w-px shrink-0 md:block" aria-hidden="true"></span>
-
-          <Select
-            v-model="matrixGroupBy"
-            :options="matrixGroupOptions"
-            :placeholder="t('channelMonitorV2.groupBy.label')"
-            class="monitor-toolbar-select w-[7.5rem] shrink-0 sm:w-[8.5rem]"
-          />
-
-          <div
-            class="tabs inline-flex shrink-0"
-            role="group"
-            :aria-label="t('channelMonitorV2.trendView.label')"
-          >
+          <div id="monitor-advanced-filters" class="monitor-toolbar__advanced" :class="{ 'is-expanded': filtersExpanded }">
+            <FilterMultiSelect
+              v-model="filter.platforms"
+              compact
+              :label="t('channelMonitorV2.filters.platform')"
+              :all-label="t('channelMonitorV2.filters.allPlatforms')"
+              :options="platformOptions"
+            />
+            <FilterMultiSelect
+              v-model="selectedGroupIds"
+              compact
+              :label="t('channelMonitorV2.filters.group')"
+              :all-label="t('channelMonitorV2.filters.allGroups')"
+              :options="groupOptions"
+            />
+            <FilterMultiSelect
+              v-model="filter.models"
+              compact
+              :label="t('channelMonitorV2.filters.model')"
+              :all-label="t('channelMonitorV2.filters.allModels')"
+              :options="modelOptions"
+            />
             <button
               type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="trendView === 'pulse' ? 'tab-active' : ''"
-              @click="trendView = 'pulse'"
+              class="btn btn-ghost btn-sm shrink-0 !px-2 !py-1 text-xs"
+              :disabled="!hasDimensionFilter"
+              :class="!hasDimensionFilter ? 'opacity-40' : ''"
+              @click="clearDimensions"
             >
-              {{ t('channelMonitorV2.trendView.pulse') }}
+              {{ t('channelMonitorV2.clearFilters') }}
             </button>
-            <button
-              type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="trendView === 'line' ? 'tab-active' : ''"
-              @click="trendView = 'line'"
+            <Select
+              v-if="trendView !== 'line'"
+              v-model="matrixGroupBy"
+              :options="matrixGroupOptions"
+              :placeholder="t('channelMonitorV2.groupBy.label')"
+              class="monitor-toolbar-select w-[7.5rem] shrink-0 sm:w-[8.5rem]"
+            />
+            <div
+              v-if="trendView !== 'line'"
+              class="tabs inline-flex shrink-0"
+              role="group"
+              :aria-label="t('channelMonitorV2.healthMode.label')"
             >
-              {{ t('channelMonitorV2.trendView.line') }}
-            </button>
-          </div>
-
-          <div
-            v-if="trendView === 'pulse'"
-            class="tabs inline-flex shrink-0"
-            role="group"
-            :aria-label="t('channelMonitorV2.healthMode.label')"
-          >
-            <button
-              v-for="option in healthModeOptions"
-              :key="option.value"
-              type="button"
-              class="tab !px-2 !py-1 text-xs"
-              :class="healthMode === option.value ? 'tab-active' : ''"
-              @click="healthMode = option.value"
-            >
-              {{ option.label }}
-            </button>
+              <button
+                v-for="option in healthModeOptions"
+                :key="option.value"
+                type="button"
+                class="tab !px-2 !py-1 text-xs"
+                :class="healthMode === option.value ? 'tab-active' : ''"
+                @click="healthMode = option.value"
+              >
+                {{ option.label }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -198,8 +197,7 @@
       <!-- Overview KPI: success · TTFT · tokens/s(optional) · cache · (+ RPM when throughput visible) -->
       <section
         v-if="snapshot"
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
-        :class="showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4'"
+        class="monitor-v2__kpis"
         :aria-label="t('channelMonitorV2.summaryAria')"
       >
         <MetricCell
@@ -238,20 +236,26 @@
       </section>
       <section
         v-else-if="loading"
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
-        :class="showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4'"
+        class="monitor-v2__kpis"
         aria-hidden="true"
       >
         <div
-          v-for="i in (showThroughput ? 5 : 4)"
+          v-for="i in (showThroughput ? 5 : 3)"
           :key="i"
           class="monitor-v2__kpi-skeleton h-24 animate-pulse rounded-2xl"
         />
       </section>
 
-      <div class="relative min-h-[320px]">
+      <div v-if="loading || snapshot || matrix">
+        <MonitorStatusCards
+          v-if="trendView === 'cards' && matrix"
+          :rows="matrixRows"
+          :coverage="matrix.coverage"
+          :health-mode="healthMode"
+          :show-throughput="showThroughput"
+        />
         <MonitorTrendChart
-          v-if="trendView === 'line'"
+          v-else-if="trendView === 'line'"
           :trend="snapshot?.trend || []"
           :coverage="snapshot?.coverage || null"
           :loading="loading && !snapshot"
@@ -459,6 +463,7 @@ import FilterMultiSelect from '@/theme/components/monitor/FilterMultiSelect.vue'
 import MetricCell from '@/theme/components/monitor/MetricCell.vue'
 import MonitorRankBadge from '@/theme/components/monitor/MonitorRankBadge.vue'
 import MonitorTrendChart from '@/theme/components/monitor/MonitorTrendChart.vue'
+import MonitorStatusCards from '@/theme/components/monitor/MonitorStatusCards.vue'
 import RelayPulseMatrix from '@/theme/components/monitor/RelayPulseMatrix.vue'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -492,7 +497,8 @@ import {
 
 type Tab = 'models' | 'errors' | 'users'
 type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'
-type TrendView = 'pulse' | 'line'
+const trendViews = ['cards', 'pulse', 'line'] as const
+type TrendView = typeof trendViews[number]
 
 const route = useRoute()
 const router = useRouter()
@@ -543,6 +549,8 @@ const healthMode = ref<HealthMode>(parseHealthMode(route.query.health_mode))
 const trendView = ref<TrendView>(parseTrendView(route.query.trend_view))
 const dimensions = ref<MonitorDimensions>({ platforms: [], groups: [], models: [] })
 const snapshot = ref<MonitorSnapshot | null>(null)
+const overallState = computed(() => snapshot.value?.health.overall ?? 'unknown')
+const overallPill = computed(() => ({ healthy: 'st-pill--ok', warning: 'st-pill--warn', critical: 'st-pill--danger', unknown: '' })[overallState.value])
 const matrix = ref<MonitorMatrixResponse | null>(null)
 const modelRows = ref<MonitorModelRow[]>([])
 const errorRows = ref<MonitorErrorRow[]>([])
@@ -556,6 +564,7 @@ let controller: AbortController | null = null
 let sequence = 0
 let autoRefreshTimer: number | null = null
 
+const filtersExpanded = ref(false)
 const hasDimensionFilter = computed(
   () => filter.value.platforms.length + filter.value.groupIds.length + filter.value.models.length > 0
 )
@@ -674,7 +683,7 @@ function parseHealthMode(value: unknown): HealthMode {
   return allowed.includes(value as HealthMode) ? (value as HealthMode) : 'overall'
 }
 function parseTrendView(value: unknown): TrendView {
-  return value === 'line' ? 'line' : 'pulse'
+  return value === 'line' || value === 'pulse' ? value : 'cards'
 }
 function syncQuery() {
   void router.replace({
@@ -685,7 +694,7 @@ function syncQuery() {
       model: filter.value.models.join(',') || undefined,
       group_by: matrixGroupBy.value,
       health_mode: healthMode.value,
-      trend_view: trendView.value === 'line' ? 'line' : undefined,
+      trend_view: trendView.value === 'cards' ? undefined : trendView.value,
       tab: activeTab.value,
     },
   })
@@ -972,13 +981,8 @@ details > summary::-webkit-details-marker {
 .monitor-v2__error-title { margin: 0; font-size: 0.92rem; line-height: 1.6; color: var(--st-ink); }
 
 .monitor-v2__toolbar {
-  position: sticky;
-  top: 76px;
-  z-index: 20;
   padding: 0;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--st-bg) 92%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
+  background: var(--st-bg);
 }
 .monitor-v2__head {
   display: flex;
@@ -998,11 +1002,10 @@ details > summary::-webkit-details-marker {
   font-size: 0.78rem;
   color: var(--st-ink-3);
 }
-.monitor-toolbar { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 8px; }
+.monitor-toolbar, .monitor-toolbar__primary, .monitor-toolbar__advanced { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.monitor-toolbar__toggle { display: none; }
+.monitor-v2__refresh > svg { width: 16px; height: 16px; }
 /* —— 旧 Tailwind 色 → 设计令牌：状态点 / 引导条 / 表格与错误面板 —— */
-.monitor-v2__dot { width: 8px; height: 8px; border-radius: 9999px; }
-.monitor-v2__dot--ok { background: var(--st-ok); }
-.monitor-v2__dot--idle { background: var(--st-ink-3); }
 .monitor-v2__status-active { color: var(--st-brand-text); }
 .monitor-v2__refresh {
   background: var(--st-bg-soft) !important;
@@ -1029,7 +1032,7 @@ details > summary::-webkit-details-marker {
 }
 .monitor-v2__bootstrap-fill { height: 100%; border-radius: 9999px; background: var(--st-chart-1); }
 
-.monitor-v2__divider { background: var(--st-line); }
+.monitor-v2__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: var(--st-console-gap, 16px); }
 .monitor-v2__kpi-skeleton { background: var(--st-bg-soft); }
 .monitor-v2__chart-skeleton { min-height: 320px; background: var(--st-bg); color: var(--st-ink-3); }
 .monitor-v2__panel { background: var(--st-bg) !important; border: 1px solid var(--st-line); }
@@ -1066,7 +1069,14 @@ details > summary::-webkit-details-marker {
 
 @media (max-width: 720px) {
   .monitor-v2 { padding-block: 16px clamp(40px, 7vw, 64px); }
-  .monitor-toolbar { flex-wrap: wrap; overflow-x: visible; row-gap: 8px; }
+  .monitor-toolbar, .monitor-toolbar__primary, .monitor-toolbar__advanced { width: 100%; }
+  .monitor-toolbar__toggle { display: inline-flex; min-height: 34px; }
+  .monitor-toolbar__advanced:not(.is-expanded) { display: none; }
+  .monitor-v2__kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .monitor-v2__kpis :deep(.monitor-metric) { min-height: 0 !important; padding: 9px !important; gap: 4px; border-radius: var(--st-r-md) !important; }
+  .monitor-v2__kpis :deep(.monitor-metric__value) { font-size: 1rem; }
+  .monitor-v2__kpis :deep(.monitor-metric__detail) { display: none; }
+  .monitor-v2__kpi-skeleton { height: 58px; }
   .monitor-v2__head > button { min-width: 44px; min-height: 44px; }
   .monitor-v2__status { font-size: 0.82rem; }
   .monitor-v2 :deep(.badge) { font-size: 12px; }
