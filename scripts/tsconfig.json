@@ -1,0 +1,13 @@
+// 编辑器用别名配置。
+//
+// 真正的检查配置是根目录的 tsconfig.scripts.json（bun run typecheck 的第二段）。
+// 这里再放一份是因为 VS Code 只会自动关联 tsconfig.json / jsconfig.json：
+// 没有这个文件时，scripts/** 下的文件会被就近挂到根 tsconfig.json 上，
+// 而根 tsconfig.json 的 types 是 ["vite/client"]（浏览器项目），
+// 于是 Node 侧代码会报 TS2591 "Cannot find name 'process'"、
+// TS2503 "Cannot find namespace 'NodeJS'"、TS2307 "Cannot find module 'node:fs'"。
+// 只做继承，不改任何编译选项。
+{
+  "extends": "../tsconfig.scripts.json",
+  "include": ["./**/*.ts"]
+}
