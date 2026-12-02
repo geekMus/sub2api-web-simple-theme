@@ -247,8 +247,15 @@
       </section>
 
       <div v-if="loading || snapshot || matrix">
+        <MonitorStatusList
+          v-if="trendView === 'list' && matrix"
+          :rows="matrixRows"
+          :coverage="matrix.coverage"
+          :health-mode="healthMode"
+          :show-throughput="showThroughput"
+        />
         <MonitorStatusCards
-          v-if="trendView === 'cards' && matrix"
+          v-else-if="trendView === 'cards' && matrix"
           :rows="matrixRows"
           :coverage="matrix.coverage"
           :health-mode="healthMode"
@@ -479,6 +486,7 @@ import MetricCell from '@/theme/components/monitor/MetricCell.vue'
 import MonitorRankBadge from '@/theme/components/monitor/MonitorRankBadge.vue'
 import MonitorTrendChart from '@/theme/components/monitor/MonitorTrendChart.vue'
 import MonitorStatusCards from '@/theme/components/monitor/MonitorStatusCards.vue'
+import MonitorStatusList from '@/theme/components/monitor/MonitorStatusList.vue'
 import RelayPulseMatrix from '@/theme/components/monitor/RelayPulseMatrix.vue'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -512,7 +520,7 @@ import {
 
 type Tab = 'models' | 'errors' | 'users'
 type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'
-const trendViews = ['cards', 'pulse', 'line'] as const
+const trendViews = ['cards', 'list', 'pulse', 'line'] as const
 type TrendView = typeof trendViews[number]
 
 const route = useRoute()
@@ -702,7 +710,7 @@ function parseHealthMode(value: unknown): HealthMode {
   return allowed.includes(value as HealthMode) ? (value as HealthMode) : 'overall'
 }
 function parseTrendView(value: unknown): TrendView {
-  return value === 'line' || value === 'pulse' ? value : 'cards'
+  return value === 'line' || value === 'pulse' || value === 'list' ? value : 'cards'
 }
 function syncQuery() {
   void router.replace({
