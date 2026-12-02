@@ -939,6 +939,42 @@ onBeforeUnmount(() => {
   align-self: center;
   width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
 }
+/* 顶栏吸顶后的遮挡层：各胶囊之间、上方留白原本透明，滚动时内容会从缝里透出来、与顶栏叠在一起。
+   遮挡层复用页面背景本身（画布色 + 打光图层 + 噪点，background-attachment: fixed 按视口对齐），
+   看起来就是「背景」而不是一块色块；从视口顶边盖到顶栏下沿，底部渐隐收边。
+   左右放宽到半个视口：像素与背景一致，多盖的部分不可见；侧栏层级更高（45 > 40），不受影响。
+   z-index:-1 落在顶栏自己的层叠上下文内，只垫在胶囊下面。 */
+.cc__top::before,
+.cc__top::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--cc-desktop-top, 14px));
+  right: -50vw;
+  bottom: -16px;
+  left: -50vw;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  pointer-events: none;
+}
+.cc__top::before {
+  background: var(--st-atmos-layers), var(--st-canvas);
+  background-attachment: fixed;
+}
+/* 噪点层：与 .st-root::after 同参数，保证遮挡层上的颗粒感和页面一致 */
+.cc__top::after {
+  opacity: var(--st-atmos-noise);
+  mix-blend-mode: overlay;
+  background-image: var(--st-atmos-noise-img);
+  background-size: 140px 140px;
+  background-attachment: fixed;
+}
+@media (max-width: 639px) {
+  .cc__top::after { opacity: calc(var(--st-atmos-noise) * 0.7); }
+}
+@media (prefers-contrast: more) {
+  .cc__top::after { display: none; }
+}
 .cc__main,
 .cc__footer {
   width: var(--cc-content-width);
@@ -1374,6 +1410,8 @@ onBeforeUnmount(() => {
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
   .cc__top { --cc-top-block-height: 42px; top: 12px; }
+  /* 窄屏吸附位是 12px：遮挡层上沿跟着对齐视口顶边 */
+  .cc__top::before, .cc__top::after { top: -12px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
   .cc__body { min-height: calc(100dvh - 12px); }

@@ -239,17 +239,22 @@ body:has(.st-root) {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
+  background: var(--st-atmos-layers);
+}
+/* 打光图层抽成变量：需要「看起来和页面背景一模一样」的遮挡层（如控制台吸顶顶栏的垫底）
+   用 background-attachment: fixed 复用同一组图层，像素级对齐，不会出现色差。 */
+:root {
+  --st-atmos-layers:
     radial-gradient(1200px 640px at 80% -16%, var(--st-atmos-brand), transparent 62%),
     radial-gradient(900px 520px at 0% 6%, var(--st-atmos-cool), transparent 66%),
     radial-gradient(760px 480px at 100% 56%, var(--st-atmos-cool-alt), transparent 70%);
 }
-.dark .st-root::before {
-  background:
+:root.dark {
+  --st-atmos-layers:
     radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
 }
-.dark .st-root--user-palette::before {
-  background: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
+:root.dark:has(.st-root--user-palette) {
+  --st-atmos-layers: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
 }
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */
@@ -261,8 +266,11 @@ body:has(.st-root) {
   pointer-events: none;
   opacity: var(--st-atmos-noise);
   mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>");
+  background-image: var(--st-atmos-noise-img);
   background-size: 140px 140px;
+}
+:root {
+  --st-atmos-noise-img: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>");
 }
 /* 小屏上减少一半图层开销，噪点也更轻一点 */
 @media (max-width: 639px) {
