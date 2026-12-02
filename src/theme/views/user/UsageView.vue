@@ -1261,8 +1261,6 @@ onUnmounted(() => {
   background: var(--st-bg-soft);
   border-bottom: 1px solid var(--st-line);
 }
-.ulog-sk__th--tokens,
-.ulog-sk__th--latency,
 .ulog-sk__th--cost { text-align: right; }
 
 /* 行高按真实行量出来：真实 td 内边距 11px + 内容 38px = 60px（首行无上边框，其余 +1px） */
@@ -1285,7 +1283,7 @@ onUnmounted(() => {
 .ulog-sk__th--group, .ulog-sk__td--group { min-width: 170px; }
 .ulog-sk__th--stream, .ulog-sk__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog-sk__th--billing_mode, .ulog-sk__td--billing_mode { min-width: 84px; }
-.ulog-sk__th--tokens, .ulog-sk__td--tokens { min-width: 254px; }
+.ulog-sk__th--tokens, .ulog-sk__td--tokens { min-width: 108px; }
 .ulog-sk__th--cost, .ulog-sk__td--cost { min-width: 96px; }
 .ulog-sk__th--latency, .ulog-sk__td--latency { min-width: 154px; }
 .ulog-sk__th--endpoint, .ulog-sk__td--endpoint { min-width: 150px; }
@@ -1300,7 +1298,7 @@ onUnmounted(() => {
 .ulog-sk__bar--group { width: 88px; }
 .ulog-sk__bar--stream { width: 48px; }
 .ulog-sk__bar--billing_mode { width: 56px; }
-.ulog-sk__bar--tokens { width: 104px; }
+.ulog-sk__bar--tokens { width: 64px; }
 .ulog-sk__bar--cost { width: 62px; }
 .ulog-sk__bar--latency { width: 58px; }
 .ulog-sk__bar--endpoint { width: 110px; }

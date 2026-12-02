@@ -48,11 +48,11 @@
             <dt>{{ colLabel('group') }}</dt>
             <dd>{{ log.group?.name || '—' }}</dd>
           </div>
-          <div v-if="isShown('tokens')" class="ulog__card-fact ulog__card-fact--wide">
+          <div v-if="isShown('tokens')" class="ulog__card-fact">
             <dt>{{ colLabel('tokens') }}</dt>
             <dd><UsageLogMetrics :log="log" kind="tokens" /></dd>
           </div>
-          <div v-if="isShown('latency')" class="ulog__card-fact ulog__card-fact--wide">
+          <div v-if="isShown('latency')" class="ulog__card-fact">
             <dt>{{ colLabel('latency') }}</dt>
             <dd><UsageLogMetrics :log="log" kind="latency" /></dd>
           </div>
@@ -368,7 +368,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 
 .ulog__td {
   padding: 11px 14px;
-  vertical-align: top;
+  vertical-align: middle;
   border-top: 1px solid var(--st-line);
   color: var(--st-ink);
 }
@@ -383,7 +383,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
-.ulog__th--tokens, .ulog__td--tokens { min-width: 254px; }
+.ulog__th--tokens, .ulog__td--tokens { min-width: 108px; }
 .ulog__th--cost, .ulog__td--cost { min-width: 96px; }
 .ulog__th--latency, .ulog__td--latency { min-width: 154px; }
 .ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }

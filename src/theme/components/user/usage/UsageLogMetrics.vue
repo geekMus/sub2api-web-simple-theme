@@ -4,11 +4,18 @@
       v-for="metric in metrics"
       :key="metric.key"
       class="usage-metrics__item"
-      :class="{ 'usage-metrics__item--wide': metric.wide }"
+      :class="metric.severity && 'usage-metrics__item--' + metric.severity"
       :data-metric="metric.key"
+      :title="metric.icon ? metric.label + ' · ' + metric.value : undefined"
     >
-      <dt :title="metric.hint">{{ metric.label }}</dt>
-      <dd :class="metric.severity && 'usage-metrics__value--' + metric.severity">{{ metric.value }}</dd>
+      <dt :title="metric.hint">
+        <template v-if="metric.icon">
+          <Icon :name="metric.icon" size="sm" class="usage-metrics__icon" aria-hidden="true" />
+          <span class="sr-only">{{ metric.label }}</span>
+        </template>
+        <template v-else>{{ metric.label }}</template>
+      </dt>
+      <dd>{{ metric.value }}</dd>
     </div>
   </dl>
 </template>
@@ -17,6 +24,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UsageLog } from '@/types'
+import Icon from '@/theme/components/icons/Icon.vue'
 import { isImageUsage } from '@/utils/billingMode'
 import { formatImageBillingSize, textInputTokens, textOutputTokens } from '@/utils/imageUsage'
 import { durationSeverity, firstTokenSeverity, formatUsageOutputRate, type LatencySeverity } from '@/utils/latencyHealth'
@@ -28,7 +36,7 @@ interface Metric {
   key: string
   label: string
   value: string
-  wide?: boolean
+  icon?: InstanceType<typeof Icon>['$props']['name']
   hint?: string
   severity?: LatencySeverity
 }
@@ -68,21 +76,21 @@ function getLatencyMetrics(log: UsageLog): Metric[] {
 function getTokenMetrics(log: UsageLog): Metric[] {
   if (isImageUsage(log)) {
     return [
-      { key: 'image-count', label: t('usage.imageCount'), value: n(log.image_count), wide: true },
-      { key: 'image-size', label: t('usage.imageBillingSize'), value: formatImageBillingSize(log, t), wide: true },
+      { key: 'image-count', label: t('usage.imageCount'), value: n(log.image_count) + t('usage.imageUnit'), icon: 'grid' },
+      { key: 'image-size', label: t('usage.imageBillingSize'), value: formatImageBillingSize(log, t), icon: 'cube' },
     ]
   }
 
   const counts = [
-    { key: 'input', label: 'usage.in', count: textInputTokens(log), always: true },
-    { key: 'output', label: 'usage.out', count: textOutputTokens(log), always: true },
-    { key: 'cache-read', label: 'usage.cacheReadTokensLabel', count: log.cache_read_tokens },
-    { key: 'cache-write', label: 'usage.cacheCreationTokensLabel', count: log.cache_creation_tokens },
-    { key: 'image-input', label: 'usage.imageInputTokens', count: log.image_input_tokens ?? 0, wide: true },
-    { key: 'image-output', label: 'usage.imageOutputTokens', count: log.image_output_tokens ?? 0, wide: true },
-  ]
-  return counts.filter(({ count, always }) => always || count > 0)
-    .map(({ key, label, count, wide }) => ({ key, label: t(label), value: n(count), wide }))
+    { key: 'input', label: 'usage.in', icon: 'arrowDown', count: textInputTokens(log) },
+    { key: 'output', label: 'usage.out', icon: 'arrowUp', count: textOutputTokens(log) },
+    { key: 'cache-read', label: 'usage.cacheReadTokensLabel', icon: 'inbox', count: log.cache_read_tokens },
+    { key: 'cache-write', label: 'usage.cacheCreationTokensLabel', icon: 'database', count: log.cache_creation_tokens },
+    { key: 'image-input', label: 'usage.imageInputTokens', icon: 'download', count: log.image_input_tokens ?? 0 },
+    { key: 'image-output', label: 'usage.imageOutputTokens', icon: 'upload', count: log.image_output_tokens ?? 0 },
+  ] as const
+  return counts.filter(({ key, count }) => key === 'input' || key === 'output' || count > 0)
+    .map(({ key, label, icon, count }) => ({ key, label: t(label), icon, value: n(count) }))
 }
 
 const metrics = computed(() => props.kind === 'latency' ? getLatencyMetrics(props.log) : getTokenMetrics(props.log))
@@ -91,20 +99,27 @@ const metrics = computed(() => props.kind === 'latency' ? getLatencyMetrics(prop
 <style scoped>
 .usage-metrics {
   display: grid;
-  gap: 3px 12px;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
-  color: var(--st-ink-2);
-  font-size: 0.75rem;
-  line-height: 1.45;
+  font-size: 0.76rem;
+  line-height: 1.42;
 }
-.usage-metrics--tokens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.usage-metrics__item { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
-.usage-metrics__item--wide { grid-column: 1 / -1; }
+.usage-metrics__item { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
 .usage-metrics__item dt { color: var(--st-ink-2); }
-.usage-metrics__item dd { margin: 0; color: var(--st-ink); font-weight: 550; text-align: end; }
-.usage-metrics__item:not(.usage-metrics__item--wide) dd { white-space: nowrap; }
-.usage-metrics__item dd.usage-metrics__value--warn,
-.usage-metrics__item dd.usage-metrics__value--slow { color: var(--st-warn); }
-.usage-metrics__item dd.usage-metrics__value--critical { color: var(--st-danger); }
+.usage-metrics__item dd { margin: 0; color: var(--st-ink); font-weight: 550; }
+.usage-metrics--tokens { grid-template-columns: max-content minmax(0, 1fr); gap: 1px 6px; }
+.usage-metrics--tokens dd { overflow-wrap: anywhere; }
+.usage-metrics__icon { display: block; width: 13px; height: 13px; color: var(--st-brand-text); }
+[data-metric='input'] .usage-metrics__icon { color: var(--st-ok); }
+[data-metric='output'] .usage-metrics__icon { color: var(--st-warn); }
+[data-metric='cache-write'] .usage-metrics__icon { color: var(--st-ink-2); }
+.usage-metrics--latency { grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; }
+.usage-metrics--latency .usage-metrics__item { border-inline-start: 2px solid var(--latency-color, var(--st-line-2)); padding-inline-start: 6px; }
+.usage-metrics--latency .usage-metrics__item:first-child { border-start-start-radius: 2px; }
+.usage-metrics--latency .usage-metrics__item:last-child { border-end-start-radius: 2px; }
+.usage-metrics--latency dd { color: var(--latency-color, var(--st-ink)); white-space: nowrap; }
+.usage-metrics__item--good { --latency-color: var(--st-ok); }
+.usage-metrics__item--warn, .usage-metrics__item--slow { --latency-color: var(--st-warn); }
+.usage-metrics__item--critical { --latency-color: var(--st-danger); }
 </style>
