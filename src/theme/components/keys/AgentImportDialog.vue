@@ -97,11 +97,12 @@ import {
   type AgentImportTarget,
   type AgentImportTargets,
 } from '@/utils/agentImport'
-import type { ApiKey } from '@/types'
+import type { ApiKey, Group } from '@/types'
 
 const props = defineProps<{
   show: boolean
   apiKey: ApiKey | null
+  fallbackGroup?: Group | null
   apiBaseUrl?: string
   siteName?: string
 }>()
@@ -126,10 +127,12 @@ const allModelsSelected = computed(
 )
 
 const codexUnavailable = computed(() => {
-  const group = props.apiKey?.group
+  const group = props.apiKey?.group ?? props.fallbackGroup
   if (!group) return false
   if (group.claude_code_only) return true
-  return /codex\s*(不可用|unavailable)/i.test(group.name || '')
+  const name = group.name || ''
+  return /codex\s*(?:不可用|unavailable)/i.test(name)
+    || /(?:^|[^a-z0-9])cc3(?:[^a-z0-9]|$)/i.test(name)
 })
 
 const importOptions = computed(() => {
@@ -177,6 +180,7 @@ function reset() {
 
 async function loadModels(row: ApiKey, signal: AbortSignal) {
   const fallbackModel = row.group?.default_mapped_model?.trim()
+    || props.fallbackGroup?.default_mapped_model?.trim()
   modelsLoading.value = true
 
   void fetchAgentImportTargets(signal).then((nextTargets) => {
@@ -224,6 +228,10 @@ function handleClose() {
 async function importToAgent(target: AgentImportTarget) {
   const row = props.apiKey
   if (!row || importing.value || targets.value?.[target]?.available === false) return
+  if (codexUnavailable.value && target !== 'magpie') {
+    emit('error', t('keys.agentImport.codexUnavailableDesc'))
+    return
+  }
   const selected = new Set(selectedModels.value)
   const selectedModelNames = models.value.filter((model) => selected.has(model))
   if (selectedModelNames.length === 0) {
@@ -239,7 +247,7 @@ async function importToAgent(target: AgentImportTarget) {
       apiKey: row.key,
       baseUrl: props.apiBaseUrl?.trim() || window.location.origin,
       models: selectedModelNames,
-      platform: row.group?.platform || null,
+      platform: row.group?.platform || props.fallbackGroup?.platform || null,
       siteName: props.siteName?.trim() || 'Sub2API',
       keyId: row.id,
       keyName: row.name,
