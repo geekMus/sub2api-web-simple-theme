@@ -15,7 +15,7 @@ export function getDashboardDateRange(range: DashboardChartRange) {
 }
 
 export function useDashboardCharts() {
-  const range = shallowRef<DashboardChartRange>('today')
+  const range = shallowRef<DashboardChartRange>('last7Days')
   const granularity = shallowRef<DashboardChartGranularity>('day')
   const trend = shallowRef<TrendDataPoint[]>([])
   const models = shallowRef<ModelStat[]>([])
