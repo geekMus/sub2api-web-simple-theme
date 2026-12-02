@@ -13,6 +13,7 @@ export default {
       working: '后台聚合中…',
     },
     timeRange: '时间范围',
+    wheelZoomModifier: 'Alt + 滚轮缩放',
     clearFilters: '重置',
     refreshingFilters: '筛选条件已变化，正在刷新矩阵、趋势和明细…',
     switchingData: '正在切换筛选数据…',

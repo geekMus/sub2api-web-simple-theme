@@ -13,6 +13,7 @@ export default {
       working: 'Aggregating in the background…',
     },
     timeRange: 'Time range',
+    wheelZoomModifier: 'Alt + scroll to zoom',
     clearFilters: 'Reset',
     refreshingFilters: 'Filters changed; refreshing matrix, trend, and details…',
     switchingData: 'Switching filtered data…',

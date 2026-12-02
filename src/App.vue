@@ -9,7 +9,7 @@ import AnnouncementPopup from '@/theme/components/common/AnnouncementPopup.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
-import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+import { FeatureFlags, isChannelMonitorV1Mode, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import ConsoleShell from '@/theme/components/shell/ConsoleShell.vue'
 
@@ -35,6 +35,8 @@ const consoleChrome = computed(
     !String(route.path ?? '').startsWith('/admin') &&
     (route.meta?.requiresAuth === true || CONSOLE_ROUTE_NAMES.has(String(route.name ?? ''))),
 )
+
+const hasStickyConsoleHeader = computed(() => route.name !== 'ChannelStatus' || isChannelMonitorV1Mode())
 
 const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
@@ -185,7 +187,7 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <!-- PC 控制台外壳放在路由之外：切页时导航不重挂载，滑块/过渡才能连续 -->
-  <ConsoleShell v-if="consoleChrome">
+  <ConsoleShell v-if="consoleChrome" :sticky-header="hasStickyConsoleHeader">
     <RouterView />
   </ConsoleShell>
   <RouterView v-else />

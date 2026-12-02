@@ -16,7 +16,7 @@
       </div>
       <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
-        <span class="hidden text-[11px] text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
+        <span class="hidden text-[11px] text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.wheelZoomModifier') }}</span>
         <button
           type="button"
           class="monitor-matrix__reset inline-flex shrink-0 items-center rounded-lg px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
@@ -32,12 +32,12 @@
       <div
         v-if="rows.length"
         ref="scrollRef"
-        class="matrix-scroll monitor-matrix__scroll max-h-[min(42vh,420px)] max-w-full overflow-auto rounded-2xl p-2"
+        class="monitor-matrix__scroll max-w-full overflow-x-auto rounded-2xl p-2"
         @wheel="onMatrixWheel"
       >
         <div class="matrix-table w-full" :style="tableStyle">
           <div
-            class="matrix-header monitor-matrix__head matrix-row sticky top-0 z-[3] text-[10px] font-semibold uppercase tracking-wide"
+            class="matrix-header monitor-matrix__head matrix-row text-[10px] font-semibold uppercase tracking-wide"
             :class="showThroughput ? 'matrix-row--with-tps' : ''"
           >
             <span>{{ t('channelMonitorV2.matrix.dimension') }}</span>
@@ -165,6 +165,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { computed, reactive, ref, watch } from 'vue'
 import type {
@@ -310,18 +311,11 @@ const alignedRows = computed(() => {
 })
 
 function onMatrixWheel(event: WheelEvent) {
-  const track = scrollRef.value
-  const target = event.target as HTMLElement | null
-  const pulse = target?.closest('.pulse-track') as HTMLElement | null
-  const overMatrix = Boolean(target?.closest('.matrix-scroll'))
-  // Plain vertical wheel over the matrix zooms X (narrower range → wider cells).
-  // Shift+wheel or horizontal delta pans; leave non-matrix page scroll alone.
-  const isPan = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)
-  if (!overMatrix && !pulse) return
-  // When not zoomed and user scrolls vertically outside pulse, still zoom if over matrix body.
-  if (!overMatrix && !isPan) return
+  if (!event.altKey) return
   event.preventDefault()
-  const ratioEl = pulse || track
+  hideTooltip()
+  const target = event.target as HTMLElement | null
+  const ratioEl = target?.closest<HTMLElement>('.pulse-track') ?? scrollRef.value
   const ratio = clientXRatio(event.clientX, ratioEl)
   zoom.value = applyWheelZoom(zoom.value, event, ratio)
 }
@@ -416,6 +410,8 @@ function moveTooltip(event: MouseEvent) {
 function hideTooltip() {
   floatingTooltip.visible = false
 }
+
+useEventListener('scroll', hideTooltip, { passive: true, capture: true })
 
 function positionTooltip(event: MouseEvent | FocusEvent) {
   if ('clientX' in event) {

@@ -25,6 +25,7 @@
           <span class="h-2 w-2 rounded-full bg-sky-500"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
         </span>
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
+        <span class="hidden text-[11px] sm:inline">{{ t('channelMonitorV2.wheelZoomModifier') }}</span>
         <button
           type="button"
           class="monitor-chart__reset inline-flex shrink-0 items-center rounded-lg px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
@@ -179,7 +180,7 @@ const chartData = computed(() => {
 const visibleTrend = computed(() => sliceByZoom(props.trend || [], zoom.value))
 
 function onChartWheel(event: WheelEvent) {
-  // Plain vertical wheel zooms X (narrower time range); shift/horizontal pans.
+  if (!event.altKey) return
   event.preventDefault()
   const ratio = clientXRatio(event.clientX, chartRef.value)
   zoom.value = applyWheelZoom(zoom.value, event, ratio)

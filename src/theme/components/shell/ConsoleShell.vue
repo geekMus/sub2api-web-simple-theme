@@ -55,7 +55,7 @@
     </div>
 
     <div class="cc__body">
-      <header ref="topRef" class="cc__top">
+      <header ref="topRef" class="cc__top" :class="{ 'cc__top--sticky': stickyHeader }">
         <div class="cc__top-inner">
           <div class="cc__page-head">
             <button
@@ -193,7 +193,7 @@ import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { provideUserShell } from '@/composables/useUserShell'
 
-withDefaults(defineProps<{ showFooter?: boolean }>(), { showFooter: true })
+withDefaults(defineProps<{ showFooter?: boolean; stickyHeader?: boolean }>(), { showFooter: true, stickyHeader: true })
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
 provide('consoleShellActive', true)
 // 同时声明本子树属于用户端外壳（共享组件判断外观用，见 composables/useUserShell）
@@ -820,13 +820,13 @@ onBeforeUnmount(() => {
 
 .cc__top {
   --cc-top-block-height: 46px;
-  position: sticky;
-  top: var(--cc-desktop-top);
+  position: relative;
   z-index: 40;
   flex: 0 0 auto;
   align-self: center;
   width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
 }
+.cc__top--sticky { position: sticky; top: var(--cc-desktop-top); }
 .cc__main,
 .cc__footer {
   width: var(--cc-content-width);
@@ -1261,7 +1261,8 @@ onBeforeUnmount(() => {
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { --cc-top-block-height: 42px; top: 12px; }
+  .cc__top { --cc-top-block-height: 42px; }
+  .cc__top--sticky { top: 12px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
   .cc__body { min-height: calc(100dvh - 12px); }
