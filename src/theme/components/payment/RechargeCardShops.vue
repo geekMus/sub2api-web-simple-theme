@@ -16,19 +16,8 @@
       <div class="topup__toolbar st-reveal">
         <!-- 渠道名称及地址均来自后端 custom_menu_items。 -->
         <div v-if="shops.length > 1" class="topup__tabs">
-          <div class="st-seg" role="group" :aria-label="c('topup.methods')">
-            <button
-              v-for="shop in shops"
-              :key="shop.id"
-              type="button"
-              class="st-seg__item"
-              :class="{ 'st-seg__item--active': activeId === shop.id }"
-              :aria-pressed="activeId === shop.id"
-              @click="selectShop(shop.id)"
-            >
-              {{ shop.label }}
-            </button>
-          </div>
+          <SegmentedControl :model-value="activeId" :options="shops.map(shop => ({ value: shop.id, label: shop.label }))"
+            :label="c('topup.methods')" layout="mobile-stack" @update:model-value="selectShop" />
         </div>
         <span class="topup__hint">{{ c('topup.hint') }}</span>
         <a
@@ -59,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, ref } from 'vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import type { CustomMenuItem } from '@/types'
@@ -114,57 +104,6 @@ function selectShop(id: string): void {
 @media (max-width: 639px) {
   .topup__frame-wrap { min-height: 480px; }
   .topup__frame { min-height: 480px; }
-
-  /* 移动端：两个渠道名都长（"云猫卡密购买（支付宝）"），胶囊分段 Control 一换行就
-     只剩一坨深底 + 半截文字。这里拆成两张独立的渠道卡：整行可点、左侧圆点标示
-     选中态，字不再被挤断。 */
   .topup__tabs { width: 100%; }
-  .topup__tabs .st-seg {
-    width: 100%;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .topup__tabs .st-seg__item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    height: auto;
-    min-height: 46px;
-    padding: 11px 14px;
-    border: 1px solid var(--st-line);
-    border-radius: var(--st-r-md);
-    background: var(--st-bg-soft);
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--st-ink-2);
-    text-align: left;
-    line-height: 1.35;
-    white-space: normal;
-  }
-  .topup__tabs .st-seg__item::before {
-    content: "";
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--st-line-2);
-    transition: background-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
-  }
-  .topup__tabs .st-seg__item--active {
-    border-color: var(--st-brand-line);
-    background: var(--st-seg-active-bg, color-mix(in srgb, var(--st-brand) 12%, var(--st-bg)));
-    color: var(--st-seg-active-text, var(--st-ink));
-    font-weight: 600;
-    box-shadow: none;
-  }
-  .topup__tabs .st-seg__item--active::before {
-    background: var(--st-brand);
-    box-shadow: 0 0 0 3px var(--st-brand-soft);
-  }
 }
 </style>

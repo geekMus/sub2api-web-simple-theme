@@ -8,92 +8,16 @@
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <slot name="controls" />
-        <div
-          v-if="showSourceToggle"
-          class="chart-toggle"
-        >
-          <button
-            type="button"
-            class="chart-tab"
-            :class="source === 'requested'
-              ? 'chart-tab--active'
-              : 'chart-tab--idle'"
-            @click="emit('update:source', 'requested')"
-          >
-            {{ t('usage.requestedModel') }}
-          </button>
-          <button
-            type="button"
-            class="chart-tab"
-            :class="source === 'upstream'
-              ? 'chart-tab--active'
-              : 'chart-tab--idle'"
-            @click="emit('update:source', 'upstream')"
-          >
-            {{ t('usage.upstreamModel') }}
-          </button>
-          <button
-            type="button"
-            class="chart-tab"
-            :class="source === 'mapping'
-              ? 'chart-tab--active'
-              : 'chart-tab--idle'"
-            @click="emit('update:source', 'mapping')"
-          >
-            {{ t('usage.mapping') }}
-          </button>
-        </div>
-        <div
-          v-if="showMetricToggle"
-          class="chart-toggle"
-        >
-          <button
-            type="button"
-            class="chart-tab"
-            :class="metric === 'tokens'
-              ? 'chart-tab--active'
-              : 'chart-tab--idle'"
-            @click="emit('update:metric', 'tokens')"
-          >
-            {{ t('admin.dashboard.metricTokens') }}
-          </button>
-          <button
-            type="button"
-            class="chart-tab"
-            :class="metric === 'actual_cost'
-              ? 'chart-tab--active'
-              : 'chart-tab--idle'"
-            @click="emit('update:metric', 'actual_cost')"
-          >
-            {{ t('admin.dashboard.metricActualCost') }}
-          </button>
-        </div>
-        <div v-if="enableRankingView" class="chart-toggle">
-          <button
-            type="button"
-            class="chart-tab"
-            :class="
-              activeView === 'model_distribution'
-                ? 'chart-tab--active'
-                : 'chart-tab--idle'
-            "
-            @click="activeView = 'model_distribution'"
-          >
-            {{ t('admin.dashboard.viewModelDistribution') }}
-          </button>
-          <button
-            type="button"
-            class="chart-tab"
-            :class="
-              activeView === 'spending_ranking'
-                ? 'chart-tab--active'
-                : 'chart-tab--idle'
-            "
-            @click="activeView = 'spending_ranking'"
-          >
-            {{ t('admin.dashboard.viewSpendingRanking') }}
-          </button>
-        </div>
+        <SegmentedControl v-if="showSourceToggle" :model-value="source" size="compact"
+          :options="[{ value: 'requested', label: t('usage.requestedModel') }, { value: 'upstream', label: t('usage.upstreamModel') }, { value: 'mapping', label: t('usage.mapping') }]"
+          :label="t('admin.dashboard.model')" @update:model-value="value => emit('update:source', value)" />
+        <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
+          :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+          :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
+          @update:model-value="value => emit('update:metric', value)" />
+        <SegmentedControl v-if="enableRankingView" v-model="activeView" size="compact"
+          :options="[{ value: 'model_distribution', label: t('admin.dashboard.viewModelDistribution') }, { value: 'spending_ranking', label: t('admin.dashboard.viewSpendingRanking') }]"
+          :label="t('admin.dashboard.viewModelDistribution') + ' / ' + t('admin.dashboard.viewSpendingRanking')" />
       </div>
     </div>
 
@@ -246,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
@@ -585,11 +510,6 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .chart-box__title--mb { margin-bottom: 2px; }
-.chart-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--st-line); background: var(--st-bg-soft); }
-.chart-tab { height: 26px; padding-inline: 10px; border: 0; border-radius: 999px; background: transparent; font-family: inherit; font-size: 0.75rem; color: var(--st-ink-2); cursor: pointer; transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease); }
-.chart-tab:hover { color: var(--st-ink); }
-.chart-tab--active { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
-.chart-tab--idle { color: var(--st-ink-2); }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
 .chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
@@ -615,7 +535,6 @@ const formatCost = (value: number | null | undefined): string => {
   .chart-doughnut { width: 190px; }
 }
 @media (max-width: 520px) {
-  .chart-tab { height: 24px; padding-inline: 8px; font-size: 0.7rem; }
   .chart-table { font-size: 0.7rem; }
 }
 @media (max-width: 720px) {
@@ -626,7 +545,6 @@ const formatCost = (value: number | null | undefined): string => {
   .chart-table td:first-child { grid-column: 1 / -1; margin-bottom: 2px; font-weight: 600; color: var(--st-ink); }
   .chart-table td::before { content: attr(data-label); margin-right: 4px; font-size: 0.75rem; color: var(--st-ink-3); }
   .chart-table td:first-child::before { content: none; }
-  .chart-tab { height: 44px; }
 }
 .chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 190px; padding: 8px 0; }
 .chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }

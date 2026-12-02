@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
@@ -59,28 +60,8 @@ const trendForChart = computed(() => {
         :empty-message="failed ? c('usercore.errorTitle') : undefined"
       >
         <template #controls>
-          <div class="st-seg" role="group" :aria-label="t('dashboard.timeRange')">
-            <button
-              v-for="option in rangeOptions"
-              :key="option.value"
-              type="button"
-              class="st-seg__item"
-              :class="{ 'st-seg__item--active': range === option.value }"
-              :aria-pressed="range === option.value"
-              @click="range = option.value"
-            >{{ t(option.label) }}</button>
-          </div>
-          <div class="st-seg" role="group" :aria-label="t('dashboard.granularity')">
-            <button
-              v-for="option in granularityOptions"
-              :key="option.value"
-              type="button"
-              class="st-seg__item"
-              :class="{ 'st-seg__item--active': granularity === option.value }"
-              :aria-pressed="granularity === option.value"
-              @click="granularity = option.value"
-            >{{ t(option.label) }}</button>
-          </div>
+          <SegmentedControl v-model="range" :options="rangeOptions.map(option => ({ value: option.value, label: t(option.label) }))" :label="t('dashboard.timeRange')" />
+          <SegmentedControl v-model="granularity" :options="granularityOptions.map(option => ({ value: option.value, label: t(option.label) }))" :label="t('dashboard.granularity')" />
           <button type="button" class="st-icon-btn" :aria-label="t('common.refresh')" :title="t('common.refresh')" :disabled="loading" @click="emit('refresh')">
             <Icon name="refresh" size="sm" aria-hidden="true" />
           </button>

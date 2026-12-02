@@ -21,13 +21,9 @@
 
         <template v-else>
           <div v-if="hasInternalCheckout && paymentPhase === 'select' && !selectedPlan" class="pay__toolbar">
-            <div v-if="tabs.length > 1" class="st-seg pay__tabs" role="group" :aria-label="navCopy('nav.recharge')">
-              <button v-for="tab in tabs" :key="tab.key" type="button" :data-recharge-tab="tab.key"
-                :aria-pressed="activeTab === tab.key"
-                class="st-seg__item pay__tab"
-                :class="{ 'st-seg__item--active': activeTab === tab.key }"
-                @click="selectTab(tab.key)">{{ tab.label }}</button>
-            </div>
+            <SegmentedControl v-if="tabs.length > 1" class="pay__tabs" :model-value="activeTab"
+              :options="tabs.map(tab => ({ value: tab.key, label: tab.label }))" :label="navCopy('nav.recharge')"
+              @update:model-value="selectTab" />
             <RouterLink to="/orders" class="st-btn st-btn--quiet st-btn--sm pay__orders">{{ t('nav.myOrders') }}</RouterLink>
           </div>
           <PaymentStatusPanel v-if="paymentPhase === 'paying'"
@@ -163,12 +159,10 @@
             </template>
 
             <template v-else-if="activeTab === 'subscription'">
-              <div v-if="canViewSubscriptions && subscriptionEnabled && !selectedPlan" class="st-seg pay__subscription-tabs" role="group" :aria-label="navCopy('recharge.subscription')">
-                <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': !showOwnedSubscriptions }"
-                  :aria-pressed="!showOwnedSubscriptions" @click="selectSubscriptionPane(false)">{{ navCopy('recharge.plans') }}</button>
-                <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': showOwnedSubscriptions }"
-                  :aria-pressed="showOwnedSubscriptions" @click="selectSubscriptionPane(true)">{{ t('userSubscriptions.title') }}</button>
-              </div>
+              <SegmentedControl v-if="canViewSubscriptions && subscriptionEnabled && !selectedPlan" class="pay__subscription-tabs"
+                :model-value="showOwnedSubscriptions"
+                :options="[{ value: false, label: navCopy('recharge.plans') }, { value: true, label: t('userSubscriptions.title') }]"
+                :label="navCopy('recharge.subscription')" @update:model-value="selectSubscriptionPane" />
               <SubscriptionsView v-if="showOwnedSubscriptions" :allow-purchase="subscriptionEnabled" />
               <div v-else-if="selectedPlan" class="pay__grid">
                 <div class="pay__col">
@@ -334,6 +328,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
@@ -1411,7 +1406,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
   .pay__empty-btn { min-width: 0; flex: 1 1 auto; }
   .pay__error { flex-direction: column; align-items: stretch; }
   .pay__error-retry { width: 100%; }
-  .pay__tabs .st-seg__item { min-height: 46px; }
+  .pay__tabs :deep(.st-seg__item) { min-height: 46px; }
   .pay__submit,
   .pay__back { min-height: 50px; }
   .pay__hero { margin-bottom: 14px; }
@@ -1469,9 +1464,9 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-bottom: var(--st-console-gap, 16px); }
 .pay__tabs { display: flex; flex: 1 1 280px; min-width: 0; }
 .pay__orders { min-height: 44px; flex: none; }
-.pay__tab { flex: 1 1 0; min-width: 0; min-height: 40px; height: auto; padding: 6px 8px; white-space: normal; }
+.pay__tabs :deep(button) { flex: 1 1 0; min-width: 0; min-height: 40px; height: auto; padding: 6px 8px; white-space: normal; }
 .pay__subscription-tabs { display: inline-flex; margin-bottom: var(--st-console-gap, 16px); }
-.pay__subscription-tabs .st-seg__item { min-height: 36px; }
+.pay__subscription-tabs :deep(.st-seg__item) { min-height: 36px; }
 
 .pay__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .pay__col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

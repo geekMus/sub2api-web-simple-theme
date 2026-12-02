@@ -38,18 +38,8 @@
             <p class="ku-hint">{{ t('keyUsage.privacyNote') }}</p>
 
             <div v-if="showDatePicker" class="ku-range">
-              <div class="st-seg">
-                <button
-                  v-for="range in dateRanges"
-                  :key="range.key"
-                  type="button"
-                  class="st-seg__item"
-                  :class="{ 'st-seg__item--active': currentRange === range.key }"
-                  @click="setDateRange(range.key)"
-                >
-                  {{ range.label }}
-                </button>
-              </div>
+              <SegmentedControl :model-value="currentRange" :options="dateRanges.map(range => ({ value: range.key, label: range.label }))"
+                :label="t('usage.timeRange')" @update:model-value="setDateRange" />
               <div v-if="currentRange === 'custom'" class="ku-range__custom">
                 <input v-model="customStartDate" type="date" class="st-input ku-date" />
                 <span class="ku-range__sep">—</span>
@@ -189,18 +179,8 @@
             <section v-if="showDailyUsage" class="st-card ku-card st-reveal">
               <header class="ku-card__head ku-card__head--row">
                 <h2 class="st-display-4">{{ t('keyUsage.dailyDetail') }}</h2>
-                <div class="st-seg">
-                  <button
-                    v-for="option in dailyUsageOptions"
-                    :key="option.value"
-                    type="button"
-                    class="st-seg__item"
-                    :class="{ 'st-seg__item--active': dailyUsageDays === option.value }"
-                    @click="setDailyUsageDays(option.value)"
-                  >
-                    {{ option.label }}
-                  </button>
-                </div>
+                <SegmentedControl :model-value="dailyUsageDays" :options="dailyUsageOptions"
+                  :label="t('keyUsage.dailyDetail')" @update:model-value="setDailyUsageDays" />
               </header>
               <div v-if="dailyUsageRows.length > 0" class="st-list">
                 <div class="st-row ku-day ku-day--head">
@@ -254,6 +234,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
@@ -860,7 +841,7 @@ onUnmounted(() => {
   .ku-date { flex: 1 1 120px; min-width: 0; }
   .ku-day--head { display: none; }
   .st-btn { min-height: 44px; }
-  .st-seg__item { min-height: 44px; }
+  :deep(.st-seg__item) { min-height: 44px; }
   .ku-eye { width: 44px; height: 44px; }
 }
 </style>

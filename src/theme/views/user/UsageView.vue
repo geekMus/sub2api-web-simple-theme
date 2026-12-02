@@ -5,17 +5,8 @@
         <!-- 时间范围：整页共用的筛选条件，独立成卡放在最上面 -->
         <div class="st-card st-card--pad usage-range">
           <div class="usage-range__row">
-            <div class="st-seg" role="group" :aria-label="t('usage.timeRange')">
-              <button
-                v-for="preset in usageRangePresets"
-                :key="preset.key"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
-                :aria-pressed="usageRangePreset === preset.key"
-                @click="applyUsageRangePreset(preset.key)"
-              >{{ preset.label }}</button>
-            </div>
+            <SegmentedControl :model-value="usageRangePreset" :options="usageRangePresets.map(preset => ({ value: preset.key, label: preset.label }))"
+              :label="t('usage.timeRange')" @update:model-value="applyUsageRangePreset" />
             <div class="usage-range__interval">
               <UserDateRangePicker
                 v-if="usageRangePreset === 'custom'"
@@ -26,17 +17,8 @@
               />
               <span v-else class="usage-range__value st-num" :title="t('usage.timeRange')">{{ startDate }} → {{ endDate }}</span>
             </div>
-            <div class="st-seg usage-range__granularity" role="group" :aria-label="t('dashboard.granularity')">
-              <button
-                v-for="option in granularityOptions"
-                :key="String(option.value)"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': granularity === option.value }"
-                :aria-pressed="granularity === option.value"
-                @click="setGranularity(String(option.value))"
-              >{{ option.label }}</button>
-            </div>
+            <SegmentedControl class="usage-range__granularity" :model-value="granularity" :options="granularityOptions"
+              :label="t('dashboard.granularity')" @update:model-value="setGranularity" />
           </div>
         </div>
 
@@ -108,14 +90,9 @@
     <section class="st-section--tight logs-sec" :aria-label="c('usage.logs.title')">
       <div class="st-shell">
         <header v-if="errorViewEnabled" class="logs__head">
-          <div class="st-seg" role="group" :aria-label="c('usage.logs.title')">
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'usage' }" :aria-pressed="activeTab === 'usage'" @click="switchToUsage">
-              {{ t('usage.tabs.usage') }}
-            </button>
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'errors' }" :aria-pressed="activeTab === 'errors'" @click="switchToErrors">
-              {{ t('usage.tabs.errors') }}
-            </button>
-          </div>
+          <SegmentedControl :model-value="activeTab"
+            :options="[{ value: 'usage', label: t('usage.tabs.usage') }, { value: 'errors', label: t('usage.tabs.errors') }]"
+            :label="c('usage.logs.title')" @update:model-value="value => value === 'usage' ? switchToUsage() : switchToErrors()" />
         </header>
 
         <div class="st-card st-card--pad filters" role="group" :aria-label="c('usage.filters.title')">
@@ -336,6 +313,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -588,7 +566,7 @@ const sortState = reactive({
   sort_order: 'desc' as 'asc' | 'desc',
 })
 
-const granularityOptions = computed<SelectOption[]>(() => [
+const granularityOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') },
 ])
@@ -1381,13 +1359,13 @@ onUnmounted(() => {
 @media (max-width: 639px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .usage-range__row > .st-seg:first-child { width: 100%; }
-  .usage-range__row > .st-seg:first-child .st-seg__item { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 0.75rem; }
-  .usage-range__row > .st-seg:first-child .st-seg__item { line-height: 1.15; white-space: normal; }
+  .usage-range__row > .st-seg:first-child :deep(.st-seg__item) { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 0.75rem; }
+  .usage-range__row > .st-seg:first-child :deep(.st-seg__item) { line-height: 1.15; white-space: normal; }
   .usage-range__interval { flex: 1 1 130px; }
   .usage-range__granularity { flex: none; }
   .filters__actions { width: 100%; }
   .filters__actions .st-colset { position: static; }
-  .filters__grid :deep(.select-trigger), .st-seg__item, .st-btn, .st-colset__item { min-height: 44px; }
+  .filters__grid :deep(.select-trigger), :deep(.st-seg__item), .st-btn, .st-colset__item { min-height: 44px; }
   .logs__pager :deep(button), .logs__pager :deep(select) { min-height: 44px; }
 }
 </style>

@@ -91,39 +91,10 @@
 
         <div class="monitor-toolbar px-4 py-3 sm:px-5">
           <div class="monitor-toolbar__primary">
-            <div
-              class="tabs inline-flex shrink-0"
-              role="group"
-              :aria-label="t('channelMonitorV2.timeRange')"
-            >
-              <button
-                v-for="option in ranges"
-                :key="option.value"
-                type="button"
-                class="tab !px-2 !py-1 text-xs sm:!px-2.5"
-                :class="filter.range === option.value ? 'tab-active' : ''"
-                @click="setRange(option.value)"
-              >
-                {{ option.label }}
-              </button>
-            </div>
-            <div
-              class="tabs inline-flex shrink-0"
-              role="group"
-              :aria-label="t('channelMonitorV2.trendView.label')"
-            >
-              <button
-                v-for="view in trendViews"
-                :key="view"
-                type="button"
-                class="tab !px-2 !py-1 text-xs"
-                :class="{ 'tab-active': trendView === view }"
-                :aria-pressed="trendView === view"
-                @click="trendView = view"
-              >
-                {{ t('channelMonitorV2.trendView.' + view) }}
-              </button>
-            </div>
+            <SegmentedControl :model-value="filter.range" :options="ranges" size="compact"
+              :label="t('channelMonitorV2.timeRange')" @update:model-value="setRange" />
+            <SegmentedControl v-model="trendView" :options="trendViews.map(view => ({ value: view, label: t('channelMonitorV2.trendView.' + view) }))"
+              size="compact" :label="t('channelMonitorV2.trendView.label')" />
             <button
               type="button"
               class="st-btn st-btn--quiet st-btn--sm monitor-toolbar__toggle"
@@ -473,6 +444,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMiscCopy } from '@/composables/copy/misc'

@@ -60,11 +60,9 @@
           <div class="keys__filter">
             <Select :model-value="filterStatus" :options="statusFilterOptions" @update:model-value="onStatusFilterChange" />
           </div>
-          <div class="st-seg keys__sortseg" role="group" :aria-label="c('usercore.keys.sort')">
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_by === 'created_at' && sortState.sort_order === 'desc' }" @click="handleSort('created_at', 'desc')">{{ c('usercore.keys.sortNewest') }}</button>
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_by === 'created_at' && sortState.sort_order === 'asc' }" @click="handleSort('created_at', 'asc')">{{ c('usercore.keys.sortOldest') }}</button>
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': sortState.sort_by === 'current_concurrency' }" @click="handleSort('current_concurrency', 'asc')">{{ c('usercore.keys.sortConcurrency') }}</button>
-          </div>
+          <SegmentedControl class="keys__sortseg" :model-value="sortState.sort_by === 'current_concurrency' ? 'concurrency' : sortState.sort_order"
+            :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
+            :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
           <div class="keys__toolbar-end">
             <div ref="columnDropdownRef" class="keys__cols">
               <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
@@ -1033,6 +1031,7 @@
 
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'

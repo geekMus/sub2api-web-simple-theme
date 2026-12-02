@@ -34,6 +34,12 @@ C 端消费产品，不是管理后台：
 
 暗色分段控件的选中背景和文字统一读取 `--st-seg-active-bg` / `--st-seg-active-text`，分别复用侧栏菜单的 `--st-brand-soft` / `--st-brand-text`。默认蓝色预设显示蓝色高亮，其他预设随菜单同步；亮色继续使用各控件原有的选中表面。充值渠道的移动端布局也读取同一组选中变量。
 
+分段互斥选择统一使用 `src/theme/components/common/SegmentedControl.vue`，以 `modelValue` / `update:modelValue` 和 `options`（稳定的 `value`、`label`、可选 `disabled`）传值，`label` 提供组名；`option` 插槽只定制标签。数值、字符串和布尔值保持原类型。默认自动换行，`layout="scroll"` 用于外层横向滚动轨道，`layout="mobile-stack"` 用于手机端纵向充值渠道；`size="compact"` 用于图表与监控筛选。
+
+选中背景是独立滑块，按真实按钮位置和尺寸定位。首次显示、隐藏后重新出现和布局变化直接对齐；选择变化通过 `--st-seg-duration: 260ms` 与 `--st-ease` 平滑移动，快速连点从当前视觉位置继续。`ResizeObserver` 跟随容器与标签尺寸，卸载时清理。暗亮颜色沿用上述选中变量；减少动态效果时关闭过渡。组件使用原生按钮、`aria-pressed` 和可见焦点，方向键／Home／End 只移动焦点，Enter／Space 才确认，避免键盘浏览时触发筛选请求。
+
+使用范围包括充值方式与商城渠道、订阅视图、使用记录筛选、模型／分组指标、仪表盘筛选、密钥排序与用量范围、模型广场旧版筛选、V2 渠道范围与展示方式。组件不持有请求、路由、图表数据或 iframe 生命周期；选中后立即通知页面。登录路由、真正的 `tablist`／`tabpanel`、不连续筛选标签、多选列设置不套用分段选择。
+
 外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（管理端的壳）。
 图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新图标库。
 
