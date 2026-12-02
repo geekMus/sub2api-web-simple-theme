@@ -11,7 +11,6 @@
     <main class="st-main" :class="{ 'st-main--tabbar': showTabBar }">
       <slot />
     </main>
-    <UserFooter v-if="showFooter && !showTabBar" />
     <UserTabBar v-if="showTabBar" />
   </div>
 </template>
@@ -22,7 +21,6 @@ import { useRoute } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores'
 import UserTopNav from './UserTopNav.vue'
-import UserFooter from './UserFooter.vue'
 import UserTabBar from './UserTabBar.vue'
 import { provideUserShell } from '@/composables/useUserShell'
 
@@ -30,7 +28,7 @@ import { provideUserShell } from '@/composables/useUserShell'
 // 不再用 document.querySelector('.st-root') 猜。
 provideUserShell()
 
-const props = withDefaults(defineProps<{ showFooter?: boolean; tabBar?: boolean }>(), { showFooter: true, tabBar: true })
+const props = withDefaults(defineProps<{ tabBar?: boolean }>(), { tabBar: true })
 
 let route: ReturnType<typeof useRoute> | null = null
 let authStore: ReturnType<typeof useAuthStore> | null = null
@@ -46,7 +44,7 @@ const consoleShellActive = inject('consoleShellActive', false)
 </script>
 
 <style scoped>
-/* 底部 Tab 是固定层，给它留出空间放在根节点，页脚才不会被盖住 */
+/* 底部 Tab 是固定层，给它留出空间放在根节点 */
 .st-root--tabbar { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 @media (min-width: 1024px) {
   .st-root--tabbar { padding-bottom: 0; }

@@ -5,7 +5,7 @@
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <UserShell v-else :show-footer="false">
+  <UserShell v-else>
     <!-- ============ HERO：自带顶部栏，占满一屏 ============ -->
     <section class="hero terminal-container">
       <div class="hero__bg" aria-hidden="true">

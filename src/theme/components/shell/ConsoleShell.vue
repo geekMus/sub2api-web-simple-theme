@@ -174,7 +174,6 @@
         </div>
       </main>
 
-      <UserFooter v-if="showFooter" class="cc__footer" />
     </div>
   </div>
 </template>
@@ -195,12 +194,10 @@ import ThemeToggle from './ThemeToggle.vue'
 import AnnouncementPopover from './AnnouncementPopover.vue'
 import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
-import UserFooter from './UserFooter.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { provideUserShell } from '@/composables/useUserShell'
 
-withDefaults(defineProps<{ showFooter?: boolean }>(), { showFooter: true })
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
 provide('consoleShellActive', true)
 // 同时声明本子树属于用户端外壳（共享组件判断外观用，见 composables/useUserShell）
@@ -945,8 +942,7 @@ onBeforeUnmount(() => {
   align-self: center;
   width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
 }
-.cc__main,
-.cc__footer {
+.cc__main {
   width: var(--cc-content-width);
   margin-inline: auto;
 }
@@ -1267,8 +1263,6 @@ onBeforeUnmount(() => {
   max-width: var(--cc-panel-max, 100%);
   padding: 0;
 }
-.cc__footer :deep(.st-shell) { padding-inline: 0; }
-
 
 /* ---- 移动端菜单按钮：默认隐藏，<1024px 才出现 ---- */
 .cc__burger {

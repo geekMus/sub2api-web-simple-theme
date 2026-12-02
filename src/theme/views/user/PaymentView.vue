@@ -1437,7 +1437,6 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
   padding-bottom: var(--st-console-gap);
 }
 :global(.cc__page:has(.pay--embedded)) { flex: 1 1 auto; min-height: 0; }
-:global(.cc:has(.pay--embedded) .cc__footer) { display: none; }
 .pay--embedded { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .pay--embedded .pay__wrap {
   --cc-panel-max: 100%;
