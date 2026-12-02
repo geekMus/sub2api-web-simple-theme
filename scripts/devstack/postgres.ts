@@ -9,7 +9,7 @@
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PATHS, exe, getPort, isAsciiPath } from './paths.ts'
+import { PATHS, exe, getPort, isAsciiPath, isWindows } from './paths.ts'
 import { postgresBinary, postgresSource } from './registry.ts'
 import { mavenUrls } from './mirrors.ts'
 import { createService, runControlCommand } from './process.ts'
@@ -156,10 +156,13 @@ function readPostmaster() {
 export async function startPostgres({ timeoutMs = 60000, signal, onOutput, onExit }: ServiceStartOptions = {}) {
   signal?.throwIfAborted()
   const port = getPort('postgres')
+  const args = ['-D', PATHS.postgresData, '-h', '127.0.0.1', '-p', String(port)]
+  // Windows can reject large-page mappings with error 1314 even in try mode.
+  if (isWindows) args.push('-c', 'huge_pages=off')
   ensureDir(PATHS.logs)
   await postgres.start({
     command: pgBin('postgres'),
-    args: ['-D', PATHS.postgresData, '-h', '127.0.0.1', '-p', String(port)],
+    args,
     logFile: join(PATHS.logs, 'postgres.log'),
     signal,
     onOutput,

@@ -109,6 +109,10 @@
   --st-brand-line: rgba(201, 242, 74, 0.32);
   --st-brand-text: #c9f24a;
 
+  /* 分段控件的暗色选中态与侧栏菜单共用强调色。亮色使用组件原有表面。 */
+  --st-seg-active-bg: var(--st-brand-soft);
+  --st-seg-active-text: var(--st-brand-text);
+
   --st-chart-1: #c9f24a;
   --st-chart-1-soft: rgba(201, 242, 74, 0.16);
 
@@ -533,7 +537,8 @@ body:has(.st-root) {
 .st-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--st-line); background: var(--st-bg-sink); }
 .st-seg__item { height: 28px; padding-inline: 13px; border-radius: 999px; border: 0; background: transparent; font-family: inherit; font-size: 0.81rem; font-weight: 450; color: var(--st-ink-2); cursor: pointer; transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease); }
 .st-seg__item:hover { color: var(--st-ink); }
-.st-seg__item--active { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
+.st-seg__item--active,
+.st-seg__item--active:hover { background: var(--st-seg-active-bg, var(--st-bg)); color: var(--st-seg-active-text, var(--st-ink)); box-shadow: var(--st-shadow-1); }
 
 .st-code { font-family: var(--st-font-mono); font-size: 0.82rem; padding: 2px 6px; border-radius: 5px; background: var(--st-bg-sink); border: 1px solid var(--st-line); color: var(--st-ink); word-break: break-all; }
 

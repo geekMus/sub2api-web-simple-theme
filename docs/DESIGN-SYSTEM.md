@@ -32,6 +32,8 @@ C 端消费产品，不是管理后台：
 | 布局 | `.st-root`、`.st-shell`、`.st-section`（`--tight`）、`.st-hr`、`.st-rule-title` |
 | 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal`、`.st-hover-zoom`、`.st-marquee` |
 
+暗色分段控件的选中背景和文字统一读取 `--st-seg-active-bg` / `--st-seg-active-text`，分别复用侧栏菜单的 `--st-brand-soft` / `--st-brand-text`。默认蓝色预设显示蓝色高亮，其他预设随菜单同步；亮色继续使用各控件原有的选中表面。充值渠道的移动端布局也读取同一组选中变量。
+
 外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（管理端的壳）。
 图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新图标库。
 
