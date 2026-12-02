@@ -23,6 +23,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   model: log.model,
   timestamp: log.created_at,
   date: formatDateTime(log.created_at, undefined, locale.value),
+  compactDate: formatDateTime(log.created_at, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, locale.value),
   tokens: formatNumberLocaleString(log.input_tokens + log.output_tokens),
   actualCost: formatCostFixed(log.actual_cost),
   standardCost: formatCostFixed(log.total_cost),
@@ -63,12 +64,17 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
       <li v-for="row in rows" :key="row.id" class="dash-recent__row">
         <span class="dash-recent__icon" aria-hidden="true"><ModelIcon :model="row.model" size="18px" /></span>
         <span class="dash-recent__model" :title="row.model">{{ row.model }}</span>
-        <time class="dash-recent__time st-num" :datetime="row.date ? row.timestamp : undefined">{{ row.date || '—' }}</time>
+        <time class="dash-recent__time st-num" :datetime="row.date ? row.timestamp : undefined" :title="row.date">
+          <span class="dash-recent__time-full">{{ row.date || '—' }}</span>
+          <span class="dash-recent__time-compact">{{ row.compactDate || '—' }}</span>
+        </time>
         <span class="dash-recent__tokens st-num">{{ row.tokens }} {{ t('dashboard.tokens') }}</span>
         <span class="dash-recent__cost st-num">
           <span :title="c('usercore.actual')"><span class="sr-only">{{ c('usercore.actual') }} </span>${{ row.actualCost }}</span>
-          <span class="dash-recent__cost-separator" aria-hidden="true">/</span>
-          <span class="dash-recent__cost-standard" :title="c('usercore.standard')"><span class="sr-only">{{ c('usercore.standard') }} </span>${{ row.standardCost }}</span>
+          <span class="dash-recent__cost-secondary">
+            <span class="dash-recent__cost-separator" aria-hidden="true">/</span>
+            <span class="dash-recent__cost-standard" :title="c('usercore.standard')"><span class="sr-only">{{ c('usercore.standard') }} </span>${{ row.standardCost }}</span>
+          </span>
         </span>
       </li>
     </ul>
@@ -168,6 +174,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   font-weight: 400;
 }
 
+.dash-recent__time-compact { display: none; }
 .dash-recent__tokens { text-align: end; }
 
 .dash-recent__cost {
@@ -181,6 +188,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   white-space: nowrap;
 }
 
+.dash-recent__cost-secondary { display: inline-flex; align-items: baseline; gap: 4px; }
 .dash-recent__cost-separator { color: var(--st-ink-3); font-weight: 400; }
 .dash-recent__skeleton-row { height: 42px; }
 
@@ -198,18 +206,28 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 .dash-recent__error { color: var(--st-danger); }
 
 @container (max-width: 35rem) {
-  .dash-recent__list { grid-template-columns: 28px minmax(0, 1fr) max-content; }
-
-  .dash-recent__row { row-gap: 2px; }
-  .dash-recent__icon { grid-row: 1 / 3; grid-column: 1; }
-  .dash-recent__time { grid-row: 2; grid-column: 2; }
-  .dash-recent__tokens { grid-row: 2; grid-column: 3; }
-  .dash-recent__cost { grid-row: 1; grid-column: 3; }
-}
-
-@container (max-width: 22rem) {
-  .dash-recent__list { column-gap: 6px; }
-  .dash-recent__cost { flex-direction: column; align-items: flex-end; gap: 0; }
-  .dash-recent__cost-separator { display: none; }
+  .dash-recent__list {
+    grid-template-columns: 28px minmax(0, 1fr) fit-content(50%);
+    grid-auto-rows: max-content;
+    column-gap: 8px;
+  }
+  .dash-recent__row {
+    grid-template-rows: min-content min-content;
+    align-items: start;
+    line-height: 1.4;
+    align-content: center;
+    row-gap: 2px;
+    min-height: 52px;
+    padding: 7px 8px;
+  }
+  .dash-recent__icon { grid-area: 1 / 1 / 3 / 2; align-self: center; }
+  .dash-recent__model { grid-area: 1 / 2; }
+  .dash-recent__cost { grid-area: 1 / 3; flex-wrap: wrap; gap: 0 4px; }
+  .dash-recent__time { grid-area: 2 / 2; }
+  .dash-recent__tokens { grid-area: 2 / 3; }
+  .dash-recent__time, .dash-recent__tokens { overflow-wrap: anywhere; }
+  .dash-recent__time-full { display: none; }
+  .dash-recent__time-compact { display: inline; }
+  .dash-recent__skeleton-row { height: 52px; }
 }
 </style>
