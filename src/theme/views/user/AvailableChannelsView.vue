@@ -637,7 +637,8 @@ onMounted(loadChannels)
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: calc(100dvh - var(--cc-top-safe, 84px) - 24px);
+  /* 拉满可视高度，填补分组列表下方的空白；内容超出时仍由内部列表滚动 */
+  height: calc(100dvh - var(--cc-top-safe, 84px) - 24px);
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -661,7 +662,7 @@ onMounted(loadChannels)
   cursor: pointer;
 }
 .ch__reset:hover { color: var(--st-ink); border-color: var(--st-line-2); }
-.ch__filters-body { display: flex; flex-direction: column; gap: 17px; }
+.ch__filters-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 17px; min-height: 0; }
 .ch__filter-block { display: flex; flex-direction: column; gap: 8px; }
 .ch__filter-label {
   color: var(--st-ink-3);
@@ -671,7 +672,7 @@ onMounted(loadChannels)
   text-transform: uppercase;
 }
 .ch__filter-options { display: flex; flex-wrap: wrap; gap: 5px; }
-.ch__filter-options--stack { flex-direction: column; flex-wrap: nowrap; max-height: 230px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
+.ch__filter-options--stack { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
 .ch__filter-chip {
   display: inline-flex;
   align-items: center;
@@ -938,19 +939,19 @@ onMounted(loadChannels)
 
 @media (max-width: 1100px) {
   .ch__layout { grid-template-columns: 238px minmax(0, 1fr); gap: 14px; }
-  .ch__filter-options--stack { max-height: 200px; }
 }
 
 @media (max-width: 900px) {
   .ch__layout { grid-template-columns: minmax(0, 1fr); }
   .ch__filters {
     position: static;
-    max-height: none;
+    height: auto;
+    min-height: 0;
     display: none;
     padding: 14px;
   }
   .ch__filters--open { display: flex; }
-  .ch__filters-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ch__filters-body { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .ch__filters-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; }
   .ch__search { flex: 1 1 200px; width: auto; }
   .ch__tools { flex: 1 1 100%; }

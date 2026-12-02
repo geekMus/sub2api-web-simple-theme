@@ -325,8 +325,7 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   border-radius: var(--st-r-md);
 }
-/* 吸顶刷新栏的遮挡层：圆角卡片左右和上方会露出滚动内容，补一层页面底色色块；
-   卡片本身的底色/描边放到 ::after，避免被遮挡层覆盖。 */
+/* 用与页面同一层画布底色 + 固定光晕覆盖刷新栏上下的间距，防止滚动内容从间隙透出且不留色块割裂。 */
 .board__hero::before,
 .board__hero::after {
   content: '';
@@ -337,11 +336,12 @@ onBeforeUnmount(() => {
   z-index: -2;
   top: -24px;
   right: calc(-1 * var(--st-gutter));
-  bottom: -12px;
+  bottom: calc(-1 * var(--st-console-gap, 16px));
   left: calc(-1 * var(--st-gutter));
-  background: var(--st-canvas);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  background-color: var(--st-canvas);
+  /* 与 .st-root::before 完全同层的固定背景，避免遮挡层和页面底色不一致 */
+  background-image: var(--st-atmos-bg);
+  background-attachment: fixed;
 }
 .board__hero::after {
   z-index: -1;

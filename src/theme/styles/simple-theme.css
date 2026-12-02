@@ -80,6 +80,11 @@
   --st-atmos-cool: rgba(120, 128, 160, 0.06);
   --st-atmos-cool-alt: rgba(140, 150, 170, 0.04);
   --st-atmos-noise: 0.045;
+  /* 统一给 .st-root::before 与吸顶遮挡层复用，避免遮挡层平涂画布色出现割裂 */
+  --st-atmos-bg:
+    radial-gradient(1200px 640px at 80% -16%, var(--st-atmos-brand), transparent 62%),
+    radial-gradient(900px 520px at 0% 6%, var(--st-atmos-cool), transparent 66%),
+    radial-gradient(760px 480px at 100% 56%, var(--st-atmos-cool-alt), transparent 70%);
 }
 
 /**
@@ -129,6 +134,7 @@
 
   --st-atmos-brand: color-mix(in srgb, var(--st-ink) 5%, transparent);
   --st-atmos-noise: 0.045;
+  --st-atmos-bg: radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
 }
 
 /* 用户外壳启用根节点配色，图表和挂载到 body 的弹窗共用这些令牌。 */
@@ -182,6 +188,7 @@
   --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
   --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
+  --st-atmos-bg: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
 }
 
 /* ------------------------------------------------------------------ 骨架 */
@@ -243,17 +250,7 @@ body:has(.st-root) {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(1200px 640px at 80% -16%, var(--st-atmos-brand), transparent 62%),
-    radial-gradient(900px 520px at 0% 6%, var(--st-atmos-cool), transparent 66%),
-    radial-gradient(760px 480px at 100% 56%, var(--st-atmos-cool-alt), transparent 70%);
-}
-.dark .st-root::before {
-  background:
-    radial-gradient(1200px 640px at 88% -18%, var(--st-atmos-brand), transparent 60%);
-}
-.dark .st-root--user-palette::before {
-  background: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
+  background: var(--st-atmos-bg);
 }
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */
