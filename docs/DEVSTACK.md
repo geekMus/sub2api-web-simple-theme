@@ -117,6 +117,7 @@ bun run dev                # 或 bun run dev:backend
 | `STACK_DEBUG` | 关闭 | 非空即开启启动和退出诊断，包括填 `0`。关闭时删除或留空。 |
 | `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
 | `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
+| `STACK_NO_COLOR` | 关闭 | 设为 `1` 时连 `ui.ts` 自己的着色也关掉（和 `NO_COLOR` 叠加生效）。 |
 | `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.ts` 和 `shot-session.ts` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.ts` 使用内置路径。 |
 
 下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
@@ -186,9 +187,31 @@ curl -fsS http://localhost:3000/api/v1/settings/public
 
 ## 启动输出与日志
 
-交互终端显示固定几行任务进度（spinner 与下载进度条原地刷新），全部完成后收掉再打印地址。
-非交互终端（重定向、CI）逐行输出。渲染由 `scripts/devstack/progress.ts` 自己实现（不依赖进度库）。
-`NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
+启动时先打一行横幅，然后是固定几行任务进度：进行中的任务左侧有旋转图标、右侧显示已耗时，
+下载中的行右侧换成进度条与速度；全部完成后整块收掉，换成带框的地址表。
+
+```
+  ● sub2api-web-simple-theme
+    bun dev  ·  按 Ctrl+C 停止
+
+  ◐ 环境检测    检查端口与路径
+  ◓ 前端        启动 vite              1.2s
+  ○ PostgreSQL
+  ○ Redis
+  ○ 后端
+
+  ✓ 就绪  ·  耗时 5.1s
+  ╭──────────────────────────────────────────╮
+  │ 前端        http://localhost:3000        │
+  │ 后端        http://127.0.0.1:8080        │
+  │ 日志        .devstack\logs\dev-start.log │
+  │ 停止        Ctrl+C                       │
+  ╰──────────────────────────────────────────╯
+```
+
+非交互终端（重定向、CI）自动降级：不转动画、不画框、逐行输出状态变化。
+渲染由 `scripts/devstack/progress.ts` 实现（不依赖进度库）；图标、颜色、进度条、横幅与地址框
+都集中在 `scripts/devstack/ui.ts`，换样式只改那一个文件。
 
 默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
 需要同时看后端日志时：`bun run dev --backend-logs`（或 `--verbose`），所有服务日志带
@@ -280,7 +303,8 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 | `seed-users.ts` + `seed-data.ts` | 三个开发账号与 USD 用户全页面数据 |
 | `process.ts` | 受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底 |
 | `session.ts` | 会话互斥与远程停止 |
-| `progress.ts` | 任务板渲染（固定几行原地刷新，无第三方依赖） |
+| `ui.ts` | 终端视觉词汇：图标、颜色、进度条、横幅、地址框（换样式只改这里） |
+| `progress.ts` | 任务板编排与渲染（固定几行原地刷新，无第三方依赖） |
 | `ports.ts` | 端口检查 |
 | `mirrors.ts` | 下载源配置 |
 | `util.ts` | 下载 / 解压 / 日志 / ACL / 批处理宿主清理 |

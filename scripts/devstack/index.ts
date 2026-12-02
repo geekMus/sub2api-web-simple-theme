@@ -17,6 +17,7 @@ import { detectComponents } from './registry.ts'
 import { describeMirrors } from './mirrors.ts'
 import { openSession, requestSessionStop } from './session.ts'
 import { fail, isPortBusy, log } from './util.ts'
+import { ICON, c, icon, padEnd } from './ui.ts'
 
 async function stop(): Promise<void> {
   if (await requestSessionStop('stack')) log.ok('后端栈会话已停止')
@@ -32,23 +33,56 @@ async function withExclusiveStack(run: () => Promise<void>): Promise<void> {
   }
 }
 
+/** 一行的固定排版：状态图标 + 名称 + 地址 + 右侧说明。名称列宽 12，地址列宽 24。 */
+function serviceLine(up: boolean, label: string, address: string, note = ''): string {
+  const mark = up ? c.green(icon('bullet')) : c.dim(icon('pending'))
+  const name = padEnd(label, 12)
+  const addr = padEnd(address, 24)
+  const tail = up ? c.green('运行中') : c.dim('未运行')
+  return '  ' + mark + ' ' + name + c.cyan(addr) + tail + (note ? '  ' + c.dim(note) : '')
+}
+
 async function printStatus(): Promise<void> {
   const [pg, rd, be] = await Promise.all((['postgres', 'redis', 'backend'] as const).map((name) => isPortBusy(getPort(name))))
   console.log('')
-  console.log('  服务状态')
-  console.log('  ' + (pg ? '●' : '○') + ' PostgreSQL  127.0.0.1:' + getPort('postgres') + (pg ? '' : '  (未运行)'))
-  console.log('  ' + (rd ? '●' : '○') + ' Redis       127.0.0.1:' + getPort('redis') + (rd ? '' : '  (未运行)'))
-  console.log('  ' + (be ? '●' : '○') + ' 后端        http://127.0.0.1:' + getPort('backend') + (be ? '' : '  (未运行)'))
+  console.log('  ' + c.bold('服务状态'))
   console.log('')
-  console.log('  组件检测（bun dev 启动时会自动补下缺失项）')
+  console.log(serviceLine(pg, 'PostgreSQL', '127.0.0.1:' + getPort('postgres')))
+  console.log(serviceLine(rd, 'Redis', '127.0.0.1:' + getPort('redis')))
+  console.log(serviceLine(be, '后端', 'http://127.0.0.1:' + getPort('backend')))
+  console.log('')
+
+  console.log('  ' + c.bold('组件检测') + '  ' + c.dim('（bun dev 启动时会自动补下缺失项）'))
+  console.log('')
   const detected = detectComponents()
-  const line = (label: string, ready: boolean, hint?: string) => console.log('  ' + label.padEnd(12) + (ready ? '已就绪' : '需下载' + (hint ? '（' + hint + '）' : '')))
-  line('PostgreSQL', detected.postgres, '约 22MB')
-  line('Redis', detected.redis, '约 12MB')
-  line('后端', detected.backend, '约 40MB')
+  const componentLine = (label: string, ready: boolean, hint: string): string => {
+    const mark = ready ? c.green(icon('ok')) : c.yellow(icon('arrow'))
+    const state = ready ? c.dim('已就绪') : c.yellow('需下载') + c.dim('（' + hint + '）')
+    return '  ' + mark + ' ' + padEnd(label, 12) + state
+  }
+  console.log(componentLine('PostgreSQL', detected.postgres, '约 22MB'))
+  console.log(componentLine('Redis', detected.redis, '约 12MB'))
+  console.log(componentLine('后端', detected.backend, '约 40MB'))
+  console.log('')
+
+  const mirrors = describeMirrors()
+  if (mirrors.length) {
+    console.log('  ' + c.bold('下载源'))
+    console.log('')
+    for (const item of mirrors) {
+      const [name, ...rest] = item.split('：')
+      console.log('  ' + c.dim(ICON.bar) + ' ' + padEnd(name, 8) + c.dim(rest.join('：') || ''))
+    }
+    console.log('')
+  }
+
   const pathError = devstackPathError()
-  if (pathError) console.log('  路径检查    不可用：目录含非 ASCII 字符，PostgreSQL 无法初始化')
-  for (const item of describeMirrors()) console.log('  下载源      ' + item)
+  if (pathError) {
+    console.log('  ' + icon('fail') + ' ' + c.red('路径不可用：目录含非 ASCII 字符，PostgreSQL 无法初始化'))
+    console.log('')
+  }
+
+  console.log('  ' + c.dim('bun dev 启动 · bun dev:web 只前端 · bun dev:backend 只后端栈'))
   console.log('')
 }
 
