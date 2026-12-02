@@ -105,6 +105,7 @@ bun run dev                # 或 bun run dev:backend
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
 | `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，在本机密钥页启用 Agent 导入。 |
+| `VITE_LOCAL_IMPORT_AUTH` | 开启 | 设为 `0` 并重启开发服务器，关闭 `/__dev/import-auth` 书签导入页。 |
 
 前端通过 `VITE_*` 读取公开配置。开发会话系列 `VITE_DEV_SESSION_*` 被排除在浏览器变量映射之外，其中实际读取的是 `VITE_DEV_SESSION_TOKEN`。会话凭据应放在本地 `.env` 或进程环境，示例留空。
 
@@ -134,6 +135,8 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 运行 `bun run dev:web`。保持浏览器 API 地址为默认的同源 `/api/v1`，开发服务器会把 `/api`、`/v1` 和 `/setup` 转发到该后端，其中 `/api` 支持 WebSocket。`bun run preview` 也使用这些代理规则。
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
+
+更省事的方式是打开开发服务器的 `http://localhost:<实际端口>/__dev/import-auth`：把页面上的书签拖到书签栏，在**已登录官网的同一个浏览器**里点一下，书签会读取官网 `localStorage` 中的 `auth_token` 和 `refresh_token`，经 URL hash 带回本机并写入浏览器的 `localStorage`。hash 不随请求发给服务器，落地页会立即清除地址栏中的令牌；页面也支持手动粘贴令牌。该页只响应本机 GET 请求，预览和生产构建均不提供。
 
 启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。预览和生产构建不提供导入入口。
 
