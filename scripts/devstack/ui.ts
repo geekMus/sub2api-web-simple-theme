@@ -110,33 +110,24 @@ export function icon(status: IconName): string {
   }
 }
 
+/** 月相转轮：8 帧，都是 emoji、都是双宽，转动时不会改变列宽 */
+const MOON_FRAMES = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘']
 /** 纯文本模式的转轮：同一个几何字形的四个方向（仅 STACK_ASCII=1 时用） */
 const GEOMETRY_FRAMES = ['◐', '◓', '◑', '◒']
 
 /**
- * 运行中的图标：沿用 Bun 的做法——**运行中不换字形**，用该阶段的固定 emoji。
+ * 运行中的图标。
  *
- *   🔍 检测 / 🚚 下载 / 📦 安装 / ⚙️ 启动服务 / 🌐 前端
- *
- * 「在动」的感觉由右侧的实时耗时和下载进度条提供；Bun 自己也没有逐行 spinner。
- * 只有 STACK_ASCII=1 时才用几何字符转轮。
+ * - 下载：固定 🚚（Bun 的「小车」），进度靠右侧进度条表达；
+ * - 其余任务：月相转轮 🌑🌒🌓🌔🌕🌖🌗🌘，8 帧、每帧都是双宽 emoji，
+ *   转起来既不改变列宽，也不会和别的 emoji 混出对齐问题。
  */
 export function runningIcon(tick: number, kind: TaskKind = 'other'): string {
   if (asciiOnly) {
     return c.yellow(GEOMETRY_FRAMES[((tick % GEOMETRY_FRAMES.length) + GEOMETRY_FRAMES.length) % GEOMETRY_FRAMES.length])
   }
-  switch (kind) {
-    case 'download':
-      return ICON.download
-    case 'detect':
-      return ICON.detect
-    case 'service':
-      return ICON.service
-    case 'frontend':
-      return ICON.frontend
-    default:
-      return ICON.install
-  }
+  if (kind === 'download') return ICON.download
+  return MOON_FRAMES[((tick % MOON_FRAMES.length) + MOON_FRAMES.length) % MOON_FRAMES.length]
 }
 
 /**
