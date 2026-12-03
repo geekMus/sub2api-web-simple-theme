@@ -179,8 +179,10 @@ function reset() {
 }
 
 async function loadModels(row: ApiKey, signal: AbortSignal) {
-  const fallbackModel = row.group?.default_mapped_model?.trim()
-    || props.fallbackGroup?.default_mapped_model?.trim()
+  const fallbackModel = [
+    row.group?.default_mapped_model,
+    props.fallbackGroup?.default_mapped_model,
+  ].find((model) => model?.trim())
   modelsLoading.value = true
 
   void fetchAgentImportTargets(signal).then((nextTargets) => {

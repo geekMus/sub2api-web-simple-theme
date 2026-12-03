@@ -147,7 +147,9 @@ function validateInput(raw: unknown): AgentImportInput {
   const models: string[] = []
   for (const rawModel of rawModels) {
     const model = sanitizeString(rawModel, '模型', 160)
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:/+@-]*$/.test(model)) throw new AgentImportError('模型名称含有非法字符')
+    if (model !== rawModel || !/^[A-Za-z0-9][A-Za-z0-9._:/+@-]*$/.test(model)) {
+      throw new AgentImportError('模型名称含有非法字符')
+    }
     if (!models.includes(model)) models.push(model)
   }
   const platform = typeof input.platform === 'string' ? input.platform.trim().slice(0, 40) : ''
@@ -433,10 +435,10 @@ async function importToMagpie(input: AgentImportInput): Promise<AgentImportResul
   }
 }
 
-function modelIdSuffix(model: string): string {
+function legacyWorkBuddyModelId(keyBaseId: string, model: string): string {
   const readable = model.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 45)
   const hash = createHash('sha256').update(model).digest('hex').slice(0, 12)
-  return readable + '-' + hash
+  return `${keyBaseId}-${readable}-${hash}`
 }
 
 type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -645,13 +647,12 @@ function hasDerivedCapabilities(caps: ModelCapabilities): boolean {
 function buildWorkBuddyEntry(
   input: AgentImportInput,
   model: string,
-  keyBaseId: string,
   baseUrl: string,
 ): Record<string, unknown> {
   const caps = deriveModelCapabilities(model)
   const entry: Record<string, unknown> = {
-    id: `${keyBaseId}-${modelIdSuffix(model)}`,
-    name: `${input.siteName || 'Sub2API'} · ${model}`,
+    id: model,
+    name: model,
     vendor: 'Custom',
     url: baseUrl,
     apiKey: input.apiKey,
@@ -683,12 +684,29 @@ async function importToWorkBuddy(input: AgentImportInput): Promise<AgentImportRe
 
   const keyBaseId = magpieProviderId(input)
   const baseUrl = normalizeBaseUrl(input.baseUrl)
+  const selected = new Set(input.models)
   const kept = parsed.filter((item) => {
-    if (!item || typeof item !== 'object') return true
-    const id = String((item as Record<string, unknown>).id || '')
-    return id !== keyBaseId && !id.startsWith(`${keyBaseId}-`)
+    const { id, name, vendor, url, apiKey } = ensureObject(item)
+    if (typeof id !== 'string') return true
+    const sameEndpoint = vendor === 'Custom' && url === baseUrl
+
+    // 旧版同时写入「站点 · 模型」与带哈希的 ID，据此识别要迁移的记录。
+    const sameLegacySource = sameEndpoint && (input.keyId !== undefined || apiKey === input.apiKey)
+    if (sameLegacySource && id.startsWith(`${keyBaseId}-`) && typeof name === 'string') {
+      const separator = name.lastIndexOf(' · ')
+      if (separator >= 0) {
+        const originalModel = name.slice(separator + 3)
+        if (selected.has(originalModel) && id === legacyWorkBuddyModelId(keyBaseId, originalModel)) return false
+      }
+    }
+
+    if (!selected.has(id)) return true
+    if (!sameEndpoint || apiKey !== input.apiKey) {
+      throw new AgentImportError(`WorkBuddy 中已有其他配置使用模型 ID「${id}」，请先在 WorkBuddy 中处理同名模型后再导入`)
+    }
+    return false
   })
-  const entries = input.models.map((model) => buildWorkBuddyEntry(input, model, keyBaseId, baseUrl))
+  const entries = input.models.map((model) => buildWorkBuddyEntry(input, model, baseUrl))
   kept.push(...entries)
 
   writeJsonFile(configPath, kept)
