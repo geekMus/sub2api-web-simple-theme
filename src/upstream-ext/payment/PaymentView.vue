@@ -19,6 +19,7 @@ import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFi
 import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import AmountInput from './AmountInput.vue'
 import PaymentMethodSelector from './PaymentMethodSelector.vue'
@@ -1055,9 +1056,14 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                     <strong class="st-num pay__account-value">{{ formatCurrency(user?.balance) }}</strong>
                   </div>
                 </div>
-                <div v-if="!enabledMethods.length" class="pay__quote">
-                  <h2 class="st-display-4">{{ t('payment.notAvailable') }}</h2>
-                  <p class="st-body">{{ c('pay.unavailableHint') }}</p>
+                <div v-if="!enabledMethods.length" class="pay__unavailable">
+                  <span class="pay__unavailable-icon" aria-hidden="true">
+                    <Icon name="creditCard" size="lg" />
+                  </span>
+                  <div class="pay__unavailable-copy">
+                    <h2 class="st-display-4">{{ t('payment.notAvailable') }}</h2>
+                    <p class="st-body">{{ c('pay.unavailableHint') }}</p>
+                  </div>
                 </div>
                 <template v-else>
                   <div v-if="validAmount > 0" class="pay__quote">
@@ -1281,11 +1287,10 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 
 <style scoped>
 .pay__wrap {
-  --cc-panel-max: 1200px;
   --pay-gap: clamp(20px, 2vw, 24px);
   display: grid;
+  width: 100%;
   gap: var(--pay-gap);
-  max-width: var(--cc-panel-max);
 }
 .pay__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pay-gap); align-items: start; }
 .pay__col, .pay__subscriptions { display: grid; gap: var(--pay-gap); min-width: 0; }
@@ -1293,11 +1298,38 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__card { display: grid; gap: var(--pay-gap); min-width: 0; }
 .pay__grid > .pay__summary:only-child { grid-column: 1 / -1; }
 .pay__empty { padding-block: 28px; }
+/* 未开通收款渠道：账号信息下方给出居中的说明块，避免整张卡只有一行字 */
+.pay__unavailable {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding-top: var(--pay-gap);
+  border-top: 1px solid var(--st-line);
+}
+.pay__unavailable-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+}
+.pay__unavailable-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pay__unavailable-copy h2 { margin: 0; }
 .pay__sk { border-radius: var(--st-r-md); }
 .pay__sk--sm { height: 32px; max-width: 220px; }
 .pay__sk--lg { height: 200px; }
 
-.pay__tabs { min-width: 0; }
+/* 这里只有「充值 / 订阅」两个 tab：控件按内容宽度靠左，不再拉满整行 */
+.pay__tabs {
+  width: min(100%, 360px);
+  justify-self: start;
+  min-width: 0;
+}
+.pay__tabs :deep(.st-seg) { width: 100%; }
 .pay__tabs :deep(.st-seg__item) { flex: 1 1 0; min-width: 0; min-height: 44px; height: auto; white-space: normal; }
 .pay__subscription-tabs { justify-self: start; }
 .pay__subscription-tabs :deep(.st-seg__item) { min-height: 44px; }
