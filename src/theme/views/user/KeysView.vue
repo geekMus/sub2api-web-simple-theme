@@ -85,7 +85,7 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="st-icon-btn" :title="t('common.refresh')" :disabled="loading" @click="loadApiKeys">
+            <button type="button" class="st-icon-btn" :title="t('common.refresh')" :disabled="loading" @click="loadApiKeys({ preserveLoaded: true })">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'keys__spin': loading }" aria-hidden="true">
                 <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
@@ -1334,7 +1334,7 @@ async function bulkSetStatus(): Promise<void> {
       )
     }
     selectedIds.value = []
-    await loadApiKeys()
+    await loadApiKeys({ preserveLoaded: true })
   } finally {
     bulkBusy.value = ''
   }
@@ -1365,7 +1365,7 @@ async function bulkDelete(): Promise<void> {
       appStore.showSuccess(lc(`已删除 ${ok} 个密钥`, `Deleted ${ok} keys`))
       selectedIds.value = []
     }
-    await loadApiKeys()
+    await loadApiKeys({ preserveLoaded: true })
   } finally {
     bulkBusy.value = ''
     showBulkDeleteDialog.value = false
@@ -1386,7 +1386,7 @@ const handleSelectionChange = (ids: Array<string | number>) => {
 const handleBulkUpdated = (succeededIds: number[]) => {
   const succeeded = new Set(succeededIds)
   selectedIds.value = selectedIds.value.filter((id) => !succeeded.has(id))
-  loadApiKeys()
+  loadApiKeys({ preserveLoaded: true })
 }
 
 const groups = ref<Group[]>([])
@@ -1731,7 +1731,16 @@ function buildListFilters() {
   return filters
 }
 
-const loadApiKeys = async () => {
+let listEpoch = 0
+
+/**
+ * 刷新列表。
+ *
+ * preserveLoaded=true：把「已滚动加载到的第 1..page 页」整段重取后合并，用于禁用/编辑/删除等
+ *   修改之后——只刷新当前页会把前面几页的数据冲掉，列表只剩最后一页、后续翻页也随之错位。
+ * 其它情况（首屏、筛选、排序）从第 1 页重新开始。
+ */
+const loadApiKeys = async (options: { preserveLoaded?: boolean } = {}) => {
   abortController?.abort()
   const controller = new AbortController()
   abortController = controller
@@ -1739,20 +1748,36 @@ const loadApiKeys = async () => {
   loading.value = true
   usageLoading.value = false
   reachedEnd.value = false
+  listEpoch += 1
+  const epoch = listEpoch
+  const lastPage = options.preserveLoaded ? Math.max(1, pagination.value.page) : 1
+  if (!options.preserveLoaded) pagination.value.page = 1
   try {
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, buildListFilters(), {
-      signal
-    })
-    if (signal.aborted) return
-    apiKeys.value = response.items
+    const fetched: ApiKey[] = []
+    let total = 0
+    let pages = 0
+    let fetchedPages = 0
+    for (let page = 1; page <= lastPage; page += 1) {
+      const response = await keysAPI.list(page, pagination.value.page_size, buildListFilters(), { signal })
+      if (signal.aborted || epoch !== listEpoch) return
+      total = response.total
+      pages = response.pages
+      fetchedPages = page
+      fetched.push(...response.items)
+      if (response.items.length === 0) break
+      if (page * pagination.value.page_size >= response.total) break
+    }
+    const seen = new Set<number>()
+    apiKeys.value = fetched.filter((key) => (seen.has(key.id) ? false : (seen.add(key.id), true)))
+    pagination.value.page = Math.max(1, fetchedPages)
     handleSelectionChange(selectedIds.value)
-    pagination.value.total = response.total
-    pagination.value.pages = response.pages
+    pagination.value.total = total
+    pagination.value.pages = pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
+    usageLoading.value = apiKeys.value.length > 0
+    if (apiKeys.value.length > 0) {
+      void loadUsageStats(apiKeys.value.map((k) => k.id), signal)
     }
   } catch (error) {
     if (isAbortError(error)) {
@@ -1823,6 +1848,7 @@ const loadPublicSettings = async () => {
 const loadMoreKeys = async () => {
   if (loading.value || loadingMore.value || !hasMore.value) return
   loadingMore.value = true
+  const epoch = listEpoch
   const nextPage = pagination.value.page + 1
   try {
     const response = await keysAPI.list(
@@ -1830,6 +1856,8 @@ const loadMoreKeys = async () => {
       pagination.value.page_size,
       buildListFilters(),
     )
+    // 期间列表被刷新过（改状态/编辑/删除等）：丢弃这页，避免和刷新后的窗口重复或错位
+    if (epoch !== listEpoch) return
     pagination.value.page = nextPage
     pagination.value.total = response.total
     pagination.value.pages = response.pages
@@ -1908,7 +1936,7 @@ const toggleKeyStatus = async (key: ApiKey) => {
     appStore.showSuccess(
       newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess')
     )
-    loadApiKeys()
+    loadApiKeys({ preserveLoaded: true })
   } catch (error) {
     appStore.showError(t('keys.failedToUpdateStatus'))
   } finally {
@@ -2015,7 +2043,7 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
-    loadApiKeys()
+    loadApiKeys({ preserveLoaded: true })
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
   } finally {
@@ -2134,7 +2162,7 @@ const handleSubmit = async () => {
       }
     }
     closeModals()
-    loadApiKeys()
+    loadApiKeys({ preserveLoaded: true })
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToSave')))
     // Don't advance tour on error
@@ -2158,7 +2186,7 @@ const handleDelete = async () => {
     await keysAPI.delete(target.id)
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
-    loadApiKeys()
+    loadApiKeys({ preserveLoaded: true })
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToDelete')))
   } finally {
@@ -2244,7 +2272,7 @@ const resetRateLimitUsage = async () => {
     await keysAPI.update(selectedKey.value.id, { reset_rate_limit_usage: true })
     appStore.showSuccess(t('keys.rateLimitResetSuccess'))
     // Refresh key data
-    await loadApiKeys()
+    await loadApiKeys({ preserveLoaded: true })
     // Update the editing key with fresh data
     const refreshedKey = apiKeys.value.find(k => k.id === selectedKey.value!.id)
     if (refreshedKey) {
