@@ -64,11 +64,6 @@
             :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
             :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
           <div class="keys__toolbar-end">
-            <CardListViewSwitch
-              v-model="keyViewMode"
-              class="keys__view-switch"
-              :label="lc('密钥显示方式', 'Key layout')"
-            />
             <div ref="columnDropdownRef" class="keys__cols">
               <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -149,7 +144,7 @@
           </button>
         </div>
 
-        <div v-else class="keys__grid" :class="{ 'keys__grid--list': keyViewMode === 'list' }" role="list" :aria-busy="loading">
+        <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <article
             v-for="row in apiKeys"
             :key="row.id"
@@ -194,11 +189,7 @@
               </button>
             </div>
 
-            <component
-              :is="keyViewMode === 'cards' ? OverlayScrollbars : 'div'"
-              class="keys__details"
-              v-bind="keyViewMode === 'cards' ? { options: cardScrollbarOptions, defer: true } : {}"
-            >
+            <OverlayScrollbars class="keys__details" :options="cardScrollbarOptions" defer>
               <dl class="keys__metrics">
                 <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
@@ -290,7 +281,7 @@
                   <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
                 </div>
               </dl>
-            </component>
+            </OverlayScrollbars>
 
             <footer class="keys__card-foot">
               <button
@@ -314,10 +305,6 @@
                 </svg>
               </button>
               <div class="keys__actions">
-                <button type="button" class="keys__action keys__action--use" :title="t('keys.useKey')" @click="usageKey = row">
-                  <Icon name="terminal" size="sm" aria-hidden="true" />
-                  <span class="keys__action-text">{{ t('keys.useKey') }}</span>
-                </button>
                 <button
                   v-if="!publicSettings?.hide_ccs_import_button"
                   type="button"
@@ -392,17 +379,6 @@
       </div>
     </section>
 
-
-    <UseKeyModal
-      v-if="usageKey"
-      :show="true"
-      :api-key="usageKey.key"
-      :base-url="endpointBaseUrl"
-      :platform="usageKey.group?.platform ?? null"
-      :claude-code-only="usageKey.group?.claude_code_only"
-      :allow-messages-dispatch="usageKey.group?.allow_messages_dispatch"
-      @close="usageKey = null"
-    />
 
     <AgentImportDialog
       :show="agentKey !== null"
@@ -1071,7 +1047,6 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
-import CardListViewSwitch from '@/theme/components/common/CardListViewSwitch.vue'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1096,7 +1071,6 @@ import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
-import UseKeyModal from '@/theme/components/keys/UseKeyModal.vue'
 import AgentImportDialog from '@/theme/components/keys/AgentImportDialog.vue'
 import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
@@ -1257,28 +1231,11 @@ const columns = computed<Column[]>(() =>
   allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
 )
 
-type KeyViewMode = 'cards' | 'list'
-const KEY_VIEW_MODE_STORAGE = 'api-keys-view-mode'
-function readKeyViewMode(): KeyViewMode {
-  try {
-    return localStorage.getItem(KEY_VIEW_MODE_STORAGE) === 'list' ? 'list' : 'cards'
-  } catch {
-    return 'cards'
-  }
-}
-const keyViewMode = ref<KeyViewMode>(readKeyViewMode())
 const cardScrollbarOptions: PartialOptions = {
   ...osScrollbarOptions,
   scrollbars: { ...osScrollbarOptions.scrollbars, visibility: 'auto', autoHide: 'never' },
   overflow: { x: 'hidden', y: 'scroll' },
 }
-watch(keyViewMode, (mode) => {
-  try {
-    localStorage.setItem(KEY_VIEW_MODE_STORAGE, mode)
-  } catch {
-    // Storage may be blocked; switching still works for this visit.
-  }
-})
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -1488,7 +1445,6 @@ const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.ca
 const endpointBaseUrl = computed(() =>
   publicSettings.value?.api_base_url?.trim() || buildGatewayUrl('/').replace(/\/$/, '') || window.location.origin
 )
-const usageKey = ref<ApiKey | null>(null)
 const localAgentImportAvailable = canUseLocalAgentImport()
 const agentKey = ref<ApiKey | null>(null)
 /** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
@@ -2450,7 +2406,6 @@ onUnmounted(() => {
   gap: var(--keys-grid-gap);
   min-width: 0;
 }
-.keys__grid--list { grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__details { min-width: 0; }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -3012,14 +2967,14 @@ onUnmounted(() => {
 .keys__card-foot { gap: 8px; padding-top: 10px; }
 
 /* 卡片的标题、密钥和操作固定在中央滚动区之外。详情内容不足时自然收缩。 */
-.keys__grid:not(.keys__grid--list) { align-items: stretch; }
-.keys__grid:not(.keys__grid--list) .keys__card-head,
-.keys__grid:not(.keys__grid--list) .keys__sk,
-.keys__grid:not(.keys__grid--list) .keys__card-foot { flex: none; }
-.keys__grid:not(.keys__grid--list) .keys__card { gap: 8px; padding: 12px; }
-.keys__grid:not(.keys__grid--list) .keys__sk { padding-block: 3px; }
-.keys__grid:not(.keys__grid--list) .keys__card-head { gap: 7px; }
-.keys__grid:not(.keys__grid--list) .keys__name {
+.keys__grid { align-items: stretch; }
+.keys__grid .keys__card-head,
+.keys__grid .keys__sk,
+.keys__grid .keys__card-foot { flex: none; }
+.keys__grid .keys__card { gap: 8px; padding: 12px; }
+.keys__grid .keys__sk { padding-block: 3px; }
+.keys__grid .keys__card-head { gap: 7px; }
+.keys__grid .keys__name {
   flex: 1 1 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3027,13 +2982,17 @@ onUnmounted(() => {
   overflow: hidden;
   line-height: 1.4;
 }
-.keys__grid:not(.keys__grid--list) .keys__metrics { gap: 0 10px; }
-.keys__grid:not(.keys__grid--list) .keys__metric { gap: 1px; padding-block: 3px; }
-.keys__grid:not(.keys__grid--list) .keys__metric dd { line-height: 1.3; }
-.keys__grid:not(.keys__grid--list) .keys__extras { padding-block: 6px; }
-.keys__grid:not(.keys__grid--list) .keys__ratelimit { gap: 3px; }
-.keys__grid:not(.keys__grid--list) .keys__rl-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.keys__grid:not(.keys__grid--list) .keys__rl-cell {
+/* 滚动区内容自身的内边距：上方留出与密钥行的呼吸，下方留出滚到底时的余量 */
+.keys__grid .keys__details .keys__metrics {
+  padding-block: 8px 6px;
+}
+.keys__grid .keys__metrics { gap: 1px 10px; border-top: 0; }
+.keys__grid .keys__metric { gap: 1px; padding-block: 3px; }
+.keys__grid .keys__metric dd { line-height: 1.3; }
+.keys__grid .keys__extras { padding-block: 6px; }
+.keys__grid .keys__ratelimit { gap: 3px; }
+.keys__grid .keys__rl-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.keys__grid .keys__rl-cell {
   display: grid;
   grid-template-columns: 2.2em minmax(0, 1fr) auto;
   gap: 2px 6px;
@@ -3043,59 +3002,37 @@ onUnmounted(() => {
   border-radius: 0;
   background: transparent;
 }
-.keys__grid:not(.keys__grid--list) .keys__rl-w { grid-area: 1 / 1; color: var(--st-ink-2); font-weight: 600; }
-.keys__grid:not(.keys__grid--list) .keys__rl-amt { grid-area: 1 / 2; font-size: 0.74rem; }
-.keys__grid:not(.keys__grid--list) .keys__rl-reset { grid-area: 1 / 3; white-space: nowrap; }
-.keys__grid:not(.keys__grid--list) .keys__rl-cell .keys__bar {
+.keys__grid .keys__rl-w { grid-area: 1 / 1; color: var(--st-ink-2); font-weight: 600; }
+.keys__grid .keys__rl-amt { grid-area: 1 / 2; font-size: 0.74rem; }
+.keys__grid .keys__rl-reset { grid-area: 1 / 3; white-space: nowrap; }
+.keys__grid .keys__rl-cell .keys__bar {
   grid-area: 2 / 2 / 3 / -1;
   height: 3px;
   background: var(--st-bg-soft);
 }
-.keys__grid:not(.keys__grid--list) .keys__card-foot { gap: 5px; padding-top: 6px; }
-.keys__grid:not(.keys__grid--list) .keys__actions { gap: 5px; }
+.keys__grid .keys__card-foot { gap: 5px; padding-top: 6px; }
+.keys__grid .keys__actions { gap: 5px; }
 @media (min-width: 900px) {
-  .keys__grid:not(.keys__grid--list) .keys__action { min-height: 32px; padding: 3px; gap: 3px; }
-  .keys__grid:not(.keys__grid--list) .keys__group-btn { padding-block: 5px; }
+  .keys__grid .keys__action { min-height: 32px; padding: 3px; gap: 3px; }
+  .keys__grid .keys__group-btn { padding-block: 5px; }
 }
-.keys__grid:not(.keys__grid--list) .keys__metric:has([data-test="last-used-ip"]) {
+.keys__grid .keys__metric:has([data-test="last-used-ip"]) {
   grid-column: 1 / -1;
 }
-.keys__grid:not(.keys__grid--list) .keys__details {
+/* 详情区：卡片内部独立滚动。速率限制启用时内容更多，用上限 + 内部滚动控制卡片高度；
+   未启用（或隐藏该列）时按内容撑开，不再出现"明明很短却有滚动条"的情况。 */
+.keys__grid .keys__details {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: clamp(150px, 22dvh, 185px);
+  max-height: clamp(170px, 24dvh, 215px);
   padding-inline-end: 8px;
   margin-inline-end: -8px;
 }
+.keys__card:not(:has(.keys__rl-grid)) .keys__details { max-height: none; }
 
-/* 列表让密钥和操作对齐，指标在宽屏排成紧凑的多列。 */
-.keys__grid--list .keys__card { gap: 10px 18px; }
-.keys__grid--list .keys__metric { padding-block: 5px; }
-.keys__grid--list .keys__extras { order: 1; }
+/* 速率限制未启用时，标题靠左、状态徽章靠右，只占一行。 */
 .keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
-
-@container (min-width: 740px) {
-  .keys__grid--list .keys__card {
-    display: grid;
-    grid-template:
-      "identity key" auto
-      "details actions" auto
-      / minmax(0, 1fr) clamp(280px, 34%, 340px);
-    padding-block: 12px;
-  }
-  .keys__grid--list .keys__card-head { grid-area: identity; }
-  .keys__grid--list .keys__card:not(:has(> .keys__sk)) .keys__card-head { grid-column: 1 / -1; }
-  .keys__grid--list .keys__card-head .keys__status { margin-inline-start: 0; }
-  .keys__grid--list .keys__sk { grid-area: key; padding-block: 3px; }
-  .keys__grid--list .keys__details { grid-area: details; }
-  .keys__grid--list .keys__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .keys__grid--list .keys__card-foot { grid-area: actions; min-width: 0; margin-top: 0; }
-}
-@container (min-width: 960px) {
-  .keys__grid--list .keys__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .keys__grid--list .keys__rl-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-}
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
 /* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
