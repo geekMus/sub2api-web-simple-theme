@@ -37,9 +37,9 @@
           </router-link>
         </div>
 
-        <p v-if="contactInfo" class="closed__contact">
+        <p v-if="contactSummary" class="closed__contact">
           {{ c('auth.closed.contact') }}
-          <span>{{ contactInfo }}</span>
+          <span>{{ contactSummary }}</span>
         </p>
       </div>
 
@@ -321,6 +321,7 @@
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { formatContactSummary, parseContactInfo } from '@/theme/utils/contactChannels'
 import AuthLayout from '@/theme/components/shell/AuthLayout.vue'
 import RegistrationClosedArt from '@/theme/components/auth/RegistrationClosedArt.vue'
 import { useAuthCopy } from '@/composables/copy/auth'
@@ -401,6 +402,9 @@ const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
 const siteName = ref<string>('Sub2API')
 const contactInfo = ref<string>('')
+const contactSummary = computed(() =>
+  formatContactSummary(parseContactInfo(contactInfo.value), String(locale.value || '').toLowerCase().startsWith('zh')),
+)
 const linuxdoOAuthEnabled = ref<boolean>(false)
 const wechatOAuthEnabled = ref<boolean>(false)
 const oidcOAuthEnabled = ref<boolean>(false)

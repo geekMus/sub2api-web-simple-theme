@@ -2,13 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
-import { useClipboard } from '@/composables/useClipboard'
+import { useAppStore } from '@/stores/app'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { UsageLog } from '@/types'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { isChannelMonitorRouteEnabled } from '@/utils/featureFlags'
-import { QQ_GROUP_ID, QQ_GROUP_JOIN_URL } from '@/theme/utils/qqGroup'
+import { parseContactInfo } from '@/theme/utils/contactChannels'
+import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
@@ -21,16 +22,14 @@ import AnnouncementDetailDialog from '@/theme/components/user/common/Announcemen
 import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 
 const authStore = useAuthStore()
+const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
-const { copied: groupCopied, copyToClipboard } = useClipboard()
 const { c } = useUserCoreCopy()
-const { t, locale } = useI18n()
-const lc = (zh: string, en: string) => (locale.value.startsWith('zh') ? zh : en)
+const { t } = useI18n()
 const monitorEnabled = computed(isChannelMonitorRouteEnabled)
-
-function copyGroupId() {
-  void copyToClipboard(QQ_GROUP_ID, lc('已复制 QQ 群号', 'QQ group ID copied'))
-}
+const hasContactChannels = computed(
+  () => parseContactInfo(appStore.cachedPublicSettings?.contact_info).channels.length > 0,
+)
 
 const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
@@ -171,7 +170,7 @@ onBeforeUnmount(() => {
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <div class="dash__notice-row dash__notice-row--with-group">
+        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-group': hasContactChannels }">
           <button
             type="button"
             class="st-card dash__notice"
@@ -198,32 +197,7 @@ onBeforeUnmount(() => {
             </span>
             <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
           </button>
-          <div class="st-card dash__group">
-            <a
-              class="dash__group-link"
-              :href="QQ_GROUP_JOIN_URL"
-              target="_blank"
-              rel="noopener"
-              :title="lc('点击加入 QQ 群', 'Click to join the QQ group')"
-              :aria-label="lc('加入北辰官方 QQ 群', 'Join the Beichen official QQ group')"
-            >
-              <span class="dash__group-label">
-                <Icon name="users" size="sm" aria-hidden="true" />
-                {{ lc('官方 QQ 群', 'QQ Group') }}
-              </span>
-              <strong class="dash__group-value">
-                <span class="st-num">{{ QQ_GROUP_ID }}</span>
-              </strong>
-            </a>
-            <button
-              type="button"
-              class="dash__group-copy"
-              :aria-label="lc('复制 QQ 群号', 'Copy QQ group ID')"
-              @click="copyGroupId"
-            >
-              <Icon :name="groupCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
-            </button>
-          </div>
+          <ContactChannels v-if="hasContactChannels" variant="compact" />
         </div>
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
@@ -282,58 +256,8 @@ onBeforeUnmount(() => {
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
 .dash__notice:disabled { cursor: default; }
-.dash__notice:not(:disabled):hover,
-.dash__group:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
-.dash__notice:focus-visible,
-.dash__group-link:focus-visible,
-.dash__group-copy:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.dash__group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 48px;
-  padding: 9px 8px 9px 10px;
-  border-radius: var(--st-r-md);
-  color: var(--st-ink-2);
-  font-size: 0.8rem;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
-}
-.dash__group-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.dash__group-label { display: flex; align-items: center; gap: 6px; flex: none; }
-.dash__group-label svg { color: var(--st-brand-text); }
-.dash__group-value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--st-ink);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dash__group-copy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: var(--st-r-xs);
-  background: transparent;
-  color: var(--st-brand-text);
-  cursor: pointer;
-}
-.dash__group-copy:hover { background: var(--st-brand-soft); }
+.dash__notice:not(:disabled):hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
+.dash__notice:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .dash__notice-placeholder { color: var(--st-ink-2); font-size: 0.8rem; }
 .dash__notice-tag {
   display: flex;

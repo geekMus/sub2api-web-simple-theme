@@ -104,7 +104,7 @@
             :api-base-url="endpointBaseUrl"
             :custom-endpoints="publicSettings?.custom_endpoints || []"
           />
-          <QQGroupCard class="keys__qq-group" />
+          <ContactChannels variant="inline" class="keys__qq-group" />
         </div>
 
         <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
@@ -1080,7 +1080,7 @@ import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import SearchInput from '@/theme/components/common/SearchInput.vue'
 	import Icon from '@/theme/components/icons/Icon.vue'
 	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
-	import QQGroupCard from '@/theme/components/keys/QQGroupCard.vue'
+	import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'

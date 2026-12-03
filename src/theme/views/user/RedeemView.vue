@@ -148,9 +148,9 @@
               <li>{{ t('redeem.codeRule1') }}</li>
               <li>{{ t('redeem.codeRule2') }}</li>
             </ul>
-            <p v-if="contactInfo" class="redeem__notes-contact">
+            <p v-if="contactSummary" class="redeem__notes-contact">
               {{ t('common.contactSupport') }}
-              <span>{{ contactInfo }}</span>
+              <span>{{ contactSummary }}</span>
             </p>
           </div>
         </aside>
@@ -162,6 +162,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatContactSummary, parseContactInfo } from '@/theme/utils/contactChannels'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
@@ -172,7 +173,7 @@ import Icon from '@/theme/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { c } = useBillingCopy()
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -203,6 +204,9 @@ const historyTotal = ref(0)
 let historyRequest = 0
 let loadedHistoryPageSize = 20
 const contactInfo = ref('')
+const contactSummary = computed(() =>
+  formatContactSummary(parseContactInfo(contactInfo.value), String(locale.value || '').toLowerCase().startsWith('zh')),
+)
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
