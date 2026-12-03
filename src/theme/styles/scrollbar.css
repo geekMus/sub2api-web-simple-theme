@@ -28,9 +28,10 @@
   --os-track-bg-hover: transparent;
   --os-track-bg-active: transparent;
   --os-handle-border-radius: 999px;
-  --os-handle-bg: color-mix(in srgb, var(--st-chart-1, #5c7a00) 55%, transparent);
-  --os-handle-bg-hover: color-mix(in srgb, var(--st-chart-1, #5c7a00) 85%, transparent);
-  --os-handle-bg-active: var(--st-chart-1, #5c7a00);
+  /* 高对比：品牌实色打底，悬浮/拖拽再加深，浅色/暗色主题都清晰可辨 */
+  --os-handle-bg: var(--st-brand-text);
+  --os-handle-bg-hover: var(--st-brand);
+  --os-handle-bg-active: color-mix(in srgb, var(--st-brand) 75%, var(--st-ink));
   --os-handle-min-size: 36px;
   --os-handle-interactive-area-offset: 6px;
 }
