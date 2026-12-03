@@ -52,6 +52,8 @@ const zh: Dict = {
   'recharge.subscription': '订阅',
   'recharge.plans': '购买套餐',
   'recharge.cards': '第三方卡密',
+  // 侧栏「其他」组的充值中心入口：余额充值已拆为独立子页，这里只剩第三方渠道
+  'recharge.thirdparty': '第三方充值',
   // ── 充值（第三方卡密商城嵌入） ──
   'topup.methods': '充值渠道',
   'topup.hint': '由第三方卡密商城完成支付，购买后到「兑换」里兑换。',
@@ -250,6 +252,7 @@ const en: Dict = {
   'recharge.subscription': 'Subscriptions',
   'recharge.plans': 'Buy a plan',
   'recharge.cards': 'Third-party codes',
+  'recharge.thirdparty': 'Third-party top-up',
   'topup.methods': 'Top-up channels',
   'topup.hint': 'Payment is handled by a third-party card shop; redeem the code afterwards.',
   'topup.openExternal': 'Open in new tab',

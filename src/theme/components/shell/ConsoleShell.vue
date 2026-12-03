@@ -288,7 +288,7 @@ const railGroups = computed(() => [
     key: 'other',
     label: t('dashboard.consoleResources'),
     items: [
-      { to: '/topup', label: c('nav.recharge') },
+      { to: '/topup', label: c('recharge.thirdparty') },
       { to: '/activities', label: t('dashboard.activityCenter') },
       { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
     ],
