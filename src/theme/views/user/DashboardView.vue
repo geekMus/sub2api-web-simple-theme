@@ -2,13 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
-import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { UsageLog } from '@/types'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { isChannelMonitorRouteEnabled } from '@/utils/featureFlags'
+import { QQ_GROUP_ID, QQ_GROUP_JOIN_URL } from '@/theme/utils/qqGroup'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
@@ -20,13 +20,16 @@ import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/us
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
 
 const authStore = useAuthStore()
-const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
-const { copied: contactCopied, copyToClipboard } = useClipboard()
-const contactInfo = computed(() => appStore.contactInfo.trim())
+const { copied: groupCopied, copyToClipboard } = useClipboard()
 const { c } = useUserCoreCopy()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (locale.value.startsWith('zh') ? zh : en)
 const monitorEnabled = computed(isChannelMonitorRouteEnabled)
+
+function copyGroupId() {
+  void copyToClipboard(QQ_GROUP_ID, lc('已复制 QQ 群号', 'QQ group ID copied'))
+}
 
 const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
@@ -136,7 +139,7 @@ onBeforeUnmount(() => {
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-support': contactInfo }">
+        <div class="dash__notice-row dash__notice-row--with-group">
           <button
             type="button"
             class="st-card dash__notice"
@@ -163,18 +166,33 @@ onBeforeUnmount(() => {
             </span>
             <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
           </button>
-          <button
-            v-if="contactInfo"
-            type="button"
-            class="st-card dash__contact"
-            :title="contactInfo"
-            :aria-label="t('common.contactSupport') + ' · ' + contactInfo + ' · ' + t('common.copy')"
-            @click="copyToClipboard(contactInfo)"
-          >
-            <span class="dash__contact-label">{{ t('common.contactSupport') }}</span>
-            <strong class="dash__contact-value">{{ contactInfo }}</strong>
-            <Icon :name="contactCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
-          </button>
+          <div class="st-card dash__group">
+            <a
+              class="dash__group-link"
+              :href="QQ_GROUP_JOIN_URL"
+              target="_blank"
+              rel="noopener"
+              :title="lc('点击加入 QQ 群', 'Click to join the QQ group')"
+              :aria-label="lc('加入北辰官方 QQ 群', 'Join the Beichen official QQ group')"
+            >
+              <span class="dash__group-label">
+                <Icon name="users" size="sm" aria-hidden="true" />
+                {{ lc('官方 QQ 群', 'QQ Group') }}
+              </span>
+              <strong class="dash__group-value">
+                {{ lc('群号', 'Group ID') }}
+                <span class="st-num">{{ QQ_GROUP_ID }}</span>
+              </strong>
+            </a>
+            <button
+              type="button"
+              class="dash__group-copy"
+              :aria-label="lc('复制 QQ 群号', 'Copy QQ group ID')"
+              @click="copyGroupId"
+            >
+              <Icon :name="groupCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
@@ -234,25 +252,57 @@ onBeforeUnmount(() => {
 }
 .dash__notice:disabled { cursor: default; }
 .dash__notice:not(:disabled):hover,
-.dash__contact:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
+.dash__group:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
 .dash__notice:focus-visible,
-.dash__contact:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.dash__contact {
+.dash__group-link:focus-visible,
+.dash__group-copy:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.dash__group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
   min-height: 48px;
-  padding: 9px 12px;
+  padding: 9px 8px 9px 12px;
   border-radius: var(--st-r-md);
   color: var(--st-ink-2);
   font-size: 0.8rem;
-  text-align: start;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+}
+.dash__group-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.dash__group-label { display: flex; align-items: center; gap: 6px; flex: none; }
+.dash__group-label svg { color: var(--st-brand-text); }
+.dash__group-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash__group-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--st-r-xs);
+  background: transparent;
+  color: var(--st-brand-text);
   cursor: pointer;
 }
-.dash__contact-label { flex: none; }
-.dash__contact-value { flex: 1; min-width: 0; overflow: hidden; color: var(--st-ink); text-overflow: ellipsis; white-space: nowrap; }
-.dash__contact svg { flex: none; color: var(--st-brand-text); }
+.dash__group-copy:hover { background: var(--st-brand-soft); }
 .dash__notice-placeholder { color: var(--st-ink-2); font-size: 0.8rem; }
 .dash__notice-tag {
   display: flex;
@@ -304,7 +354,7 @@ onBeforeUnmount(() => {
   .dash__loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 680px) {
-  .dash__notice-row--with-support { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
+  .dash__notice-row--with-group { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
 }
 @container (min-width: 740px) {
   .dash__bottom--with-status { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }

@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
+import { QQ_GROUP_ID, QQ_GROUP_JOIN_URL as joinUrl } from '@/theme/utils/qqGroup'
 import Icon from '@/theme/components/icons/Icon.vue'
 
-const groupId = '1130040804'
-// 官方加群链接：QQ 客户端「群资料 → 分享 → 复制链接」生成，k/authKey 为群专属凭据，有时效（约 7 天）。
-// 失效后在 QQ 里重新生成并替换此链接；不要退回 mqqapi:// 之类的 scheme——最新版 NTQQ 桌面端不响应，
-// 由 qm.qq.com 官方中间页负责唤起客户端是唯一随版本更新持续维护的路径。
-const joinUrl =
-  'https://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=-cMD2EengT9hedFlP3DwGa9OUy35olor&authKey=DGDaSvfocxXWwg1Ulube8BAgBTCUKa0MttyrM7DbzaJUnC03diWtkHxQAejy0%2Bev&noverify=0&group_code=1130040804'
+const groupId = QQ_GROUP_ID
 
 const { locale } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
