@@ -5,7 +5,6 @@ import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { loadEnvFile } from './scripts/env'
 import { devAgentImport } from './scripts/dev-agent-import'
-import { devImportAuth } from './scripts/dev-import-auth'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -170,7 +169,6 @@ export default defineConfig(() => {
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env),
-      devImportAuth(env.VITE_LOCAL_IMPORT_AUTH !== '0'),
       ...(env.VITE_LOCAL_AGENT_IMPORT === '1' ? [devAgentImport()] : []),
     ],
   resolve: {
