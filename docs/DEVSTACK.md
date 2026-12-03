@@ -73,7 +73,7 @@ bun run dev                # 或 bun run dev:backend
 - 启动时读取 `.env`：`STACK_SETUP=1` **且后端尚未初始化**时进入 Setup 模式——
   后端启动环境不带 `AUTO_SETUP` / `ADMIN_*`，停在安装向导，**不自动创建任何账号**。
 - 已初始化的库不受影响：检测到已初始化就照常启动（打印「跳过安装向导」）。
-- 向导必须从**后端端口**打开：http://127.0.0.1:8080/setup（页面和 `/assets/**` 由后端内嵌前端提供，
+- 向导必须从**后端端口**打开：http://127.0.0.1:8891/setup（页面和 `/assets/**` 由后端内嵌前端提供，
   走 vite 的 3000 端口会白屏）。填表用项目自带的数据库与缓存：
 
 | 项 | 值 |
@@ -101,7 +101,7 @@ bun run dev                # 或 bun run dev:backend
 | 变量 | 默认行为 | 生效范围 |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | 同源 `/api/v1` | 浏览器业务请求。可用相对路径或带 `/api/v1` 的完整 URL。改变生产环境的浏览器请求地址需要重建产物。 |
-| `VITE_DEV_PROXY_TARGET` | `http://localhost:8080` | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
+| `VITE_DEV_PROXY_TARGET` | `http://localhost:8891` | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
 | `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，在本机密钥页启用 Agent 导入。 |
@@ -213,7 +213,7 @@ curl -fsS http://localhost:3000/api/v1/settings/public
   ✅ 就绪  ·  耗时 5.1s
   ╭──────────────────────────────────────────╮
   │ 前端        http://localhost:3000        │
-  │ 后端        http://127.0.0.1:8080        │
+  │ 后端        http://127.0.0.1:8891        │
   │ 日志        .devstack\logs\dev-start.log │
   │ 停止        Ctrl+C                       │
   ╰──────────────────────────────────────────╯
@@ -243,7 +243,7 @@ Vite 使用 `server.warmup.clientFiles` 预编译首屏文件。启动脚本在�
 | 服务 | 端口 | 占用时的行为 |
 | --- | --- | --- |
 | 前端 | `3000` | 依次尝试下一端口，以启动输出为准 |
-| 后端 | `8080` | 启动失败 |
+| 后端 | `8891` | 启动失败 |
 | PostgreSQL | `55432` | 启动失败 |
 | Redis | `56379` | 启动失败 |
 | Mock 上游 | `18080` | 已有实例则复用 |
