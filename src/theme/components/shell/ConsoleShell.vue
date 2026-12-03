@@ -290,6 +290,7 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     items: [
       { to: '/dashboard', label: c('nav.overview') },
       { to: '/usage', label: c('nav.usageRecords') },
+      { to: '/keys', label: c('nav.passes') },
       ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
       ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
     ],
@@ -298,7 +299,6 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     key: 'models',
     label: c('console.groups.models'),
     items: [
-      { to: '/keys', label: c('nav.passes') },
       { to: '/model-plaza', label: t('modelPlaza.title') },
       { to: '/available-channels', label: c('nav.channels') },
       { to: '/monitor', label: t('nav.channelStatus') },
@@ -308,13 +308,13 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
+      { to: '/profile', label: c('nav.profile') },
       { to: '/topup', label: c('nav.recharge') },
       ...(resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.payment)
         ? [{ to: '/orders', label: t('nav.myOrders') }]
         : []),
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
-      { to: '/profile', label: c('nav.profile') },
     ],
   },
   ...(customPageLinks.value.length ? [{
