@@ -3017,7 +3017,14 @@ onUnmounted(() => {
 .keys__grid .keys__details .keys__metrics {
   padding-block: 8px 6px;
 }
-.keys__grid .keys__metrics { gap: 1px 10px; border-top: 0; }
+.keys__grid .keys__metrics {
+  gap: 1px 16px;
+  border-top: 0;
+  /* 两列详情按内容宽度排布并靠两侧：左列贴左、右列贴右，左右留白对称，
+     不再让所有内容挤在卡片左半边。 */
+  grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+  justify-content: space-between;
+}
 .keys__grid .keys__metric { gap: 1px; padding-block: 3px; }
 .keys__grid .keys__metric dd { line-height: 1.3; }
 .keys__grid .keys__extras { padding-block: 6px; }
