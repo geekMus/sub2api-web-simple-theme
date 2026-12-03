@@ -2351,15 +2351,18 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
-/* 端点和联系方式共享一行：各自按内容取宽，不做等分；放不下时自动换行。 */
+/* 端点和联系方式共享一行：端点贴左、加群贴右，各自按内容取宽；放不下时自动换行。 */
 .keys__links {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  justify-content: space-between;
   gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
 .keys__links > :first-child { flex: 0 1 auto; min-width: 0; }
+/* 只剩一个模块时不要被 space-between 推到中间或右侧 */
+.keys__links > :only-child { margin-inline-end: auto; }
 .keys__qq-group { flex: 0 0 auto; }
 @media (max-width: 1023px) {
   .keys__links { flex-direction: column; align-items: stretch; }

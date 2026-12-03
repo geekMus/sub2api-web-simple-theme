@@ -73,12 +73,8 @@ onBeforeUnmount(() => {
       <span class="keys-ep__div" aria-hidden="true">|</span>
 
       <div class="keys-ep__value">
-        <div class="keys-ep__tip" role="tooltip">
-          <p v-if="item.description" class="keys-ep__tip-desc">{{ item.description }}</p>
-          <p class="keys-ep__tip-hint">
-            <span class="keys-ep__dot" aria-hidden="true"></span>
-            {{ tooltipHint(item.endpoint) }}
-          </p>
+        <div v-if="item.description" class="keys-ep__tip" role="tooltip">
+          <p class="keys-ep__tip-desc">{{ item.description }}</p>
         </div>
 
         <code
@@ -157,11 +153,6 @@ onBeforeUnmount(() => {
 .keys-ep__value:hover .keys-ep__tip,
 .keys-ep__value:focus-within .keys-ep__tip { opacity: 1; transform: translateX(-50%) translateY(0); }
 .keys-ep__tip-desc { font-size: 0.74rem; line-height: 1.55; color: var(--st-ink-2); overflow-wrap: anywhere; }
-.keys-ep__tip-hint {
-  display: flex; align-items: center; gap: 5px; margin-top: 4px;
-  font-size: 0.7rem; color: var(--st-ink-2);
-}
-.keys-ep__dot { width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand); flex: none; }
 .keys-ep__code {
   flex: 1 1 auto; min-width: 0;
   overflow-wrap: anywhere;
