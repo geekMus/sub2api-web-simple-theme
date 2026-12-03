@@ -26,7 +26,7 @@ Windows 下，开发栈用 `huge_pages=off` 启动 PostgreSQL，避免普通终�
 2. **需要下载** → PostgreSQL / Redis / 后端**并行下载**（PG 下完立刻 initdb，
    与另外两个下载重叠），全部就绪后才进入启动阶段。
 3. **不需要下载**（第二次及以后）→ 跳过整个下载阶段，直接启动。
-4. **启动**：PG 与 Redis 并行 → 后端（首次初始化自动预置三个开发账号）。
+4. **启动**：PostgreSQL、Redis、Mock 上游并行 → 后端（首次初始化自动预置三个开发账号）。
    前端不依赖后端栈，从第一阶段就并行启动，vite 预热与数据库初始化重叠。
 
 ## 快速开始
@@ -92,7 +92,7 @@ bun run dev                # 或 bun run dev:backend
 
 ## 环境配置
 
-首次需要自定义配置时，把 [env.example](../env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
+首次需要自定义配置时，把 [.env.example](../.env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
 
 项目的 dotenv 加载器只显式读取根目录的 `.env`。Vite 关闭了自身的多文件加载与自动公开变量功能。已进入进程环境的同名变量优先，包括由终端、CI 或 Bun 预加载的变量。配置值按字面读取，请填写实际值。开发服务器和预览需要重新启动才能读取配置，构建到浏览器里的值需要重新构建。
 
@@ -192,38 +192,63 @@ curl -fsS http://localhost:3000/api/v1/settings/public
 
 ## 启动输出与日志
 
-启动时先打一行横幅，然后是固定几行任务进度：进行中的任务左侧是转动的时钟 emoji、右侧显示已耗时，
-下载中的行换成 Bun 同款的 🚚 加进度条与速度；全部完成后整块收掉，换成带框的地址表。
+启动时先打一行横幅，然后是固定几行任务进度：每个任务左侧是它的**阶段 emoji**、右侧是实时耗时；
+下载行换成 Bun 同款的 🚚 加进度条与速度。全部完成后整块收掉，换成带框的地址表。
 
-图标全程用 emoji，取自 Bun 包管理器输出的同一套语义（`🔍` 解析、`🚚` 下载、`📦` 安装、`⚙️` 执行、
-`✅` 完成、`❌` 失败、`⚪` 等待、`➖` 跳过），任务完成后把图标换成 ✅。
+图标全部取自 Bun 包管理器（`ProgressStrings.rs`）的同一套语义：
+
+| 场景 | 图标 |
+| --- | --- |
+| 等待 | `⚪` |
+| 环境检测（运行中） | `🔍` |
+| 下载（运行中） | `🚚` + 进度条 |
+| 安装 / 初始化 | `📦` |
+| 启动服务（运行中） | `🔧` |
+| 前端（运行中） | `🌐` |
+| 完成 | `🟢` |
+| 失败 | `🔴` |
+| 跳过 | `➖` |
+
+运行中不换字形（Bun 自己也没有逐行 spinner），进度由右侧耗时与下载进度条体现。
+
+列要对齐，有两条硬约束：
+
+1. **只用 emoji，不混文本符号**：`✔ ✖ ◍` 是「东亚歧义宽度」，同一个码点在不同终端占 1 列还是
+   2 列不一定，和 emoji 混排时标题列必然错位。
+2. **只用默认 emoji 呈现的码点**（Unicode `Emoji_Presentation=Yes`）：`⚙️`（U+2699 + U+FE0F）、
+   `➡️`（U+27A1 + U+FE0F）本质是文本符号，部分终端按 1 列渲染，那一行会比别的行左移一格。
+
+`ui.ts` 在模块加载时自检：图标含 `U+FE0F`、码点不在 emoji 呈现区间、或显示宽度不是 2，直接抛错。
 
 ```
   📦 sub2api-web-simple-theme
     bun dev  ·  按 Ctrl+C 停止
 
-  🕐 环境检测    检查端口与路径
+  🔍 环境检测    检查端口与路径
   🚚 下载 PostgreSQL  ████████░░░░░░░░░░  42%  9.2 / 22.0MB · 1.4MB/s
   ⚪ Redis
   ⚪ 后端
 
-  ✅ 就绪  ·  耗时 5.1s
+  🟢 就绪  ·  耗时 5.1s
   ╭──────────────────────────────────────────╮
   │ 前端        http://localhost:3000        │
   │ 后端        http://127.0.0.1:8891        │
+  │ PostgreSQL  127.0.0.1:55432              │
+  │ Redis       127.0.0.1:56379              │
   │ 日志        .devstack\logs\dev-start.log │
   │ 停止        Ctrl+C                       │
   ╰──────────────────────────────────────────╯
 ```
 
-非交互终端（重定向、CI）自动降级：不转动画、不画框、逐行输出状态变化。
-终端字体对 emoji 支持不好时，设 `STACK_ASCII=1` 退回几何符号版本（`○ ◐ ✓ ✕`）。
+非交互终端（重定向、CI）自动降级：不原地刷新、不画框，逐行输出状态变化；
+`STACK_NO_PROGRESS=1` 让交互终端也逐行输出，`STACK_ASCII=1` 退回几何符号图标，
+`NO_COLOR=1` / `STACK_NO_COLOR=1` 关闭颜色。
 渲染由 `scripts/devstack/progress.ts` 实现（不依赖进度库）；图标、颜色、进度条、横幅与地址框
 都集中在 `scripts/devstack/ui.ts`，换样式只改那一个文件。
 
 默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
 需要同时看后端日志时：`bun run dev --backend-logs`（或 `--verbose`），所有服务日志带
-`[前端]` / `[后端]` / `[数据库]` / `[缓存]` 前缀。
+`[前端]` / `[后端]` / `[PostgreSQL]` / `[Redis]` / `[Mock 上游]` 前缀——和任务板里的名字是同一套。
 
 | 文件（.devstack/logs/） | 内容 |
 | --- | --- |
@@ -256,12 +281,14 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 下载源
 
-默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。取消 [env.example](../env.example) 里镜像预设的注释即可启用。每项只接受一个 HTTP(S) 地址，留空或填 `off` 使用官方源。
+默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。
+加速站在 [.env.example](../.env.example) 里给了示例，取消对应注释即可启用。
+每项**只能配 1 个** HTTP(S) 地址（配多个会直接报错）；留空或写 `off` 使用官方源。
 
 | 变量 | 默认值 | 行为 |
 | --- | --- | --- |
-| `STACK_MIRROR_GITHUB` | 留空 | 预设 `https://github.geekmus.com`。下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
-| `STACK_MIRROR_MAVEN` | 留空 | 预设 `https://maven.aliyun.com/repository/public`。下载先尝试镜像，失败后再尝试 Maven Central。 |
+| `STACK_MIRROR_GITHUB` | 留空 | GitHub 加速前缀（示例值见 `.env.example`）。生效时先试「前缀 + 原始 URL」，失败再走官方。 |
+| `STACK_MIRROR_MAVEN` | 留空 | Maven 仓库地址，路径结构与 Central 一致（示例值见 `.env.example`）。先试镜像，失败再走 Maven Central。 |
 | `STACK_MIRROR_GIT` | 留空 | 预留项，当前下载链路使用归档，`status` 可显示此设置。 |
 | `STACK_DOWNLOAD_STALL_MS` | `60000` | 连续未收到字节的毫秒阈值，适用于等待响应及接收正文。 |
 

@@ -19,7 +19,7 @@ Vue 3 + Vite 7 + TypeScript + Pinia + Tailwind，Bun 1.3。
 改账号：改这两个文件，然后 `bun run devstack reset && bun run dev`（只在首次建库时生效）。
 
 不想让脚本建号、要验证真实首次安装流程：在 `.env` 设 `STACK_SETUP=1`，然后
-`bun run devstack reset && bun run dev`，打开 http://127.0.0.1:8080/setup，使用 PostgreSQL
+`bun run devstack reset && bun run dev`，打开 http://127.0.0.1:8891/setup，使用 PostgreSQL
 `127.0.0.1:55432`（用户、密码、库分别为 `sub2api`、`sub2api`、`postgres`）和 Redis `127.0.0.1:56379`。
 安装完成后命令会重启后端（不会自动创建任何账号）。详见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
@@ -47,11 +47,11 @@ bun run dev              # 首次下载缺失的组件，之后复用
 三条命令都在当前终端前台运行。启动时显示进度，就绪后显示运行日志。按 `Ctrl+C` 会停止本次
 命令启动的服务，在 Windows 交互终端中无需回复批处理的 `Y/N` 提示。
 
-后端、PostgreSQL 与 Redis 分别固定使用 `8080`、`55432` 和 `56379`。所需端口已被占用时启动失败，
+后端、PostgreSQL 与 Redis 分别固定使用 `8891`、`55432` 和 `56379`。所需端口已被占用时启动失败，
 已有进程继续运行。前端从 `3000` 开始找空闲端口，访问启动输出中的前端地址。
 维护命令和日志位置见 [docs/DEVSTACK.md](./docs/DEVSTACK.md)。
 
-需要自定义配置时，将 [env.example](./env.example) 复制为项目根目录的 `.env`。变量的默认值、作用阶段和覆盖顺序见 [开发栈环境配置](./docs/DEVSTACK.md#环境配置)。
+需要自定义配置时，将 [.env.example](./.env.example) 复制为项目根目录的 `.env`。变量的默认值、作用阶段和覆盖顺序见 [开发栈环境配置](./docs/DEVSTACK.md#环境配置)。
 
 要在本地前端调试**别人已部署的 sub2api 中转站**，在 `.env` 设
 `VITE_DEV_PROXY_TARGET=https://对方域名`，运行 `bun run dev:web`。前端开发服务器会把 `/api`、
@@ -69,9 +69,9 @@ Nginx 需要 SPA 回退，否则刷新子路由 404：
 
 ```nginx
 location /      { try_files $uri $uri/ /index.html; }
-location /api   { proxy_pass http://127.0.0.1:8080; }
-location /v1    { proxy_pass http://127.0.0.1:8080; }
-location /setup { proxy_pass http://127.0.0.1:8080; }
+location /api   { proxy_pass http://127.0.0.1:8891; }
+location /v1    { proxy_pass http://127.0.0.1:8891; }
+location /setup { proxy_pass http://127.0.0.1:8891; }
 ```
 
 ## 项目结构
