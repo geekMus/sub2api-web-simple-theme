@@ -92,7 +92,7 @@ export const PATHS = {
 /** 固定端口契约：不与系统服务（5432/6379）冲突，冲突即报错不接管。 */
 export const PORTS = {
   frontend: 3000,
-  backend: 8080,
+  backend: 8891,
   postgres: 55432,
   redis: 56379,
   /** 本地 mock 上游模型服务（给 USD 演示用户造真实用量，见 mock-upstream.ts） */
