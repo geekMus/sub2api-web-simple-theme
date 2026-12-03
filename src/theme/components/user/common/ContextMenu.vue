@@ -1,34 +1,6 @@
-<template>
-  <Teleport to="body">
-    <Transition name="ctx-fade">
-      <div
-        v-if="open"
-        ref="menuRef"
-        class="ctx"
-        role="menu"
-        :style="positionStyle"
-        @click.stop
-        @contextmenu.prevent
-      >
-        <button
-          v-for="item in items"
-          :key="item.key"
-          type="button"
-          class="ctx__item"
-          :class="{ 'ctx__item--danger': item.danger, 'ctx__item--disabled': item.disabled }"
-          :disabled="item.disabled"
-          role="menuitem"
-          @click="emit('select', item.key)"
-        >
-          <span class="ctx__label">{{ item.label }}</span>
-        </button>
-      </div>
-    </Transition>
-  </Teleport>
-</template>
-
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot } from 'reka-ui'
 
 interface ContextMenuItem {
   key: string
@@ -45,49 +17,55 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e: 'select', key: string): void; (e: 'close'): void }>()
 
-const menuRef = ref<HTMLElement | null>(null)
-const adjustedX = ref(0)
-const adjustedY = ref(0)
-
-const positionStyle = computed(() => ({ left: adjustedX.value + 'px', top: adjustedY.value + 'px' }))
-
-/** 打开后按视口夹取，避免贴边溢出 */
-async function place() {
-  adjustedX.value = props.x
-  adjustedY.value = props.y
-  await nextTick()
-  const el = menuRef.value
-  if (!el) return
-  const rect = el.getBoundingClientRect()
-  const margin = 8
-  adjustedX.value = Math.max(margin, Math.min(props.x, window.innerWidth - rect.width - margin))
-  adjustedY.value = Math.max(margin, Math.min(props.y, window.innerHeight - rect.height - margin))
-}
-
-watch(() => props.open, (v) => { if (v) void place() })
-
-function onGlobalPointerDown(e: MouseEvent) {
-  if (!props.open) return
-  const el = menuRef.value
-  if (el && !el.contains(e.target as Node)) emit('close')
-}
-function onGlobalKey(e: KeyboardEvent) {
-  if (props.open && e.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onGlobalPointerDown, true)
-  document.addEventListener('keydown', onGlobalKey)
+// Both right-click and bulk actions supply viewport coordinates. Reka positions the menu
+// against this virtual anchor and keeps focus, keyboard navigation and dismissal in one layer.
+const reference = computed(() => {
+  const rect = new DOMRect(props.x, props.y, 0, 0)
+  return { getBoundingClientRect: () => rect }
 })
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onGlobalPointerDown, true)
-  document.removeEventListener('keydown', onGlobalKey)
-})
+
+function onOpenChange(open: boolean) {
+  if (!open) emit('close')
+}
+
+function select(event: Event, key: string) {
+  event.preventDefault()
+  emit('select', key)
+}
 </script>
 
+<template>
+  <DropdownMenuRoot :open="open" :modal="false" @update:open="onOpenChange">
+    <DropdownMenuPortal>
+      <DropdownMenuContent
+        :reference="reference"
+        :side-offset="0"
+        :collision-padding="8"
+        align="start"
+        loop
+        class="ctx"
+        @contextmenu.prevent
+        @close-auto-focus.prevent
+      >
+        <DropdownMenuItem
+          v-for="item in items"
+          :key="item.key"
+          as="button"
+          type="button"
+          class="ctx__item"
+          :class="{ 'ctx__item--danger': item.danger, 'ctx__item--disabled': item.disabled }"
+          :disabled="item.disabled"
+          @select="select($event, item.key)"
+        >
+          <span class="ctx__label">{{ item.label }}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenuPortal>
+  </DropdownMenuRoot>
+</template>
+
 <style scoped>
-.ctx {
-  position: fixed;
+:global(.ctx) {
   z-index: 200;
   min-width: 176px;
   padding: 6px;
@@ -95,7 +73,8 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
-  transform-origin: top left;
+  transform-origin: var(--reka-dropdown-menu-content-transform-origin, top left);
+  outline: none;
 }
 .ctx__item {
   display: flex; align-items: center; width: 100%; min-height: 34px;
@@ -104,15 +83,17 @@ onBeforeUnmount(() => {
   text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
-.ctx__item:hover:not(:disabled) { background: var(--st-bg-soft); color: var(--st-ink); }
+.ctx__item:hover:not(:disabled), .ctx__item[data-highlighted]:not([data-disabled]) { background: var(--st-bg-soft); color: var(--st-ink); }
+.ctx__item:focus { outline: none; }
+.ctx__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
 .ctx__item--danger { color: var(--st-danger); }
-.ctx__item--danger:hover:not(:disabled) { background: var(--st-danger-soft); }
+.ctx__item--danger:hover:not(:disabled), .ctx__item--danger[data-highlighted]:not([data-disabled]) { background: var(--st-danger-soft); }
 .ctx__item--disabled { opacity: 0.45; cursor: not-allowed; }
 .ctx__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.ctx-fade-enter-active { transition: opacity 120ms var(--st-ease), transform 140ms var(--st-ease); }
-.ctx-fade-leave-active { transition: opacity 90ms ease, transform 90ms ease; }
-.ctx-fade-enter-from { opacity: 0; transform: scale(0.97); }
-.ctx-fade-leave-to { opacity: 0; transform: scale(0.98); }
-@media (prefers-reduced-motion: reduce) { .ctx-fade-enter-active, .ctx-fade-leave-active { transition: none; } }
+:global(.ctx[data-state="open"]) { animation: ctx-enter 140ms var(--st-ease) both; }
+:global(.ctx[data-state="closed"]) { animation: ctx-leave 90ms ease both; }
+@keyframes ctx-enter { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes ctx-leave { from { opacity: 1; } to { opacity: 0; transform: scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { :global(.ctx[data-state]) { animation: none; } }
 </style>

@@ -1,54 +1,58 @@
 <template>
-  <div ref="rootRef" class="ann">
-    <button
-      type="button"
-      class="ann__btn"
-      :class="{ 'ann__btn--active': open }"
-      :aria-label="t('announcements.title')"
-      :aria-expanded="open"
-      aria-haspopup="dialog"
-      @click="toggle"
-    >
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <path d="M18 8a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M10.3 20a2 2 0 003.4 0" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span v-if="unreadCount > 0" class="ann__badge">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
-    </button>
-
-    <transition name="ann-pop">
-      <div v-if="open" class="ann__card" role="dialog" :aria-label="t('announcements.title')" @click.stop>
-        <header class="ann__head">
-          <span class="ann__title">{{ t('announcements.title') }}</span>
-          <span v-if="unreadCount > 0" class="ann__unread">{{ t('announcements.newCount', { count: unreadCount }, unreadCount) }}</span>
-          <button v-if="unreadCount > 0" type="button" class="ann__markall" :disabled="loading" @click="markAll">
-            {{ t('announcements.markAllRead') }}
-          </button>
-        </header>
-
-        <div v-if="loading && announcements.length === 0" class="ann__state">{{ t('common.loading') }}</div>
-
-        <div v-else-if="announcements.length === 0" class="ann__state">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-            <path d="M4 6h16M4 12h10M4 18h7" stroke-linecap="round" />
+  <div class="ann">
+    <PopoverRoot :open="open" @update:open="onOpenChange">
+      <PopoverTrigger as-child>
+        <button
+          ref="triggerRef"
+          type="button"
+          class="ann__btn"
+          :class="{ 'ann__btn--active': open }"
+          :aria-label="t('announcements.title')"
+          aria-haspopup="dialog"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 8a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M10.3 20a2 2 0 003.4 0" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span>{{ t('announcements.empty') }}</span>
-        </div>
+          <span v-if="unreadCount > 0" class="ann__badge">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
+        </button>
+      </PopoverTrigger>
 
-        <ul v-else class="ann__list">
-          <li v-for="item in announcements" :key="item.id">
-            <button type="button" class="ann__item" @click="openDetail(item)">
-              <span class="ann__row">
-                <span class="ann__dot" :class="{ 'ann__dot--on': !item.read_at }" aria-hidden="true"></span>
-                <span class="ann__item-title">{{ item.title }}</span>
-                <span class="ann__item-date st-num">{{ formatDate(item.created_at) }}</span>
-              </span>
-              <span class="ann__item-body">{{ excerpt(item.content) }}</span>
+      <PopoverPortal>
+        <PopoverContent :reference="anchor" align="end" :side-offset="10" :collision-padding="8"
+          class="ann__card" :aria-label="t('announcements.title')" @close-auto-focus="onCloseAutoFocus">
+          <header class="ann__head">
+            <span class="ann__title">{{ t('announcements.title') }}</span>
+            <span v-if="unreadCount > 0" class="ann__unread">{{ t('announcements.newCount', { count: unreadCount }, unreadCount) }}</span>
+            <button v-if="unreadCount > 0" type="button" class="ann__markall" :disabled="loading" @click="markAll">
+              {{ t('announcements.markAllRead') }}
             </button>
-          </li>
-        </ul>
-      </div>
-    </transition>
+          </header>
+
+          <div v-if="loading && announcements.length === 0" class="ann__state">{{ t('common.loading') }}</div>
+
+          <div v-else-if="announcements.length === 0" class="ann__state">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h7" stroke-linecap="round" />
+            </svg>
+            <span>{{ t('announcements.empty') }}</span>
+          </div>
+
+          <ul v-else class="ann__list">
+            <li v-for="item in announcements" :key="item.id">
+              <button type="button" class="ann__item" @click="openDetail(item)">
+                <span class="ann__row">
+                  <span class="ann__dot" :class="{ 'ann__dot--on': !item.read_at }" aria-hidden="true"></span>
+                  <span class="ann__item-title">{{ item.title }}</span>
+                  <span class="ann__item-date st-num">{{ formatDate(item.created_at) }}</span>
+                </span>
+                <span class="ann__item-body">{{ excerpt(item.content) }}</span>
+              </button>
+            </li>
+          </ul>
+        </PopoverContent>
+      </PopoverPortal>
+    </PopoverRoot>
 
     <!-- 详情：点条目后开弹窗，正文长文在这里读 -->
     <AnnouncementDetailDialog :show="detailOpen" :item="detailItem" @close="closeDetail" />
@@ -56,7 +60,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
@@ -65,7 +71,13 @@ import type { UserAnnouncement } from '@/types'
 const { t } = useI18n()
 const store = useAnnouncementStore()
 
-const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const compact = useMediaQuery('(max-width: 640px)')
+const anchor = computed(() => {
+  const trigger = triggerRef.value
+  if (!compact.value || !trigger) return trigger ?? undefined
+  return trigger.closest<HTMLElement>('.cc__top-content, .nv__in') ?? trigger
+})
 const open = ref(false)
 const detailOpen = ref(false)
 const detailItem = ref<UserAnnouncement | null>(null)
@@ -74,9 +86,13 @@ const announcements = computed<UserAnnouncement[]>(() => store.announcements)
 const unreadCount = computed<number>(() => store.unreadCount)
 const loading = computed<boolean>(() => store.loading)
 
-function toggle() {
-  open.value = !open.value
-  if (open.value) void store.fetchAnnouncements()
+function onOpenChange(value: boolean) {
+  open.value = value
+  if (value) void store.fetchAnnouncements()
+}
+
+function onCloseAutoFocus(event: Event) {
+  if (detailOpen.value) event.preventDefault()
 }
 
 function close() {
@@ -103,23 +119,7 @@ async function markAll() {
   }
 }
 
-function onOutside(e: MouseEvent) {
-  if (!open.value) return
-  if (rootRef.value && !rootRef.value.contains(e.target as Node)) close()
-}
-function onEsc(e: KeyboardEvent) {
-  if (open.value && e.key === 'Escape') close()
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onOutside, true)
-  document.addEventListener('keydown', onEsc)
-  void store.fetchAnnouncements()
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutside, true)
-  document.removeEventListener('keydown', onEsc)
-})
+onMounted(() => { void store.fetchAnnouncements() })
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return ''
@@ -156,10 +156,11 @@ function excerpt(content: string): string {
 }
 
 /* 卡片比一版更大：宽 420、最高 560，列表可滚 */
-.ann__card {
-  position: absolute; top: calc(100% + 10px); right: 0; z-index: 90;
+:global(.ann__card) {
+  z-index: 90;
+  outline: none;
   width: min(420px, calc(100vw - 32px));
-  max-height: min(560px, 72dvh);
+  max-height: min(560px, 72dvh, var(--reka-popover-content-available-height, 100dvh));
   display: flex; flex-direction: column;
   border: 1px solid var(--st-line); border-radius: 16px;
   background: var(--st-bg); box-shadow: var(--st-shadow-3);
@@ -189,6 +190,7 @@ function excerpt(content: string): string {
   transition: background-color var(--st-t-fast) var(--st-ease);
 }
 .ann__item:hover { background: var(--st-bg-soft); }
+.ann__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
 .ann__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ann__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--st-line-2); }
 .ann__dot--on { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
@@ -196,17 +198,9 @@ function excerpt(content: string): string {
 .ann__item-date { flex: none; font-size: 0.7rem; color: var(--st-ink-3); }
 .ann__item-body { display: block; padding-left: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 移动端：顶栏右侧只剩铃铛+头像，按铃铛右对齐会把卡片挤出屏幕左缘。
-   改为相对顶栏胶囊的视口定位，铺满栏宽、左右各留 gutter。 */
-@media (max-width: 640px) {
-  /* 顶栏右侧只剩铃铛+头像，按铃铛右对齐会把卡片挤出屏幕左缘；
-     改挂在顶栏自身（sticky 定位盒子）上，右缘贴顶栏、宽度受视口约束。 */
-  .ann { position: static; }
-}
-
-.ann-pop-enter-active { transition: opacity 140ms var(--st-ease), transform 160ms var(--st-ease); }
-.ann-pop-leave-active { transition: opacity 100ms ease, transform 100ms ease; }
-.ann-pop-enter-from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-.ann-pop-leave-to { opacity: 0; transform: translateY(-4px) scale(0.99); }
-@media (prefers-reduced-motion: reduce) { .ann-pop-enter-active, .ann-pop-leave-active { transition: none; } }
+:global(.ann__card[data-state="open"]) { animation: ann-enter 160ms var(--st-ease) both; }
+:global(.ann__card[data-state="closed"]) { animation: ann-leave 100ms ease both; }
+@keyframes ann-enter { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes ann-leave { from { opacity: 1; } to { opacity: 0; transform: translateY(-4px) scale(0.99); } }
+@media (prefers-reduced-motion: reduce) { :global(.ann__card[data-state]) { animation: none; } }
 </style>

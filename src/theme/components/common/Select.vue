@@ -1,135 +1,14 @@
-<template>
-  <div class="relative" ref="containerRef">
-    <button
-      ref="triggerRef"
-      type="button"
-      @click="toggle"
-      :disabled="disabled"
-      :aria-expanded="isOpen"
-      :aria-haspopup="true"
-      :id="id"
-      :aria-label="ariaLabel ?? 'Select option'"
-      :aria-describedby="ariaDescribedby"
-      :class="[
-        'select-trigger',
-        isOpen && 'select-trigger-open',
-        error && 'select-trigger-error',
-        disabled && 'select-trigger-disabled'
-      ]"
-      @keydown.down.prevent="onTriggerKeyDown"
-      @keydown.up.prevent="onTriggerKeyDown"
-    >
-      <span class="select-value">
-        <slot name="selected" :option="selectedOption">
-          {{ selectedLabel }}
-        </slot>
-      </span>
-      <span
-        v-if="clearable && hasValue && !disabled"
-        class="select-clear"
-        role="button"
-        tabindex="-1"
-        aria-label="Clear selection"
-        @click.stop="clearSelection"
-        @mousedown.stop
-        @keydown.enter.stop.prevent="clearSelection"
-      >
-        <Icon name="x" size="sm" />
-      </span>
-      <span class="select-icon">
-        <Icon
-          name="chevronDown"
-          size="md"
-          :class="['transition-transform duration-200', isOpen && 'rotate-180']"
-        />
-      </span>
-    </button>
-
-    <!-- Teleport dropdown to body to escape stacking context -->
-    <Teleport to="body">
-      <Transition name="select-dropdown">
-        <div
-          v-if="isOpen"
-          ref="dropdownRef"
-          class="select-dropdown-portal"
-          :class="[instanceId]"
-          :style="dropdownStyle"
-          role="listbox"
-          tabindex="-1"
-          @click.stop
-          @mousedown.stop
-          @keydown="onDropdownKeyDown"
-        >
-          <!-- Search input -->
-          <div v-if="isSearchable" class="select-search">
-            <Icon name="search" size="sm" class="text-gray-400" />
-            <input
-              ref="searchInputRef"
-              v-model="searchQuery"
-              type="text"
-              :placeholder="searchPlaceholderText"
-              :aria-label="searchPlaceholderText"
-              class="select-search-input"
-              @click.stop
-            />
-          </div>
-
-          <!-- Options list -->
-          <div class="select-options" ref="optionsListRef">
-            <div
-              v-for="(option, index) in filteredOptions"
-              :key="`${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
-              role="option"
-              :aria-selected="isSelected(option)"
-              :aria-disabled="isOptionDisabled(option)"
-              @click.stop="!isOptionDisabled(option) && selectOption(option)"
-              @mouseenter="handleOptionMouseEnter(option, index)"
-              :class="[
-                'select-option',
-                isGroupHeaderOption(option) && 'select-option-group',
-                isSelected(option) && 'select-option-selected',
-                isOptionDisabled(option) && !isGroupHeaderOption(option) && 'select-option-disabled',
-                focusedIndex === index && !isGroupHeaderOption(option) && 'select-option-focused'
-              ]"
-            >
-              <slot name="option" :option="option" :selected="isSelected(option)">
-                <Icon
-                  v-if="option._creatable"
-                  name="search"
-                  size="sm"
-                  class="flex-shrink-0 text-gray-400"
-                />
-                <span class="select-option-label" :class="option._creatable && 'italic text-gray-500 dark:text-dark-300'">{{ getOptionLabel(option) }}</span>
-                <Icon
-                  v-if="isSelected(option)"
-                  name="check"
-                  size="sm"
-                  class="text-primary-500"
-                  :stroke-width="2"
-                />
-              </slot>
-            </div>
-
-            <!-- Empty state -->
-            <div v-if="filteredOptions.length === 0" class="select-empty">
-              {{ props.loading ? t('common.loading') : emptyTextDisplay }}
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useResizeObserver } from '@vueuse/core'
+import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const { t } = useI18n()
 
-// Instance ID for unique click-outside detection
-const instanceId = `select-${Math.random().toString(36).substring(2, 9)}`
+type Option = Record<string, unknown>
+type SelectValue = SelectOption['value']
 
 export interface SelectOption {
   value: string | number | boolean | null
@@ -185,367 +64,224 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
-const isOpen = ref(false)
-const searchQuery = ref('')
-const focusedIndex = ref(-1)
-const containerRef = ref<HTMLElement | null>(null)
-const triggerRef = ref<HTMLButtonElement | null>(null)
-const searchInputRef = ref<HTMLInputElement | null>(null)
-const dropdownRef = ref<HTMLElement | null>(null)
-const optionsListRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<'bottom' | 'top'>('bottom')
-const triggerRect = ref<DOMRect | null>(null)
-const dropdownViewportPadding = 8
-const dropdownMinimumWidth = 200
+const isOpen = shallowRef(false)
+const searchQuery = shallowRef('')
+const container = useTemplateRef<HTMLElement>('container')
+const trigger = useTemplateRef<HTMLButtonElement>('trigger')
+const listId = useId()
+const listbox = useTemplateRef<{ highlightFirstItem: () => void }>('listbox')
+const dialogBoundary = shallowRef<HTMLElement | null>(null)
+const dialogAvailableWidth = shallowRef<number>()
 
-// i18n placeholders
 const placeholderText = computed(() => props.placeholder ?? t('common.selectOption'))
 const searchPlaceholderText = computed(() => props.searchPlaceholder ?? t('common.searchPlaceholder'))
 const emptyTextDisplay = computed(() => props.emptyText ?? t('common.noOptionsFound'))
+const isSearchable = computed(() => props.remote || (props.searchable === 'auto' ? props.options.length > 5 : props.searchable))
+const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '')
 
-// 远程搜索的防抖间隔（对齐 OpenAIFastPolicyUserSelector 的 300ms 惯例）。
-const REMOTE_SEARCH_DEBOUNCE_MS = 300
-let remoteSearchTimer: ReturnType<typeof setTimeout> | null = null
-
-const isSearchable = computed(() => {
-  // 远程搜索模式始终显示搜索框（选项只是服务端结果的一页）。
-  if (props.remote) return true
-  if (props.searchable === 'auto') return props.options.length > 5
-  return props.searchable
-})
-
-/**
- * 用户端弹窗（.modal-content--simple）内打开时，下拉面板的收边范围应取弹窗内沿，
- * 而不是浏览器视口——否则 w-max 的面板会横向溢出到弹窗外。
- * 管理端弹窗没有该修饰类，行为保持不变。
- */
-function resolveDialogBounds(): { left: number; right: number } | null {
-  const container = containerRef.value
-  if (!container) return null
-  const panel = container.closest('.modal-content--simple') as HTMLElement | null
-  if (!panel) return null
-  const rect = panel.getBoundingClientRect()
-  const inset = 14
-  return { left: rect.left + inset, right: rect.right - inset }
+function getOptionValue(option: Option): SelectValue | undefined {
+  const value = typeof option === 'object' && option !== null ? option[props.valueKey] : option
+  return value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined
 }
 
-// Computed style for teleported dropdown
-const dropdownStyle = computed(() => {
-  if (!triggerRect.value) return {}
-
-  const rect = triggerRect.value
-  const dialogBounds = resolveDialogBounds()
-  const boundaryLeft = Math.max(
-    dropdownViewportPadding,
-    dialogBounds ? dialogBounds.left : dropdownViewportPadding
-  )
-  const boundaryRight = Math.min(
-    window.innerWidth - dropdownViewportPadding,
-    dialogBounds ? dialogBounds.right : window.innerWidth - dropdownViewportPadding
-  )
-  const left = Math.min(Math.max(boundaryLeft, rect.left), Math.max(boundaryLeft, boundaryRight))
-  const availableWidth = Math.max(0, boundaryRight - left)
-  const style: Record<string, string> = {
-    position: 'fixed',
-    left: `${left}px`,
-    zIndex: '100000020'
-  }
-  if (props.matchTriggerWidth) {
-    // 严格贴合触发器：避免长选项把弹层撑得比输入框宽
-    const width = Math.max(0, Math.min(rect.width, availableWidth))
-    style.width = `${width}px`
-    style.maxWidth = `${width}px`
-  } else {
-    const preferredMinWidth = Math.max(dropdownMinimumWidth, rect.width)
-    const minWidth = Math.min(preferredMinWidth, availableWidth)
-    style.minWidth = `${minWidth}px`
-    style.maxWidth = `${availableWidth}px`
-  }
-
-  if (dropdownPosition.value === 'top') {
-    style.bottom = `${window.innerHeight - rect.top + 4}px`
-  } else {
-    style.top = `${rect.bottom + 4}px`
-  }
-
-  return style
-})
-
-const getOptionValue = (option: any): any => {
-  if (typeof option === 'object' && option !== null) {
-    return option[props.valueKey]
-  }
-  return option
+function getOptionLabel(option: Option): string {
+  const value = typeof option === 'object' && option !== null ? option[props.labelKey] : option
+  return String(value ?? '')
 }
 
-const getOptionLabel = (option: any): string => {
-  if (typeof option === 'object' && option !== null) {
-    return String(option[props.labelKey] ?? '')
-  }
-  return String(option ?? '')
-}
-
-const isOptionDisabled = (option: any): boolean => {
-  if (typeof option === 'object' && option !== null) {
-    return !!option.disabled
-  }
-  return false
-}
-
-const isGroupHeaderOption = (option: any): boolean => {
-  if (typeof option === 'object' && option !== null) {
-    return option.kind === 'group'
-  }
-  return false
-}
-
-const selectedOption = computed(() => {
-  return props.options.find((opt) => getOptionValue(opt) === props.modelValue) || null
-})
-
+const isGroupHeader = (option: Option) => option?.kind === 'group'
+const isOptionDisabled = (option: Option) => isGroupHeader(option) || !!option?.disabled
+const isSelected = (option: Option) => !isGroupHeader(option) && getOptionValue(option) === props.modelValue
+const selectedOption = computed(() => props.options.find(isSelected) ?? null)
 const selectedLabel = computed(() => {
-  if (selectedOption.value) {
-    return getOptionLabel(selectedOption.value)
-  }
-  // In creatable mode, show the raw value if no matching option
-  if (props.creatable && props.modelValue) {
-    return String(props.modelValue)
-  }
+  if (selectedOption.value !== null) return getOptionLabel(selectedOption.value)
+  if (props.creatable && hasValue.value) return String(props.modelValue)
   return placeholderText.value
 })
 
-const hasValue = computed(
-  () => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== ''
-)
-
 const filteredOptions = computed(() => {
-  let opts = props.options as any[]
-  // 远程搜索模式不在本地过滤（选项即服务端搜索结果的一页）。
-  if (isSearchable.value && searchQuery.value && !props.remote) {
-    const query = searchQuery.value.toLowerCase()
-    opts = opts.filter((opt) => {
-      // Match label
-      if (getOptionLabel(opt).toLowerCase().includes(query)) return true
-      // Also match description if present
-      if (opt.description && String(opt.description).toLowerCase().includes(query)) return true
-      return false
-    })
-    // In creatable mode, always prepend a fuzzy search option
-    if (props.creatable && searchQuery.value.trim()) {
-      const trimmed = searchQuery.value.trim()
-      const prefix = props.creatablePrefix || t('common.search')
-      opts = [{ [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true }, ...opts]
-    }
-  }
-  return opts
+  if (!isSearchable.value || !searchQuery.value || props.remote) return props.options
+  const query = searchQuery.value.toLowerCase()
+  const options = props.options.filter((option) =>
+    getOptionLabel(option).toLowerCase().includes(query) ||
+    String(option?.description ?? '').toLowerCase().includes(query)
+  )
+  const trimmed = searchQuery.value.trim()
+  if (!props.creatable || !trimmed) return options
+
+  const prefix = props.creatablePrefix || t('common.search')
+  return [{ [props.valueKey]: trimmed, [props.labelKey]: prefix + ' "' + trimmed + '"', _creatable: true }, ...options]
 })
 
-const isSelected = (option: any): boolean => {
-  return getOptionValue(option) === props.modelValue
+// Reka's value type excludes booleans. Keep a typed key inside Listbox and emit the original value.
+function listboxValue(value: SelectValue | undefined): string {
+  return typeof value + ':' + String(value)
 }
 
-const findNextEnabledIndex = (startIndex: number): number => {
-  const opts = filteredOptions.value
-  if (opts.length === 0) return -1
-  for (let offset = 0; offset < opts.length; offset++) {
-    const idx = (startIndex + offset) % opts.length
-    if (!isOptionDisabled(opts[idx])) return idx
+function optionKey(option: Option): string {
+  const role = option?._creatable ? 'create' : isGroupHeader(option) ? 'group' : 'option'
+  return role + ':' + listboxValue(getOptionValue(option))
+}
+
+function measureDialogWidth() {
+  const panel = dialogBoundary.value
+  const button = trigger.value
+  // The dropdown can extend beyond a dialog vertically, so only cap the inline size here.
+  dialogAvailableWidth.value = panel && button
+    ? Math.max(0, panel.getBoundingClientRect().right - 14 - button.getBoundingClientRect().left)
+    : undefined
+}
+
+useResizeObserver([dialogBoundary, computed(() => dialogBoundary.value ? trigger.value : null)], measureDialogWidth)
+
+function setOpen(open: boolean) {
+  if (open && props.disabled) return
+  if (open) {
+    dialogBoundary.value = container.value?.closest<HTMLElement>('.modal-content--simple') ?? null
+    measureDialogWidth()
+  } else {
+    searchQuery.value = ''
+    dialogBoundary.value = null
   }
-  return -1
-}
-
-const findPrevEnabledIndex = (startIndex: number): number => {
-  const opts = filteredOptions.value
-  if (opts.length === 0) return -1
-  for (let offset = 0; offset < opts.length; offset++) {
-    const idx = (startIndex - offset + opts.length) % opts.length
-    if (!isOptionDisabled(opts[idx])) return idx
-  }
-  return -1
-}
-
-watch(filteredOptions, () => {
-  if (!isOpen.value) return
-  focusedIndex.value = findNextEnabledIndex(0)
-  if (focusedIndex.value >= 0) scrollToFocused()
-})
-
-const handleOptionMouseEnter = (option: any, index: number) => {
-  if (isOptionDisabled(option) || isGroupHeaderOption(option)) return
-  focusedIndex.value = index
-}
-
-// Update trigger rect periodically while open to follow scroll/resize
-const updateTriggerRect = () => {
-  if (containerRef.value) {
-    triggerRect.value = containerRef.value.getBoundingClientRect()
-  }
-}
-
-const calculateDropdownPosition = () => {
-  if (!containerRef.value) return
-  updateTriggerRect()
-
-  nextTick(() => {
-    if (!dropdownRef.value || !triggerRect.value) return
-    const dropdownHeight = dropdownRef.value.offsetHeight || 240
-    const spaceBelow = window.innerHeight - triggerRect.value.bottom
-    const spaceAbove = triggerRect.value.top
-
-    if (spaceBelow < dropdownHeight && spaceAbove > dropdownHeight) {
-      dropdownPosition.value = 'top'
-    } else {
-      dropdownPosition.value = 'bottom'
-    }
-  })
-}
-
-const toggle = () => {
-  if (props.disabled) return
-  isOpen.value = !isOpen.value
+  isOpen.value = open
 }
 
 watch(() => props.disabled, (disabled) => {
-  if (disabled) isOpen.value = false
+  if (disabled) setOpen(false)
 })
 
-watch(isOpen, (open) => {
-  if (open) {
-    calculateDropdownPosition()
-    // Reset focused index to current selection or first item
-    if (filteredOptions.value.length === 0) {
-      focusedIndex.value = -1
-    } else {
-      const selectedIdx = filteredOptions.value.findIndex(isSelected)
-      const initialIdx = selectedIdx >= 0 ? selectedIdx : 0
-      focusedIndex.value = isOptionDisabled(filteredOptions.value[initialIdx])
-        ? findNextEnabledIndex(initialIdx + 1)
-        : initialIdx
-    }
+watch(() => props.options, () => {
+  if (isOpen.value) listbox.value?.highlightFirstItem()
+}, { flush: 'post' })
 
-    if (isSearchable.value) {
-      nextTick(() => searchInputRef.value?.focus())
-    } else {
-      nextTick(() => dropdownRef.value?.focus())
-    }
-    // Add scroll listener to update position
-    window.addEventListener('scroll', updateTriggerRect, { capture: true, passive: true })
-    window.addEventListener('resize', calculateDropdownPosition)
-  } else {
-    searchQuery.value = ''
-    focusedIndex.value = -1
-    // 关闭时取消仍在排队的远程搜索（避免关闭后尾随 emit 一次 search(''))。
-    if (remoteSearchTimer) {
-      clearTimeout(remoteSearchTimer)
-      remoteSearchTimer = null
-    }
-    window.removeEventListener('scroll', updateTriggerRect, { capture: true })
-    window.removeEventListener('resize', calculateDropdownPosition)
-  }
+watch([searchQuery, isOpen], ([query, open], [previousQuery], onCleanup) => {
+  if (!props.remote || !open || query === previousQuery) return
+  const timer = setTimeout(() => {
+    if (isOpen.value) emit('search', query.trim())
+  }, 300)
+  onCleanup(() => clearTimeout(timer))
 })
 
-// 远程搜索：输入防抖后交给父组件请求（!isOpen 抑制关闭重置 searchQuery 触发的空 query）。
-watch(searchQuery, (query) => {
-  if (!props.remote || !isOpen.value) return
-  if (remoteSearchTimer) clearTimeout(remoteSearchTimer)
-  remoteSearchTimer = setTimeout(() => {
-    remoteSearchTimer = null
-    emit('search', query.trim())
-  }, REMOTE_SEARCH_DEBOUNCE_MS)
-})
-
-const selectOption = (option: any) => {
+function selectOption(event: Event, option: Option) {
+  // The public model is controlled and selecting its current value still emits change.
+  event.preventDefault()
+  if (isOptionDisabled(option)) return
   const value = getOptionValue(option) ?? null
   emit('update:modelValue', value)
-  emit('change', value, option)
-  isOpen.value = false
-  triggerRef.value?.focus()
+  emit('change', value, option as SelectOption)
+  setOpen(false)
 }
 
-const clearSelection = () => {
+function clearSelection() {
   if (props.disabled) return
   emit('update:modelValue', null)
   emit('change', null, null)
 }
 
-// Keyboards
-const onTriggerKeyDown = () => {
-  if (!isOpen.value) {
-    isOpen.value = true
-  }
+function closeOnTab(event: KeyboardEvent) {
+  // The teleported panel is outside the field's tab order. Continue from its trigger.
+  event.stopImmediatePropagation()
+  trigger.value?.focus({ preventScroll: true })
+  setOpen(false)
 }
-
-const onDropdownKeyDown = (e: KeyboardEvent) => {
-  if (e.isComposing) return
-  switch (e.key) {
-    case 'ArrowDown':
-      e.preventDefault()
-      focusedIndex.value = findNextEnabledIndex(focusedIndex.value + 1)
-      if (focusedIndex.value >= 0) scrollToFocused()
-      break
-    case 'ArrowUp':
-      e.preventDefault()
-      focusedIndex.value = findPrevEnabledIndex(focusedIndex.value - 1)
-      if (focusedIndex.value >= 0) scrollToFocused()
-      break
-    case 'Enter':
-      e.preventDefault()
-      if (focusedIndex.value >= 0 && focusedIndex.value < filteredOptions.value.length) {
-        const opt = filteredOptions.value[focusedIndex.value]
-        if (!isOptionDisabled(opt)) selectOption(opt)
-      }
-      break
-    case 'Escape':
-      e.preventDefault()
-      isOpen.value = false
-      triggerRef.value?.focus()
-      break
-    case 'Tab':
-      isOpen.value = false
-      break
-  }
-}
-
-const scrollToFocused = () => {
-  nextTick(() => {
-    const list = optionsListRef.value
-    if (!list) return
-    const focusedEl = list.children[focusedIndex.value] as HTMLElement
-    if (!focusedEl) return
-
-    if (focusedEl.offsetTop < list.scrollTop) {
-      list.scrollTop = focusedEl.offsetTop
-    } else if (focusedEl.offsetTop + focusedEl.offsetHeight > list.scrollTop + list.offsetHeight) {
-      list.scrollTop = focusedEl.offsetTop + focusedEl.offsetHeight - list.offsetHeight
-    }
-  })
-}
-
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  // Check if click is inside THIS specific instance's dropdown or trigger
-  const isInDropdown = !!target.closest(`.${instanceId}`)
-  const isInTrigger = containerRef.value?.contains(target)
-
-  if (!isInDropdown && !isInTrigger && isOpen.value) {
-    isOpen.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('scroll', updateTriggerRect, { capture: true })
-  window.removeEventListener('resize', calculateDropdownPosition)
-  if (remoteSearchTimer) {
-    clearTimeout(remoteSearchTimer)
-    remoteSearchTimer = null
-  }
-})
 </script>
+
+<template>
+  <div ref="container" class="relative">
+    <PopoverRoot :open="isOpen" @update:open="setOpen">
+      <PopoverTrigger as-child>
+        <button
+          :id="id"
+          ref="trigger"
+          type="button"
+          :disabled="disabled"
+          :aria-label="ariaLabel ?? 'Select option'"
+          :aria-describedby="ariaDescribedby"
+          :class="[
+            'select-trigger',
+            isOpen && 'select-trigger-open',
+            error && 'select-trigger-error',
+            disabled && 'select-trigger-disabled',
+          ]"
+          @keydown.down.up.prevent="setOpen(true)"
+        >
+          <span class="select-value">
+            <slot name="selected" :option="selectedOption">{{ selectedLabel }}</slot>
+          </span>
+          <span
+            v-if="clearable && hasValue && !disabled"
+            class="select-clear"
+            role="button"
+            tabindex="-1"
+            aria-label="Clear selection"
+            @click.stop="clearSelection"
+            @mousedown.stop
+            @keydown.enter.stop.prevent="clearSelection"
+          >
+            <Icon name="x" size="sm" />
+          </span>
+          <span class="select-icon">
+            <Icon name="chevronDown" size="md" :class="['transition-transform duration-200', isOpen && 'rotate-180']" />
+          </span>
+        </button>
+      </PopoverTrigger>
+
+      <PopoverPortal>
+        <PopoverContent
+          class="select-dropdown-portal select-popover"
+          :class="{ 'select-popover--match': matchTriggerWidth }"
+          align="start"
+          :side-offset="4"
+          :collision-padding="8"
+          :style="{ '--select-dialog-width': dialogAvailableWidth === undefined ? undefined : dialogAvailableWidth + 'px' }"
+          @click.stop
+          @mousedown.stop
+          @keydown.tab.capture="closeOnTab"
+        >
+          <ListboxRoot ref="listbox" class="select-popover-list" :model-value="listboxValue(modelValue)" highlight-on-hover loop keep-focus-on-value-change>
+            <div v-if="isSearchable" class="select-search">
+              <Icon name="search" size="sm" class="text-gray-400" />
+              <ListboxFilter
+                v-model="searchQuery"
+                role="combobox"
+                aria-expanded="true"
+                :aria-controls="listId"
+                :placeholder="searchPlaceholderText"
+                :aria-label="searchPlaceholderText"
+                class="select-search-input"
+              />
+            </div>
+
+            <ListboxContent :id="listId" class="select-options" :aria-label="ariaLabel ?? placeholderText">
+              <ListboxItem
+                v-for="option in filteredOptions"
+                :key="optionKey(option)"
+                :value="isGroupHeader(option) ? optionKey(option) : listboxValue(getOptionValue(option))"
+                :disabled="isOptionDisabled(option)"
+                class="select-option"
+                :class="{
+                  'select-option-group': isGroupHeader(option),
+                  'select-option-selected': isSelected(option),
+                  'select-option-disabled': !isGroupHeader(option) && isOptionDisabled(option),
+                }"
+                @select="selectOption($event, option)"
+              >
+                <slot name="option" :option="option" :selected="isSelected(option)">
+                  <Icon v-if="option?._creatable" name="search" size="sm" class="flex-shrink-0 text-gray-400" />
+                  <span class="select-option-label" :class="{ 'italic text-gray-500 dark:text-dark-300': !!option?._creatable }">{{ getOptionLabel(option) }}</span>
+                  <Icon v-if="isSelected(option)" name="check" size="sm" class="text-primary-500" :stroke-width="2" />
+                </slot>
+              </ListboxItem>
+              <div v-if="filteredOptions.length === 0" class="select-empty">
+                {{ loading ? t('common.loading') : emptyTextDisplay }}
+              </div>
+            </ListboxContent>
+          </ListboxRoot>
+        </PopoverContent>
+      </PopoverPortal>
+    </PopoverRoot>
+  </div>
+</template>
 
 <style scoped>
 .select-trigger {
@@ -598,6 +334,46 @@ onUnmounted(() => {
   pointer-events: auto !important;
 }
 
+/* Keep the theme panel width policy inside Reka's collision bounds. */
+.select-popover.select-dropdown-portal {
+  position: relative;
+  z-index: 100000020;
+  --select-max-width: min(var(--reka-popover-content-available-width, calc(100vw - 16px)), var(--select-dialog-width, 100vw));
+  min-width: min(max(200px, var(--reka-popover-trigger-width, 0px)), var(--select-max-width));
+  max-width: var(--select-max-width);
+  max-height: var(--reka-popover-content-available-height);
+  display: flex;
+  flex-direction: column;
+}
+.select-popover--match.select-dropdown-portal {
+  width: var(--reka-popover-trigger-width);
+  min-width: 0;
+}
+.select-popover-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.select-popover .select-search { flex: none; }
+.select-popover .select-search-input,
+.select-popover .select-options { min-width: 0; min-height: 0; }
+
+.select-popover[data-state='open'] { animation: select-popover-in 200ms ease; }
+.select-popover[data-state='closed'] { animation: select-popover-out 200ms ease; }
+.select-popover[data-state='closed'],
+.select-popover[data-state='closed'] .select-option { pointer-events: none !important; }
+@keyframes select-popover-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes select-popover-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .select-popover[data-state] { animation: none; }
+}
+
 .select-dropdown-portal .select-search {
   @apply flex items-center gap-2 px-3 py-2;
   @apply border-b border-gray-100 dark:border-dark-700;
@@ -628,8 +404,13 @@ onUnmounted(() => {
   @apply text-primary-700 dark:text-primary-300;
 }
 
-.select-dropdown-portal .select-option-focused {
+.select-dropdown-portal .select-option-focused,
+.select-popover .select-option[data-highlighted]:not([data-disabled]) {
   @apply bg-gray-100 dark:bg-dark-700;
+}
+
+body:has(.st-root) .select-popover .select-option[data-highlighted]:not([data-disabled], .select-option-selected) {
+  background: var(--st-bg-soft) !important;
 }
 
 .select-dropdown-portal .select-option-disabled {

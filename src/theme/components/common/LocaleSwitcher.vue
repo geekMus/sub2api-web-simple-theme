@@ -1,103 +1,21 @@
-<template>
-  <div ref="rootRef" class="ls" :class="{ 'ls--open': open, 'ls--block': block }">
-    <button
-      ref="triggerRef"
-      type="button"
-      class="ls__trigger"
-      :aria-label="label"
-      :title="label"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      :disabled="switching"
-      @click.stop="open = !open"
-    >
-      <!-- 翻译图标（与 Vue 官网同形） -->
-      <svg class="ls__ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 5.5h8" />
-        <path d="M8 3.5v2" />
-        <path d="M5.5 5.5c.6 3.2 2.8 5.9 5.8 7.4" />
-        <path d="M10.5 5.5c-.6 3.2-2.8 5.9-5.8 7.4" />
-        <path d="M12.5 20.5l3.8-9.5 3.8 9.5" />
-        <path d="M13.8 17.2h5.6" />
-      </svg>
-      <span class="ls__cur">{{ currentName }}</span>
-      <svg class="ls__chev" viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5.5 7.5l4.5 4.5 4.5-4.5" />
-      </svg>
-    </button>
-
-    <transition name="ls-pop">
-      <ul v-if="open" ref="menuRef" class="ls__menu" role="menu" :style="menuStyle" @click.stop>
-        <li v-for="item in availableLocales" :key="item.code">
-          <button
-            type="button"
-            class="ls__opt"
-            :class="{ 'ls__opt--on': item.code === currentLocaleCode }"
-            role="menuitemradio"
-            :aria-checked="item.code === currentLocaleCode"
-            @click="select(item.code)"
-          >
-            <span class="ls__opt-name">{{ item.name }}</span>
-            <svg v-if="item.code === currentLocaleCode" class="ls__check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8.5l3.2 3L13 4.5" />
-            </svg>
-          </button>
-        </li>
-      </ul>
-    </transition>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { setLocale, availableLocales } from '@/i18n'
-import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
 
-const i18n = (() => {
-  try {
-    return useI18n() as unknown as { locale?: { value?: string } }
-  } catch {
-    return null
-  }
-})()
-const locale = i18n?.locale ?? { value: 'zh' }
+withDefaults(defineProps<{ block?: boolean }>(), { block: false })
 
-/** block：触发器撑满父容器、下拉与触发器等宽（菜单/设置页里用） */
-const props = withDefaults(defineProps<{ block?: boolean }>(), { block: false })
-
-const switching = ref(false)
-const open = ref(false)
-const rootRef = ref<HTMLElement | null>(null)
-const triggerRef = ref<HTMLElement | null>(null)
-
-/**
- * 下拉菜单边界检测：靠近视口底部自动翻到上方，横向越界自动贴边，
- * 空间不足时限制高度并在内部滚动。
- */
-const { floatingRef: menuRef, position: menuPosition, maxHeight: menuMaxHeight } = useBoundaryFloating(triggerRef, {
-  placement: 'bottom-end',
-  offsetPx: 8,
-})
-
-const menuStyle = computed(() => ({
-  position: 'fixed' as const,
-  top: menuPosition.value.y + 'px',
-  left: menuPosition.value.x + 'px',
-  right: 'auto' as const,
-  // block 形态（侧栏/设置页）下拉与触发器等宽；普通形态保持内容宽度
-  width: props.block && triggerRef.value ? triggerRef.value.offsetWidth + 'px' : undefined,
-  minWidth: triggerRef.value ? triggerRef.value.offsetWidth + 'px' : undefined,
-  maxHeight: menuMaxHeight.value ? menuMaxHeight.value + 'px' : undefined,
-  overflowY: menuMaxHeight.value ? ('auto' as const) : undefined,
-}))
-
-const currentLocaleCode = computed(() => String(locale.value || 'zh'))
-const currentName = computed(() => availableLocales.find((l) => l.code === currentLocaleCode.value)?.name ?? '中文')
+const { locale } = useI18n()
+const switching = shallowRef(false)
+const open = shallowRef(false)
+const currentLocaleCode = computed(() => locale.value || 'zh')
+const currentName = computed(() => availableLocales.find(item => item.code === currentLocaleCode.value)?.name ?? '中文')
 const label = computed(() => (currentLocaleCode.value === 'zh' ? '切换语言' : 'Switch language'))
 
 async function select(code: string) {
-  if (switching.value || code === currentLocaleCode.value) {
+  if (switching.value) return
+  if (code === currentLocaleCode.value) {
     open.value = false
     return
   }
@@ -109,26 +27,65 @@ async function select(code: string) {
     open.value = false
   }
 }
-
-function onOutside(e: MouseEvent) {
-  if (!open.value) return
-  const target = e.target as Node | null
-  if (rootRef.value?.contains(target)) return
-  open.value = false
-}
-function onEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape') open.value = false
-}
-
-onMounted(() => {
-  document.addEventListener('click', onOutside)
-  document.addEventListener('keydown', onEsc)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onOutside)
-  document.removeEventListener('keydown', onEsc)
-})
 </script>
+
+<template>
+  <div class="ls" :class="{ 'ls--open': open, 'ls--block': block }">
+    <DropdownMenuRoot v-model:open="open" :modal="false">
+      <DropdownMenuTrigger
+        class="ls__trigger"
+        :aria-label="label"
+        :title="label"
+        :disabled="switching"
+        @click.stop
+      >
+        <svg class="ls__ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 5.5h8" />
+          <path d="M8 3.5v2" />
+          <path d="M5.5 5.5c.6 3.2 2.8 5.9 5.8 7.4" />
+          <path d="M10.5 5.5c-.6 3.2-2.8 5.9-5.8 7.4" />
+          <path d="M12.5 20.5l3.8-9.5 3.8 9.5" />
+          <path d="M13.8 17.2h5.6" />
+        </svg>
+        <span class="ls__cur">{{ currentName }}</span>
+        <svg class="ls__chev" viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5.5 7.5l4.5 4.5 4.5-4.5" />
+        </svg>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent
+        as-child
+        align="end"
+        :side-offset="8"
+        :collision-padding="12"
+        position-strategy="fixed"
+        loop
+        @click.stop
+      >
+        <div class="ls__menu">
+          <DropdownMenuRadioGroup :model-value="currentLocaleCode">
+            <DropdownMenuRadioItem
+              v-for="item in availableLocales"
+              :key="item.code"
+              as="button"
+              type="button"
+              class="ls__opt"
+              :class="{ 'ls__opt--on': item.code === currentLocaleCode }"
+              :value="item.code"
+              :disabled="switching"
+              @select.prevent="select(item.code)"
+            >
+              <span class="ls__opt-name">{{ item.name }}</span>
+              <svg v-if="item.code === currentLocaleCode" class="ls__check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8.5l3.2 3L13 4.5" />
+              </svg>
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
+  </div>
+</template>
 
 <style scoped>
 .ls { position: relative; display: inline-flex; }
@@ -165,9 +122,12 @@ onBeforeUnmount(() => {
 .ls--block .ls__trigger { flex: 1 1 auto; width: 100%; height: 40px; justify-content: space-between; padding-inline: 12px; border-radius: 10px; font-size: 0.86rem; }
 
 /* ---- 下拉菜单 ---- */
-.ls__menu {
+:global(.ls__menu) {
   z-index: 70;
-  min-width: 148px;
+  min-width: var(--reka-dropdown-menu-trigger-width, 148px);
+  max-height: min(70dvh, var(--reka-dropdown-menu-content-available-height, 70dvh));
+  overflow-y: auto;
+  outline: none;
   user-select: none;
   margin: 0;
   padding: 5px;
@@ -177,6 +137,7 @@ onBeforeUnmount(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
 }
+:global(.ls--block .ls__menu) { width: var(--reka-dropdown-menu-trigger-width); }
 .ls__opt {
   display: flex;
   align-items: center;
@@ -195,16 +156,17 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
-.ls__opt:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.ls__opt:hover, .ls__opt[data-highlighted] { background: var(--st-bg-soft); color: var(--st-ink); }
 .ls__opt--on { color: var(--st-ink); font-weight: 600; }
 .ls__check { flex: none; color: var(--st-brand-text); }
 
-.ls-pop-enter-active { transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1); }
-.ls-pop-leave-active { transition: opacity 110ms ease, transform 110ms ease; }
-.ls-pop-enter-from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-.ls-pop-leave-to { opacity: 0; transform: translateY(-3px) scale(0.99); }
+:global(.ls__menu[data-state='open']) { animation: ls-open 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+:global(.ls__menu[data-state='closed']) { animation: ls-close 110ms ease both; }
+@keyframes ls-open { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes ls-close { to { opacity: 0; transform: translateY(-3px) scale(0.99); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ls-pop-enter-active, .ls-pop-leave-active, .ls__chev { transition: none; }
+  :global(.ls__menu[data-state]) { animation: none; }
+  .ls__chev { transition: none; }
 }
 </style>

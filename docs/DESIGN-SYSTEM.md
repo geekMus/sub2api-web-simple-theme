@@ -36,9 +36,11 @@ C 端消费产品，不是管理后台：
 
 分段互斥选择统一使用 `src/theme/components/common/SegmentedControl.vue`，以 `modelValue` / `update:modelValue` 和 `options`（稳定的 `value`、`label`、可选 `disabled`）传值，`label` 提供组名；`option` 插槽只定制标签。数值、字符串和布尔值保持原类型。默认自动换行，`layout="scroll"` 用于外层横向滚动轨道，`layout="mobile-stack"` 用于手机端纵向排列；`size="compact"` 用于图表与监控筛选。
 
-选中背景是独立滑块，按真实按钮位置和尺寸定位。首次显示、隐藏后重新出现和布局变化直接对齐；选择变化通过 `--st-seg-duration: 260ms` 与 `--st-ease` 平滑移动，快速连点从当前视觉位置继续。`ResizeObserver` 跟随容器与标签尺寸，卸载时清理。暗亮颜色沿用上述选中变量；减少动态效果时关闭过渡。组件使用原生按钮、`aria-pressed` 和可见焦点，方向键／Home／End 只移动焦点，Enter／Space 才确认，避免键盘浏览时触发筛选请求。
+选中背景是独立滑块，按真实按钮位置和尺寸定位。首次显示、隐藏后重新出现和布局变化直接对齐；选择变化通过 `--st-seg-duration: 260ms` 与 `--st-ease` 平滑移动，快速连点从当前视觉位置继续。`ResizeObserver` 跟随容器与标签尺寸，卸载时清理。暗亮颜色沿用上述选中变量；减少动态效果时关闭过渡。组件使用 Reka UI ToggleGroup 管理单选、焦点和原生按钮语义；方向键／Home／End 只移动焦点，Enter／Space 才确认，避免键盘浏览时触发筛选请求。
 
 使用范围包括充值中心、订阅视图、使用记录筛选、模型／分组指标、仪表盘筛选、密钥排序与用量范围、模型广场旧版筛选、V2 渠道范围与展示方式。组件不持有请求、路由、图表数据或 iframe 生命周期；选中后立即通知页面。登录路由、真正的 `tablist`／`tabpanel`、不连续筛选标签、多选列设置不套用分段选择。
+
+用户端通用 `BaseDialog`（含确认弹窗）由 Reka Dialog 管理焦点限制、恢复、Escape、遮罩关闭、滚动锁和嵌套层。`Select` 组合 Reka Popover、Listbox 和筛选输入，保留现有值类型、搜索、远程搜索、插槽与宽度策略。`Pagination` 由 Reka Pagination 管理页码导航和禁用语义，沿用已有页码窗口；语言、配色、右键快捷菜单和公告浮层由 Reka 的菜单、焦点组或 Popover 提供交互。所有控件使用原有 Simple Theme 样式和调用契约，上游管理端组件独立。
 
 使用记录的日期按钮直接打开单月日历。选择起止日期后点「应用」，图表和明细一起更新。开始和结束可选同一天。取消、按 Escape 或点浮层外收起选择器。日历和浮层使用 Reka UI 的无样式组件处理日期网格、键盘与焦点，外观沿用 Simple Theme 令牌；`@internationalized/date` 提供日历所用的日期值。
 

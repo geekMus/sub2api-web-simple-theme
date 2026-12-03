@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string | number | boolean">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
   modelValue?: T
@@ -10,7 +11,17 @@ const props = withDefaults(defineProps<{
 }>(), { size: 'regular', layout: 'wrap' })
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
-const root = ref<HTMLElement>()
+const root = useTemplateRef<HTMLDivElement>('root')
+// Reka's as-child slots render this div outside Vue's automatic parent scope propagation.
+const parentScopeId = getCurrentInstance()?.vnode.scopeId
+const parentScopeAttrs = parentScopeId ? { [parentScopeId]: '' } : {}
+
+// Reka's value type excludes booleans. Type-prefixed keys keep the public values intact.
+const optionKey = (value: T) => `${typeof value}:${value}`
+const selectedKey = computed(() => {
+  const option = props.options.find(option => option.value === props.modelValue)
+  return option ? optionKey(option.value) : null
+})
 const indicator = ref({ x: 0, y: 0, width: 0, height: 0, radius: '', visible: false })
 const animated = ref(false)
 const indicatorStyle = computed(() => ({
@@ -65,28 +76,10 @@ function observeLayout() {
   measure(true)
 }
 
-function choose(value: T) {
-  const option = props.options.find(option => option.value === value)
-  if (!option || option.disabled || value === props.modelValue) return
-  emit('update:modelValue', value)
-}
-
-// Buttons keep native Tab / Enter / Space behavior; arrows move focus without fetching data.
-function onKeydown(event: KeyboardEvent) {
-  if (event.altKey || event.ctrlKey || event.metaKey) return
-  const items = buttons().filter(button => !button.disabled)
-  const index = items.indexOf(event.target as HTMLButtonElement)
-  if (index < 0) return
-  let next: number
-  switch (event.key) {
-    case 'ArrowRight': case 'ArrowDown': next = (index + 1) % items.length; break
-    case 'ArrowLeft': case 'ArrowUp': next = (index - 1 + items.length) % items.length; break
-    case 'Home': next = 0; break
-    case 'End': next = items.length - 1; break
-    default: return
-  }
-  event.preventDefault()
-  items[next]?.focus()
+function choose(key: unknown) {
+  const option = props.options.find(option => optionKey(option.value) === key)
+  // A pressed segment cannot clear the selection.
+  if (option && !option.disabled && option.value !== props.modelValue) emit('update:modelValue', option.value)
 }
 
 watch(() => props.modelValue, () => measure(), { flush: 'post' })
@@ -103,14 +96,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="st-seg st-seg--control"
-    :class="[`st-seg--${size}`, `st-seg--${layout}`, { 'st-seg--ready': indicator.visible, 'st-seg--motion': animated }]"
-    role="group" :aria-label="label" @keydown="onKeydown">
-    <span class="st-seg__indicator" :style="indicatorStyle" aria-hidden="true"></span>
-    <button v-for="option in options" :key="`${typeof option.value}:${option.value}`" type="button"
-      class="st-seg__item" :class="{ 'st-seg__item--active': modelValue === option.value }"
-      :aria-pressed="modelValue === option.value" :disabled="option.disabled" @click="choose(option.value)">
-      <slot name="option" :option="option">{{ option.label }}</slot>
-    </button>
-  </div>
+  <ToggleGroupRoot as-child type="single" :model-value="selectedKey" @update:model-value="choose">
+    <div ref="root" v-bind="parentScopeAttrs" class="st-seg st-seg--control"
+      :class="[`st-seg--${size}`, `st-seg--${layout}`, { 'st-seg--ready': indicator.visible, 'st-seg--motion': animated }]"
+      :aria-label="label">
+      <span class="st-seg__indicator" :style="indicatorStyle" aria-hidden="true"></span>
+      <ToggleGroupItem v-for="option in options" :key="optionKey(option.value)" as-child
+        :value="optionKey(option.value)" :disabled="option.disabled">
+        <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': modelValue === option.value }"
+          :disabled="option.disabled">
+          <slot name="option" :option="option">{{ option.label }}</slot>
+        </button>
+      </ToggleGroupItem>
+    </div>
+  </ToggleGroupRoot>
 </template>

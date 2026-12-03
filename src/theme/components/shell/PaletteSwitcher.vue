@@ -1,117 +1,64 @@
-<template>
-  <div>
-    <button
-      ref="trigger"
-      class="palette-trigger"
-      type="button"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      :aria-controls="open ? menuId : undefined"
-      :aria-label="label"
-      :title="label"
-      @click="toggle"
-      @keydown.down.prevent="showMenu"
-    >
-      <span class="palette-dot palette-dot--current" aria-hidden="true"></span>
-      <span class="palette-trigger__label">{{ c('console.palette.label') }}</span>
-      <Icon class="palette-trigger__chevron" name="chevronDown" size="xs" aria-hidden="true" />
-    </button>
-    <Teleport to="body">
-      <div
-        v-if="open"
-        :id="menuId"
-        ref="menu"
-        class="palette-menu"
-        role="menu"
-        :aria-label="c('console.palette.label')"
-        :style="floatingStyles"
-        @keydown="onMenuKeydown"
-      >
-        <button
-          v-for="option in paletteOptions"
-          :key="option"
-          class="palette-option"
-          type="button"
-          role="menuitemradio"
-          tabindex="-1"
-          :aria-checked="option === palette"
-          @click="select(option)"
-        >
-          <span class="palette-dot" :style="{ backgroundColor: 'var(--st-palette-' + option + ')' }" aria-hidden="true"></span>
-          <span>{{ c('console.palette.' + option) }}</span>
-          <Icon v-if="option === palette" name="check" size="sm" class="palette-option__check" aria-hidden="true" />
-        </button>
-      </div>
-    </Teleport>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useId } from 'vue'
-import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
-import { onClickOutside } from '@vueuse/core'
+import { computed } from 'vue'
+import { DropdownMenuContent, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
-import { paletteOptions, useUserPalette, type UserPalette } from './userPalette'
+import { paletteOptions, useUserPalette } from './userPalette'
 
 const { c } = useSimpleCopy()
 const palette = useUserPalette()
-const menuId = useId()
-const trigger = shallowRef<HTMLButtonElement | null>(null)
-const menu = shallowRef<HTMLElement | null>(null)
-const open = shallowRef(false)
 const label = computed(() => c('console.palette.label') + ' · ' + c('console.palette.' + palette.value))
-const { floatingStyles } = useFloating(trigger, menu, {
-  open,
-  placement: 'bottom-end',
-  strategy: 'fixed',
-  middleware: [offset(8), flip({ padding: 12 }), shift({ padding: 12 })],
-  whileElementsMounted: autoUpdate,
-})
 
-function close(restoreFocus = false) {
-  open.value = false
-  if (restoreFocus) trigger.value?.focus({ preventScroll: true })
-}
-
-async function showMenu() {
-  open.value = true
-  await nextTick()
-  menu.value?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
-}
-
-function toggle() {
-  if (open.value) close(true)
-  else void showMenu()
-}
-
-function select(option: UserPalette) {
-  palette.value = option
-  close(true)
-}
-
-function onMenuKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' || event.key === 'Tab') {
-    if (event.key === 'Escape') event.preventDefault()
-    close(true)
-    return
-  }
-  const items = Array.from(menu.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-  if (!items.length) return
-  const current = items.indexOf(document.activeElement as HTMLButtonElement)
-  const next = {
-    ArrowDown: (current + 1) % items.length,
-    ArrowUp: (current + items.length - 1) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  }[event.key]
-  if (next === undefined) return
+function focusSelectedPalette(event: Event) {
+  const content = event.target
+  if (!(content instanceof HTMLElement)) return
+  const selected = content.querySelector<HTMLElement>('[aria-checked="true"]')
+  if (!selected) return
   event.preventDefault()
-  items[next]?.focus({ preventScroll: true })
+  selected.focus({ preventScroll: true })
 }
-
-onClickOutside(menu, () => close(), { ignore: [trigger] })
 </script>
+
+<template>
+  <div>
+    <DropdownMenuRoot :modal="false">
+      <DropdownMenuTrigger class="palette-trigger" :aria-label="label" :title="label">
+        <span class="palette-dot palette-dot--current" aria-hidden="true"></span>
+        <span class="palette-trigger__label">{{ c('console.palette.label') }}</span>
+        <Icon class="palette-trigger__chevron" name="chevronDown" size="xs" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuPortal>
+        <DropdownMenuContent
+          as-child
+          :aria-label="c('console.palette.label')"
+          align="end"
+          :side-offset="8"
+          :collision-padding="12"
+          position-strategy="fixed"
+          loop
+          @open-auto-focus="focusSelectedPalette"
+        >
+          <div class="palette-menu">
+            <DropdownMenuRadioGroup v-model="palette" class="palette-menu__choices">
+              <DropdownMenuRadioItem
+                v-for="option in paletteOptions"
+                :key="option"
+                as="button"
+                type="button"
+                class="palette-option"
+                :value="option"
+              >
+                <span class="palette-dot" :style="{ backgroundColor: 'var(--st-palette-' + option + ')' }" aria-hidden="true"></span>
+                <span>{{ c('console.palette.' + option) }}</span>
+                <Icon v-if="option === palette" name="check" size="sm" class="palette-option__check" aria-hidden="true" />
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenuPortal>
+    </DropdownMenuRoot>
+  </div>
+</template>
 
 <style scoped>
 .palette-trigger {
@@ -130,11 +77,12 @@ onClickOutside(menu, () => close(), { ignore: [trigger] })
 .palette-trigger:focus-visible, .palette-option:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .palette-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--st-line-2); }
 .palette-dot--current { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.palette-menu {
+:global(.palette-menu) {
   z-index: 90;
-  display: grid;
-  gap: 2px;
   width: 176px;
+  max-height: var(--reka-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  outline: none;
   padding: 4px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-sm);
@@ -143,8 +91,9 @@ onClickOutside(menu, () => close(), { ignore: [trigger] })
   font: 0.82rem var(--st-font-body);
   box-shadow: var(--st-shadow-3);
 }
+.palette-menu__choices { display: grid; gap: 2px; }
 .palette-option { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 6px 8px; border-radius: var(--st-r-xs); text-align: start; }
-.palette-option:hover, .palette-option[aria-checked='true'] { background: var(--st-bg-soft); }
+.palette-option:hover, .palette-option[data-highlighted], .palette-option[aria-checked='true'] { background: var(--st-bg-soft); }
 .palette-option__check { margin-inline-start: auto; color: var(--st-brand-text); }
 @media (max-width: 767px) {
   .palette-trigger { width: 34px; padding-inline: 0; }

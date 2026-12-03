@@ -1,26 +1,30 @@
 <template>
-  <div
+  <PaginationRoot
+    as="div"
+    :page="page"
+    :items-per-page="pageSize"
+    :total="total"
+    :disabled="totalPages === 0"
     class="st-pagination flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 dark:border-dark-700 dark:bg-dark-800 sm:px-6"
+    @update:page="goToPage"
   >
     <div class="flex flex-1 items-center justify-between sm:hidden">
       <!-- Mobile pagination -->
-      <button
-        @click="goToPage(page - 1)"
-        :disabled="page === 1"
+      <PaginationPrev
+        :aria-label="t('pagination.previous')"
         class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
       >
         {{ t('pagination.previous') }}
-      </button>
+      </PaginationPrev>
       <span class="text-sm text-gray-700 dark:text-gray-300">
         {{ t('pagination.pageOf', { page, total: totalPages }) }}
       </span>
-      <button
-        @click="goToPage(page + 1)"
-        :disabled="page === totalPages"
+      <PaginationNext
+        :aria-label="t('pagination.next')"
         class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
       >
         {{ t('pagination.next') }}
-      </button>
+      </PaginationNext>
     </div>
 
     <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
@@ -73,51 +77,40 @@
         aria-label="Pagination"
       >
         <!-- Previous button -->
-        <button
-          @click="goToPage(page - 1)"
-          :disabled="page === 1"
+        <PaginationPrev
           class="relative inline-flex items-center rounded-l-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
           :aria-label="t('pagination.previous')"
         >
           <Icon name="chevronLeft" size="md" />
-        </button>
+        </PaginationPrev>
 
-        <!-- Page numbers -->
-        <button
-          v-for="(pageNum, index) in visiblePages"
-          :key="`${pageNum}-${index}`"
-          @click="typeof pageNum === 'number' && goToPage(pageNum)"
-          :disabled="typeof pageNum !== 'number'"
-          :class="[
-            'relative inline-flex items-center border px-4 py-2 text-sm font-medium',
-            pageNum === page
+        <template v-for="(pageNum, index) in visiblePages" :key="typeof pageNum === 'number' ? pageNum : `ellipsis-${index}`">
+          <PaginationListItem
+            v-if="typeof pageNum === 'number'"
+            :value="pageNum"
+            :aria-label="t('pagination.goToPage', { page: pageNum })"
+            :class="[pageButtonClass, pageNum === page
               ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600',
-            typeof pageNum !== 'number' && 'cursor-default'
-          ]"
-          :aria-label="
-            typeof pageNum === 'number' ? t('pagination.goToPage', { page: pageNum }) : undefined
-          "
-          :aria-current="pageNum === page ? 'page' : undefined"
-        >
-          {{ pageNum }}
-        </button>
+              : inactivePageClass]"
+          />
+          <PaginationEllipsis v-else as="button" type="button" disabled aria-hidden="true"
+            :class="[pageButtonClass, inactivePageClass, 'cursor-default']">...</PaginationEllipsis>
+        </template>
 
         <!-- Next button -->
-        <button
-          @click="goToPage(page + 1)"
-          :disabled="page === totalPages"
+        <PaginationNext
           class="relative inline-flex items-center rounded-r-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
           :aria-label="t('pagination.next')"
         >
           <Icon name="chevronRight" size="md" />
-        </button>
+        </PaginationNext>
       </nav>
     </div>
-  </div>
+  </PaginationRoot>
 </template>
 
 <script setup lang="ts">
+import { PaginationEllipsis, PaginationListItem, PaginationNext, PaginationPrev, PaginationRoot } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/theme/components/icons/Icon.vue'
@@ -176,7 +169,10 @@ const pageSizeSelectOptions = computed(() => {
 })
 
 const jumpPage = ref('')
+const pageButtonClass = 'relative inline-flex items-center border px-4 py-2 text-sm font-medium'
+const inactivePageClass = 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600'
 
+// Keep the theme's compact window at the first and last pages.
 const visiblePages = computed(() => {
   const pages: (number | string)[] = []
   const maxVisible = 7

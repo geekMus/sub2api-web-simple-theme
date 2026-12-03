@@ -67,32 +67,39 @@
         </svg>
       </button>
       <Teleport to="body" :disabled="!floatingPalette">
-        <div
-          v-if="paletteOpen"
-          :id="paletteMenuId"
-          ref="paletteMenu"
-          class="uac__palette-menu"
-          :class="{ 'uac__palette-menu--floating': floatingPalette }"
-          :style="floatingPalette ? floatingStyles : undefined"
-          role="menu"
-          :aria-label="c('console.palette.label')"
-          @keydown="onPaletteMenuKeydown"
-        >
-          <button
-            v-for="option in paletteOptions"
-            :key="option"
-            class="uac__swatch"
-            type="button"
-            role="menuitemradio"
-            tabindex="-1"
-            :aria-checked="palette === option"
-            @click="selectPalette(option)"
+        <RovingFocusGroup v-if="paletteOpen" as-child orientation="vertical" loop>
+          <div
+            :id="paletteMenuId"
+            ref="paletteMenu"
+            class="uac__palette-menu"
+            :class="{ 'uac__palette-menu--floating': floatingPalette }"
+            :style="floatingPalette ? floatingStyles : undefined"
+            role="menu"
+            :aria-label="c('console.palette.label')"
+            @keydown.esc.stop.prevent="closePalette(true)"
+            @keydown.left.stop.prevent="closePalette(true)"
+            @keydown.tab="closePalette(true)"
           >
-            <span class="uac__swatch-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true"></span>
-            <span class="uac__swatch-name">{{ c(`console.palette.${option}`) }}</span>
-            <Icon v-if="palette === option" name="check" size="sm" class="uac__swatch-check" aria-hidden="true" />
-          </button>
-        </div>
+            <RovingFocusItem
+              v-for="option in paletteOptions"
+              :key="option"
+              as-child
+              :active="palette === option"
+            >
+              <button
+                class="uac__swatch"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="palette === option"
+                @click="selectPalette(option)"
+              >
+                <span class="uac__swatch-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true"></span>
+                <span class="uac__swatch-name">{{ c(`console.palette.${option}`) }}</span>
+                <Icon v-if="palette === option" name="check" size="sm" class="uac__swatch-check" aria-hidden="true" />
+              </button>
+            </RovingFocusItem>
+          </div>
+        </RovingFocusGroup>
       </Teleport>
       <button class="uac__logout" type="button" @click="emit('logout')">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -108,6 +115,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
 import { onClickOutside, useMediaQuery } from '@vueuse/core'
 import Icon from '@/theme/components/icons/Icon.vue'
@@ -185,10 +193,6 @@ const menuItems = computed(() => [
     .map((item) => ({ key: item.to, to: item.to, label: item.label })),
 ])
 
-function paletteItems() {
-  return Array.from(paletteMenu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])
-}
-
 function closePalette(restoreFocus = false) {
   paletteOpen.value = false
   if (restoreFocus) paletteTrigger.value?.focus({ preventScroll: true })
@@ -197,10 +201,8 @@ function closePalette(restoreFocus = false) {
 async function openPalette() {
   paletteOpen.value = true
   await nextTick()
-  const items = paletteItems()
-  const selected = items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]
   if (!floatingPalette.value) paletteMenu.value?.scrollIntoView({ block: 'nearest' })
-  selected?.focus({ preventScroll: true })
+  paletteMenu.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
 }
 
 function togglePalette() {
@@ -216,30 +218,6 @@ function onPaletteTriggerKeydown(event: KeyboardEvent) {
     event.preventDefault()
     void openPalette()
   }
-}
-
-function onPaletteMenuKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' || event.key === 'ArrowLeft') {
-    event.preventDefault()
-    event.stopPropagation()
-    closePalette(true)
-    return
-  }
-  if (event.key === 'Tab') {
-    closePalette(true)
-    return
-  }
-  const items = paletteItems()
-  const current = items.indexOf(document.activeElement as HTMLButtonElement)
-  const next = {
-    ArrowDown: (current + 1) % items.length,
-    ArrowUp: (current - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  }[event.key]
-  if (next === undefined) return
-  event.preventDefault()
-  items[next]?.focus({ preventScroll: true })
 }
 
 function selectPalette(option: UserPalette) {
