@@ -1,208 +1,53 @@
-import { nextTick } from 'vue'
-
-/**
- * 主题切换
- * ------------------------------------------------------------------
- * 支持三档偏好：system（跟随系统）/ light（亮色）/ dark（暗色）。
- *
- * 使用 View Transitions 从点击位置揭示目标主题。切换串行执行，
- * 连点时只保留最后一次选择。快照接管点击时，将主题按钮的点击转发给控件。
- */
+import { nextTick, readonly, shallowRef } from 'vue'
 
 export type ThemeName = 'dark' | 'light'
-export type ThemePreference = 'system' | 'light' | 'dark'
+export type ThemePreference = 'system' | ThemeName
 
-export const THEME_STORAGE_KEY = 'theme'
-export const THEME_CHANGE_EVENT = 'sub2api:theme-change'
+type ThemeOrigin = { x: number; y: number; control: HTMLElement | null }
+type ThemeRequest = { preference: ThemePreference; origin?: ThemeOrigin }
 
-const DURATION = 300
+const storageKey = 'theme'
+const preference = shallowRef<ThemePreference>('system')
+export const themePreference = readonly(preference)
 
-const systemQuery = (): MediaQueryList | null =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null
-
-/** 当前实际生效的主题（看 DOM） */
-export function currentTheme(): ThemeName {
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-}
-
-/** 用户偏好：没存过就是 system */
-export function getThemePreference(): ThemePreference {
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY)
-    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
-  } catch {
-    /* 隐私模式忽略 */
-  }
-  return 'system'
-}
-
-/** 偏好 → 实际主题 */
-export function resolveTheme(preference: ThemePreference): ThemeName {
-  if (preference === 'light' || preference === 'dark') return preference
-  return systemQuery()?.matches ? 'dark' : 'light'
-}
-
-/** 只落 DOM，不写偏好 */
-export function applyResolvedTheme(theme: ThemeName): void {
-  document.documentElement.classList.toggle('dark', theme === 'dark')
-}
-
-function writePreference(preference: ThemePreference): void {
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, preference)
-  } catch {
-    /* 隐私模式忽略 */
-  }
-}
-
-function notifyThemeChange(preference: ThemePreference): void {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { preference } }))
-}
-
-/** 直接应用某个偏好（含持久化），不做过渡 */
-export function applyThemePreference(preference: ThemePreference): ThemeName {
-  writePreference(preference)
-  const theme = resolveTheme(preference)
-  requestThemeSwitch({ theme })
-  notifyThemeChange(preference)
-  return theme
-}
-
-type ThemeSwitch = { theme: ThemeName; origin?: { x: number; y: number } }
-
+let systemDark: MediaQueryList | undefined
+let pending: ThemeRequest | undefined
 let switching = false
-let capturing = false
-let pendingSwitch: ThemeSwitch | null = null
-let relayBound = false
+let requestedPreference: ThemePreference = 'system'
+let pendingPaints = 0
+let activeReveal: { from: ThemeName; animation: Animation } | undefined
 
-function createTransitionStyle(): HTMLStyleElement {
-  const style = document.createElement('style')
-  style.dataset.themeTransition = ''
-  // Keep both snapshots and the live page on the same color scheme as they render.
-  style.textContent = '*, *::before, *::after { transition: none !important; }'
-  document.head.appendChild(style)
-  return style
-}
-
-/** Paint palette tokens and Vue updates together without per-control CSS interpolation. */
-export function applyPaletteChange(update: () => void): void {
-  const style = createTransitionStyle()
+function readPreference(fallback: ThemePreference): ThemePreference {
   try {
-    update()
-  } finally {
-    void nextTick().then(afterThemePaint).finally(() => style.remove())
+    const value = localStorage.getItem(storageKey)
+    return value === 'light' || value === 'dark' ? value : 'system'
+  } catch {
+    return fallback
   }
 }
 
-/** 毛玻璃判定结果：命中的属性名，未命中为 null。 */
-type GlassVerdict = { key: string; own: string | null; before: string | null; after: string | null }
-
-/** 每个元素记住上一次的判定，避免每次切换都整页读计算样式。 */
-const glassVerdicts = new WeakMap<Element, GlassVerdict>()
-
-/** 判定条件：class 或视口宽度变了才需要重新读计算样式（毛玻璃规则与主题无关）。 */
-function glassVerdictKey(element: Element): string {
-  return (element.getAttribute('class') ?? '') + '\u0000' + window.innerWidth
+function resolveTheme(value: ThemePreference): ThemeName {
+  if (value !== 'system') return value
+  return systemDark?.matches ? 'dark' : 'light'
 }
 
-function readGlassVerdict(element: Element, key: string): GlassVerdict {
-  const verdict: GlassVerdict = { key, own: null, before: null, after: null }
-  for (const pseudo of ['', '::before', '::after'] as const) {
-    const computed = getComputedStyle(element, pseudo || null)
-    if (pseudo && (computed.content === 'none' || computed.content === 'normal')) continue
-    if (computed.display === 'none' || !computed.backdropFilter || computed.backdropFilter === 'none') continue
-    const slot = pseudo === '' ? 'own' : pseudo === '::before' ? 'before' : 'after'
-    verdict[slot] = 'data-st-vt-glass' + (pseudo ? '-' + pseudo.slice(2) : '')
-  }
-  glassVerdicts.set(element, verdict)
-  return verdict
+function commitTheme(value: ThemePreference, theme = resolveTheme(value)) {
+  document.documentElement.classList.toggle('dark', theme === 'dark')
+  preference.value = value
 }
 
-/** 找出页面上所有毛玻璃表面，包含伪元素。 */
-function findGlassSurfaces(): Array<[Element, string]> {
-  const surfaces: Array<[Element, string]> = []
-  for (const element of document.querySelectorAll('body, body *')) {
-    const key = glassVerdictKey(element)
-    const cached = glassVerdicts.get(element)
-    const verdict = cached && cached.key === key ? cached : readGlassVerdict(element, key)
-    for (const slot of ['own', 'before', 'after'] as const) {
-      const attribute = verdict[slot]
-      if (attribute) surfaces.push([element, attribute])
-    }
-  }
-  return surfaces
-}
-
-/** 空闲时预热扫描，第一次切换就不用等整页读计算样式。 */
-function warmGlassVerdicts(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
-  const run = () => {
-    findGlassSurfaces()
-  }
-  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => void }).requestIdleCallback
-  if (typeof idle === 'function') idle(run, { timeout: 3000 })
-  else window.setTimeout(run, 1500)
-}
-
-/** Snapshot capture must not resample live translucent surfaces. Include pseudo-elements. */
-function freezeGlass(style: HTMLStyleElement): () => void {
-  const surfaces = findGlassSurfaces()
-  for (const [element, attribute] of surfaces) element.setAttribute(attribute, '')
-  style.textContent += '\n' + [
-    '[data-st-vt-glass], [data-st-vt-glass-before]::before, [data-st-vt-glass-after]::after {',
-    '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
-    '  background: var(--st-bg) !important;',
-    '}',
-  ].join('\n')
+function suppressColorTransitions() {
+  const root = document.documentElement
+  pendingPaints += 1
+  root.setAttribute('data-theme-updating', '')
   return () => {
-    for (const [element, attribute] of surfaces) element.removeAttribute(attribute)
+    pendingPaints -= 1
+    if (!pendingPaints) root.removeAttribute('data-theme-updating')
   }
 }
 
-/**
- * 圆形揭示：明暗都从点击位置长出目标主题的圆点。
- * 旧快照是静态底图铺满整屏，新快照实时渲染并裁成圆点盖在上面。
- * 早期实现在切到亮色时反向收缩旧快照，会先整屏变暗再收拢，看着像闪烁。
- */
-function revealStyle(x: number, y: number): string {
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-  const inner = 'circle(0px at ' + x + 'px ' + y + 'px)'
-  const outer = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'
-  return [
-    '::view-transition { background: transparent !important; }',
-    '::view-transition-group(root), ::view-transition-image-pair(root) { animation: none; backdrop-filter: none !important; }',
-    '::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; backdrop-filter: none !important; }',
-    '@keyframes st-theme-reveal { from { clip-path: ' + inner + '; } to { clip-path: ' + outer + '; } }',
-    '::view-transition-new(root) { z-index: 1; animation: st-theme-reveal ' + DURATION + 'ms ease-in-out both; }',
-  ].join('\n')
-}
-
-function relayThemeClick(event: MouseEvent): void {
-  if (!capturing || (event.target !== document.documentElement && event.target !== document.body)) return
-  for (const control of document.querySelectorAll<HTMLElement>('[data-theme-control]')) {
-    const { left, right, top, bottom } = control.getBoundingClientRect()
-    if (right <= left || bottom <= top) continue
-    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) continue
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    control.dispatchEvent(new MouseEvent('click', {
-      bubbles: true,
-      cancelable: true,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      button: 0,
-      view: window,
-    }))
-    return
-  }
-}
-
-/** Keep color transitions disabled through the paint of the new colors. */
-function afterThemePaint(): Promise<void> {
-  return new Promise((resolve) => {
+function afterPaint() {
+  return new Promise<void>(resolve => {
     const fallback = window.setTimeout(resolve, 100)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       window.clearTimeout(fallback)
@@ -211,129 +56,208 @@ function afterThemePaint(): Promise<void> {
   })
 }
 
-async function runThemeSwitch(request: ThemeSwitch): Promise<void> {
-  const { theme, origin } = request
-  const style = createTransitionStyle()
-  let releaseGlass: (() => void) | undefined
+/** Apply palette tokens and Vue updates in a single paint. */
+export function applyPaletteChange(update: () => void): void {
+  const release = suppressColorTransitions()
   try {
-    if (origin && typeof document.startViewTransition === 'function' &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (!relayBound) {
-        document.addEventListener('click', relayThemeClick, true)
-        relayBound = true
-      }
-      releaseGlass = freezeGlass(style)
-      style.textContent += '\n' + revealStyle(origin.x, origin.y)
-      try {
-        const transition = document.startViewTransition(async () => {
-          // A second choice can arrive before the first screenshot is ready.
-          if (pendingSwitch && pendingSwitch.theme !== theme) {
-            transition.skipTransition()
-            return
-          }
-          applyResolvedTheme(theme)
-          await nextTick()
-        })
-        capturing = true
-        const timeout = window.setTimeout(() => transition.skipTransition(), 1000)
-        void transition.ready.catch(() => undefined)
-        void transition.updateCallbackDone.catch(() => undefined)
-        try {
-          await transition.finished
-          return
-        } finally {
-          capturing = false
-          window.clearTimeout(timeout)
-        }
-      } catch {
-        // A browser that rejects capture still applies the current request without animation.
-      }
-    }
-    if (!pendingSwitch || pendingSwitch.theme === theme) {
-      applyResolvedTheme(theme)
-      await nextTick()
-      await afterThemePaint()
-    }
+    update()
   } finally {
-    releaseGlass?.()
-    style.remove()
+    void nextTick().then(afterPaint).finally(release)
   }
 }
 
-function requestThemeSwitch(request: ThemeSwitch): void {
-  pendingSwitch = request
-  if (!switching) void flushThemeSwitches()
+function preserveThemeControlClicks(control: HTMLElement | null, signal: AbortSignal) {
+  if (!control) return
+  const group = control.closest('[data-theme-group]')
+  const controls = group?.querySelectorAll<HTMLElement>('[data-theme-control]') ?? [control]
+  // Chromium can retarget clicks to HTML while snapshots cover the page.
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || event.button !== 0 ||
+        (event.target !== document.documentElement && event.target !== document.body)) return
+    const { clientX, clientY } = event
+    for (const item of controls) {
+      if (!item.isConnected || !item.getClientRects().length) continue
+      const rect = item.getBoundingClientRect()
+      if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) continue
+      event.stopImmediatePropagation()
+      item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY, detail: 1 }))
+      return
+    }
+  }, { capture: true, signal })
 }
 
-async function flushThemeSwitches(): Promise<void> {
+function steerReveal() {
+  if (!activeReveal || !pending) return
+  const { from, animation } = activeReveal
+  if (animation.playState === 'finished') return
+  const reverse = resolveTheme(pending.preference) === from
+  if (reverse === (animation.playbackRate < 0)) return
+  if (reverse && animation.currentTime === 0) {
+    // Reversing from time zero would rewind to the far edge before playing.
+    animation.playbackRate = -1
+    animation.finish()
+  } else {
+    animation.reverse()
+  }
+}
+
+async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeName, update: () => Promise<void>) {
+  const root = document.documentElement
+  const x = Math.min(window.innerWidth, Math.max(0, origin.x))
+  const y = Math.min(window.innerHeight, Math.max(0, origin.y))
+  const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)))
+  root.style.setProperty('--theme-clip-small', 'circle(0px at ' + x + 'px ' + y + 'px)')
+  root.style.setProperty('--theme-clip-large', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)')
+  root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
+  const clickRelay = new AbortController()
+  try {
+    preserveThemeControlClicks(origin.control, clickRelay.signal)
+    const transition = document.startViewTransition(async () => {
+      if (pending && resolveTheme(pending.preference) === from) {
+        // The opposite choice arrived before the old snapshot was painted.
+        const { preference: next } = pending
+        pending = undefined
+        commitTheme(next, from)
+        transition.skipTransition()
+        await nextTick()
+        return
+      }
+      await update()
+    })
+    void transition.updateCallbackDone.catch(() => undefined)
+    void transition.finished.catch(() => undefined)
+    try {
+      await transition.ready
+      const animation = document.getAnimations().find(
+        item => 'animationName' in item && item.animationName === 'st-theme-radius',
+      )
+      if (animation) {
+        activeReveal = { from, animation }
+        steerReveal()
+        await animation.finished
+        activeReveal = undefined
+        const visibleTheme = animation.playbackRate < 0 ? from : theme
+        if (pending && resolveTheme(pending.preference) === visibleTheme) {
+          // Match the live DOM to the finishing snapshot before removing it.
+          const { preference: next } = pending
+          pending = undefined
+          commitTheme(next, visibleTheme)
+          await nextTick()
+        }
+      }
+    } catch {
+      // A skipped or canceled animation still settles through the transition.
+    }
+    await transition.finished
+  } finally {
+    activeReveal = undefined
+    clickRelay.abort()
+    delete root.dataset.themeTransition
+    root.style.removeProperty('--theme-clip-small')
+    root.style.removeProperty('--theme-clip-large')
+  }
+}
+
+async function applyRequest({ preference: value, origin }: ThemeRequest) {
+  const theme = resolveTheme(value)
+  const from = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  if (from === theme) {
+    commitTheme(value, theme)
+    return
+  }
+  const release = suppressColorTransitions()
+  let committed = false
+  const update = async () => {
+    commitTheme(value, theme)
+    committed = true
+    await nextTick()
+  }
+  try {
+    if (origin && document.visibilityState === 'visible' && typeof document.startViewTransition === 'function' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      try {
+        await animateTheme(origin, from, theme, update)
+        return
+      } catch {
+        // A failed capture falls back to applying the same theme directly.
+      }
+    }
+    if (!committed) await update()
+    await afterPaint()
+  } finally {
+    release()
+  }
+}
+
+async function flushRequests() {
   switching = true
   try {
-    while (pendingSwitch) {
-      const request = pendingSwitch
-      pendingSwitch = null
-      if (request.theme !== currentTheme()) await runThemeSwitch(request)
+    while (pending) {
+      const request = pending
+      pending = undefined
+      await applyRequest(request)
     }
   } finally {
     switching = false
   }
 }
 
-/** 保存偏好，支持动画时从点击位置揭示目标主题。 */
-export function setThemePreference(
-  preference: ThemePreference,
-  origin?: { x: number; y: number } | null,
-): ThemeName {
-  const theme = resolveTheme(preference)
-  writePreference(preference)
-  requestThemeSwitch({
-    theme,
-    origin: origin ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+function requestTheme(value: ThemePreference, origin?: ThemeOrigin) {
+  requestedPreference = value
+  pending = { preference: value, origin }
+  if (switching) steerReveal()
+  else void flushRequests()
+}
+
+export function getRequestedThemePreference(): ThemePreference {
+  return requestedPreference
+}
+
+export function setThemePreference(value: ThemePreference, event: MouseEvent): void {
+  if (value === requestedPreference) return
+  try {
+    localStorage.setItem(storageKey, value)
+  } catch {
+    // The in-memory preference still works when storage is unavailable.
+  }
+  const control = event.currentTarget as HTMLElement | null
+  if (event.detail > 0) {
+    requestTheme(value, { x: event.clientX, y: event.clientY, control })
+    return
+  }
+  const rect = control?.getBoundingClientRect()
+  requestTheme(value, {
+    x: rect ? rect.left + rect.width / 2 : window.innerWidth / 2,
+    y: rect ? rect.top + rect.height / 2 : window.innerHeight / 2,
+    control,
   })
-  notifyThemeChange(preference)
-  return theme
 }
 
-/** 兼容旧调用：以坐标点切换明暗 */
-export function toggleThemeFrom(x: number, y: number): ThemeName {
-  return setThemePreference(currentTheme() === 'dark' ? 'light' : 'dark', { x, y })
+/** The upstream admin sidebar writes the same preference directly. */
+export function syncStoredThemePreference(): void {
+  requestTheme(readPreference(requestedPreference))
 }
 
-/** 兼容旧调用：以元素中心为原点 */
-export function toggleThemeFromElement(el: Element | null | undefined): ThemeName {
-  const rect = el?.getBoundingClientRect()
-  if (!rect) return toggleThemeFrom(window.innerWidth / 2, window.innerHeight / 2)
-  return toggleThemeFrom(rect.left + rect.width / 2, rect.top + rect.height / 2)
-}
+/** Apply the stored preference before mounting any page and subscribe once. */
+export function initializeTheme(): void {
+  systemDark = window.matchMedia('(prefers-color-scheme: dark)')
+  requestedPreference = readPreference('system')
+  commitTheme(requestedPreference)
 
-/** 以点击事件坐标为原点切换明暗；键盘触发时回退到元素中心 */
-export function toggleThemeFromEvent(event?: MouseEvent): ThemeName {
-  const el = event?.currentTarget as HTMLElement | null
-  const rect = el?.getBoundingClientRect()
-  const hasPoint = !!event && (event.clientX !== 0 || event.clientY !== 0)
-  const x = hasPoint ? event.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth / 2)
-  const y = hasPoint ? event.clientY : (rect ? rect.top + rect.height / 2 : window.innerHeight / 2)
-  return toggleThemeFrom(x, y)
-}
-
-/** 系统主题变化时同步（仅在偏好为 system 时生效） */
-export function watchSystemTheme(onChange: (theme: ThemeName) => void): () => void {
-  const query = systemQuery()
-  if (!query) return () => undefined
-  const handler = () => {
-    if (getThemePreference() !== 'system') return
-    const theme = resolveTheme('system')
-    requestThemeSwitch({ theme })
-    notifyThemeChange('system')
-    onChange(theme)
+  const onSystemChange = () => {
+    const value = readPreference(requestedPreference)
+    if (value === 'system') requestTheme(value)
   }
-  if (typeof query.addEventListener === 'function') {
-    query.addEventListener('change', handler)
-    return () => query.removeEventListener('change', handler)
+  const onStorageChange = (event: StorageEvent) => {
+    if (event.key === storageKey || event.key === null) syncStoredThemePreference()
   }
-  // 兼容旧 Safari / 测试环境的轻量 MediaQueryList mock
-  query.addListener?.(handler)
-  return () => query.removeListener?.(handler)
+  const query = systemDark
+  if (typeof query.addEventListener === 'function') query.addEventListener('change', onSystemChange)
+  else query.addListener(onSystemChange)
+  window.addEventListener('storage', onStorageChange)
+  import.meta.hot?.dispose(() => {
+    if (typeof query.removeEventListener === 'function') query.removeEventListener('change', onSystemChange)
+    else query.removeListener(onSystemChange)
+    window.removeEventListener('storage', onStorageChange)
+  })
 }
-
-// 空闲时预热毛玻璃扫描，第一次切换就不用等整页读计算样式。
-warmGlassVerdicts()

@@ -5,20 +5,17 @@
     as-child
     type="single"
     :model-value="preference"
-    @update:model-value="choose"
   >
-    <div ref="groupRoot" v-bind="parentScopeAttrs" class="ttg-tabs" aria-label="主题">
+    <div v-bind="parentScopeAttrs" class="ttg-tabs" data-theme-group aria-label="主题">
       <ToggleGroupItem v-for="item in OPTIONS" :key="item.value" as-child :value="item.value">
         <button
           type="button"
           v-bind="parentScopeAttrs"
           class="ttg-tabs__seg"
           :class="{ 'ttg-tabs__seg--on': preference === item.value }"
-          data-theme-control="tab"
-          :data-theme-value="item.value"
+          data-theme-control
           :title="item.label"
-          @pointerdown="captureOrigin"
-          @click="captureOrigin"
+          @click="select(item.value, $event)"
         >
           <svg class="ttg-tabs__ico" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path v-for="(d, i) in item.paths" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
@@ -34,7 +31,6 @@
     v-else
     type="button"
     class="ttg"
-    data-theme-control="icon"
     :aria-label="label"
     :title="label"
     @click="cycle"
@@ -55,8 +51,8 @@
 
 <script setup lang="ts">
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { getThemePreference, setThemePreference, watchSystemTheme, THEME_CHANGE_EVENT, type ThemePreference } from '@/utils/theme-transition'
+import { computed, getCurrentInstance } from 'vue'
+import { getRequestedThemePreference, setThemePreference, themePreference as preference, type ThemePreference } from '@/utils/theme-transition'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 
 /**
@@ -87,85 +83,25 @@ const OPTIONS = computed<Array<{ value: ThemePreference; label: string; paths: s
   { value: 'dark', label: c('theme.dark'), paths: ['M16.2 12.4A6.6 6.6 0 017.6 3.8 6.8 6.8 0 1016.2 12.4z'] },
 ])
 
-const preference = ref<ThemePreference>(getThemePreference())
-let stopWatch: (() => void) | null = null
-
-// Reka 的 as-child 插槽会把元素渲染到 Vue 的父级作用域之外，这里补回 scopeId。
+// Reka's as-child slot forwards the button with its component scope ID.
 const parentScopeId = getCurrentInstance()?.vnode.scopeId
 const parentScopeAttrs = parentScopeId ? { [parentScopeId]: '' } : {}
 
-const groupRoot = useTemplateRef<HTMLDivElement>('groupRoot')
-// 圆点揭示的起点。指针操作有坐标，键盘操作退回控件中心。
-let clickOrigin: { x: number; y: number } | null = null
-
 const label = computed(() => {
   const current = OPTIONS.value.find((item) => item.value === preference.value)?.label ?? ''
-  return `${c('nav.theme')} · ${current}`
+  return c('nav.theme') + ' · ' + current
 })
 
-function applyWithOrigin(next: ThemePreference, origin: { x: number; y: number }) {
-  preference.value = next
-  setThemePreference(next, origin)
+function select(next: ThemePreference, event: MouseEvent) {
+  if (next === getRequestedThemePreference()) return
+  setThemePreference(next, event)
   emit('change', next)
 }
 
-function apply(next: ThemePreference, e: MouseEvent) {
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const hasPoint = e.clientX !== 0 || e.clientY !== 0
-  const origin = hasPoint
-    ? { x: e.clientX, y: e.clientY }
-    : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-  applyWithOrigin(next, origin)
+function cycle(event: MouseEvent) {
+  const index = ORDER.indexOf(getRequestedThemePreference())
+  select(ORDER[(index + 1) % ORDER.length], event)
 }
-
-function cycle(e: MouseEvent) {
-  const idx = ORDER.indexOf(preference.value)
-  apply(ORDER[(idx + 1) % ORDER.length], e)
-}
-
-function captureOrigin(e: MouseEvent) {
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const hasPoint = e.clientX !== 0 || e.clientY !== 0
-  clickOrigin = hasPoint
-    ? { x: e.clientX, y: e.clientY }
-    : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-}
-
-function originFor(next: ThemePreference): { x: number; y: number } {
-  const origin = clickOrigin
-  clickOrigin = null
-  if (origin) return origin
-  const item = groupRoot.value?.querySelector<HTMLElement>('[data-theme-value="' + next + '"]')
-  const rect = item?.getBoundingClientRect()
-  return rect
-    ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-    : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-}
-
-/** ToggleGroup 单选回调：按下已选中的档位不会清空选择。 */
-function choose(key: unknown) {
-  if (typeof key !== 'string') return
-  const next = key as ThemePreference
-  if (next === preference.value) return
-  applyWithOrigin(next, originFor(next))
-}
-
-function syncPreference(): void {
-  preference.value = getThemePreference()
-}
-
-onMounted(() => {
-  preference.value = getThemePreference()
-  window.addEventListener(THEME_CHANGE_EVENT, syncPreference)
-  stopWatch = watchSystemTheme(() => {
-    preference.value = getThemePreference()
-  })
-})
-onBeforeUnmount(() => {
-  window.removeEventListener(THEME_CHANGE_EVENT, syncPreference)
-  stopWatch?.()
-  stopWatch = null
-})
 </script>
 
 <style scoped>

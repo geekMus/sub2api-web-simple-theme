@@ -567,6 +567,34 @@ body:has(.st-root) {
 
 /* ------------------------------------------------------------------ 动效 */
 
+/* Both directions clip the dark snapshot above the light snapshot. */
+:root[data-theme-updating],
+:root[data-theme-updating] *,
+:root[data-theme-updating] *::before,
+:root[data-theme-updating] *::after {
+  transition: none !important;
+}
+:root[data-theme-transition]::view-transition { pointer-events: none; }
+:root[data-theme-transition]::view-transition-group(root),
+:root[data-theme-transition]::view-transition-image-pair(root),
+:root[data-theme-transition]::view-transition-old(root),
+:root[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-transition='expand']::view-transition-new(root),
+:root[data-theme-transition='contract']::view-transition-old(root) {
+  z-index: 1;
+  animation: st-theme-radius 300ms ease-in-out both;
+}
+:root[data-theme-transition='contract']::view-transition-old(root) {
+  animation-direction: reverse;
+}
+@keyframes st-theme-radius {
+  from { clip-path: var(--theme-clip-small); }
+  to { clip-path: var(--theme-clip-large); }
+}
+
 /**
  * 入场动画必须「失败也可见」：
  * 起始的透明状态只写在关键帧里 + fill-mode: backwards，
