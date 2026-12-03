@@ -353,6 +353,15 @@ onBeforeUnmount(() => {
 }
 .ann-modal__cta { display: inline-flex; align-items: center; gap: 7px; min-width: 104px; justify-content: center; }
 
+@media (min-width: 1024px) {
+  .ann-modal__panel {
+    max-width: 720px;
+    max-height: min(86vh, 780px);
+    max-height: min(86dvh, 780px);
+  }
+  .ann-modal__content { overflow-wrap: anywhere; }
+}
+
 /* 移动端：与项目其它用户端弹窗（新建密钥等）保持同一尺寸语言 —— 四周留白、高度 82vh、
    头/底固定、正文内部滚动，不再顶满整屏。 */
 @media (max-width: 639px) {

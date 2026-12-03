@@ -129,8 +129,7 @@ function formatDate(value: string | null | undefined): string {
 }
 
 function excerpt(content: string): string {
-  const text = String(content || '').replace(/\s+/g, ' ').trim()
-  return text.length > 80 ? text.slice(0, 80) + '…' : text
+  return String(content || '').replace(/\s+/g, ' ').trim()
 }
 </script>
 
@@ -155,7 +154,6 @@ function excerpt(content: string): string {
   font-size: 0.58rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 
-/* 卡片比一版更大：宽 420、最高 560，列表可滚 */
 :global(.ann__card) {
   z-index: 90;
   outline: none;
@@ -196,7 +194,23 @@ function excerpt(content: string): string {
 .ann__dot--on { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
 .ann__item-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 550; color: var(--st-ink); }
 .ann__item-date { flex: none; font-size: 0.7rem; color: var(--st-ink-3); }
-.ann__item-body { display: block; padding-left: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ann__item-body { display: block; padding-inline-start: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 1024px) {
+  :global(.ann__card) {
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(640px, 76dvh, var(--reka-popover-content-available-height, 100dvh));
+  }
+  .ann__item-body {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+    color: var(--st-ink-2);
+  }
+}
 
 :global(.ann__card[data-state="open"]) { animation: ann-enter 160ms var(--st-ease) both; }
 :global(.ann__card[data-state="closed"]) { animation: ann-leave 100ms ease both; }
