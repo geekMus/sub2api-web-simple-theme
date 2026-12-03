@@ -42,11 +42,7 @@ onMounted(() => {
 <template>
   <section class="dash-quick st-card st-card--pad" :aria-labelledby="'dash-quick-title'">
     <header class="dash-quick__head">
-      <div class="dash-quick__heading">
-        <p class="dash-quick__eyebrow">{{ c('usercore.dash.quickEyebrow') }}</p>
-        <h2 id="dash-quick-title" class="dash-quick__title">{{ c('usercore.dash.quickTitle') }}</h2>
-      </div>
-      <p class="dash-quick__lede">{{ c('usercore.dash.quickLede') }}</p>
+      <p id="dash-quick-title" class="dash-quick__eyebrow">{{ c('usercore.dash.quickEyebrow') }}</p>
     </header>
 
     <nav class="dash-quick__grid" :aria-label="c('usercore.dash.quickTitle')">
@@ -80,36 +76,17 @@ onMounted(() => {
 /* 标题区：说明这块是快捷入口，不只是一堆没头没尾的按钮 */
 .dash-quick__head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
   padding-bottom: 9px;
   border-bottom: 1px solid var(--st-line);
   min-width: 0;
 }
-.dash-quick__heading { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dash-quick__eyebrow {
   margin: 0;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--st-ink-3);
-}
-.dash-quick__title {
-  margin: 0;
-  font-family: var(--st-font-display);
-  font-size: 0.95rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  color: var(--st-ink);
-}
-.dash-quick__lede {
-  margin: 0;
-  color: var(--st-ink-3);
   font-size: 0.72rem;
-  line-height: 1.4;
-  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--st-ink-3);
 }
 
 /* 入口：小尺寸横向按钮，靠剩余高度均匀分布，卡片整体高度不变 */
@@ -157,7 +134,6 @@ onMounted(() => {
 .dash-quick__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
 
 @container (max-width: 240px) {
-  .dash-quick__lede { display: none; }
   .dash-quick__grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
