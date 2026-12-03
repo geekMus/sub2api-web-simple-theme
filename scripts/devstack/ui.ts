@@ -47,22 +47,24 @@ export const c = {
 /**
  * 任务图标：**全部 emoji、全部双宽**。
  *
- * 混用 emoji 和 ✔ ✖ 这类文本符号会踩「东亚宽度歧义」的坑：同一个字符在不同
- * 终端是 1 列还是 2 列不一定，标题列就会错位。统一用 emoji 后宽度固定为 2，
- * 不需要任何补位也能对齐。
+ * 两条硬约束，缺一列就会错位：
+ *   1. 只用 emoji，不用 ✔ ✖ 这类「东亚歧义宽度」字符（不同终端 1 列或 2 列不定）；
+ *   2. 只用 **默认 emoji 呈现** 的码点（Emoji_Presentation=Yes）。
+ *      `⚙️`、`➡️` 这种靠 U+FE0F 才变 emoji 的字符（U+2699、U+27A1），
+ *      在部分终端会按文本宽度渲染成 1 列 —— 那一行就会比别的行左移一格。
  */
 const EMOJI = {
-  pending: '⚪',
-  ok: '🟢',
-  fail: '🔴',
-  skip: '➖',
-  detect: '🔍',
-  download: '🚚',
-  install: '📦',
-  service: '⚙️',
-  frontend: '🌐',
+  pending: '⚪', // U+26AA Emoji_Presentation=Yes
+  ok: '🟢', // U+1F7E2
+  fail: '🔴', // U+1F534
+  skip: '➖', // U+2796 Emoji_Presentation=Yes
+  detect: '🔍', // U+1F50D
+  download: '🚚', // U+1F69A
+  install: '📦', // U+1F4E6
+  service: '🔧', // U+1F527（原 ⚙️ 是 U+2699+VS16，部分终端按 1 列渲染）
+  frontend: '🌐', // U+1F310
   bullet: '📦',
-  arrow: '➡️',
+  arrow: '🔄', // U+1F504（原 ➡️ 同样是 VS16 依赖）
   bar: '│',
 } as const
 
@@ -243,4 +245,52 @@ export function summaryBox(title: string, entries: Array<[string, string]>): str
   }
   lines.push('  ' + c.dim('╰' + '─'.repeat(bodyWidth + 2) + '╯'))
   return lines.join('\n')
+}
+
+/**
+ * 默认 emoji 呈现（Emoji_Presentation=Yes）的码点：这些字符天然双宽，
+ * 不需要 U+FE0F 变体选择符。任务板图标只准用它们。
+ *
+ * 反例：⚙️ = U+2699 + U+FE0F、➡️ = U+27A1 + U+FE0F。去掉 FE0F 就是普通文本符号，
+ * 很多终端按 1 列渲染 —— 那一行会比别的行左移一格，也就是「启动服务那排对不齐」。
+ */
+const EMOJI_PRESENTATION_RANGES: Array<readonly [number, number]> = [
+  [0x1f300, 0x1f5ff],
+  [0x1f600, 0x1f64f],
+  [0x1f680, 0x1f6ff],
+  // 彩色圆形 / 方形（🟢 🔴 🟠 …）在 Geometric Shapes Extended 里，默认就是 emoji 呈现
+  [0x1f7e0, 0x1f7eb],
+  [0x1f900, 0x1f9ff],
+  [0x1fa70, 0x1faff],
+  // 少量位于老区块、但 Emoji_Presentation=Yes 的符号
+  [0x26aa, 0x26ab],
+  [0x2796, 0x2796],
+]
+
+function isEmojiPresentation(code: number): boolean {
+  return EMOJI_PRESENTATION_RANGES.some(([a, b]) => code >= a && code <= b)
+}
+
+/**
+ * 自检：任务板图标必须是「默认 emoji 呈现 + 双宽」。
+ *
+ * 只检查 visibleWidth 不够——我们自己把 ⚙️ 当成 2 列，终端却按 1 列画，
+ * 结果就是「代码里觉得对齐、屏幕上没对齐」。所以这里直接卡码点：
+ * 含 U+FE0F、或码点不在 emoji 呈现区间的，加载即报错。
+ */
+if (!asciiOnly) {
+  for (const [name, glyph] of Object.entries(EMOJI)) {
+    if (name === 'bar' || name === 'arrow') continue
+    const code = glyph.codePointAt(0) ?? 0
+    if (!isEmojiPresentation(code) || glyph.includes('\uFE0F')) {
+      throw new Error(
+        '[devstack] 图标 ' + name + ' 不是默认 emoji 呈现的字符：' + glyph +
+          '（用 U+FE0F 拼出来的 emoji 在部分终端只有 1 列宽，会让任务板错位）',
+      )
+    }
+    const width = visibleWidth(glyph)
+    if (width !== 2) {
+      throw new Error('[devstack] 图标 ' + name + ' 的显示宽度是 ' + width + '，必须是 2：' + glyph)
+    }
+  }
 }
