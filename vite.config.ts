@@ -188,6 +188,8 @@ export default defineConfig(() => {
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
+        // Keep Rollup's shared helpers out of feature chunks that also import Vue.
+        onlyExplicitManualChunks: true,
         /**
          * 手动分包配置
          * 分离第三方库并按功能合并应用代码，避免循环依赖
@@ -198,6 +200,7 @@ export default defineConfig(() => {
             if (
               id.includes('/vue/') ||
               id.includes('/vue-router/') ||
+              id.includes('/vue-demi/') ||
               id.includes('/pinia/') ||
               id.includes('/@vue/')
             ) {
@@ -229,8 +232,11 @@ export default defineConfig(() => {
               return 'vendor-stripe'
             }
 
-            // 其他小型第三方库合并
-            return 'vendor-misc'
+            // 无样式日历组件在模块求值时调用 Vue，独立分包以避开 Vue 与杂项依赖的循环初始化。
+            if (id.includes('/reka-ui/') || id.includes('/@internationalized/date/')) {
+              return 'vendor-calendar'
+            }
+            // 其余依赖由 Rollup 按入口拆分，避免把公共运行时与依赖 Vue 的组件捆在同一块。
           }
 
           // 应用代码：按入口点自动分包，不手动干预

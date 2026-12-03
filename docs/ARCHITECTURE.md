@@ -130,4 +130,4 @@ index.html                      Vite 开发时注入公开配置，可选注入�
 | 本地预览 | `bun run preview` | 用 `dist/` 起服务并代理 API |
 
 `vite.config.ts` 负责：`@` → `src` 别名、dev/preview 代理、开发态注入公开配置与本地登录态、
-按库分包（vue / ui / chart / i18n / stripe / misc）、首屏预热。
+对 Vue、VueUse、图表、国际化、Stripe、XLSX 和日历显式分包。其余依赖由 Rollup 按入口拆分，避免将依赖 Vue 的组件和公共运行时合到同一个循环依赖块。开发模式预热首屏。
