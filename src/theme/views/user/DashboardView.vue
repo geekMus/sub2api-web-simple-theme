@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -30,10 +30,53 @@ const monitorEnabled = computed(isChannelMonitorRouteEnabled)
 
 const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
-const announcementExcerpt = computed(() => {
-  const text = latestAnnouncement.value?.content?.replace(/\s+/g, ' ').trim() ?? ''
-  return text.length > 160 ? text.slice(0, 160) + '…' : text
+const announcementText = computed(() => latestAnnouncement.value?.content?.replace(/\s+/g, ' ').trim() ?? '')
+
+// 公告正文超出横幅宽度时启用跑马灯，横向循环滚动展示完整内容。
+const noticeTextEl = shallowRef<HTMLElement | null>(null)
+const noticeScrolling = shallowRef(false)
+const noticeScrollDuration = shallowRef(20)
+let noticeObserver: ResizeObserver | null = null
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+function measureNoticeText(): void {
+  const el = noticeTextEl.value
+  const seg = el?.querySelector<HTMLElement>('.dash__notice-seg')
+  if (!el || !seg || prefersReducedMotion()) {
+    noticeScrolling.value = false
+    return
+  }
+  noticeScrolling.value = seg.offsetWidth > el.clientWidth + 1
+  if (noticeScrolling.value) {
+    // 滚完一段约按 48px/s 计速，过短的内容保底 12s，避免闪动过快。
+    noticeScrollDuration.value = Math.max(12, Math.ceil((seg.offsetWidth + 48) / 48))
+  }
+}
+
+watch(announcementText, () => {
+  noticeScrolling.value = false
+  void nextTick(measureNoticeText)
 })
+
+watch(
+  noticeTextEl,
+  (el, prev) => {
+    if (prev) noticeObserver?.unobserve(prev)
+    if (!el) return
+    if (!noticeObserver && typeof ResizeObserver !== 'undefined') {
+      noticeObserver = new ResizeObserver(() => measureNoticeText())
+    }
+    noticeObserver?.observe(el)
+  },
+  { flush: 'post' },
+)
 
 const stats = shallowRef<UserStatsType | null>(null)
 const loadingStats = shallowRef(true)
@@ -77,6 +120,15 @@ onMounted(() => {
   void loadStats()
   void loadRecent()
   void announcementStore.fetchAnnouncements()
+  // 字体加载完成后宽度会变，补一次测量避免漏判溢出。
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts.ready.then(() => measureNoticeText()).catch(() => {})
+  }
+})
+
+onBeforeUnmount(() => {
+  noticeObserver?.disconnect()
+  noticeObserver = null
 })
 </script>
 
@@ -99,7 +151,15 @@ onMounted(() => {
             <span class="dash__notice-copy">
               <strong v-if="latestAnnouncement" class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
               <span v-else class="dash__notice-placeholder" role="status">{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</span>
-              <span v-if="announcementExcerpt" class="dash__notice-text">{{ announcementExcerpt }}</span>
+              <span v-if="announcementText" ref="noticeTextEl" class="dash__notice-text" :class="{ 'dash__notice-text--scroll': noticeScrolling }">
+                <span
+                  class="dash__notice-track"
+                  :style="noticeScrolling ? { animationDuration: `${noticeScrollDuration}s` } : undefined"
+                >
+                  <span class="dash__notice-seg">{{ announcementText }}</span>
+                  <span v-if="noticeScrolling" class="dash__notice-seg" aria-hidden="true">{{ announcementText }}</span>
+                </span>
+              </span>
             </span>
             <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
           </button>
@@ -211,6 +271,23 @@ onMounted(() => {
 .dash__notice-title { flex: none; max-width: 60%; color: var(--st-ink); font-size: 0.86rem; }
 .dash__notice-text, .dash__notice-arrow { color: var(--st-ink-2); }
 .dash__notice-text { font-size: 0.78rem; }
+.dash__notice-track { display: inline; white-space: nowrap; }
+.dash__notice-text--scroll { text-overflow: clip; }
+.dash__notice-text--scroll .dash__notice-track {
+  display: inline-flex;
+  animation: dash-notice-scroll 20s linear infinite;
+  will-change: transform;
+}
+.dash__notice-text--scroll .dash__notice-seg { flex: none; padding-inline-end: 48px; }
+.dash__notice:not(:disabled):hover .dash__notice-text--scroll .dash__notice-track { animation-play-state: paused; }
+.dash__notice-text--scroll {
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+@keyframes dash-notice-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
 .dash__loading {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -237,5 +314,8 @@ onMounted(() => {
   .dash__notice-title { max-width: 100%; }
   .dash__notice-text { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .dash__notice { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .dash__notice { transition: none; }
+  .dash__notice-text--scroll .dash__notice-track { animation: none; }
+}
 </style>
