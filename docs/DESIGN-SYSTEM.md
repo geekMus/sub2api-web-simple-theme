@@ -32,13 +32,19 @@ C 端消费产品，不是管理后台：
 | 布局 | `.st-root`、`.st-shell`、`.st-section`（`--tight`）、`.st-hr`、`.st-rule-title` |
 | 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal`、`.st-hover-zoom`、`.st-marquee` |
 
-暗色分段控件的选中背景和文字统一读取 `--st-seg-active-bg` / `--st-seg-active-text`，分别复用侧栏菜单的 `--st-brand-soft` / `--st-brand-text`。默认蓝色预设显示蓝色高亮，其他预设随菜单同步；亮色继续使用各控件原有的选中表面。充值渠道的移动端布局也读取同一组选中变量。
+暗色分段控件的选中背景和文字统一读取 `--st-seg-active-bg` / `--st-seg-active-text`，分别复用侧栏菜单的 `--st-brand-soft` / `--st-brand-text`。默认蓝色预设显示蓝色高亮，其他预设随菜单同步；亮色继续使用各控件原有的选中表面。
 
-分段互斥选择统一使用 `src/theme/components/common/SegmentedControl.vue`，以 `modelValue` / `update:modelValue` 和 `options`（稳定的 `value`、`label`、可选 `disabled`）传值，`label` 提供组名；`option` 插槽只定制标签。数值、字符串和布尔值保持原类型。默认自动换行，`layout="scroll"` 用于外层横向滚动轨道，`layout="mobile-stack"` 用于手机端纵向充值渠道；`size="compact"` 用于图表与监控筛选。
+分段互斥选择统一使用 `src/theme/components/common/SegmentedControl.vue`，以 `modelValue` / `update:modelValue` 和 `options`（稳定的 `value`、`label`、可选 `disabled`）传值，`label` 提供组名；`option` 插槽只定制标签。数值、字符串和布尔值保持原类型。默认自动换行，`layout="scroll"` 用于外层横向滚动轨道，`layout="mobile-stack"` 用于手机端纵向排列；`size="compact"` 用于图表与监控筛选。
 
 选中背景是独立滑块，按真实按钮位置和尺寸定位。首次显示、隐藏后重新出现和布局变化直接对齐；选择变化通过 `--st-seg-duration: 260ms` 与 `--st-ease` 平滑移动，快速连点从当前视觉位置继续。`ResizeObserver` 跟随容器与标签尺寸，卸载时清理。暗亮颜色沿用上述选中变量；减少动态效果时关闭过渡。组件使用原生按钮、`aria-pressed` 和可见焦点，方向键／Home／End 只移动焦点，Enter／Space 才确认，避免键盘浏览时触发筛选请求。
 
-使用范围包括充值方式与商城渠道、订阅视图、使用记录筛选、模型／分组指标、仪表盘筛选、密钥排序与用量范围、模型广场旧版筛选、V2 渠道范围与展示方式。组件不持有请求、路由、图表数据或 iframe 生命周期；选中后立即通知页面。登录路由、真正的 `tablist`／`tabpanel`、不连续筛选标签、多选列设置不套用分段选择。
+使用范围包括充值中心、订阅视图、使用记录筛选、模型／分组指标、仪表盘筛选、密钥排序与用量范围、模型广场旧版筛选、V2 渠道范围与展示方式。组件不持有请求、路由、图表数据或 iframe 生命周期；选中后立即通知页面。登录路由、真正的 `tablist`／`tabpanel`、不连续筛选标签、多选列设置不套用分段选择。
+
+使用记录的日期按钮直接打开单月日历。选择起止日期后点「应用」，图表和明细一起更新。开始和结束可选同一天。取消、按 Escape 或点浮层外收起选择器。日历和浮层使用 Reka UI 的无样式组件处理日期网格、键盘与焦点，外观沿用 Simple Theme 令牌；`@internationalized/date` 提供日历所用的日期值。
+
+`VITE_USAGE_LOOKBACK_DAYS` 设置使用记录的可选历史窗口，按浏览器本地日期计算，含今天。默认 `7`，填写正整数，例如 `14`。空值、无效值或超出四位年份日期范围的值使用默认值。默认选中「24 小时」（昨天到今天），窗口只有一天时选中「今天」。「近 7 天」固定选今天和前六天，窗口不足七天时隐藏。扩大窗口后，可以在日历中手动选择更早日期。
+
+在 `.env` 或构建环境中设置该值。开发服务需重启，生产产物需重新构建。该设置同时用于选择器和使用记录请求日期的边界，后端数据保留与单次查询限制由部署决定。
 
 API 密钥和渠道状态 V1 共用 `src/theme/components/common/CardListViewSwitch.vue`，用图标与文字标明卡片和列表视图。
 

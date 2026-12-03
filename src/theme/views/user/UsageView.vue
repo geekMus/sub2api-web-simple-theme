@@ -5,17 +5,15 @@
         <!-- 时间范围：整页共用的筛选条件，独立成卡放在最上面 -->
         <div class="st-card st-card--pad usage-range">
           <div class="usage-range__row">
-            <SegmentedControl :model-value="usageRangePreset" :options="usageRangePresets.map(preset => ({ value: preset.key, label: preset.label }))"
+            <UserDateRangePicker
+              class="usage-range__interval"
+              :start-date="startDate"
+              :end-date="endDate"
+              :active="usageRangePreset === 'custom'"
+              @change="applyCustomUsageRange"
+            />
+            <SegmentedControl class="usage-range__presets" :model-value="usageRangePreset" :options="usageRangePresets"
               :label="t('usage.timeRange')" @update:model-value="applyUsageRangePreset" />
-            <div class="usage-range__interval">
-              <UserDateRangePicker
-                v-if="usageRangePreset === 'custom'"
-                :start-date="startDate"
-                :end-date="endDate"
-                @change="onDateRangeChange"
-              />
-              <span v-else class="usage-range__value st-num" :title="t('usage.timeRange')">{{ startDate }} → {{ endDate }}</span>
-            </div>
             <SegmentedControl class="usage-range__granularity" :model-value="granularity" :options="granularityOptions"
               :label="t('dashboard.granularity')" @update:model-value="setGranularity" />
           </div>
@@ -323,7 +321,7 @@ import { useBillingCopy } from '@/composables/copy/billing'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import UserDateRangePicker from '@/theme/components/user/usage/UserDateRangePicker.vue'
-import { clampUsageDateRange, getUsagePresetDates, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'
+import { clampUsageDateRange, getUsagePresetDates, isUsagePresetAvailable, type UsageDatePreset, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/theme/components/charts/GroupDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
@@ -355,20 +353,24 @@ const appStore = useAppStore()
 const { c } = useBillingCopy()
 
 // ── 日期预设 ──
-type UsageRangePreset = 'today' | '24h' | '7d' | 'custom'
-const usageRangePreset = ref<UsageRangePreset>('24h')
+const defaultUsagePreset = isUsagePresetAvailable('24h') ? '24h' : 'today'
+const usageRangePreset = ref<UsageDatePreset | 'custom'>(defaultUsagePreset)
 
 const usageRangePresets = computed(() => [
-  { key: 'today' as const, label: c('usage.range.today') },
-  { key: '24h' as const, label: c('usage.range.24h') },
-  { key: '7d' as const, label: c('usage.range.7d') },
-  { key: 'custom' as const, label: c('usage.range.custom') },
-])
+  { value: 'today' as const, label: c('usage.range.today') },
+  { value: '24h' as const, label: c('usage.range.24h') },
+  { value: '7d' as const, label: c('usage.range.7d') },
+].filter(preset => isUsagePresetAvailable(preset.value)))
 
-function applyUsageRangePreset(key: UsageRangePreset) {
-  usageRangePreset.value = key
-  if (key === 'custom') return
-  onDateRangeChange(getUsagePresetDates(key))
+function applyUsageRangePreset(preset: UsageDatePreset | 'custom') {
+  if (preset === 'custom') return
+  usageRangePreset.value = preset
+  onDateRangeChange(getUsagePresetDates(preset))
+}
+
+function applyCustomUsageRange(range: UsageDateRange) {
+  usageRangePreset.value = 'custom'
+  onDateRangeChange(range)
 }
 
 function setGranularity(value: string) {
@@ -522,7 +524,7 @@ const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
   return Date.parse(end) - Date.parse(start) <= 86400000 ? 'hour' : 'day'
 }
 
-const defaultRange = getUsagePresetDates('24h')
+const defaultRange = getUsagePresetDates(defaultUsagePreset)
 const startDate = ref(defaultRange.startDate)
 const endDate = ref(defaultRange.endDate)
 const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, endDate.value))
@@ -748,8 +750,8 @@ const refreshData = () => {
 }
 
 const resetFilters = () => {
-  usageRangePreset.value = '24h'
-  const range = getUsagePresetDates('24h')
+  usageRangePreset.value = defaultUsagePreset
+  const range = getUsagePresetDates(defaultUsagePreset)
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
   }
@@ -1133,7 +1135,6 @@ onUnmounted(() => {
 .usage-range { padding-block: 12px; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .usage-range__interval { min-width: 0; }
-.usage-range__value { color: var(--st-ink-2); font-size: 0.78rem; white-space: nowrap; }
 .usage-range__granularity { margin-inline-start: auto; }
 
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1357,12 +1358,17 @@ onUnmounted(() => {
   .stat + .stat { border-inline-start: 1px solid var(--st-line); }
 }
 @media (max-width: 639px) {
-  .usage-range__row > .st-seg:first-child { width: 100%; }
-  .usage-range__row > .st-seg:first-child :deep(.st-seg__item) { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 0.75rem; }
-  .usage-range__row > .st-seg:first-child :deep(.st-seg__item) { line-height: 1.15; white-space: normal; }
-  .usage-range__interval { flex: 1 1 130px; }
-  .usage-range__value { font-size: 0.72rem; }
-  .usage-range__granularity { flex: none; }
+  .usage-range__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .usage-range__interval { grid-column: 1 / -1; }
+  .usage-range__presets { min-width: 0; }
+  .usage-range__presets :deep(.st-seg__item) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 4px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
   .filters__actions { width: 100%; }
   .filters__actions .st-colset { position: static; }
   .filters__grid :deep(.select-trigger), :deep(.st-seg__item), .st-btn, .st-colset__item { min-height: 44px; }

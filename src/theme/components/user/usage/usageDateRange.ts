@@ -5,21 +5,42 @@ export interface UsageDateRange {
   endDate: string
 }
 
-const RETAINED_USAGE_DAYS = 7
+const DEFAULT_LOOKBACK_DAYS = 7
+const PRESET_DAYS = { today: 1, '24h': 2, '7d': 7 } as const
 
-export function getUsageDateBounds(now = new Date()): UsageDateRange {
-  const oldest = new Date(now)
-  oldest.setDate(oldest.getDate() - (RETAINED_USAGE_DAYS - 1))
-  return { startDate: formatDateLocalInput(oldest), endDate: formatDateLocalInput(now) }
+export type UsageDatePreset = keyof typeof PRESET_DAYS
+
+const configuredLookback = String(import.meta.env.VITE_USAGE_LOOKBACK_DAYS ?? '').trim()
+const configuredDays = Number(configuredLookback)
+const lookbackDays = /^\d+$/.test(configuredLookback) && Number.isSafeInteger(configuredDays) && configuredDays > 0
+  ? configuredDays
+  : DEFAULT_LOOKBACK_DAYS
+
+function getDateDaysAgo(days: number, now: Date): Date {
+  const date = new Date(now)
+  date.setDate(date.getDate() - days)
+  return date
 }
 
-export function getUsagePresetDates(preset: 'today' | '24h' | '7d', now = new Date()): UsageDateRange {
-  const bounds = getUsageDateBounds(now)
-  if (preset === '7d') return bounds
-  if (preset === 'today') return { startDate: bounds.endDate, endDate: bounds.endDate }
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-  return { startDate: formatDateLocalInput(yesterday), endDate: bounds.endDate }
+function getLookbackDays(now: Date): number {
+  // The date filter uses four-digit ISO years for both the calendar and the API.
+  return getDateDaysAgo(lookbackDays - 1, now).getFullYear() >= 1000 ? lookbackDays : DEFAULT_LOOKBACK_DAYS
+}
+
+export function getUsageDateBounds(now = new Date()): UsageDateRange {
+  return {
+    startDate: formatDateLocalInput(getDateDaysAgo(getLookbackDays(now) - 1, now)),
+    endDate: formatDateLocalInput(now),
+  }
+}
+
+export function isUsagePresetAvailable(preset: UsageDatePreset, now = new Date()): boolean {
+  return PRESET_DAYS[preset] <= getLookbackDays(now)
+}
+
+export function getUsagePresetDates(preset: UsageDatePreset, now = new Date()): UsageDateRange {
+  const days = Math.min(PRESET_DAYS[preset], getLookbackDays(now))
+  return { startDate: formatDateLocalInput(getDateDaysAgo(days - 1, now)), endDate: formatDateLocalInput(now) }
 }
 
 export function isUsageRangeWithinBounds(range: UsageDateRange, bounds: UsageDateRange): boolean {
