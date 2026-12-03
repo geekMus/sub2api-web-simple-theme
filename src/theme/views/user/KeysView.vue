@@ -318,6 +318,16 @@
                   <span class="keys__action-text">{{ t('keys.useKey') }}</span>
                 </button>
                 <button
+                  v-if="!publicSettings?.hide_ccs_import_button"
+                  type="button"
+                  class="keys__action"
+                  :title="t('keys.importToCcSwitch')"
+                  @click="importToCcSwitch(row)"
+                >
+                  <Icon name="upload" size="sm" aria-hidden="true" />
+                  <span class="keys__action-text">{{ t('keys.importToCcSwitch') }}</span>
+                </button>
+                <button
                   v-if="localAgentImportAvailable"
                   type="button"
                   class="keys__action"
@@ -403,6 +413,23 @@
       @success="appStore.showSuccess"
       @error="appStore.showError"
     />
+
+    <BaseDialog
+      :show="ccsClientKey !== null"
+      :title="t('keys.ccsClientSelect.title')"
+      width="narrow"
+      @close="ccsClientKey = null"
+    >
+      <p class="st-body">{{ t('keys.ccsClientSelect.description') }}</p>
+      <template #footer>
+        <button type="button" class="st-btn st-btn--quiet" @click="ccsClientKey && importToCcSwitch(ccsClientKey, 'claude')">
+          {{ t('keys.ccsClientSelect.claudeCode') }}
+        </button>
+        <button type="button" class="st-btn st-btn--quiet" @click="ccsClientKey && importToCcSwitch(ccsClientKey, 'gemini')">
+          {{ t('keys.ccsClientSelect.geminiCli') }}
+        </button>
+      </template>
+    </BaseDialog>
 
     <!-- Create/Edit Modal -->
     <BaseDialog
@@ -1084,6 +1111,11 @@ import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
+import {
+  buildCcSwitchImportDeeplink,
+  CC_SWITCH_USAGE_SCRIPT,
+  type CcSwitchClientType,
+} from '@/utils/ccswitchImport'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
@@ -1437,6 +1469,32 @@ const endpointBaseUrl = computed(() => publicSettings.value?.api_base_url?.trim(
 const usageKey = ref<ApiKey | null>(null)
 const localAgentImportAvailable = canUseLocalAgentImport()
 const agentKey = ref<ApiKey | null>(null)
+/** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
+const ccsClientKey = ref<ApiKey | null>(null)
+function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
+  const platform = row.group?.platform
+  if (platform === 'antigravity' && !clientType) {
+    ccsClientKey.value = row
+    return
+  }
+  ccsClientKey.value = null
+  try {
+    const deeplink = buildCcSwitchImportDeeplink({
+      baseUrl: endpointBaseUrl.value,
+      platform,
+      clientType: clientType ?? (platform === 'gemini' ? 'gemini' : 'claude'),
+      providerName: publicSettings.value?.site_name?.trim() || 'sub2api',
+      apiKey: row.key,
+      usageScript: CC_SWITCH_USAGE_SCRIPT,
+    })
+    window.open(deeplink, '_self')
+    setTimeout(() => {
+      if (document.hasFocus()) appStore.showError(t('keys.ccSwitchNotInstalled'))
+    }, 100)
+  } catch {
+    appStore.showError(t('keys.ccSwitchNotInstalled'))
+  }
+}
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
