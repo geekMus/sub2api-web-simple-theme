@@ -87,6 +87,40 @@ function createTransitionStyle(): HTMLStyleElement {
   return style
 }
 
+/** Paint palette tokens and Vue updates together without per-control CSS interpolation. */
+export function applyPaletteChange(update: () => void): void {
+  const style = createTransitionStyle()
+  try {
+    update()
+  } finally {
+    void nextTick().then(afterThemePaint).finally(() => style.remove())
+  }
+}
+
+/** Snapshot capture must not resample live translucent surfaces. Include pseudo-elements. */
+function freezeGlass(style: HTMLStyleElement): () => void {
+  const surfaces: Array<[Element, string]> = []
+  const targets = ['', '::before', '::after'] as const
+  for (const element of document.querySelectorAll('body, body *')) {
+    for (const pseudo of targets) {
+      const computed = getComputedStyle(element, pseudo || null)
+      if (pseudo && (computed.content === 'none' || computed.content === 'normal')) continue
+      if (computed.display === 'none' || computed.backdropFilter === 'none' || !computed.backdropFilter) continue
+      surfaces.push([element, 'data-st-vt-glass' + (pseudo ? '-' + pseudo.slice(2) : '')])
+    }
+  }
+  for (const [element, attribute] of surfaces) element.setAttribute(attribute, '')
+  style.textContent += '\n' + [
+    '[data-st-vt-glass], [data-st-vt-glass-before]::before, [data-st-vt-glass-after]::after {',
+    '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
+    '  background: var(--st-bg) !important;',
+    '}',
+  ].join('\n')
+  return () => {
+    for (const [element, attribute] of surfaces) element.removeAttribute(attribute)
+  }
+}
+
 function revealStyle(toDark: boolean, x: number, y: number): string {
   const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
   const inner = 'circle(0px at ' + x + 'px ' + y + 'px)'
@@ -95,8 +129,9 @@ function revealStyle(toDark: boolean, x: number, y: number): string {
   const to = toDark ? outer : inner
   const top = toDark ? 'new' : 'old'
   return [
-    '::view-transition-group(root), ::view-transition-image-pair(root) { animation: none; }',
-    '::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }',
+    '::view-transition { background: transparent !important; }',
+    '::view-transition-group(root), ::view-transition-image-pair(root) { animation: none; backdrop-filter: none !important; }',
+    '::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; backdrop-filter: none !important; }',
     '@keyframes st-theme-reveal { from { clip-path: ' + from + '; } to { clip-path: ' + to + '; } }',
     '::view-transition-' + top + '(root) { z-index: 1; animation: st-theme-reveal ' + DURATION + 'ms ease-in-out both; }',
   ].join('\n')
@@ -136,6 +171,7 @@ function afterThemePaint(): Promise<void> {
 async function runThemeSwitch(request: ThemeSwitch): Promise<void> {
   const { theme, origin } = request
   const style = createTransitionStyle()
+  let releaseGlass: (() => void) | undefined
   try {
     if (origin && typeof document.startViewTransition === 'function' &&
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -143,6 +179,7 @@ async function runThemeSwitch(request: ThemeSwitch): Promise<void> {
         document.addEventListener('click', relayThemeClick, true)
         relayBound = true
       }
+      releaseGlass = freezeGlass(style)
       style.textContent += '\n' + revealStyle(theme === 'dark', origin.x, origin.y)
       try {
         const transition = document.startViewTransition(async () => {
@@ -175,6 +212,7 @@ async function runThemeSwitch(request: ThemeSwitch): Promise<void> {
       await afterThemePaint()
     }
   } finally {
+    releaseGlass?.()
     style.remove()
   }
 }
