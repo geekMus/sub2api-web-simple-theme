@@ -3,7 +3,7 @@
     <label class="st-label">{{ t('payment.paymentMethod') }}</label>
     <div
       data-testid="payment-method-grid"
-      class="pm__grid grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+      class="pm__grid"
     >
       <button
         v-for="method in sortedMethods"
@@ -87,7 +87,13 @@ function methodSelectedClass(_type: string): string {
 </script>
 <style scoped>
 .pm { min-width: 0; }
-.pm__grid { min-width: 0; }
+/* 每卡保底 150px：窄容器（如余额充值子页右列）自动减列，方式名不再被截成一个字 */
+.pm__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
 .pm__btn {
   display: flex;
   align-items: center;
