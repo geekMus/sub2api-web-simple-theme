@@ -184,9 +184,19 @@
               >
                 <Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="sm" :stroke-width="2" />
               </button>
+              <button
+                type="button"
+                class="keys__sk-fold"
+                :aria-expanded="!isCardFolded(row.id)"
+                :title="isCardFolded(row.id) ? t('common.expand') : t('common.collapse')"
+                @click="toggleCardFold(row.id)"
+              >
+                <Icon :name="isCardFolded(row.id) ? 'chevronDown' : 'chevronUp'" size="sm" aria-hidden="true" />
+                <span class="keys__sk-fold-text">{{ isCardFolded(row.id) ? t('common.expand') : t('common.collapse') }}</span>
+              </button>
             </div>
 
-            <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
+            <div v-show="!isCardFolded(row.id)" class="keys__scroll">
               <dl class="keys__metrics">
                 <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
@@ -279,7 +289,7 @@
                   </template>
                 </div>
               </div>
-            </OverlayScrollbars>
+            </div>
 
             <footer class="keys__card-foot">
               <button
@@ -1066,7 +1076,6 @@ import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import SearchInput from '@/theme/components/common/SearchInput.vue'
 	import Icon from '@/theme/components/icons/Icon.vue'
 	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
-	import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1075,7 +1084,6 @@ import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
-import { osScrollbarOptions } from '@/utils/osTheme'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, groupMatchesKeyProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
@@ -1212,6 +1220,17 @@ const columns = computed<Column[]>(() =>
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
+/** 密钥卡片详情折叠状态：Set 存已折叠的 id，默认全部展开 */
+const foldedCardIds = ref<Set<number>>(new Set())
+function isCardFolded(id: number): boolean {
+  return foldedCardIds.value.has(id)
+}
+function toggleCardFold(id: number): void {
+  const next = new Set(foldedCardIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  foldedCardIds.value = next
+}
 const showBulkEditModal = ref(false)
 const selectedApiKeys = computed(() => apiKeys.value.filter((key) => selectedIds.value.includes(key.id)))
 
@@ -2501,9 +2520,7 @@ onUnmounted(() => {
 }
 
 
-/* 字段较少时卡片随内容收缩，超出上限时仅滚动详情。 */
-.keys__card { max-height: 340px; }
-/* 头/SK/底部不参与压缩，只有中间的滚动区吸收溢出 */
+/* 卡片高度随内容自然伸缩：详情用 SK 行的折叠按钮收起，不再限高滚动 */
 .keys__card-head, .keys__sk, .keys__card-foot { flex: none; }
 /* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
    改描边既能给到「鼠标在这张卡上」的反馈，又不动内容底色。 */
@@ -2527,10 +2544,6 @@ onUnmounted(() => {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  /* 滚动条不压内容：容器右扩 8px、内容右缘不动，悬浮滚动条因此落在内容右侧 2px，
-     内容一行都不会左移——是滚动条自己做相对偏移 */
-  padding-right: 8px;
-  margin-right: -8px;
 }
 
 
@@ -2620,6 +2633,15 @@ onUnmounted(() => {
 }
 .keys__sk-copy:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
 .keys__sk-copy--done { color: var(--st-brand-text); }
+.keys__sk-fold {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  min-height: 26px; padding: 0 6px; border-radius: 7px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--st-ink-3); font-size: 0.7rem; cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+}
+.keys__sk-fold:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.keys__sk-fold:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
 
 /* 速率限制块：与上方指标网格留出呼吸，避免贴在一起 */
 .keys__ratelimit { margin-top: 14px; }
@@ -2810,7 +2832,6 @@ onUnmounted(() => {
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
-  .keys__card { max-height: 368px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
