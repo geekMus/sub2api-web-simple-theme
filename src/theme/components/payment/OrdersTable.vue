@@ -164,7 +164,14 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
+/**
+ * 暂时隐藏「已完成」订单的「申请退款」入口。
+ * 业务需要时把这里改回 true，下面的资格判断无需改动即可恢复。
+ */
+const SHOW_REFUND_ACTION = false
+
 function canRequestRefund(order: PaymentOrder): boolean {
+  if (!SHOW_REFUND_ACTION) return false
   if (order.status !== 'COMPLETED') return false
   if (!order.provider_instance_id) return false
   return refundEligibleSet.value.has(order.provider_instance_id)
