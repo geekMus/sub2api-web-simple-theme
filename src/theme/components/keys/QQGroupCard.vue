@@ -4,7 +4,11 @@ import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const groupId = '1130040804'
-const joinUrl = `mqqapi://card/show_pslcard?src_type=internal&version=1&uin=${groupId}&card_type=group&source=qrcode`
+// 官方加群链接：QQ 客户端「群资料 → 分享 → 复制链接」生成，k/authKey 为群专属凭据，有时效（约 7 天）。
+// 失效后在 QQ 里重新生成并替换此链接；不要退回 mqqapi:// 之类的 scheme——最新版 NTQQ 桌面端不响应，
+// 由 qm.qq.com 官方中间页负责唤起客户端是唯一随版本更新持续维护的路径。
+const joinUrl =
+  'https://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=-cMD2EengT9hedFlP3DwGa9OUy35olor&authKey=DGDaSvfocxXWwg1Ulube8BAgBTCUKa0MttyrM7DbzaJUnC03diWtkHxQAejy0%2Bev&noverify=0&group_code=1130040804'
 
 const { locale } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
@@ -21,7 +25,7 @@ const lc = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
       </div>
     </div>
     <div class="qq-group__actions">
-      <a class="st-btn st-btn--primary st-btn--sm" :href="joinUrl">
+      <a class="st-btn st-btn--primary st-btn--sm" :href="joinUrl" target="_blank" rel="noopener">
         <Icon name="externalLink" size="xs" aria-hidden="true" />
         {{ lc('加入 QQ 群', 'Join QQ group') }}
       </a>
