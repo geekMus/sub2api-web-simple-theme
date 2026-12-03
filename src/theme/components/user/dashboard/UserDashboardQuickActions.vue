@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
@@ -10,7 +9,6 @@ import { sanitizeUrl } from '@/utils/url'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const appStore = useAppStore()
-const { t } = useI18n()
 const { c } = useUserCoreCopy()
 const { c: navCopy } = useSimpleCopy()
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl, { allowRelative: true }))
@@ -28,8 +26,6 @@ const actions = computed(() => {
     { to: '/usage', icon: 'chart', title: c('usercore.dash.quickUsageTitle') },
     { to: '/topup', icon: 'creditCard', title: navCopy('nav.recharge') },
     { to: '/redeem', icon: 'gift', title: navCopy('account.redeem') },
-    { to: '/activities', icon: 'calendar', title: t('dashboard.activityCenter') },
-    { to: '/faq', icon: 'book', title: t('dashboard.faq.tutorialTitle') },
   ]
   items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
   if (canUseBatchImage.value) {

@@ -289,7 +289,7 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     items: [
       { to: '/dashboard', label: c('nav.overview') },
       { to: '/usage', label: c('nav.usageRecords') },
-      ...(canUseMcp.value ? [{ to: '/settings/mcp', label: t('mcp.title') }] : []),
+      ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
       ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
     ],
   },
@@ -316,15 +316,11 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
       { to: '/profile', label: c('nav.profile') },
     ],
   },
-  {
+  ...(customPageLinks.value.length ? [{
     key: 'other',
     label: t('dashboard.consoleResources'),
-    items: [
-      { to: '/activities', label: t('dashboard.activityCenter') },
-      { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
-      ...customPageLinks.value,
-    ],
-  },
+    items: customPageLinks.value,
+  }] : []),
 ])
 const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
