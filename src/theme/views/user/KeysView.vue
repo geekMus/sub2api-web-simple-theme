@@ -70,7 +70,20 @@
               size="compact"
               :label="lc('密钥显示方式', 'Key layout')"
               :options="keyViewOptions"
-            />
+            >
+              <template #option="{ option }">
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <template v-if="option.value === 'cards'">
+                    <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
+                  </template>
+                  <path v-else d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round" />
+                </svg>
+                <span>{{ option.label }}</span>
+              </template>
+            </SegmentedControl>
             <div ref="columnDropdownRef" class="keys__cols">
               <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -234,15 +247,14 @@
                   <dt>{{ t('keys.created') }}</dt>
                   <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
                 </div>
+                <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
+                  <dt>{{ t('keys.lastUsedIP') }}</dt>
+                  <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
+                </div>
               </dl>
 
-              <div v-if="isColumnVisible('last_used_ip') || isColumnVisible('rate_limit')" class="keys__extras">
-                <dl v-if="isColumnVisible('last_used_ip')" class="keys__metric">
-                  <dt>{{ t('keys.lastUsedIP') }}</dt>
-                  <dd class="keys__fact-muted" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
-                </dl>
+              <div v-if="isColumnVisible('rate_limit')" class="keys__extras">
                 <div
-                  v-if="isColumnVisible('rate_limit')"
                   class="keys__ratelimit"
                   :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
                   :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
@@ -2366,6 +2378,16 @@ onUnmounted(() => {
 .keys__filter { flex: 0 1 120px; min-width: 110px; }
 .keys__sortseg { flex-wrap: wrap; }
 .keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.keys__view-switch {
+  flex-wrap: nowrap;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--st-bg-soft);
+}
+.keys__view-switch :deep(.st-seg__item) {
+  height: 30px;
+  border-radius: 7px;
+}
 .keys__cols { position: relative; }
 .keys__cols-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
@@ -2428,17 +2450,6 @@ onUnmounted(() => {
 .keys__grid--list { grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .keys__details { min-width: 0; }
-@container (min-width: 740px) {
-  .keys__grid--list .keys__card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.62fr);
-  }
-  .keys__grid--list :is(.keys__card-head, .keys__sk) { grid-column: 1 / -1; }
-  .keys__grid--list .keys__card-foot { margin-top: 0; }
-}
-@container (min-width: 980px) {
-  .keys__grid--list .keys__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
 
@@ -2484,9 +2495,8 @@ onUnmounted(() => {
   min-width: 0;
   padding-block: 7px;
 }
-.keys__extras { display: grid; gap: 10px; padding-block: 8px 4px; }
-.keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
-.keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.keys__extras { padding-block: 6px 2px; }
+.keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
 /* 突出显示金额指标。 */
 .keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
 .keys__metric dt { font-size: 0.74rem; color: var(--st-ink-2); line-height: 1.35; }
@@ -2554,7 +2564,6 @@ onUnmounted(() => {
 .keys__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
 .keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; }
-.keys__actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; flex: none; }
 .keys__action {
   display: inline-grid; place-items: center; width: 32px; height: 32px;
   border: 0; border-radius: 10px; background: transparent; color: var(--st-ink-3); cursor: pointer;
@@ -2907,12 +2916,15 @@ onUnmounted(() => {
 }
 /* 操作区统一三列网格：两行等宽对齐，不再靠 margin 把某一颗按钮推到另一侧 */
 .keys__actions {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  flex: none;
   gap: 6px; width: 100%;
 }
 .keys__action {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  width: 100%; min-width: 0; min-height: 34px; height: auto; padding: 6px 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: 100%; min-width: 0; min-height: 36px; height: auto; padding: 5px 6px;
   border: 1px solid var(--st-line-2);
   border-radius: 10px;
   background: var(--st-bg-soft);
@@ -2939,7 +2951,15 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action > :is(svg, .keys__btn-spin) { flex: none; }
-.keys__action-text { min-width: 0; font-size: 0.74rem; color: inherit; line-height: 1.25; overflow-wrap: anywhere; }
+.keys__action-text {
+  min-width: 0;
+  color: inherit;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;
@@ -2957,8 +2977,7 @@ onUnmounted(() => {
 .keys__card--off .keys__group-dot { background: var(--st-ink-3); }
 .keys__card--off .keys__group-btn { background: color-mix(in srgb, var(--st-bg) 60%, transparent); }
 @media (max-width: 899px) {
-  .keys__action { min-width: 44px; min-height: 44px; padding-inline: 0; }
-  .keys__action-text { display: none; }
+  .keys__action { min-height: 44px; padding-inline: 4px; }
 }
 
 /* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
@@ -2987,6 +3006,33 @@ onUnmounted(() => {
 .keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
 .keys__rl-head { padding-bottom: 2px; }
 .keys__card-foot { gap: 8px; padding-top: 10px; }
+
+/* 列表让密钥和操作对齐，指标在宽屏排成紧凑的多列。 */
+.keys__grid--list .keys__card { gap: 10px 18px; }
+.keys__grid--list .keys__metric { padding-block: 5px; }
+.keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
+
+@container (min-width: 740px) {
+  .keys__grid--list .keys__card {
+    display: grid;
+    grid-template:
+      "identity key" auto
+      "details actions" auto
+      / minmax(0, 1fr) clamp(280px, 34%, 340px);
+    padding-block: 12px;
+  }
+  .keys__grid--list .keys__card-head { grid-area: identity; }
+  .keys__grid--list .keys__card:not(:has(> .keys__sk)) .keys__card-head { grid-column: 1 / -1; }
+  .keys__grid--list .keys__card-head .keys__status { margin-inline-start: 0; }
+  .keys__grid--list .keys__sk { grid-area: key; padding-block: 3px; }
+  .keys__grid--list .keys__details { grid-area: details; }
+  .keys__grid--list .keys__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .keys__grid--list .keys__card-foot { grid-area: actions; min-width: 0; margin-top: 0; }
+}
+@container (min-width: 960px) {
+  .keys__grid--list .keys__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .keys__grid--list .keys__rl-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
 /* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
 .keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
 /* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
