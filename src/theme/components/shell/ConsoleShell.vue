@@ -997,8 +997,8 @@ onBeforeUnmount(() => {
   position: relative;
   pointer-events: auto;
 }
-/* 背景单独绘制，毛玻璃不改变菜单的定位上下文。 */
-.cc__top--scrolled::before {
+/* 底板常驻，滚动状态只改变透明度，避免重新创建背景与毛玻璃图层。 */
+.cc__top::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1009,9 +1009,15 @@ onBeforeUnmount(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--st-t-fast) var(--st-ease);
+}
+.cc__top--scrolled::before {
+  opacity: 1;
+  transition-duration: var(--st-t);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cc__top--scrolled::before {
+  .cc__top::before {
     background: color-mix(in srgb, var(--st-bg) 77%, transparent);
     backdrop-filter: blur(20px) saturate(155%);
     -webkit-backdrop-filter: blur(20px) saturate(155%);
@@ -1474,7 +1480,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc__top, .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
+  .cc__top, .cc__top::before, .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
   .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
