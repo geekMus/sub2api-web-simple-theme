@@ -27,12 +27,11 @@ const parsed = computed(() => parseContactInfo(appStore.cachedPublicSettings?.co
 const visible = computed(() => parsed.value.channels.length > 0 || !!parsed.value.text)
 
 const nameOf = (channel: ContactChannel) => channelDisplayName(channel, isZh.value)
-const copyLabel = (channel: ContactChannel) =>
-  channel.kind === 'qq' ? lc('复制群号', 'Copy group ID') : lc('复制微信号', 'Copy WeChat ID')
+const idLabel = (channel: ContactChannel) =>
+  channel.kind === 'qq' ? lc('群号', 'group ID') : lc('微信号', 'WeChat ID')
 const joinLabel = (channel: ContactChannel) =>
-  channel.kind === 'qq' ? lc('加入 QQ 群', 'Join QQ group') : lc('打开链接', 'Open link')
-const qrLabel = (channel: ContactChannel) =>
-  `${nameOf(channel)} ${lc('二维码', 'QR code')}`
+  channel.kind === 'qq' ? lc('加群', 'Join') : lc('打开链接', 'Open')
+const qrLabel = () => lc('二维码', 'QR code')
 
 const copiedKey = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | null = null
@@ -45,64 +44,70 @@ async function copyId(channel: ContactChannel) {
   copyTimer = setTimeout(() => {
     copiedKey.value = ''
     copyTimer = null
-  }, 1600)
+  }, 1800)
 }
 
 const preview = ref<{ src: string; title: string } | null>(null)
 function openQrPreview(channel: ContactChannel) {
   if (!channel.qr) return
-  preview.value = { src: channel.qr, title: qrLabel(channel) }
+  preview.value = { src: channel.qr, title: `${nameOf(channel)} · ${qrLabel()}` }
 }
 </script>
 
 <template>
-  <section v-if="visible" class="cc" :aria-label="lc('客服联系方式', 'Support contact')">
-    <div class="cc__channels">
-      <div v-for="channel in parsed.channels" :key="channel.kind" class="cc__channel">
-        <span class="cc__glyph" aria-hidden="true">
+  <section v-if="visible" class="contact-row" :aria-label="lc('客服联系方式', 'Support contact')">
+    <div class="contact-row__channels">
+      <div v-for="channel in parsed.channels" :key="channel.kind" class="contact-row__channel">
+        <span class="contact-row__glyph" aria-hidden="true">
           <Icon :name="channel.kind === 'qq' ? 'users' : 'chatBubble'" size="sm" />
         </span>
-        <p class="cc__meta">
-          <span class="cc__name">{{ nameOf(channel) }}</span>
-          <span v-if="channel.id" class="cc__id st-num">{{ channel.id }}</span>
-        </p>
-        <span class="cc__actions">
+        <span class="contact-row__name">{{ nameOf(channel) }}</span>
+
+        <!-- 号码即复制入口：点号码复制，号码后显示已复制状态 -->
+        <template v-if="channel.id">
           <button
-            v-if="channel.id"
             type="button"
-            class="cc__btn"
-            :aria-label="copyLabel(channel)"
-            :title="copyLabel(channel)"
+            class="contact-row__id"
+            :title="lc('点击复制', 'Click to copy')"
+            :aria-label="`${lc('复制', 'Copy')} ${idLabel(channel)} ${channel.id}`"
             @click="copyId(channel)"
           >
-            <Icon :name="copiedKey === channel.kind ? 'check' : 'clipboard'" size="xs" aria-hidden="true" />
+            {{ channel.id }}
           </button>
+          <span v-if="copiedKey === channel.kind" class="contact-row__copied" role="status">
+            <Icon name="check" size="xs" aria-hidden="true" />
+            {{ lc('已复制', 'Copied') }}
+          </span>
+        </template>
+
+        <!-- 只有二维码和链接需要按钮，带图标 + 文字，避免看不出是做什么的 -->
+        <span v-if="channel.qr || channel.url" class="contact-row__actions">
           <button
             v-if="channel.qr"
             type="button"
-            class="cc__btn"
-            :aria-label="qrLabel(channel)"
-            :title="qrLabel(channel)"
+            class="contact-row__act"
+            :title="`${nameOf(channel)} ${qrLabel()}`"
             @click="openQrPreview(channel)"
           >
             <Icon name="eye" size="xs" aria-hidden="true" />
+            {{ qrLabel() }}
           </button>
           <a
             v-if="channel.url"
-            class="cc__btn"
+            class="contact-row__act"
             :href="channel.url"
             target="_blank"
             rel="noopener noreferrer"
-            :aria-label="joinLabel(channel)"
-            :title="joinLabel(channel)"
+            :title="channel.kind === 'qq' ? lc('加入 QQ 群', 'Join QQ group') : lc('打开链接', 'Open link')"
           >
             <Icon name="externalLink" size="xs" aria-hidden="true" />
+            {{ joinLabel(channel) }}
           </a>
         </span>
       </div>
     </div>
 
-    <p v-if="parsed.text" class="cc__text">{{ parsed.text }}</p>
+    <p v-if="parsed.text" class="contact-row__text">{{ parsed.text }}</p>
 
     <BaseDialog
       :show="!!preview"
@@ -111,72 +116,99 @@ function openQrPreview(channel: ContactChannel) {
       close-on-click-outside
       @close="preview = null"
     >
-      <img v-if="preview" :src="preview.src" :alt="preview.title" class="cc__preview" />
+      <img v-if="preview" :src="preview.src" :alt="preview.title" class="contact-row__preview" />
     </BaseDialog>
   </section>
 </template>
 
 <style scoped>
-/* 统一的一行联系方式：图标 + 名称 + 号码 + 操作按钮。
-   仪表盘、API 密钥、兑换码、充值中心四处共用同一个外观。 */
-.cc {
+/* 统一的一行联系方式：图标 + 渠道名 + 可点击复制的号码 + 二维码/链接按钮。
+   仪表盘、API 密钥、兑换码、充值中心共用；后续加微信群等渠道直接复用同一行结构。 */
+.contact-row {
   display: flex;
   align-items: center;
   gap: 10px 12px;
   min-width: 0;
   min-height: 48px;
-  padding: 9px 10px 9px 12px;
+  padding: 9px 12px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
   background: var(--st-bg);
 }
-.cc__channels { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-.cc__channel { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cc__glyph { display: inline-flex; flex: none; color: var(--st-brand-text); }
-.cc__meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-}
-.cc__name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+.contact-row__channels { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.contact-row__channel { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.contact-row__glyph { display: inline-flex; flex: none; color: var(--st-brand-text); }
+.contact-row__name {
+  flex: none;
   color: var(--st-ink-2);
   font-size: 0.8rem;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 号码本身是复制按钮：无边框，悬停给品牌色反馈 */
+.contact-row__id {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 4px;
+  margin-inline: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--st-ink);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.cc__id {
-  flex: none;
-  color: var(--st-ink);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.cc__actions { display: flex; align-items: center; gap: 2px; flex: none; }
-.cc__btn {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: var(--st-r-xs);
-  background: transparent;
-  color: var(--st-brand-text);
-  text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
-.cc__btn:hover { background: var(--st-brand-soft); }
-.cc__btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
-.cc__text {
+.contact-row__id:hover { color: var(--st-brand-text); background: var(--st-brand-soft); }
+.contact-row__id:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+.contact-row__copied {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--st-brand-text);
+  font-size: 0.72rem;
+  font-weight: 550;
+}
+
+/* 二维码 / 链接：小胶囊按钮，图标 + 文字 */
+.contact-row__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.contact-row__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--st-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--st-ink-2);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    background-color var(--st-t-fast) var(--st-ease);
+}
+.contact-row__act:hover {
+  border-color: var(--st-brand-line);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
+}
+.contact-row__act:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+
+.contact-row__text {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -186,10 +218,10 @@ function openQrPreview(channel: ContactChannel) {
   overflow-wrap: anywhere;
 }
 
-.cc__preview { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; border-radius: var(--st-r-sm); }
+.contact-row__preview { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; border-radius: var(--st-r-sm); }
 
 @media (max-width: 479px) {
-  .cc { padding-inline: 10px; }
-  .cc__meta { gap: 6px; }
+  .contact-row { padding-inline: 10px; }
+  .contact-row__act { height: 32px; padding-inline: 10px; }
 }
 </style>
