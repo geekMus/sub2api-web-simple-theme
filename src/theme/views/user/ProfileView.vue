@@ -37,10 +37,6 @@
             />
           </section>
 
-          <!-- 联系客服：后端公开配置 contact_info，按结构化渠道渲染（QQ 号 / 二维码 / 加群链接） -->
-          <section v-if="hasContact" class="profile-section st-reveal" style="--i: 6">
-            <ContactChannels variant="card" />
-          </section>
         </div>
       </div>
     </section>
@@ -50,7 +46,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
-import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import ProfileBalanceNotifyCard from '@/theme/components/user/profile/ProfileBalanceNotifyCard.vue'
 import ProfileInfoCard from '@/theme/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/theme/components/user/profile/ProfilePasswordForm.vue'
@@ -59,18 +54,11 @@ import ProfilePasskeyCard from '@/theme/components/user/profile/ProfilePasskeyCa
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import { parseContactInfo } from '@/theme/utils/contactChannels'
 
 
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const user = computed(() => authStore.user)
-
-const contactInfo = computed(() => appStore.cachedPublicSettings?.contact_info || '')
-const hasContact = computed(() => {
-  const parsed = parseContactInfo(contactInfo.value)
-  return parsed.channels.length > 0 || !!parsed.text
-})
 
 const balanceLowNotifyEnabled = ref(false)
 const systemDefaultThreshold = ref(0)

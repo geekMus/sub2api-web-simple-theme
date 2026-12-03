@@ -20,6 +20,7 @@ import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderTy
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
+import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import AmountInput from './AmountInput.vue'
 import PaymentMethodSelector from './PaymentMethodSelector.vue'
@@ -1119,6 +1120,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                   </div>
                 </template>
               </div>
+              <ContactChannels class="pay__contact" />
             </div>
 
             <div v-else-if="activeTab === 'subscription'" class="pay__subscriptions">
@@ -1297,6 +1299,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__plans { gap: var(--pay-gap); }
 .pay__card { display: grid; gap: var(--pay-gap); min-width: 0; }
 .pay__grid > .pay__summary:only-child { grid-column: 1 / -1; }
+.pay__contact { grid-column: 1 / -1; }
 .pay__empty { padding-block: 28px; }
 /* 未开通收款渠道：账号信息下方给出居中的说明块，避免整张卡只有一行字 */
 .pay__unavailable {
@@ -1501,6 +1504,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 
 @media (min-width: 900px) {
   .pay__grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .pay__contact { grid-column: 2; }
 }
 @media (max-width: 520px) {
   .pay__sub { flex-direction: column; align-items: flex-start; }

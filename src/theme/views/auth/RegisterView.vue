@@ -37,10 +37,6 @@
           </router-link>
         </div>
 
-        <p v-if="contactSummary" class="closed__contact">
-          {{ c('auth.closed.contact') }}
-          <span>{{ contactSummary }}</span>
-        </p>
       </div>
 
       <form v-else class="auth-form__body" @submit.prevent="handleRegister">
@@ -321,7 +317,6 @@
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { formatContactSummary, parseContactInfo } from '@/theme/utils/contactChannels'
 import AuthLayout from '@/theme/components/shell/AuthLayout.vue'
 import RegistrationClosedArt from '@/theme/components/auth/RegistrationClosedArt.vue'
 import { useAuthCopy } from '@/composables/copy/auth'
@@ -401,10 +396,6 @@ const aliyunCaptchaSceneId = ref<string>('')
 const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
 const siteName = ref<string>('Sub2API')
-const contactInfo = ref<string>('')
-const contactSummary = computed(() =>
-  formatContactSummary(parseContactInfo(contactInfo.value), String(locale.value || '').toLowerCase().startsWith('zh')),
-)
 const linuxdoOAuthEnabled = ref<boolean>(false)
 const wechatOAuthEnabled = ref<boolean>(false)
 const oidcOAuthEnabled = ref<boolean>(false)
@@ -550,7 +541,6 @@ onMounted(async () => {
     aliyunCaptchaPrefix.value = settings.aliyun_captcha_prefix || ''
     aliyunCaptchaRegion.value = settings.aliyun_captcha_region || 'cn'
     siteName.value = settings.site_name || 'Sub2API'
-  contactInfo.value = settings.contact_info || ''
     linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled
     wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
     oidcOAuthEnabled.value = settings.oidc_oauth_enabled
@@ -1113,15 +1103,6 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 
 .closed__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
 .closed__btn { flex: 1 1 auto; min-width: 0; }
-
-.closed__contact {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.6;
-  color: var(--st-ink-3);
-  overflow-wrap: anywhere;
-}
-.closed__contact span { color: var(--st-ink-2); }
 
 @media (max-width: 480px) {
   .closed__actions { flex-direction: column; align-items: stretch; }

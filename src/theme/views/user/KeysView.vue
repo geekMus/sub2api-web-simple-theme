@@ -104,7 +104,7 @@
             :api-base-url="endpointBaseUrl"
             :custom-endpoints="publicSettings?.custom_endpoints || []"
           />
-          <ContactChannels variant="inline" class="keys__qq-group" />
+          <ContactChannels class="keys__qq-group" />
         </div>
 
         <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">

@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
             </span>
             <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
           </button>
-          <ContactChannels v-if="hasContactChannels" variant="compact" />
+          <ContactChannels v-if="hasContactChannels" />
         </div>
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
