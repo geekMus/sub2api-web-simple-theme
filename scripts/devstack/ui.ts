@@ -5,22 +5,27 @@
  * 所有「长什么样」的判断都集中在这里，progress.ts 只负责排版与重绘。
  * 换图标、换配色、换进度条字符，只改这个文件。
  *
- * 图标口径：**全程 emoji**，和 Bun 自己的包管理器输出保持一致。
+ * 图标口径：**以 Bun 的 emoji 为主体，状态位用文本符号**。
+ *
  * Bun 的 `ProgressStrings.rs` 在终端支持 ANSI 时就是用 emoji 打头的：
  *
  *   🔍 Resolving   🚚 Extracting   📦 Installing   🔒 Saving lockfile   ⚙️ Running script
  *
- * 我们沿用同一套语义：
- *   🔍 检测 / 🚚 下载 / 📦 安装与初始化 / ⚙️ 启动服务 / 🌐 前端
- *   ✅ 完成 / ❌ 失败 / ➖ 跳过 / ⚪ 等待
+ * 这里沿用同一套语义，只在「状态」上换掉 emoji 对勾：
+ *   🔍 检测 / 🚚 下载 / 📦 安装与初始化 / ⚙️ 启动服务 / 🌐 前端   ← Bun 的 phase emoji
+ *   ⚪ 等待 / ➖ 跳过                                          ← 也用 emoji（形状简单，字重轻）
+ *   ✔ 完成 / ✖ 失败                                            ← 文本符号，比 ✅/❌ 细一圈
  *
- * 运行中的动画：下载用 🚚（Bun 的「小车」，配进度条），其余任务用月相
- * 🕐🕑🕒…🕛 时钟转轮 —— 都是 emoji、都是双宽，行内不会跳。
+ * 运行中的动画：
+ *   - 环境检测：`◍ ◎ ◉ ○` 圆点脉冲（1 字符宽，最克制）
+ *   - 下载：固定 🚚（Bun 的「小车」）配进度条
+ *   - 启服务 / 前端：固定阶段 emoji（⚙️ / 🌐），靠右侧实时耗时体现「在动」
  *
  * 不喜欢 emoji 或终端字体不支持时，设 `STACK_ASCII=1` 退回几何符号版本。
  */
 
 import color from 'picocolors'
+import type { TaskKind } from './types.ts'
 
 /** STACK_NO_COLOR=1 时连 picocolors 也绕开（NO_COLOR / TERM=dumb 由 picocolors 自己判断） */
 const noColor = process.env.STACK_NO_COLOR === '1'
@@ -39,11 +44,11 @@ export const c = {
   gray: paint(color.gray),
 }
 
-/** 任务的状态图标（emoji 版） */
+/** 任务的状态图标（Bun 的 emoji 为主，状态位用文本符号） */
 const EMOJI = {
   pending: '⚪',
-  ok: '✅',
-  fail: '❌',
+  ok: '✔',
+  fail: '✖',
   skip: '➖',
   detect: '🔍',
   download: '🚚',
@@ -51,7 +56,7 @@ const EMOJI = {
   service: '⚙️',
   frontend: '🌐',
   bullet: '📦',
-  arrow: '➡️',
+  arrow: '›',
   bar: '│',
 } as const
 
@@ -99,22 +104,27 @@ export function icon(status: IconName): string {
   }
 }
 
-/** 时钟转轮：12 帧，全部 emoji、全部双宽，任何字号下都能看清「在转」 */
-const CLOCK_FRAMES = ['🕐', '🕑', '🕒', '🕓', '🕔', '🕕', '🕖', '🕗', '🕘', '🕙', '🕚', '🕛']
+/** 圆点脉冲：4 帧，1 字符宽，肉眼可见在呼吸 */
+const DOT_FRAMES = ['◍', '◎', '◉', '○']
 /** 纯文本模式的转轮：同一个几何字形的四个方向 */
 const GEOMETRY_FRAMES = ['◐', '◓', '◑', '◒']
 
 /**
  * 运行中的图标。
- * @param tick 帧序号
- * @param kind 任务类型：下载任务固定用 Bun 的 🚚，其余用月相转轮
+ *
+ * - 下载：固定 🚚（Bun 的「小车」），进度条负责表达进度；
+ * - 检测：圆点脉冲 ◍ ◎ ◉ ○；
+ * - 启服务 / 前端：用各自的阶段 emoji（⚙️ / 🌐），靠右侧实时耗时表达「在动」；
+ * - 其余归到圆点脉冲。
  */
-export function runningIcon(tick: number, kind: 'download' | 'other' = 'other'): string {
+export function runningIcon(tick: number, kind: TaskKind = 'other'): string {
   if (asciiOnly) {
     return c.yellow(GEOMETRY_FRAMES[((tick % GEOMETRY_FRAMES.length) + GEOMETRY_FRAMES.length) % GEOMETRY_FRAMES.length])
   }
   if (kind === 'download') return ICON.download
-  return CLOCK_FRAMES[((tick % CLOCK_FRAMES.length) + CLOCK_FRAMES.length) % CLOCK_FRAMES.length]
+  if (kind === 'service') return ICON.service
+  if (kind === 'frontend') return ICON.frontend
+  return DOT_FRAMES[((tick % DOT_FRAMES.length) + DOT_FRAMES.length) % DOT_FRAMES.length]
 }
 
 /**
@@ -128,11 +138,20 @@ export function bar(percent: number | null | undefined, width = 18): string {
   return c.green('█'.repeat(filled)) + c.dim('░'.repeat(width - filled))
 }
 
+/**
+ * 不落在 emoji 主区、但在多数终端里按双宽渲染的符号。
+ * ⚪ / ➖ / ⚠ 这类「符号型 emoji」都在 U+2600 区，按码点区间判断会误伤
+ * ✔ ✖ ◍ ◎ 这些我们同样在用的单宽文本符号，所以单独列出来。
+ */
+const WIDE_SYMBOLS = new Set<string>(['⚪', '➖', '⚠', '⚠️', '⚙', '⚙️', '✅', '❌', '➡', '➡️'])
+
 /** 判断一个码点是否按 2 列显示（CJK + emoji） */
-function isWideCode(code: number): boolean {
+function isWideCode(code: number, ch: string): boolean {
+  if (WIDE_SYMBOLS.has(ch)) return true
+  // U+FE0F（变体选择符）本身 0 宽，由调用方跳过
+  if (code === 0xfe0f) return false
   return (
     (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2600 && code <= 0x27bf) ||
     (code >= 0x2e80 && code <= 0xa4cf) ||
     (code >= 0xac00 && code <= 0xd7a3) ||
     (code >= 0xf900 && code <= 0xfaff) ||
@@ -156,7 +175,7 @@ export function visibleWidth(text: string): number {
     const code = ch.codePointAt(0) ?? 0
     // U+FE0F 是变体选择符（把字符变成 emoji 呈现），本身不占宽度
     if (code === 0xfe0f) continue
-    width += isWideCode(code) ? 2 : 1
+    width += isWideCode(code, ch) ? 2 : 1
   }
   return width
 }

@@ -20,7 +20,7 @@
 
 import { ICON, c, bar, icon, padEnd, runningIcon, visibleWidth } from './ui.ts'
 import type {
-  PlanPhase, PlanResult, ProgressStream, Renderer, RunPlanOptions, SetDownloadProgressSink, Task, TaskBoard, TaskStatus,
+  PlanPhase, PlanResult, ProgressStream, Renderer, RunPlanOptions, SetDownloadProgressSink, Task, TaskBoard, TaskKind, TaskStatus,
 } from './types.ts'
 
 const ESC = '\x1b['
@@ -39,8 +39,8 @@ interface TaskState {
   detail: string
   /** 进入 running 的时刻，用来显示已耗时 */
   startedAt: number | null
-  /** 任务类型：下载任务运行中固定显示 🚚 */
-  kind: 'download' | 'other'
+  /** 任务类型：决定运行中的图标 */
+  kind: TaskKind
 }
 
 /** attachDownloadProgress 的入参 */
@@ -130,9 +130,11 @@ function layout(state: TaskState, tick: number, textWidth: number, animated: boo
       : icon(state.status)
   const text = state.status === 'pending' ? c.dim(state.text) : state.text
   const detail = state.detail ? c.dim(state.detail) : ''
+  // 图标列固定 2 列宽：emoji（双宽）和 ✔ ✖ ◍（单宽）混用时，标题列仍然对齐
+  const cell = padEnd(glyph, 2)
   // 与横幅的 2 空格缩进对齐
-  if (!detail) return INDENT + glyph + ' ' + text
-  return INDENT + glyph + ' ' + padEnd(text, textWidth + 2) + detail
+  if (!detail) return INDENT + cell + ' ' + text
+  return INDENT + cell + ' ' + padEnd(text, textWidth + 2) + detail
 }
 
 /**
@@ -288,7 +290,7 @@ export async function runPlan(phases: PlanPhase[], { stream = process.stdout, re
   for (const phase of phases) {
     // 惰性阶段（函数）在执行时才展开，检测结果决定它是否存在
     if (typeof phase === 'function') continue
-    for (const task of phase) board.add(task.name, task.title)
+    for (const task of phase) board.add(task.name, task.title, task.kind)
   }
   board.redraw()
   onBoard?.(board)
@@ -297,7 +299,7 @@ export async function runPlan(phases: PlanPhase[], { stream = process.stdout, re
   try {
     for (const rawPhase of phases) {
       const phase = resolvePhase(rawPhase) ?? []
-      for (const task of phase) board.add(task.name, task.title)
+      for (const task of phase) board.add(task.name, task.title, task.kind)
       if (phase.length) board.redraw()
       await Promise.all(phase.map(async (task: Task) => {
         if (errors.length) {

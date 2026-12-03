@@ -211,6 +211,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const detectTask: Task = {
         name: 'detect',
         title: '环境检测',
+        kind: 'detect',
         run: async ({ status, detail }) => {
           status('running', '环境检测  检查端口与路径')
           await assertStackPortsFree()
@@ -276,6 +277,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const startTask = (name: ServiceName, run: (options: ServiceHooks) => Promise<void>): Task => ({
         name,
         title: SERVICE_LABEL[name],
+        kind: 'service',
         run: async ({ status, detail }) => {
           status('running', SERVICE_LABEL[name])
           await run(serviceOptions)
@@ -302,6 +304,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const frontendTask: Task = {
         name: 'frontend',
         title: '前端',
+        kind: 'frontend',
         run: async ({ status, detail }) => {
           // frontendTask 只在 frontend 为 true 时进入，此时 preferredPort 一定已算出
           status('running', '前端  启动 vite')

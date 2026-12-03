@@ -35,7 +35,7 @@ async function withExclusiveStack(run: () => Promise<void>): Promise<void> {
 
 /** 一行的固定排版：状态图标 + 名称 + 地址 + 右侧说明。名称列宽 12，地址列宽 24。 */
 function serviceLine(up: boolean, label: string, address: string, note = ''): string {
-  const mark = up ? '🟢' : c.dim(icon('pending'))
+  const mark = up ? '🟢' : c.dim(ICON.pending)
   const name = padEnd(label, 12)
   const addr = padEnd(address, 24)
   const tail = up ? c.green('运行中') : c.dim('未运行')

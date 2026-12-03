@@ -54,8 +54,8 @@ export interface TaskContext {
   detail(text: string): void
 }
 
-/** 任务类型：决定运行中用哪个图标（下载用 Bun 的 🚚，其余用月相转轮） */
-export type TaskKind = 'download' | 'other'
+/** 任务类型：决定运行中用哪个图标（下载 🚚 / 检测圆点脉冲 / 服务 ⚙️ / 前端 🌐） */
+export type TaskKind = 'download' | 'detect' | 'service' | 'frontend' | 'other'
 
 /** 任务板上的一项 */
 export interface Task {
