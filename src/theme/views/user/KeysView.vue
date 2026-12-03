@@ -106,8 +106,7 @@
 
         <div class="keys__links">
           <EndpointPopover
-            v-if="publicSettings?.api_base_url || publicSettings?.custom_endpoints?.length"
-            :api-base-url="publicSettings?.api_base_url || ''"
+            :api-base-url="endpointBaseUrl"
             :custom-endpoints="publicSettings?.custom_endpoints || []"
           />
           <QQGroupCard class="keys__qq-group" />
@@ -1088,6 +1087,7 @@ function lc(zh: string, en: string): string {
   return isZh.value ? zh : en
 }
 import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/api'
+import { buildGatewayUrl } from '@/api/url'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
@@ -1471,8 +1471,11 @@ const groupSelectorKeyId = ref<number | null>(null)
 /** 浮层宽度：打开时按触发按钮的实际宽度计算，与 Select 下拉保持一致 */
 const openDropdownWidth = ref(0)
 let dropdownEstWidth = 0
-const publicSettings = ref<PublicSettings | null>(null)
-const endpointBaseUrl = computed(() => publicSettings.value?.api_base_url?.trim() || window.location.origin)
+const fetchedPublicSettings = ref<PublicSettings | null>(null)
+const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.cachedPublicSettings)
+const endpointBaseUrl = computed(() =>
+  publicSettings.value?.api_base_url?.trim() || buildGatewayUrl('/').replace(/\/$/, '') || window.location.origin
+)
 const usageKey = ref<ApiKey | null>(null)
 const localAgentImportAvailable = canUseLocalAgentImport()
 const agentKey = ref<ApiKey | null>(null)
@@ -1839,7 +1842,7 @@ const loadUserGroupRates = async () => {
 
 const loadPublicSettings = async () => {
   try {
-    publicSettings.value = await authAPI.getPublicSettings()
+    fetchedPublicSettings.value = await authAPI.getPublicSettings()
   } catch (error) {
     console.error('Failed to load public settings:', error)
   }

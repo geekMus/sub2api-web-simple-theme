@@ -83,6 +83,8 @@ onBeforeUnmount(() => {
 
         <code
           class="keys-ep__code"
+          :data-testid="item.isDefault ? 'default-api-endpoint' : undefined"
+          :aria-label="`${tooltipHint(item.endpoint)}: ${item.endpoint}`"
           role="button"
           tabindex="0"
           @click="copy(item.endpoint)"
@@ -94,7 +96,8 @@ onBeforeUnmount(() => {
           type="button"
           class="keys-ep__icon"
           :class="{ 'keys-ep__icon--done': copiedEndpoint === item.endpoint }"
-          :aria-label="tooltipHint(item.endpoint)"
+          data-testid="copy-api-endpoint"
+          :aria-label="`${tooltipHint(item.endpoint)}: ${item.endpoint}`"
           @click="copy(item.endpoint)"
         >
           <svg v-if="copiedEndpoint === item.endpoint" class="keys-ep__glyph" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -123,7 +126,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.keys-ep { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.keys-ep { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
 .keys-ep__chip {
   display: flex; align-items: center; gap: 8px; min-width: 0;
   max-width: 100%; padding: 6px 12px;
@@ -161,7 +164,7 @@ onBeforeUnmount(() => {
 .keys-ep__dot { width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand); flex: none; }
 .keys-ep__code {
   min-width: 0; max-width: 46vw;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: var(--st-font-mono); font-size: 0.82rem; color: var(--st-ink-2);
   cursor: pointer;
 }
@@ -182,7 +185,7 @@ onBeforeUnmount(() => {
   .keys-ep__chip { width: 100%; flex-wrap: wrap; row-gap: 2px; }
   .keys-ep__div { display: none; }
   .keys-ep__value { flex: 1 1 100%; }
-  .keys-ep__code { flex: 1 1 auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .keys-ep__code { flex: 1 1 auto; max-width: none; }
   .keys-ep__icon { width: 44px; height: 44px; }
 }
 </style>
