@@ -600,6 +600,27 @@ onUnmounted(() => {
   .toc-item { font-size: 0.85rem; }
   .page__toc-close { width: 34px; height: 34px; }
 }
+
+/* 内嵌网页：卡片和 iframe 撑满控制台内容区
+   （视口高度 - 顶栏内容块 - 上下外壳内边距），不再留一截空白。
+   控制台外壳给这两个变量，<1024 时它们会变小，所以同一份计算在手机上也成立。 */
+.page:has(.page__embed) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: calc(100dvh - var(--cc-desktop-top, 76px) - var(--cc-top-inset, 14px));
+}
+.page:has(.page__embed) > .st-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.page:has(.page__embed) .page__panel {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
 </style>
 
 <style>
