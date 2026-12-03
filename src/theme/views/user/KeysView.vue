@@ -220,6 +220,53 @@
                     <template v-else>{{ lc('不限', 'Unlimited') }}</template>
                   </dd>
                 </div>
+                <div v-if="isColumnVisible('rate_limit')" class="keys__extras">
+                  <dt class="sr-only">{{ t('keys.rateLimitSection') }}</dt>
+                  <dd
+                    class="keys__ratelimit"
+                    :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
+                    :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
+                  >
+                    <div class="keys__rl-head">
+                      <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
+                      <span class="keys__rl-side">
+                        <button
+                          v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
+                          type="button"
+                          class="keys__textbtn"
+                          :title="t('keys.resetRateLimitUsage')"
+                          @click.stop="confirmResetRateLimitFromTable(row)"
+                        >
+                          {{ t('keys.resetUsage') }}
+                        </button>
+                        <span
+                          class="keys__rl-state"
+                          :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
+                        >
+                          {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
+                        </span>
+                      </span>
+                    </div>
+
+                    <template v-if="hasRateLimits(row)">
+                      <div class="keys__rl-grid">
+                        <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
+                          <span class="keys__rl-w">{{ w.key }}</span>
+                          <span class="keys__rl-amt st-num">
+                            ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
+                          </span>
+                          <span class="keys__bar">
+                            <span
+                              class="keys__bar-fill"
+                              :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
+                            ></span>
+                          </span>
+                          <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
+                        </div>
+                      </div>
+                    </template>
+                  </dd>
+                </div>
                 <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
                   <dt>{{ c('usercore.keys.concurrency') }}</dt>
                   <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
@@ -243,53 +290,6 @@
                   <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
                 </div>
               </dl>
-
-              <div v-if="isColumnVisible('rate_limit')" class="keys__extras">
-                <div
-                  class="keys__ratelimit"
-                  :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
-                  :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
-                >
-                  <div class="keys__rl-head">
-                    <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                    <span class="keys__rl-side">
-                      <button
-                        v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
-                        type="button"
-                        class="keys__textbtn"
-                        :title="t('keys.resetRateLimitUsage')"
-                        @click.stop="confirmResetRateLimitFromTable(row)"
-                      >
-                        {{ t('keys.resetUsage') }}
-                      </button>
-                      <span
-                        class="keys__rl-state"
-                        :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                      >
-                        {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
-                      </span>
-                    </span>
-                  </div>
-
-                  <template v-if="hasRateLimits(row)">
-                    <div class="keys__rl-grid">
-                      <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
-                        <span class="keys__rl-w">{{ w.key }}</span>
-                        <span class="keys__rl-amt st-num">
-                          ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
-                        </span>
-                        <span class="keys__bar">
-                          <span
-                            class="keys__bar-fill"
-                            :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
-                          ></span>
-                        </span>
-                        <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
             </component>
 
             <footer class="keys__card-foot">
@@ -2499,6 +2499,7 @@ onUnmounted(() => {
   padding-block: 7px;
 }
 .keys__extras { padding-block: 6px 2px; }
+.keys__extras { grid-column: 1 / -1; }
 .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
 /* 突出显示金额指标。 */
 .keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
@@ -3015,7 +3016,8 @@ onUnmounted(() => {
 .keys__grid:not(.keys__grid--list) .keys__card-head,
 .keys__grid:not(.keys__grid--list) .keys__sk,
 .keys__grid:not(.keys__grid--list) .keys__card-foot { flex: none; }
-.keys__grid:not(.keys__grid--list) .keys__card { gap: 10px; padding: 14px; }
+.keys__grid:not(.keys__grid--list) .keys__card { gap: 8px; padding: 12px; }
+.keys__grid:not(.keys__grid--list) .keys__sk { padding-block: 3px; }
 .keys__grid:not(.keys__grid--list) .keys__card-head { gap: 7px; }
 .keys__grid:not(.keys__grid--list) .keys__name {
   flex: 1 1 0;
@@ -3025,20 +3027,44 @@ onUnmounted(() => {
   overflow: hidden;
   line-height: 1.4;
 }
-.keys__grid:not(.keys__grid--list) .keys__metric { gap: 2px; padding-block: 5px; }
-.keys__grid:not(.keys__grid--list) .keys__card-foot { gap: 6px; padding-top: 8px; }
+.keys__grid:not(.keys__grid--list) .keys__metrics { gap: 0 10px; }
+.keys__grid:not(.keys__grid--list) .keys__metric { gap: 1px; padding-block: 3px; }
+.keys__grid:not(.keys__grid--list) .keys__metric dd { line-height: 1.3; }
+.keys__grid:not(.keys__grid--list) .keys__extras { padding-block: 6px; }
+.keys__grid:not(.keys__grid--list) .keys__ratelimit { gap: 3px; }
+.keys__grid:not(.keys__grid--list) .keys__rl-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.keys__grid:not(.keys__grid--list) .keys__rl-cell {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto;
+  gap: 2px 6px;
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.keys__grid:not(.keys__grid--list) .keys__rl-w { grid-area: 1 / 1; color: var(--st-ink-2); font-weight: 600; }
+.keys__grid:not(.keys__grid--list) .keys__rl-amt { grid-area: 1 / 2; font-size: 0.74rem; }
+.keys__grid:not(.keys__grid--list) .keys__rl-reset { grid-area: 1 / 3; white-space: nowrap; }
+.keys__grid:not(.keys__grid--list) .keys__rl-cell .keys__bar {
+  grid-area: 2 / 2 / 3 / -1;
+  height: 3px;
+  background: var(--st-bg-soft);
+}
+.keys__grid:not(.keys__grid--list) .keys__card-foot { gap: 5px; padding-top: 6px; }
 .keys__grid:not(.keys__grid--list) .keys__actions { gap: 5px; }
 @media (min-width: 900px) {
-  .keys__grid:not(.keys__grid--list) .keys__action { min-height: 34px; padding: 4px; gap: 4px; }
+  .keys__grid:not(.keys__grid--list) .keys__action { min-height: 32px; padding: 3px; gap: 3px; }
+  .keys__grid:not(.keys__grid--list) .keys__group-btn { padding-block: 5px; }
 }
-.keys__grid:not(.keys__grid--list) .keys__metrics > .keys__metric:last-child:nth-child(odd) {
+.keys__grid:not(.keys__grid--list) .keys__metric:has([data-test="last-used-ip"]) {
   grid-column: 1 / -1;
 }
 .keys__grid:not(.keys__grid--list) .keys__details {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: clamp(160px, 26dvh, 220px);
+  max-height: clamp(150px, 22dvh, 185px);
   padding-inline-end: 8px;
   margin-inline-end: -8px;
 }
@@ -3046,6 +3072,7 @@ onUnmounted(() => {
 /* 列表让密钥和操作对齐，指标在宽屏排成紧凑的多列。 */
 .keys__grid--list .keys__card { gap: 10px 18px; }
 .keys__grid--list .keys__metric { padding-block: 5px; }
+.keys__grid--list .keys__extras { order: 1; }
 .keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
 
 @container (min-width: 740px) {
