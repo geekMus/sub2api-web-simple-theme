@@ -5,6 +5,8 @@
       type="button"
       class="udr__trigger"
       :class="{ 'udr__trigger--open': isOpen }"
+      :aria-expanded="isOpen"
+      aria-haspopup="dialog"
       @click="toggle"
     >
       <svg class="udr__icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -19,35 +21,23 @@
 
     <Teleport to="body">
       <Transition name="udr-pop">
-        <div v-if="isOpen" ref="panelEl" class="udr__panel" :style="panelStyle" role="dialog">
-          <div class="udr__presets">
-            <button
-              v-for="preset in presets"
-              :key="preset.value"
-              type="button"
-              class="udr__preset"
-              :class="{ 'udr__preset--on': activePreset === preset.value }"
-              @click="applyPreset(preset)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-
+        <div v-if="isOpen" ref="panelEl" class="udr__panel" :style="panelStyle" role="dialog" :aria-label="lc('自定义日期', 'Custom dates')">
+          <p class="udr__hint">{{ lc('可选范围', 'Available dates') }} {{ bounds.startDate }} → {{ bounds.endDate }}</p>
           <div class="udr__range">
             <label class="udr__field">
               <span class="udr__label">{{ lc('开始', 'From') }}</span>
-              <input v-model="localStart" type="date" class="udr__input" :max="localEnd || todayStr()" />
+              <input v-model="localStart" type="date" class="udr__input" :min="bounds.startDate" :max="bounds.endDate" />
             </label>
             <span class="udr__arrow" aria-hidden="true">→</span>
             <label class="udr__field">
               <span class="udr__label">{{ lc('结束', 'To') }}</span>
-              <input v-model="localEnd" type="date" class="udr__input" :min="localStart" :max="todayStr()" />
+              <input v-model="localEnd" type="date" class="udr__input" :min="bounds.startDate" :max="bounds.endDate" />
             </label>
           </div>
 
           <div class="udr__actions">
             <button type="button" class="udr__cancel" @click="close">{{ lc('取消', 'Cancel') }}</button>
-            <button type="button" class="udr__apply" @click="applyCustom">{{ lc('应用', 'Apply') }}</button>
+            <button type="button" class="udr__apply" :disabled="!isValidRange" @click="applyCustom">{{ lc('应用', 'Apply') }}</button>
           </div>
         </div>
       </Transition>
@@ -59,18 +49,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
+import { getUsageDateBounds, isUsageRangeWithinBounds, type UsageDateRange } from './usageDateRange'
 
-interface Props {
-  startDate: string
-  endDate: string
-  /** 当前激活的预设 key（由父组件维护，用于高亮） */
-  activePreset?: string
-}
-const props = withDefaults(defineProps<Props>(), { activePreset: '' })
+const props = defineProps<UsageDateRange>()
 const emit = defineEmits<{
-  (e: 'update:startDate', value: string): void
-  (e: 'update:endDate', value: string): void
-  (e: 'change', range: { startDate: string; endDate: string; preset: string | null }): void
+  (e: 'change', range: UsageDateRange): void
 }>()
 
 const { locale } = useI18n()
@@ -84,6 +67,9 @@ const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLElement | null>(null)
 const localStart = ref(props.startDate)
 const localEnd = ref(props.endDate)
+const bounds = ref(getUsageDateBounds())
+const localRange = computed(() => ({ startDate: localStart.value, endDate: localEnd.value }))
+const isValidRange = computed(() => isUsageRangeWithinBounds(localRange.value, bounds.value))
 
 const { floatingRef: panelEl, position: panelPos, maxHeight: panelMax } = useBoundaryFloating(triggerRef, {
   placement: 'bottom-start',
@@ -98,26 +84,6 @@ const panelStyle = computed<Record<string, string>>(() => ({
   maxHeight: panelMax.value ? panelMax.value + 'px' : '',
   overflowY: panelMax.value ? 'auto' : '',
 }))
-
-function todayStr(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-function shiftDays(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-const presets = computed(() => [
-  { value: 'today', label: lc('今天', 'Today'), get: () => ({ start: todayStr(), end: todayStr() }) },
-  { value: 'last24h', label: lc('近 24 小时', 'Last 24h'), get: () => ({ start: shiftDays(1), end: todayStr() }) },
-  { value: 'last7', label: lc('近 7 天', 'Last 7 days'), get: () => ({ start: shiftDays(6), end: todayStr() }) },
-  { value: 'last30', label: lc('近 30 天', 'Last 30 days'), get: () => ({ start: shiftDays(29), end: todayStr() }) },
-])
 
 const displayValue = computed(() => {
   if (!props.startDate && !props.endDate) return lc('选择日期', 'Pick dates')
@@ -135,6 +101,7 @@ watch(
 function toggle() {
   isOpen.value = !isOpen.value
   if (isOpen.value) {
+    bounds.value = getUsageDateBounds()
     localStart.value = props.startDate
     localEnd.value = props.endDate
   }
@@ -144,21 +111,10 @@ function close() {
   isOpen.value = false
 }
 
-function applyPreset(preset: { value: string; get: () => { start: string; end: string } }) {
-  const { start, end } = preset.get()
-  emit('update:startDate', start)
-  emit('update:endDate', end)
-  emit('change', { startDate: start, endDate: end, preset: preset.value })
-  close()
-}
-
 function applyCustom() {
-  if (!localStart.value || !localEnd.value) return
-  const start = localStart.value <= localEnd.value ? localStart.value : localEnd.value
-  const end = localStart.value <= localEnd.value ? localEnd.value : localStart.value
-  emit('update:startDate', start)
-  emit('update:endDate', end)
-  emit('change', { startDate: start, endDate: end, preset: null })
+  bounds.value = getUsageDateBounds()
+  if (!isValidRange.value) return
+  emit('change', localRange.value)
   close()
 }
 
@@ -217,29 +173,11 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-3);
 }
 
-.udr__presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.udr__preset {
-  height: 32px;
-  border-radius: var(--st-r-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-  color: var(--st-ink-2);
-  font-family: inherit; font-size: 0.78rem;
-  cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
-}
-.udr__preset:hover { background: var(--st-bg-sink); color: var(--st-ink); }
-.udr__preset--on {
-  border-color: var(--st-brand-line);
-  background: var(--st-brand-soft);
-  color: var(--st-brand-text);
-  font-weight: 600;
-}
+.udr__hint { margin: 0; font-size: 0.72rem; color: var(--st-ink-2); font-variant-numeric: tabular-nums; }
 
 .udr__range {
   display: flex; align-items: flex-end; gap: 8px;
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid var(--st-line);
+  margin-top: 8px;
 }
 .udr__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .udr__label { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
@@ -265,6 +203,7 @@ onBeforeUnmount(() => {
 .udr__cancel:hover { background: var(--st-bg-soft); }
 .udr__apply { border: 1px solid var(--st-brand); background: var(--st-brand); color: var(--st-brand-ink); font-weight: 600; }
 .udr__apply:hover { filter: brightness(0.94); }
+.udr__apply:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .udr-pop-enter-active, .udr-pop-leave-active { transition: opacity 140ms var(--st-ease), transform 140ms var(--st-ease); }
 .udr-pop-enter-from, .udr-pop-leave-to { opacity: 0; transform: translateY(-4px); }
