@@ -2360,13 +2360,14 @@ onUnmounted(() => {
   gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
-.keys__links > :first-child { flex: 0 1 auto; min-width: 0; }
+/* 端点区块多留一点宽度，链接不贴边；联系方式仍在同行右侧 */
+.keys__links > :first-child { flex: 1 1 380px; max-width: 640px; min-width: 0; }
 /* 只剩一个模块时不要被 space-between 推到中间或右侧 */
 .keys__links > :only-child { margin-inline-end: auto; }
 .keys__qq-group { flex: 0 0 auto; }
 @media (max-width: 1023px) {
   .keys__links { flex-direction: column; align-items: stretch; }
-  .keys__links > :first-child, .keys__qq-group { flex: 1 1 auto; }
+  .keys__links > :first-child, .keys__qq-group { flex: 1 1 auto; max-width: none; }
 }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -2889,11 +2890,17 @@ onUnmounted(() => {
   .keys__bulk .st-btn,
 
   .keys__card-head { flex-wrap: wrap; }
+  .keys__toolbar { padding: 12px; }
   .keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
-  .keys__toolbar .keys__search { order: -1; flex-basis: 100%; max-width: none; }
-  .keys__toolbar .keys__head-left { flex-basis: 100%; }
-  .keys__toolbar .keys__filter { flex: 1 1 110px; }
-  .keys__toolbar-end { width: 100%; justify-content: flex-end; }
+  .keys__toolbar .keys__search { order: -1; flex: 1 1 100%; max-width: none; }
+  .keys__toolbar .keys__head-left { flex: 1 1 100%; }
+  .keys__toolbar .keys__filter { flex: 1 1 0; min-width: 0; }
+  /* 排序：移动端整行三等分，避免缩成一条不齐的小胶囊 */
+  .keys__toolbar .keys__sortseg { flex: 1 1 100%; width: 100%; }
+  .keys__toolbar .keys__sortseg :deep(.st-seg__item) { flex: 1 1 0; justify-content: center; }
+  /* 底部动作：图标按钮靠左，创建按钮吃掉剩余宽度，主次分明 */
+  .keys__toolbar-end { width: 100%; margin-left: 0; justify-content: flex-start; gap: 6px; }
+  .keys__toolbar-end .st-btn--primary { flex: 1 1 auto; margin-left: auto; min-height: 44px; }
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
