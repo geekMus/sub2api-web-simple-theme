@@ -97,18 +97,59 @@ export function applyPaletteChange(update: () => void): void {
   }
 }
 
-/** Snapshot capture must not resample live translucent surfaces. Include pseudo-elements. */
-function freezeGlass(style: HTMLStyleElement): () => void {
+/** 毛玻璃判定结果：命中的属性名，未命中为 null。 */
+type GlassVerdict = { key: string; own: string | null; before: string | null; after: string | null }
+
+/** 每个元素记住上一次的判定，避免每次切换都整页读计算样式。 */
+const glassVerdicts = new WeakMap<Element, GlassVerdict>()
+
+/** 判定条件：class 或视口宽度变了才需要重新读计算样式（毛玻璃规则与主题无关）。 */
+function glassVerdictKey(element: Element): string {
+  return (element.getAttribute('class') ?? '') + '\u0000' + window.innerWidth
+}
+
+function readGlassVerdict(element: Element, key: string): GlassVerdict {
+  const verdict: GlassVerdict = { key, own: null, before: null, after: null }
+  for (const pseudo of ['', '::before', '::after'] as const) {
+    const computed = getComputedStyle(element, pseudo || null)
+    if (pseudo && (computed.content === 'none' || computed.content === 'normal')) continue
+    if (computed.display === 'none' || !computed.backdropFilter || computed.backdropFilter === 'none') continue
+    const slot = pseudo === '' ? 'own' : pseudo === '::before' ? 'before' : 'after'
+    verdict[slot] = 'data-st-vt-glass' + (pseudo ? '-' + pseudo.slice(2) : '')
+  }
+  glassVerdicts.set(element, verdict)
+  return verdict
+}
+
+/** 找出页面上所有毛玻璃表面，包含伪元素。 */
+function findGlassSurfaces(): Array<[Element, string]> {
   const surfaces: Array<[Element, string]> = []
-  const targets = ['', '::before', '::after'] as const
   for (const element of document.querySelectorAll('body, body *')) {
-    for (const pseudo of targets) {
-      const computed = getComputedStyle(element, pseudo || null)
-      if (pseudo && (computed.content === 'none' || computed.content === 'normal')) continue
-      if (computed.display === 'none' || computed.backdropFilter === 'none' || !computed.backdropFilter) continue
-      surfaces.push([element, 'data-st-vt-glass' + (pseudo ? '-' + pseudo.slice(2) : '')])
+    const key = glassVerdictKey(element)
+    const cached = glassVerdicts.get(element)
+    const verdict = cached && cached.key === key ? cached : readGlassVerdict(element, key)
+    for (const slot of ['own', 'before', 'after'] as const) {
+      const attribute = verdict[slot]
+      if (attribute) surfaces.push([element, attribute])
     }
   }
+  return surfaces
+}
+
+/** 空闲时预热扫描，第一次切换就不用等整页读计算样式。 */
+function warmGlassVerdicts(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  const run = () => {
+    findGlassSurfaces()
+  }
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => void }).requestIdleCallback
+  if (typeof idle === 'function') idle(run, { timeout: 3000 })
+  else window.setTimeout(run, 1500)
+}
+
+/** Snapshot capture must not resample live translucent surfaces. Include pseudo-elements. */
+function freezeGlass(style: HTMLStyleElement): () => void {
+  const surfaces = findGlassSurfaces()
   for (const [element, attribute] of surfaces) element.setAttribute(attribute, '')
   style.textContent += '\n' + [
     '[data-st-vt-glass], [data-st-vt-glass-before]::before, [data-st-vt-glass-after]::after {',
@@ -121,19 +162,21 @@ function freezeGlass(style: HTMLStyleElement): () => void {
   }
 }
 
-function revealStyle(toDark: boolean, x: number, y: number): string {
+/**
+ * 圆形揭示：明暗都从点击位置长出目标主题的圆点。
+ * 旧快照是静态底图铺满整屏，新快照实时渲染并裁成圆点盖在上面。
+ * 早期实现在切到亮色时反向收缩旧快照，会先整屏变暗再收拢，看着像闪烁。
+ */
+function revealStyle(x: number, y: number): string {
   const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
   const inner = 'circle(0px at ' + x + 'px ' + y + 'px)'
   const outer = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'
-  const from = toDark ? inner : outer
-  const to = toDark ? outer : inner
-  const top = toDark ? 'new' : 'old'
   return [
     '::view-transition { background: transparent !important; }',
     '::view-transition-group(root), ::view-transition-image-pair(root) { animation: none; backdrop-filter: none !important; }',
     '::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; backdrop-filter: none !important; }',
-    '@keyframes st-theme-reveal { from { clip-path: ' + from + '; } to { clip-path: ' + to + '; } }',
-    '::view-transition-' + top + '(root) { z-index: 1; animation: st-theme-reveal ' + DURATION + 'ms ease-in-out both; }',
+    '@keyframes st-theme-reveal { from { clip-path: ' + inner + '; } to { clip-path: ' + outer + '; } }',
+    '::view-transition-new(root) { z-index: 1; animation: st-theme-reveal ' + DURATION + 'ms ease-in-out both; }',
   ].join('\n')
 }
 
@@ -180,7 +223,7 @@ async function runThemeSwitch(request: ThemeSwitch): Promise<void> {
         relayBound = true
       }
       releaseGlass = freezeGlass(style)
-      style.textContent += '\n' + revealStyle(theme === 'dark', origin.x, origin.y)
+      style.textContent += '\n' + revealStyle(origin.x, origin.y)
       try {
         const transition = document.startViewTransition(async () => {
           // A second choice can arrive before the first screenshot is ready.
@@ -291,3 +334,6 @@ export function watchSystemTheme(onChange: (theme: ThemeName) => void): () => vo
   query.addListener?.(handler)
   return () => query.removeListener?.(handler)
 }
+
+// 空闲时预热毛玻璃扫描，第一次切换就不用等整页读计算样式。
+warmGlassVerdicts()

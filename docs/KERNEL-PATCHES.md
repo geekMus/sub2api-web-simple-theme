@@ -41,7 +41,7 @@
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
 - `utils/osTheme.ts`：OverlayScrollbars 滚动行为选项（自动隐藏、拖拽），公告弹窗在用。
-- `utils/theme-transition.ts`：主题切换辅助。
+- `utils/theme-transition.ts`：主题切换辅助（圆点揭示方向统一、毛玻璃发现缓存与预热）。
 - `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
 
 ## 校验
