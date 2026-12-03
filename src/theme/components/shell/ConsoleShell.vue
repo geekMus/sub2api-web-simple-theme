@@ -64,6 +64,7 @@
 
     <div class="cc__body">
       <header ref="topRef" class="cc__top">
+        <div v-if="hasScrolled" class="cc__top-glass" aria-hidden="true"></div>
         <div class="cc__top-inner">
           <div class="cc__page-head">
             <button
@@ -90,7 +91,7 @@
           </div>
 
           <div class="cc__top-right">
-            <ConsoleBalance v-if="user && isDesktop" :available="user.balance" :frozen="user.frozen_balance" />
+            <ConsoleBalance v-if="user && isDesktop" class="cc__top-balance" :available="user.balance" :frozen="user.frozen_balance" />
             <LocaleSwitcher v-if="isDesktop" class="cc__top-lang" />
             <AnnouncementPopover class="cc__top-announcement" />
 
@@ -182,7 +183,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
@@ -198,6 +199,7 @@ import AnnouncementPopover from './AnnouncementPopover.vue'
 import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useAppStore, useAuthStore } from '@/stores'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
@@ -306,6 +308,9 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     label: c('console.groups.account'),
     items: [
       { to: '/topup', label: c('nav.recharge') },
+      ...(resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.payment)
+        ? [{ to: '/orders', label: t('nav.myOrders') }]
+        : []),
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },
@@ -317,9 +322,9 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
     items: [
       { to: '/activities', label: t('dashboard.activityCenter') },
       { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
+      ...customPageLinks.value,
     ],
   },
-  ...(customPageLinks.value.length ? [{ key: 'pages', label: c('nav.pages'), items: customPageLinks.value }] : []),
 ])
 const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
@@ -580,6 +585,11 @@ function suppressNativeContextMenu(e: MouseEvent) {
   e.preventDefault()
 }
 
+const hasScrolled = shallowRef(false)
+function syncTopScroll() {
+  hasScrolled.value = window.scrollY > 0
+}
+
 const topRef = ref<HTMLElement | null>(null)
 let toastAlignObserver: ResizeObserver | null = null
 
@@ -599,6 +609,9 @@ function syncTopGeometry() {
 onMounted(() => {
   syncRailSlider()
   syncTopGeometry()
+  syncTopScroll()
+  window.addEventListener('scroll', syncTopScroll, { passive: true })
+  window.addEventListener('pageshow', syncTopScroll)
   if (typeof ResizeObserver !== 'undefined' && topRef.value) {
     toastAlignObserver = new ResizeObserver(syncTopGeometry)
     toastAlignObserver.observe(topRef.value)
@@ -631,6 +644,8 @@ onBeforeUnmount(() => {
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
   window.removeEventListener('resize', syncTopGeometry)
+  window.removeEventListener('scroll', syncTopScroll)
+  window.removeEventListener('pageshow', syncTopScroll)
   document.documentElement.style.removeProperty('--cc-top-right')
   document.documentElement.style.removeProperty('--cc-top-safe')
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
@@ -973,13 +988,23 @@ onBeforeUnmount(() => {
   margin-inline: auto;
   transition: inset-inline-start var(--cc-rail-duration) var(--cc-rail-ease);
 }
-.cc__top::before {
+/* 单层浮动玻璃保护滚动中的控件可读性，菜单仍由顶栏定位。 */
+.cc__top-glass {
   position: absolute;
-  inset: calc(-1 * var(--cc-top-inset)) 0 -8px;
+  inset: -4px -2px;
   z-index: -1;
-  background: linear-gradient(var(--st-canvas) calc(100% - 8px), transparent);
+  border: 1px solid color-mix(in srgb, var(--st-line-2) 70%, transparent);
+  border-radius: 999px;
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-2);
   pointer-events: none;
-  content: '';
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .cc__top-glass {
+    background: color-mix(in srgb, var(--st-bg) 77%, transparent);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+  }
 }
 .cc__main {
   width: var(--cc-content-width);
@@ -1002,13 +1027,14 @@ onBeforeUnmount(() => {
 }
 .cc__page-head,
 .cc__user-trigger,
+.cc__top-balance :deep(.cb__trigger),
 .cc__top-lang :deep(.ls__trigger),
 .cc__top-announcement :deep(.ann__btn) {
   height: var(--cc-top-block-height);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-md);
-  background: var(--st-bg);
-  box-shadow: var(--st-shadow-1);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
 }
 .cc__page-head {
   flex: 1 1 auto;
@@ -1018,6 +1044,8 @@ onBeforeUnmount(() => {
 }
 .cc__top-lang :deep(.ls__trigger) { padding-inline: 11px; }
 .cc__top-announcement :deep(.ann__btn) { width: var(--cc-top-block-height); }
+.cc__top-balance :deep(.cb__trigger:hover),
+.cc__top-balance[open] :deep(.cb__trigger),
 .cc__top-lang :deep(.ls__trigger:hover),
 .cc__top-lang.ls--open :deep(.ls__trigger),
 .cc__top-announcement :deep(.ann__btn:hover),
@@ -1031,9 +1059,7 @@ onBeforeUnmount(() => {
   flex: none;
   width: 30px;
   height: 30px;
-  border: 1px solid var(--st-line);
-  border-radius: 9px;
-  background: var(--st-bg-soft);
+  border-radius: 50%;
   color: var(--st-ink-2);
 }
 .cc__page-title {
@@ -1316,13 +1342,14 @@ onBeforeUnmount(() => {
   margin-right: 0;
   padding: 0;
   border: 1px solid var(--st-line);
-  border-radius: 10px;
-  background: var(--st-bg-sink);
+  border-radius: 50%;
+  background: transparent;
   color: var(--st-ink-2);
   cursor: pointer;
   transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
-.cc__burger:hover { color: var(--st-ink); }
+.cc__burger:hover,
+.cc__burger[aria-expanded='true'] { background: var(--st-bg-soft); color: var(--st-ink); }
 .cc__burger:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 
 /* ---- 移动端抽屉：顶栏正下方弹出的侧栏替身，同胶囊语言 ---- */

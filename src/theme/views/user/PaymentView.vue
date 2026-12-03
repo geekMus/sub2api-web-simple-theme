@@ -992,11 +992,9 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
         </div>
 
         <template v-else>
-          <div v-if="paymentEnabled && paymentPhase === 'select' && !selectedPlan" class="pay__toolbar">
-            <SegmentedControl v-if="tabs.length > 1" class="pay__tabs" :model-value="activeTab"
-              :options="tabs" :label="navCopy('nav.recharge')" @update:model-value="selectTab" />
-            <RouterLink to="/orders" class="st-btn st-btn--quiet st-btn--sm pay__orders">{{ t('nav.myOrders') }}</RouterLink>
-          </div>
+          <SegmentedControl v-if="tabs.length > 1 && paymentPhase === 'select' && !selectedPlan"
+            class="pay__tabs" :model-value="activeTab" :options="tabs" :label="navCopy('nav.recharge')"
+            @update:model-value="selectTab" />
           <PaymentStatusPanel v-if="paymentPhase === 'paying'"
             :order-id="paymentState.orderId"
             :amount="paymentState.amount"
@@ -1299,10 +1297,8 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__sk--sm { height: 32px; max-width: 220px; }
 .pay__sk--lg { height: 200px; }
 
-.pay__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--pay-gap); }
-.pay__tabs { flex: 1 1 192px; min-width: 0; }
+.pay__tabs { min-width: 0; }
 .pay__tabs :deep(.st-seg__item) { flex: 1 1 0; min-width: 0; min-height: 44px; height: auto; white-space: normal; }
-.pay__orders { flex: none; min-height: 44px; margin-inline-start: auto; }
 .pay__subscription-tabs { justify-self: start; }
 .pay__subscription-tabs :deep(.st-seg__item) { min-height: 44px; }
 
