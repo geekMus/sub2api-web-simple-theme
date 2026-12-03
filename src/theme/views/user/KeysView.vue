@@ -64,6 +64,13 @@
             :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
             :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
           <div class="keys__toolbar-end">
+            <SegmentedControl
+              v-model="keyViewMode"
+              class="keys__view-switch"
+              size="compact"
+              :label="lc('密钥显示方式', 'Key layout')"
+              :options="keyViewOptions"
+            />
             <div ref="columnDropdownRef" class="keys__cols">
               <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -142,13 +149,14 @@
           </button>
         </div>
 
-        <div v-else class="keys__grid" :aria-busy="loading">
+        <div v-else class="keys__grid" :class="{ 'keys__grid--list': keyViewMode === 'list' }" role="list" :aria-busy="loading">
           <article
             v-for="row in apiKeys"
             :key="row.id"
             class="st-card st-card--pad st-card--lift keys__card"
             :class="{ 'keys__card--off': row.status !== 'active' }"
             data-test="key-card"
+            role="listitem"
             :data-key-id="row.id"
             @contextmenu.prevent="openKeyContextMenu($event, row)"
           >
@@ -186,7 +194,7 @@
               </button>
             </div>
 
-            <OverlayScrollbars class="keys__scroll" :options="osScrollbarOptions" :defer="true">
+            <div class="keys__details">
               <dl class="keys__metrics">
                 <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
@@ -279,7 +287,7 @@
                   </template>
                 </div>
               </div>
-            </OverlayScrollbars>
+            </div>
 
             <footer class="keys__card-foot">
               <button
@@ -1093,7 +1101,6 @@ import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import SearchInput from '@/theme/components/common/SearchInput.vue'
 	import Icon from '@/theme/components/icons/Icon.vue'
 	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
-	import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1102,7 +1109,6 @@ import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
-import { osScrollbarOptions } from '@/utils/osTheme'
 import {
   buildCcSwitchImportDeeplink,
   CC_SWITCH_USAGE_SCRIPT,
@@ -1241,6 +1247,28 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 const columns = computed<Column[]>(() =>
   allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
 )
+
+type KeyViewMode = 'cards' | 'list'
+const KEY_VIEW_MODE_STORAGE = 'api-keys-view-mode'
+function readKeyViewMode(): KeyViewMode {
+  try {
+    return localStorage.getItem(KEY_VIEW_MODE_STORAGE) === 'list' ? 'list' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+const keyViewMode = ref<KeyViewMode>(readKeyViewMode())
+const keyViewOptions = computed<{ value: KeyViewMode; label: string }[]>(() => [
+  { value: 'cards', label: lc('卡片', 'Cards') },
+  { value: 'list', label: lc('列表', 'List') },
+])
+watch(keyViewMode, (mode) => {
+  try {
+    localStorage.setItem(KEY_VIEW_MODE_STORAGE, mode)
+  } catch {
+    // Storage may be blocked; switching still works for this visit.
+  }
+})
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -2393,15 +2421,28 @@ onUnmounted(() => {
 /* 按内容区宽度增减列数，窄屏单列可缩至容器宽度。 */
 .keys__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
+.keys__grid--list { grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.keys__details { min-width: 0; }
+@container (min-width: 740px) {
+  .keys__grid--list .keys__card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.62fr);
+  }
+  .keys__grid--list :is(.keys__card-head, .keys__sk) { grid-column: 1 / -1; }
+  .keys__grid--list .keys__card-foot { margin-top: 0; }
+}
+@container (min-width: 980px) {
+  .keys__grid--list .keys__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
 
-.keys__name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; color: var(--st-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.keys__name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; color: var(--st-ink); overflow-wrap: anywhere; min-width: 0; }
 .keys__shield { flex: none; color: var(--st-brand-text); }
 .keys__id { font-size: 0.72rem; color: var(--st-ink-3); }
 .keys__status { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; font-size: 0.74rem; font-weight: 550; color: var(--st-ink-2); }
@@ -2425,7 +2466,7 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 卡片内的指标与限速窗口共用两列，详情区负责垂直滚动。 */
+/* 指标与限速窗口自适应排版，详情不限制高度。 */
 .keys__metrics,
 .keys__rl-grid {
   display: grid;
@@ -2446,7 +2487,7 @@ onUnmounted(() => {
 .keys__extras { display: grid; gap: 10px; padding-block: 8px 4px; }
 .keys__extras > .keys__metric, .keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
 .keys__extras:has(> .keys__metric + .keys__ratelimit--off) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
-/* 金额优先显示，详情继续在卡片中央滚动。 */
+/* 突出显示金额指标。 */
 .keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
 .keys__metric dt { font-size: 0.74rem; color: var(--st-ink-2); line-height: 1.35; }
 .keys__metric dd {
@@ -2559,10 +2600,6 @@ onUnmounted(() => {
 }
 
 
-/* 字段较少时卡片随内容收缩，超出上限时仅滚动详情。 */
-.keys__card { max-height: 340px; }
-/* 头/SK/底部不参与压缩，只有中间的滚动区吸收溢出 */
-.keys__card-head, .keys__sk, .keys__card-foot { flex: none; }
 /* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
    改描边既能给到「鼠标在这张卡上」的反馈，又不动内容底色。 */
 /* hover 只动描边/阴影，不动底色：否则会把「已停用」卡片的专用色阶冲掉，
@@ -2580,14 +2617,6 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--st-bg-sink) 96%, var(--st-ink-3) 4%);
   border-color: color-mix(in srgb, var(--st-ink-3) 62%, var(--st-line));
   box-shadow: var(--st-shadow-1);
-}
-.keys__scroll {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  /* 滚动条不压内容：容器右扩 8px、内容右缘不动，悬浮滚动条因此落在内容右侧 2px */
-  padding-right: 8px;
-  margin-right: -8px;
 }
 
 
@@ -2667,7 +2696,7 @@ onUnmounted(() => {
 .keys__sk-code {
   flex: 1 1 auto; min-width: 0;
   font-family: var(--st-font-mono); font-size: 0.78rem; color: var(--st-ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .keys__sk-copy {
   flex: none; display: grid; place-items: center;
@@ -2866,17 +2895,15 @@ onUnmounted(() => {
   .keys__cols-item { min-height: 44px; }
   .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
   .keys__key { min-height: 44px; }
-  .keys__card { max-height: 368px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
 .keys__search :deep(input) { padding-left: 38px; }
 .keys__group-chip { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
 .keys__group-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-brand); flex: none; }
-/* 名称按容器宽度自适应：中文字宽约 2ch，写死 ch 会让长分组名过早截断 */
 .keys__group-name {
   flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--st-ink-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 /* 操作区统一三列网格：两行等宽对齐，不再靠 margin 把某一颗按钮推到另一侧 */
 .keys__actions {
@@ -2885,7 +2912,7 @@ onUnmounted(() => {
 }
 .keys__action {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  width: 100%; min-width: 0; min-height: 34px; padding-inline: 8px;
+  width: 100%; min-width: 0; min-height: 34px; height: auto; padding: 6px 8px;
   border: 1px solid var(--st-line-2);
   border-radius: 10px;
   background: var(--st-bg-soft);
@@ -2911,7 +2938,8 @@ onUnmounted(() => {
   background: var(--st-brand-soft);
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
-.keys__action-text { font-size: 0.74rem; color: inherit; white-space: nowrap; }
+.keys__action > :is(svg, .keys__btn-spin) { flex: none; }
+.keys__action-text { min-width: 0; font-size: 0.74rem; color: inherit; line-height: 1.25; overflow-wrap: anywhere; }
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;

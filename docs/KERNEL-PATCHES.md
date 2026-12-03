@@ -40,7 +40,8 @@
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。MCP 入口由控制台工作台负责。
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
-- `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
+- `utils/osTheme.ts`：公告弹窗使用的滚动行为选项，滚动滑块随鼠标移动显示、闲置后隐藏。
+- `utils/theme-transition.ts`：主题切换辅助。
 - `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
 
 ## 校验

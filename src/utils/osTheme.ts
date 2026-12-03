@@ -11,8 +11,7 @@ export const osScrollbarOptions: PartialOptions = {
   scrollbars: {
     theme: 'os-theme-custom',
     visibility: 'auto',
-    /* 常亮：只要内容溢出就一直显示滚动条，不随鼠标移动消失，便于发现与拖拽 */
-    autoHide: 'never',
+    autoHide: 'move',
     autoHideDelay: 600,
     dragScroll: true,
     clickScroll: true,
