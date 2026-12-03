@@ -153,8 +153,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderAnnouncementHtml } from '@/theme/utils/announcementMarkdown'
 import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
 import { osScrollbarOptions } from '@/utils/osTheme'
 import { useAnnouncementStore } from '@/stores/announcements'
@@ -187,17 +186,7 @@ const displayedAnnouncement = computed(() => (
   props.preview ? props.announcement : announcementStore.currentPopup
 ))
 
-marked.setOptions({
-  breaks: true,
-  gfm: true,
-})
-
-const renderedContent = computed(() => {
-  const content = displayedAnnouncement.value?.content
-  if (!content) return ''
-  const html = marked.parse(content) as string
-  return DOMPurify.sanitize(html)
-})
+const renderedContent = computed(() => renderAnnouncementHtml(displayedAnnouncement.value?.content))
 
 function handleDismiss() {
   if (props.preview) {

@@ -66,6 +66,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
+import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 import type { UserAnnouncement } from '@/types'
 
 const { t } = useI18n()
@@ -129,7 +130,8 @@ function formatDate(value: string | null | undefined): string {
 }
 
 function excerpt(content: string): string {
-  return String(content || '').replace(/\s+/g, ' ').trim()
+  const text = announcementPlainText(content)
+  return text.length > 160 ? text.slice(0, 160) + '…' : text
 }
 </script>
 

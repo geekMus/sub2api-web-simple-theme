@@ -18,6 +18,7 @@ import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDash
 import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
 import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
+import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 
 const authStore = useAuthStore()
 const announcementStore = useAnnouncementStore()
@@ -33,7 +34,7 @@ function copyGroupId() {
 
 const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
-const announcementText = computed(() => latestAnnouncement.value?.content?.replace(/\s+/g, ' ').trim() ?? '')
+const announcementText = computed(() => announcementPlainText(latestAnnouncement.value?.content))
 
 // 公告正文超出横幅宽度时启用跑马灯，横向循环滚动展示完整内容。
 const noticeTextEl = shallowRef<HTMLElement | null>(null)
