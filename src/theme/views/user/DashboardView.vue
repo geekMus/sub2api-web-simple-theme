@@ -88,11 +88,42 @@ const loadingUsage = shallowRef(true)
 const usageFailed = shallowRef(false)
 const { range, granularity, trend, models, loading: loadingCharts, failed: chartsFailed, load: loadCharts } = useDashboardCharts()
 
+/**
+ * 用「浏览器本地今天」重算 today_*。
+ *
+ * /usage/dashboard/stats 的今日字段由后端按站点时区计算，并且不读取浏览器的 timezone 参数；
+ * 站点时区与用户不一致时（例如服务器在 UTC、用户在东八区），用户这边已经是新的一天、早上也用了量，
+ * 后端那边「今天」却还没开始，卡片就会显示 0（累计值不受影响）。
+ * 日期范围接口 /usage/stats 会按请求里的 timezone 统计，因此这里用本地今天再取一次并覆盖 today_*；
+ * 取不到时退回后端原值，保证页面照常可用。
+ */
+async function withLocalTodayStats(base: UserStatsType): Promise<UserStatsType> {
+  try {
+    const { start_date, end_date } = getDashboardDateRange('today')
+    const today = await usageAPI.getStatsByDateRange(start_date, end_date)
+    if (!today || typeof today.total_requests !== 'number') return base
+    return {
+      ...base,
+      today_requests: today.total_requests,
+      today_input_tokens: today.total_input_tokens ?? 0,
+      today_output_tokens: today.total_output_tokens ?? 0,
+      today_cache_creation_tokens: today.total_cache_creation_tokens ?? 0,
+      today_cache_read_tokens: today.total_cache_read_tokens ?? 0,
+      today_tokens: today.total_tokens ?? 0,
+      today_cost: today.total_cost ?? 0,
+      today_actual_cost: today.total_actual_cost ?? 0,
+    }
+  } catch {
+    return base
+  }
+}
+
 async function loadStats() {
   loadingStats.value = true
   try {
     await authStore.refreshUser()
-    stats.value = await usageAPI.getDashboardStats()
+    const base = await usageAPI.getDashboardStats()
+    stats.value = await withLocalTodayStats(base)
   } catch {
     // 缺少统计数据时由概览位置展示重试入口。
   } finally {
