@@ -199,7 +199,8 @@ function excerpt(content: string): string {
 @media (min-width: 1024px) {
   :global(.ann__card) {
     width: min(560px, calc(100vw - 32px));
-    max-height: min(640px, 76dvh, var(--reka-popover-content-available-height, 100dvh));
+    /* 让列表在短窗口下给正文留出空间，同时服从浮层的定位边界。 */
+    max-height: min(440px, 56dvh, var(--reka-popover-content-available-height, 100dvh));
   }
   .ann__item-body {
     display: -webkit-box;

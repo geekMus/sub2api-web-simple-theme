@@ -356,8 +356,9 @@ onBeforeUnmount(() => {
 @media (min-width: 1024px) {
   .ann-modal__panel {
     max-width: 720px;
-    max-height: min(86vh, 780px);
-    max-height: min(86dvh, 780px);
+    /* 短窗口压缩正文滚动区，给弹窗上下留白。 */
+    max-height: min(610px, 72vh);
+    max-height: min(610px, 72dvh);
   }
   .ann-modal__content { overflow-wrap: anywhere; }
 }
