@@ -1,16 +1,18 @@
 # 客服联系方式（contact_info）
 
 用户端的客服联系方式不再写死在主题里，统一由后端的**公开设置字段 `contact_info`** 提供。
-该字段是纯文本，后端按下面的结构化约定填写，前端解析后按配置逐项渲染。
+后台这个字段是**单行输入框**，所以参数写在一行里、用分号隔开；前端解析后按配置逐项渲染。
 
-## 1. 填写格式
+## 1. 填写格式（单行）
 
-一行一个参数，格式为 `key: value`：
+`key: value; key: value; ...`
 
+- **用分号分隔参数**：`;`、`；` 都行；
+- 也接受 `|`、`｜` 作为分隔符；
+- key 与 value 之间用 `:`、`：`、`=` 都可以；
 - 顺序无关；
-- 分隔符支持 `:`、`：`、`=`（半角冒号 / 全角冒号 / 等号）；
-- 以 `#` 开头的行不特殊处理（会被当作普通文本），请勿用注释语法；
-- 空行会被忽略。
+- 也支持直接粘贴**单行 JSON 对象**（见第 4 节）；
+- 保留换行分隔（以后输入框支持多行时不用改格式）。
 
 ### 支持的参数
 
@@ -22,9 +24,10 @@
 | `qq_url` | 加群链接 | 可选 | 仅接受 `http(s)://`，例如 qm.qq.com 的加群链接 |
 | `wechat` | 微信号（预留） | 可选 | 后续适配微信时使用 |
 | `wechat_name` | 微信展示名（预留） | 可选 | 不填默认「微信 / WeChat」 |
-| `wechat_qr` | 微信二维码图片地址（预留） | 可选 | 同 `qq_qr` 规则 |
+| `wechat_qr` | 微信二维码地址（预留） | 可选 | 同 `qq_qr` 规则 |
+| `wechat_url` | 微信打开链接（预留） | 可选 | 同 `qq_url` 规则 |
 
-> 暂未适配微信的页面渲染（解析已支持，展示层预留），当前先适配 QQ。
+> 当前展示层先适配 QQ；微信的解析已支持，后续补展示即可。
 
 ## 2. 渲染规则（严格按已配置项）
 
@@ -45,7 +48,7 @@
 - **仪表盘**：公告横幅右侧的分组条（有结构化渠道时才出现）；
 - **注册关闭页 / 兑换页**：一行文字摘要（优先展示号码）。
 
-## 3. 示例
+## 3. 示例（直接填进单行输入框）
 
 只配 QQ 号：
 
@@ -56,26 +59,32 @@ qq: 1130040804
 QQ 号 + 群二维码：
 
 ```text
-qq: 1130040804
-qq_qr: https://cdn.example.com/qq-group.png
+qq: 1130040804; qq_qr: https://cdn.example.com/qq-group.png
 ```
 
 QQ 号 + 二维码 + 加群链接（推荐）：
 
 ```text
-qq_name: 官方 QQ 群
-qq: 1130040804
-qq_qr: https://cdn.example.com/qq-group.png
-qq_url: https://qm.qq.com/cgi-bin/qm/qr?k=xxx&authKey=xxx&group_code=1130040804
+qq_name: 官方 QQ 群; qq: 1130040804; qq_qr: https://cdn.example.com/qq-group.png; qq_url: https://qm.qq.com/cgi-bin/qm/qr?k=xxx&authKey=xxx&group_code=1130040804
 ```
 
-## 4. 兼容旧配置
+## 4. JSON 写法（可选）
+
+单行粘贴也可以识别：
+
+```text
+{"qq":"1130040804","qq_qr":"https://cdn.example.com/qq-group.png","qq_url":"https://qm.qq.com/cgi-bin/qm/qr?k=xxx&group_code=1130040804"}
+```
+
+JSON 里无法识别的 key 会被忽略（建议只用上表字段）。
+
+## 5. 兼容旧配置
 
 - 没有可识别的结构化 key 时，按原始的纯文本展示（旧版自由文本配置继续可用）；
-- 无法识别的 `key: value` 行不会被丢弃，会原样作为文本展示，避免配置内容被静默吞掉；
+- 无法识别的 `key: value` 片段不会被丢弃，会原样作为文本展示，避免配置内容被静默吞掉；
 - 结构化渠道与纯文本可以同时存在：先渲染渠道，再展示文本备注。
 
-## 5. 代码位置
+## 6. 代码位置
 
 - 解析：`src/theme/utils/contactChannels.ts`（`parseContactInfo` / `formatContactSummary`）；
 - 渲染：`src/theme/components/common/ContactChannels.vue`（`card` / `inline` / `compact` 三种形态）；

@@ -125,7 +125,7 @@ function openQrPreview(channel: ContactChannel) {
           :aria-label="qrAlt(channel)"
           @click="openQrPreview(channel)"
         >
-          <img :src="channel.qr" :alt="qrAlt(channel)" loading="lazy" />
+          <img :src="channel.qr" :alt="qrAlt(channel)"  />
           <span class="cc__qr-hint">{{ lc('点击查看大图', 'Click to enlarge') }}</span>
         </button>
       </article>
