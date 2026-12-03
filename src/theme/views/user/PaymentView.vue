@@ -20,7 +20,7 @@
         </div>
 
         <template v-else>
-          <div v-if="hasInternalCheckout && paymentPhase === 'select' && !selectedPlan" class="pay__toolbar">
+          <div v-if="hasInternalCheckout && paymentPhase === 'select' && !selectedPlan && !isBalanceSubPage" class="pay__toolbar">
             <SegmentedControl v-if="tabs.length > 1" class="pay__tabs" :model-value="activeTab"
               :options="tabs.map(tab => ({ value: tab.key, label: tab.label }))" :label="navCopy('nav.recharge')"
               @update:model-value="selectTab" />
@@ -47,26 +47,27 @@
             <RechargeCardShops v-if="activeTab === 'card' || !activeTab" :key="shopId" :shops="shops" :shop-id="shopId" />
 
             <template v-else-if="activeTab === 'recharge'">
-              <div class="pay__grid" :class="{ 'pay__grid--empty': enabledMethods.length === 0 }">
-                <div class="pay__col">
-                  <div class="st-card st-card--pad pay__card pay__account">
-                    <p class="st-eyebrow">{{ t('payment.rechargeAccount') }}</p>
-                    <div class="pay__account-row">
-                      <p class="st-display-3 pay__account-name">{{ user?.username || '' }}</p>
-                      <span class="st-pill st-pill--ok st-num">{{ t('payment.currentBalance') }}: {{ user?.balance?.toFixed(2) || '0.00' }}</span>
-                    </div>
+              <div class="pay__balance">
+                <header class="pay__balance-head">
+                  <h2 class="st-display-3">{{ navCopy('recharge.balance') }}</h2>
+                  <div class="pay__balance-account">
+                    <span class="pay__balance-user">{{ user?.username || '' }}</span>
+                    <span class="st-pill st-pill--ok st-num">{{ t('payment.currentBalance') }}: {{ user?.balance?.toFixed(2) || '0.00' }}</span>
                   </div>
+                </header>
 
-                  <div v-if="enabledMethods.length === 0" class="st-card st-card--pad pay__empty pay__empty--panel">
-                    <span class="pay__empty-art" aria-hidden="true">
-                      <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2" /><path stroke-linecap="round" d="M3 10h18" /></svg>
-                    </span>
-                    <div class="pay__empty-content">
-                      <p class="st-display-3 pay__empty-title">{{ t('payment.notAvailable') }}</p>
-                      <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
-                    </div>
+                <div v-if="enabledMethods.length === 0" class="st-card st-card--pad pay__empty pay__empty--panel">
+                  <span class="pay__empty-art" aria-hidden="true">
+                    <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2" /><path stroke-linecap="round" d="M3 10h18" /></svg>
+                  </span>
+                  <div class="pay__empty-content">
+                    <p class="st-display-3 pay__empty-title">{{ t('payment.notAvailable') }}</p>
+                    <p class="st-body pay__empty-copy">{{ c('pay.unavailableHint') }}</p>
                   </div>
-                  <template v-else>
+                </div>
+
+                <div v-else class="pay__grid">
+                  <div class="pay__col">
                     <div class="st-card st-card--pad pay__card">
                       <div
                         v-if="renderedBonusNotice"
@@ -85,6 +86,20 @@
                         :currency="selectedCurrency"
                       />
                       <p v-if="amountError" class="pay__hint pay__hint--warn">{{ amountError }}</p>
+                    </div>
+                  </div>
+
+                  <div class="pay__col">
+                    <div class="st-card st-card--pad pay__card">
+                      <div class="pay__card-head">
+                        <h2 class="st-display-4">{{ c('pay.methods') }}</h2>
+                        <p class="st-body pay__card-lede">{{ c('pay.methodsLede') }}</p>
+                      </div>
+                      <PaymentMethodSelector
+                        :methods="methodOptions"
+                        :selected="selectedMethod"
+                        @select="selectedMethod = $event"
+                      />
                     </div>
 
                     <div class="st-card st-card--pad pay__card">
@@ -119,40 +134,26 @@
                         {{ t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(balanceRechargeMultiplier) }) }}
                       </p>
                     </div>
-                  </template>
-                </div>
 
-                <div v-if="enabledMethods.length >= 1" class="pay__col">
-                  <div class="st-card st-card--pad pay__card">
-                    <div class="pay__card-head">
-                      <h2 class="st-display-4">{{ c('pay.methods') }}</h2>
-                      <p class="st-body pay__card-lede">{{ c('pay.methodsLede') }}</p>
+                    <div class="pay__submit-area">
+                      <div v-if="errorMessage" class="pay__error" role="alert">
+                        <div class="pay__error-icon">
+                          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v5m0 3.5h.01" /></svg>
+                        </div>
+                        <div class="pay__error-copy">
+                          <p class="pay__error-title">{{ errorMessage }}</p>
+                          <p v-if="errorHintMessage" class="pay__error-hint">{{ errorHintMessage }}</p>
+                        </div>
+                        <button class="st-btn st-btn--quiet st-btn--sm pay__error-retry" @click="retryPayment">{{ c('pay.retry') }}</button>
+                      </div>
+                      <button class="st-btn st-btn--primary st-btn--lg pay__submit" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
+                        <span v-if="submitting" class="pay__spin-row">
+                          <span class="pay__spin"></span>
+                          {{ t('common.processing') }}
+                        </span>
+                        <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
+                      </button>
                     </div>
-                    <PaymentMethodSelector
-                      :methods="methodOptions"
-                      :selected="selectedMethod"
-                      @select="selectedMethod = $event"
-                    />
-                  </div>
-
-                  <div class="pay__submit-area">
-                  <div v-if="errorMessage" class="pay__error" role="alert">
-                    <div class="pay__error-icon">
-                      <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v5m0 3.5h.01" /></svg>
-                    </div>
-                    <div class="pay__error-copy">
-                      <p class="pay__error-title">{{ errorMessage }}</p>
-                      <p v-if="errorHintMessage" class="pay__error-hint">{{ errorHintMessage }}</p>
-                    </div>
-                    <button class="st-btn st-btn--quiet st-btn--sm pay__error-retry" @click="retryPayment">{{ c('pay.retry') }}</button>
-                  </div>
-                    <button class="st-btn st-btn--primary st-btn--lg pay__submit" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
-                      <span v-if="submitting" class="pay__spin-row">
-                        <span class="pay__spin"></span>
-                        {{ t('common.processing') }}
-                      </span>
-                      <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
-                    </button>
                   </div>
                 </div>
               </div>
@@ -624,11 +625,10 @@ const shops = computed(() => (appStore.cachedPublicSettings?.custom_menu_items ?
   .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)))
 const shopId = computed(() => typeof route.query.shop === 'string' ? route.query.shop : undefined)
 const requestedTab = computed(() => route.query.tab ?? (shopId.value ? 'card' : undefined))
+// 余额充值独立子页（/topup/balance）：同一组件按路由切换形态，充值中心本身不再显示余额充值 tab
+const isBalanceSubPage = computed(() => route.name === 'BalanceRecharge')
 const tabs = computed(() => {
   const result: { key: RechargeTab; label: string }[] = []
-  if (balanceRechargeEnabled.value) {
-    result.push({ key: 'recharge', label: navCopy('recharge.balance') })
-  }
   if (subscriptionEnabled.value) {
     result.push({ key: 'subscription', label: navCopy('recharge.subscription') })
   }
@@ -637,7 +637,8 @@ const tabs = computed(() => {
   }
   return result
 })
-const activeTab = computed(() => tabs.value.find(tab => tab.key === requestedTab.value)?.key ?? tabs.value[0]?.key)
+const activeTab = computed<RechargeTab | undefined>(() =>
+  isBalanceSubPage.value ? 'recharge' : tabs.value.find(tab => tab.key === requestedTab.value)?.key ?? tabs.value[0]?.key)
 const isEmbeddedShopView = computed(() => !loading.value
   && paymentPhase.value === 'select'
   && (activeTab.value === 'card' || !activeTab.value)
@@ -649,6 +650,13 @@ function selectTab(tab: RechargeTab) {
   if (tab === activeTab.value) return
   void router.replace({ query: { ...route.query, tab, shop: undefined, view: undefined, group: undefined } })
 }
+
+// 旧链接 /topup?tab=recharge 统一改跳独立子页，保留其余参数与 hash
+watch(() => route.query.tab, (tab) => {
+  if (!isBalanceSubPage.value && tab === 'recharge') {
+    void router.replace({ path: '/topup/balance', query: { ...route.query, tab: undefined }, hash: route.hash })
+  }
+}, { immediate: true })
 
 function selectSubscriptionPane(owned: boolean) {
   void router.replace({ query: { ...route.query, tab: 'subscription', view: owned ? 'owned' : undefined, group: undefined } })
@@ -1338,6 +1346,22 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 }
 
 .pay__grid--empty { grid-template-columns: minmax(0, 1fr) !important; }
+
+/* ---- 余额充值子页（/topup/balance）：页头一行（标题 + 账户徽章），正文左右两列 ---- */
+.pay__balance { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.pay__balance-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 16px; min-width: 0;
+}
+.pay__balance-head h2 { margin: 0; }
+.pay__balance-account { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pay__balance-user {
+  max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.86rem; font-weight: 550; color: var(--st-ink-2);
+}
+@media (max-width: 639px) {
+  .pay__balance-user { max-width: 10em; }
+}
 .pay__empty {
   display: flex;
   flex-direction: column;
@@ -1472,9 +1496,6 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .pay__card-head { display: flex; flex-direction: column; gap: 4px; }
 .pay__card-lede { font-size: 0.84rem; }
-
-.pay__account-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; }
-.pay__account-name { font-size: 1.3rem; min-width: 0; overflow-wrap: anywhere; }
 
 .pay__notice {
   border-radius: var(--st-r-sm);

@@ -278,6 +278,7 @@ const railGroups = computed(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
+      { to: '/topup/balance', label: c('recharge.balance') },
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },

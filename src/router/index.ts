@@ -329,6 +329,17 @@ const routes: RouteRecordRaw[] = [
     redirect: to => ({ path: '/topup', query: { ...to.query, tab: 'subscription', view: 'owned' }, hash: to.hash })
   },
   {
+    path: '/topup/balance',
+    name: 'BalanceRecharge',
+    component: () => import('@/theme/views/user/PaymentView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Balance Recharge',
+      titleKey: 'recharge.balance'
+    }
+  },
+  {
     path: '/topup',
     name: 'TopUp',
     component: () => import('@/theme/views/user/PaymentView.vue'),

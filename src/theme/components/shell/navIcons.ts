@@ -10,6 +10,7 @@ export const NAV_ICONS: Record<string, string[]> = {
   '/dashboard': ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
   '/keys': ['M14.5 4.5l5 5-3 3-1.5-1.5', 'M7.5 9.5l-3 3 2 2 3-3', 'M9.5 3.5l3 3', 'M3.5 12.5l3 3'],
   '/topup': ['M3 8.5h18V18H3z', 'M3 11.5h18', 'M6.5 15h3.5', 'M17 3.5v4', 'M15 5.5h4'],
+  '/topup/balance': ['M4 6.5h16v11H4z', 'M4 10h16', 'M7 14h4', 'M15.5 14h1.5'],
   '/usage': ['M4 19V5', 'M4 19h16', 'M8 15l3.5-4 3 2.5L20 8'],
   '/purchase': ['M3 7.5h18v9H3z', 'M3 10.5h18', 'M8.5 14.5h3'],
   '/subscriptions': ['M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z'],
