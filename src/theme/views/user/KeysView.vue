@@ -2323,16 +2323,19 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
-/* 端点和联系方式共享整行：宽屏等高左右两列，窄屏依次展示。 */
+/* 端点和联系方式共享一行：各自按内容取宽，不做等分；放不下时自动换行。 */
 .keys__links {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: var(--st-console-gap, 16px);
   min-width: 0;
-  align-items: stretch;
 }
-@media (min-width: 1024px) {
-  .keys__links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.keys__links > :first-child { flex: 0 1 auto; min-width: 0; }
+.keys__qq-group { flex: 0 0 auto; }
+@media (max-width: 1023px) {
+  .keys__links { flex-direction: column; align-items: stretch; }
+  .keys__links > :first-child, .keys__qq-group { flex: 1 1 auto; }
 }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
