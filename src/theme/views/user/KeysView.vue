@@ -64,26 +64,11 @@
             :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
             :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
           <div class="keys__toolbar-end">
-            <SegmentedControl
+            <CardListViewSwitch
               v-model="keyViewMode"
               class="keys__view-switch"
-              size="compact"
               :label="lc('密钥显示方式', 'Key layout')"
-              :options="keyViewOptions"
-            >
-              <template #option="{ option }">
-                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                  <template v-if="option.value === 'cards'">
-                    <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
-                  </template>
-                  <path v-else d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round" />
-                </svg>
-                <span>{{ option.label }}</span>
-              </template>
-            </SegmentedControl>
+            />
             <div ref="columnDropdownRef" class="keys__cols">
               <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -119,11 +104,14 @@
           </div>
         </div>
 
-        <EndpointPopover
-          v-if="publicSettings?.api_base_url || publicSettings?.custom_endpoints?.length"
-          :api-base-url="publicSettings?.api_base_url || ''"
-          :custom-endpoints="publicSettings?.custom_endpoints || []"
-        />
+        <div class="keys__links">
+          <EndpointPopover
+            v-if="publicSettings?.api_base_url || publicSettings?.custom_endpoints?.length"
+            :api-base-url="publicSettings?.api_base_url || ''"
+            :custom-endpoints="publicSettings?.custom_endpoints || []"
+          />
+          <QQGroupCard class="keys__qq-group" />
+        </div>
 
         <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
           <LoadingSpinner size="sm" class="keys__loading-spinner" aria-hidden="true" />
@@ -1080,6 +1068,7 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import CardListViewSwitch from '@/theme/components/common/CardListViewSwitch.vue'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1113,6 +1102,7 @@ import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import SearchInput from '@/theme/components/common/SearchInput.vue'
 	import Icon from '@/theme/components/icons/Icon.vue'
 	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
+	import QQGroupCard from '@/theme/components/keys/QQGroupCard.vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1270,10 +1260,6 @@ function readKeyViewMode(): KeyViewMode {
   }
 }
 const keyViewMode = ref<KeyViewMode>(readKeyViewMode())
-const keyViewOptions = computed<{ value: KeyViewMode; label: string }[]>(() => [
-  { value: 'cards', label: lc('卡片', 'Cards') },
-  { value: 'list', label: lc('列表', 'List') },
-])
 watch(keyViewMode, (mode) => {
   try {
     localStorage.setItem(KEY_VIEW_MODE_STORAGE, mode)
@@ -2366,6 +2352,12 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.keys__links { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.keys__qq-group { flex: 1 1 320px; }
+
+@media (max-width: 639px) {
+  .keys__links > * { flex: 1 1 100%; }
+}
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
@@ -2378,16 +2370,6 @@ onUnmounted(() => {
 .keys__filter { flex: 0 1 120px; min-width: 110px; }
 .keys__sortseg { flex-wrap: wrap; }
 .keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
-.keys__view-switch {
-  flex-wrap: nowrap;
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--st-bg-soft);
-}
-.keys__view-switch :deep(.st-seg__item) {
-  height: 30px;
-  border-radius: 7px;
-}
 .keys__cols { position: relative; }
 .keys__cols-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;

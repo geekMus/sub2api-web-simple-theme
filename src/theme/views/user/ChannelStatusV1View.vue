@@ -9,6 +9,7 @@ import {
   type UserMonitorView,
 } from '@/api/channelMonitor'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import CardListViewSwitch from '@/theme/components/common/CardListViewSwitch.vue'
 import ChannelStatusCardGrid from '@/theme/components/user/ChannelStatusCardGrid.vue'
 import ChannelStatusListView from '@/theme/components/user/ChannelStatusListView.vue'
 import MonitorDetailDialog from '@/theme/components/user/MonitorDetailDialog.vue'
@@ -171,61 +172,37 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="board__controls">
-              <div class="board__view-toggle" role="group" :aria-label="lc('显示方式', 'View mode')">
+              <CardListViewSwitch
+                :model-value="viewMode"
+                :label="lc('显示方式', 'View mode')"
+                @update:model-value="setViewMode"
+              />
+
+              <div class="board__refresh-controls">
                 <button
                   type="button"
-                  class="board__view-btn"
-                  :class="{ 'is-active': viewMode === 'cards' }"
-                  :aria-pressed="viewMode === 'cards'"
-                  :title="lc('卡片视图', 'Card view')"
-                  :aria-label="lc('卡片视图', 'Card view')"
-                  @click="setViewMode('cards')"
+                  class="st-btn st-btn--quiet st-btn--sm board__countdown st-num"
+                  :aria-label="c('status.autoRefresh')"
+                  :aria-pressed="autoRefreshEnabled"
+                  :title="autoRefreshEnabled ? c('status.pause') : c('status.resume')"
+                  @click="toggleAutoRefresh"
                 >
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                    <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
-                    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
-                  </svg>
+                  <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefreshEnabled }" aria-hidden="true"></span>
+                  {{ refreshLabel }}
                 </button>
                 <button
                   type="button"
-                  class="board__view-btn"
-                  :class="{ 'is-active': viewMode === 'list' }"
-                  :aria-pressed="viewMode === 'list'"
-                  :title="lc('列表视图', 'List view')"
-                  :aria-label="lc('列表视图', 'List view')"
-                  @click="setViewMode('list')"
+                  class="st-btn st-btn--sm board__refresh"
+                  :disabled="loading"
+                  :title="t('common.refresh')"
+                  :aria-label="t('common.refresh')"
+                  @click="refresh()"
                 >
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                    <path d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round" />
+                  <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </button>
               </div>
-
-              <button
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm board__countdown st-num"
-                :aria-label="c('status.autoRefresh')"
-                :aria-pressed="autoRefreshEnabled"
-                :title="autoRefreshEnabled ? c('status.pause') : c('status.resume')"
-                @click="toggleAutoRefresh"
-              >
-                <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefreshEnabled }" aria-hidden="true"></span>
-                {{ refreshLabel }}
-              </button>
-              <button
-                type="button"
-                class="st-btn st-btn--sm board__refresh"
-                :disabled="loading"
-                :title="t('common.refresh')"
-                :aria-label="t('common.refresh')"
-                @click="refresh()"
-              >
-                <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
             </div>
           </div>
 
@@ -357,37 +334,9 @@ onBeforeUnmount(() => {
 .board__legend-dot--warn { background: var(--tone-warn); }
 .board__legend-dot--bad { background: var(--tone-bad); }
 
-.board__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.board__view-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--st-line);
-  border-radius: 10px;
-  background: var(--st-bg-soft);
-}
-.board__view-btn {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  color: var(--st-ink-3);
-  background: transparent;
-  cursor: pointer;
-  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease),
-    box-shadow var(--st-t-fast) var(--st-ease);
-}
-.board__view-btn:hover { color: var(--st-ink); }
-.board__view-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
-.board__view-btn.is-active {
-  color: var(--st-ink);
-  background: var(--st-bg);
-  box-shadow: var(--st-shadow-1);
-}
+.board__controls { flex-wrap: wrap; }
+.board__controls,
+.board__refresh-controls { display: flex; align-items: center; gap: 8px; }
 .board__countdown { min-inline-size: 13ch; }
 .board__refresh { min-inline-size: 36px; }
 .board__autodot { width: 6px; height: 6px; border-radius: 50%; background: var(--tone-ok); }
@@ -419,7 +368,6 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .board__controls .st-btn { min-height: 44px; }
   .board__refresh { min-inline-size: 44px; }
-  .board__view-btn { width: 34px; height: 34px; }
   .board__state { padding-block: 18px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

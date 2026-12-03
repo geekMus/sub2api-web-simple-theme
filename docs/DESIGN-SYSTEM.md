@@ -40,6 +40,8 @@ C 端消费产品，不是管理后台：
 
 使用范围包括充值方式与商城渠道、订阅视图、使用记录筛选、模型／分组指标、仪表盘筛选、密钥排序与用量范围、模型广场旧版筛选、V2 渠道范围与展示方式。组件不持有请求、路由、图表数据或 iframe 生命周期；选中后立即通知页面。登录路由、真正的 `tablist`／`tabpanel`、不连续筛选标签、多选列设置不套用分段选择。
 
+API 密钥和渠道状态 V1 共用 `src/theme/components/common/CardListViewSwitch.vue`，用图标与文字标明卡片和列表视图。
+
 外壳统一用 `<UserShell>`（`src/theme/components/shell/UserShell.vue`），**不要**用 `AppLayout`（管理端的壳）。
 图标用内联 SVG，`stroke="currentColor"`、1.6 线宽，不引新图标库。
 
