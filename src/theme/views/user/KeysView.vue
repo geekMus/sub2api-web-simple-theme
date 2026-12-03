@@ -3021,12 +3021,11 @@ onUnmounted(() => {
   padding-block: 8px 6px;
 }
 .keys__grid .keys__metrics {
-  gap: 1px clamp(28px, 9%, 64px);
+  gap: 1px 16px;
   border-top: 0;
-  /* 两列详情按内容宽度排布并整体居中：内容向卡片中部收，中间保留间距，
-     既不贴左右边，也不挤在一起。 */
-  grid-template-columns: minmax(0, max-content) minmax(0, max-content);
-  justify-content: center;
+  /* 两侧内边距比密钥框的边框再收进 12px，和上面密钥框的内边距对齐，
+     详情内容不再贴卡片边缘，左右留白一致。 */
+  padding-inline: 12px;
 }
 .keys__grid .keys__metric { gap: 1px; padding-block: 3px; }
 .keys__grid .keys__metric dd { line-height: 1.3; }
