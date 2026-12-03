@@ -42,7 +42,7 @@ import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   readPaymentRecoverySnapshot,
   type PaymentRecoverySnapshot,
-} from '@/theme/components/payment/paymentFlow'
+} from '@/upstream/components/payment/paymentFlow'
 
 const { t, locale } = useI18n()
 const { c } = useBillingCopy()

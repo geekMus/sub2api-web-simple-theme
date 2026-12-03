@@ -20,9 +20,9 @@ import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderResult, OrderTy
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
-import AmountInput from '@/theme/components/payment/AmountInput.vue'
-import PaymentMethodSelector from '@/theme/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeatures } from '@/theme/components/payment/providerConfig'
+import AmountInput from './AmountInput.vue'
+import PaymentMethodSelector from './PaymentMethodSelector.vue'
+import { METHOD_ORDER, getPaymentPopupFeatures } from '@/upstream/components/payment/providerConfig'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   buildCreateOrderPayload,
@@ -33,15 +33,15 @@ import {
   readPaymentRecoverySnapshot,
   type PaymentRecoverySnapshot,
   writePaymentRecoverySnapshot,
-} from '@/theme/components/payment/paymentFlow'
+} from '@/upstream/components/payment/paymentFlow'
 import { platformBadgeLightClass, platformBadgeClass, platformTextClass, platformLabel } from '@/utils/platformColors'
-import SubscriptionPlanCard from '@/theme/components/payment/SubscriptionPlanCard.vue'
-import PaymentStatusPanel from '@/theme/components/payment/PaymentStatusPanel.vue'
+import SubscriptionPlanCard from './SubscriptionPlanCard.vue'
+import PaymentStatusPanel from './PaymentStatusPanel.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
-import SubscriptionsView from './SubscriptionsView.vue'
-import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/theme/components/payment/currency'
-import { planValiditySuffix as validitySuffixOf } from '@/theme/components/payment/validity'
-import type { PaymentMethodOption } from '@/theme/components/payment/PaymentMethodSelector.vue'
+import SubscriptionsView from '@/theme/views/user/SubscriptionsView.vue'
+import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/upstream/components/payment/currency'
+import { planValiditySuffix as validitySuffixOf } from '@/upstream/components/payment/validity'
+import type { PaymentMethodOption } from './PaymentMethodSelector.vue'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
 

@@ -112,8 +112,8 @@ import type { SubscriptionPlan } from '@/types/payment'
 import type { UserSubscription } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { planValiditySuffix } from './validity'
-import { currencySymbol } from '@/theme/components/payment/currency'
+import { planValiditySuffix } from '@/upstream/components/payment/validity'
+import { currencySymbol } from '@/upstream/components/payment/currency'
 import {
   platformAccentBarClass,
   platformBadgeLightClass,

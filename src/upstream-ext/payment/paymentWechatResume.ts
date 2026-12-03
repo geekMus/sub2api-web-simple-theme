@@ -1,6 +1,6 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { SubscriptionPlan } from '@/types/payment'
-import { normalizeVisibleMethod } from '@/theme/components/payment/paymentFlow'
+import { normalizeVisibleMethod } from '@/upstream/components/payment/paymentFlow'
 
 export interface ParsedWechatResumeRoute {
   orderAmount: number

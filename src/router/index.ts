@@ -323,7 +323,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/topup',
     name: 'TopUp',
-    component: () => import('@/theme/views/user/PaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -351,7 +351,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',
-    component: () => import('@/theme/views/user/PaymentQRCodeView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentQRCodeView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -363,7 +363,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/result',
     name: 'PaymentResult',
-    component: () => import('@/theme/views/user/PaymentResultView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentResultView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -375,7 +375,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe',
     name: 'StripePayment',
-    component: () => import('@/theme/views/user/StripePaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/StripePaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -387,7 +387,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/airwallex',
     name: 'AirwallexPayment',
-    component: () => import('@/theme/views/user/AirwallexPaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/AirwallexPaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -399,7 +399,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe-popup',
     name: 'StripePopup',
-    component: () => import('@/theme/views/user/StripePopupView.vue'),
+    component: () => import('@/upstream-ext/payment/StripePopupView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,

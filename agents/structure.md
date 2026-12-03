@@ -31,7 +31,7 @@
 | --- | --- | --- | --- |
 | upstream | `src/upstream/**` | 只能 import 内核 | 禁止手改（脚本生成） |
 | theme | `src/theme/**` | 只能 import 内核 | 可改，我们的用户端 |
-| ext | `src/upstream-ext/**` | upstream / theme / kernel | 可改 |
+| ext | `src/upstream-ext/**` | upstream / theme / kernel | 可改（管理端模型广场、充值中心支付页面等） |
 | compose | `src/router/**`、`App.vue`、`main.ts` | 所有区 | 可改，只做装配 |
 | kernel | `src/{api,types,stores,i18n,utils,composables,constants}/**`、`src/style.css` | 不能引用 upstream / theme | 谨慎，改动必须登记 |
 

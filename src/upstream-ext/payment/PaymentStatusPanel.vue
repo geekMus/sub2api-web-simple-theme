@@ -193,8 +193,8 @@ import { usePaymentStore } from '@/stores/payment'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
-import { getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/theme/components/payment/providerConfig'
-import { currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from '@/theme/components/payment/currency'
+import { getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/upstream/components/payment/providerConfig'
+import { currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from '@/upstream/components/payment/currency'
 import type { PaymentOrder } from '@/types/payment'
 import Icon from '@/theme/components/icons/Icon.vue'
 import QRCode from 'qrcode'
@@ -205,7 +205,7 @@ import {
   createAlipayDeepLinkLauncher,
   type AlipayDeepLinkLauncher,
   type AlipayDeepLinkState,
-} from './alipayDeepLink'
+} from '@/upstream/components/payment/alipayDeepLink'
 
 const props = defineProps<{
   orderId: number

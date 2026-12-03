@@ -56,7 +56,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
-import { currencySymbol, formatPaymentAmount } from './currency'
+import { currencySymbol, formatPaymentAmount } from '@/upstream/components/payment/currency'
 
 const props = withDefaults(defineProps<{
   amounts?: number[]

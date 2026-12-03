@@ -1,4 +1,4 @@
-import { normalizeVisibleMethod } from '@/theme/components/payment/paymentFlow'
+import { normalizeVisibleMethod } from '@/upstream/components/payment/paymentFlow'
 import { extractApiErrorCode } from '@/utils/apiError'
 
 const DISPLAY_METHOD_ALIASES: Record<string, string> = {
