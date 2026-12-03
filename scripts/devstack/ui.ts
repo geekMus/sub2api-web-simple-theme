@@ -44,11 +44,17 @@ export const c = {
   gray: paint(color.gray),
 }
 
-/** 任务的状态图标（Bun 的 emoji 为主，状态位用文本符号） */
+/**
+ * 任务图标：**全部 emoji、全部双宽**。
+ *
+ * 混用 emoji 和 ✔ ✖ 这类文本符号会踩「东亚宽度歧义」的坑：同一个字符在不同
+ * 终端是 1 列还是 2 列不一定，标题列就会错位。统一用 emoji 后宽度固定为 2，
+ * 不需要任何补位也能对齐。
+ */
 const EMOJI = {
   pending: '⚪',
-  ok: '✔',
-  fail: '✖',
+  ok: '🟢',
+  fail: '🔴',
   skip: '➖',
   detect: '🔍',
   download: '🚚',
@@ -56,7 +62,7 @@ const EMOJI = {
   service: '⚙️',
   frontend: '🌐',
   bullet: '📦',
-  arrow: '›',
+  arrow: '➡️',
   bar: '│',
 } as const
 
@@ -104,27 +110,33 @@ export function icon(status: IconName): string {
   }
 }
 
-/** 圆点脉冲：4 帧，1 字符宽，肉眼可见在呼吸 */
-const DOT_FRAMES = ['◍', '◎', '◉', '○']
-/** 纯文本模式的转轮：同一个几何字形的四个方向 */
+/** 纯文本模式的转轮：同一个几何字形的四个方向（仅 STACK_ASCII=1 时用） */
 const GEOMETRY_FRAMES = ['◐', '◓', '◑', '◒']
 
 /**
- * 运行中的图标。
+ * 运行中的图标：沿用 Bun 的做法——**运行中不换字形**，用该阶段的固定 emoji。
  *
- * - 下载：固定 🚚（Bun 的「小车」），进度条负责表达进度；
- * - 检测：圆点脉冲 ◍ ◎ ◉ ○；
- * - 启服务 / 前端：用各自的阶段 emoji（⚙️ / 🌐），靠右侧实时耗时表达「在动」；
- * - 其余归到圆点脉冲。
+ *   🔍 检测 / 🚚 下载 / 📦 安装 / ⚙️ 启动服务 / 🌐 前端
+ *
+ * 「在动」的感觉由右侧的实时耗时和下载进度条提供；Bun 自己也没有逐行 spinner。
+ * 只有 STACK_ASCII=1 时才用几何字符转轮。
  */
 export function runningIcon(tick: number, kind: TaskKind = 'other'): string {
   if (asciiOnly) {
     return c.yellow(GEOMETRY_FRAMES[((tick % GEOMETRY_FRAMES.length) + GEOMETRY_FRAMES.length) % GEOMETRY_FRAMES.length])
   }
-  if (kind === 'download') return ICON.download
-  if (kind === 'service') return ICON.service
-  if (kind === 'frontend') return ICON.frontend
-  return DOT_FRAMES[((tick % DOT_FRAMES.length) + DOT_FRAMES.length) % DOT_FRAMES.length]
+  switch (kind) {
+    case 'download':
+      return ICON.download
+    case 'detect':
+      return ICON.detect
+    case 'service':
+      return ICON.service
+    case 'frontend':
+      return ICON.frontend
+    default:
+      return ICON.install
+  }
 }
 
 /**
@@ -143,7 +155,7 @@ export function bar(percent: number | null | undefined, width = 18): string {
  * ⚪ / ➖ / ⚠ 这类「符号型 emoji」都在 U+2600 区，按码点区间判断会误伤
  * ✔ ✖ ◍ ◎ 这些我们同样在用的单宽文本符号，所以单独列出来。
  */
-const WIDE_SYMBOLS = new Set<string>(['⚪', '➖', '⚠', '⚠️', '⚙', '⚙️', '✅', '❌', '➡', '➡️'])
+const WIDE_SYMBOLS = new Set<string>(['⚪', '⚫', '➖', '⚠', '⚠️', '⚙', '⚙️', '✅', '❌', '➡', '➡️', '🟢', '🔴'])
 
 /** 判断一个码点是否按 2 列显示（CJK + emoji） */
 function isWideCode(code: number, ch: string): boolean {
