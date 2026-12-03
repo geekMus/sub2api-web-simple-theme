@@ -9,8 +9,6 @@ import {
   type UserMonitorView,
 } from '@/api/channelMonitor'
 import UserShell from '@/theme/components/shell/UserShell.vue'
-import CardListViewSwitch from '@/theme/components/common/CardListViewSwitch.vue'
-import ChannelStatusCardGrid from '@/theme/components/user/ChannelStatusCardGrid.vue'
 import ChannelStatusListView from '@/theme/components/user/ChannelStatusListView.vue'
 import MonitorDetailDialog from '@/theme/components/user/MonitorDetailDialog.vue'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
@@ -19,22 +17,9 @@ import { useMiscCopy } from '@/composables/copy/misc'
 
 const { t, locale } = useI18n()
 const { c } = useMiscCopy()
-const lc = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const appStore = useAppStore()
 
 // ── State ──
-type ViewMode = 'cards' | 'list'
-const VIEW_MODE_STORAGE_KEY = 'channel-status-view-mode'
-
-function readStoredViewMode(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_MODE_STORAGE_KEY) === 'list' ? 'list' : 'cards'
-  } catch {
-    return 'cards'
-  }
-}
-
-const viewMode = ref<ViewMode>(readStoredViewMode())
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
 const updatedAt = shallowRef('')
@@ -119,15 +104,6 @@ function toggleAutoRefresh() {
   autoRefresh.setEnabled(!autoRefresh.enabled.value)
 }
 
-function setViewMode(mode: ViewMode) {
-  viewMode.value = mode
-  try {
-    localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode)
-  } catch {
-    // localStorage 不可用时只保留当前会话内的选择
-  }
-}
-
 function openDetail(row: UserMonitorView) {
   detailTarget.value = row
   showDetail.value = true
@@ -172,12 +148,6 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="board__controls">
-              <CardListViewSwitch
-                :model-value="viewMode"
-                :label="lc('显示方式', 'View mode')"
-                @update:model-value="setViewMode"
-              />
-
               <div class="board__refresh-controls">
                 <button
                   type="button"
@@ -248,14 +218,7 @@ onBeforeUnmount(() => {
           :aria-busy="loading && items.length === 0"
           aria-live="polite"
         >
-          <ChannelStatusCardGrid
-            v-if="viewMode === 'cards'"
-            :items="items"
-            :loading="loading"
-            @select="openDetail"
-          />
           <ChannelStatusListView
-            v-else
             :items="items"
             :loading="loading"
             @select="openDetail"
