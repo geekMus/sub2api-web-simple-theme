@@ -2367,11 +2367,16 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
-/* 两个卡片按内容自适应宽度并排即可，右侧留白，不拉伸占满整行 */
-.keys__links { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-
-@media (max-width: 639px) {
-  .keys__links > * { flex: 1 1 100%; }
+/* 端点和联系方式共享整行：宽屏等高左右两列，窄屏依次展示。 */
+.keys__links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-console-gap, 16px);
+  min-width: 0;
+  align-items: stretch;
+}
+@media (min-width: 1024px) {
+  .keys__links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -2437,11 +2442,12 @@ onUnmounted(() => {
 }
 .keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
 
-/* 按内容区宽度增减列数，窄屏单列可缩至容器宽度。 */
+/* 按实际内容宽度增减列数：至少 320px，最多四列；窄屏单列。 */
 .keys__grid {
+  --keys-grid-gap: var(--st-console-gap, 16px);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
-  gap: var(--st-console-gap, 16px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc((100% - 3 * var(--keys-grid-gap)) / 4))), 1fr));
+  gap: var(--keys-grid-gap);
   min-width: 0;
 }
 .keys__grid--list { grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
@@ -3009,7 +3015,22 @@ onUnmounted(() => {
 .keys__grid:not(.keys__grid--list) .keys__card-head,
 .keys__grid:not(.keys__grid--list) .keys__sk,
 .keys__grid:not(.keys__grid--list) .keys__card-foot { flex: none; }
-.keys__grid:not(.keys__grid--list) .keys__name { flex: 1 1 0; }
+.keys__grid:not(.keys__grid--list) .keys__card { gap: 10px; padding: 14px; }
+.keys__grid:not(.keys__grid--list) .keys__card-head { gap: 7px; }
+.keys__grid:not(.keys__grid--list) .keys__name {
+  flex: 1 1 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.4;
+}
+.keys__grid:not(.keys__grid--list) .keys__metric { gap: 2px; padding-block: 5px; }
+.keys__grid:not(.keys__grid--list) .keys__card-foot { gap: 6px; padding-top: 8px; }
+.keys__grid:not(.keys__grid--list) .keys__actions { gap: 5px; }
+@media (min-width: 900px) {
+  .keys__grid:not(.keys__grid--list) .keys__action { min-height: 34px; padding: 4px; gap: 4px; }
+}
 .keys__grid:not(.keys__grid--list) .keys__metrics > .keys__metric:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -3017,7 +3038,7 @@ onUnmounted(() => {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: clamp(260px, 38dvh, 340px);
+  max-height: clamp(160px, 26dvh, 220px);
   padding-inline-end: 8px;
   margin-inline-end: -8px;
 }

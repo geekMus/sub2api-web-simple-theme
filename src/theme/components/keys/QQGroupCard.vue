@@ -42,23 +42,27 @@ const lc = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  justify-content: space-between;
+  align-content: center;
+  gap: 8px 12px;
   min-width: 0;
-  padding: 5px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-sm);
   background: var(--st-bg);
 }
-.qq-group__info, .qq-group__actions { display: flex; align-items: center; gap: 8px; }
+.qq-group__info, .qq-group__actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.qq-group__info { flex: 1 1 auto; }
+.qq-group__copy { min-width: 0; overflow-wrap: anywhere; }
 .qq-group__glyph { flex: none; color: var(--st-brand-text); }
 .qq-group__copy h2 { margin: 0; color: var(--st-ink); font-size: 0.8rem; font-weight: 650; line-height: 1.35; }
 .qq-group__copy p { margin: 0; color: var(--st-ink-2); font-size: 0.73rem; line-height: 1.4; }
-.qq-group__actions { flex-wrap: wrap; }
+.qq-group__actions { flex-wrap: wrap; justify-content: flex-end; }
 .qq-group__actions .st-btn { border-radius: var(--st-r-sm); }
 .qq-group__actions button { min-width: 8.5em; }
 
 @media (max-width: 639px) {
-  .qq-group { padding: 8px 12px; }
+  .qq-group__actions { width: 100%; justify-content: flex-start; }
   .qq-group__actions .st-btn { min-height: 44px; }
 }
 </style>

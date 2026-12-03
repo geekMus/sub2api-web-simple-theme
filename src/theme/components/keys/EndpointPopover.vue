@@ -126,16 +126,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.keys-ep { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.keys-ep { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
 .keys-ep__chip {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  max-width: 100%; padding: 6px 12px;
+  display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0;
+  max-width: 100%; padding: 8px 12px;
   border-radius: var(--st-r-sm); border: 1px solid var(--st-line);
   background: var(--st-bg); font-size: 0.85rem;
   transition: border-color var(--st-t) var(--st-ease);
 }
 .keys-ep__chip:hover { border-color: var(--st-line-2); }
-.keys-ep__heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.keys-ep__heading { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .keys-ep__name { color: var(--st-ink); font-weight: 550; overflow-wrap: anywhere; }
 .keys-ep__tag {
   flex: none; padding: 1px 6px; border-radius: 5px;
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
   font-size: 0.72rem; font-weight: 600; white-space: nowrap;
 }
 .keys-ep__div { color: var(--st-ink-3); }
-.keys-ep__value { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.keys-ep__value { position: relative; display: flex; flex: 1 1 190px; align-items: center; gap: 4px; min-width: 0; }
 .keys-ep__tip {
   position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 20;
   width: max-content; max-width: min(24rem, 70vw);
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 }
 .keys-ep__dot { width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand); flex: none; }
 .keys-ep__code {
-  min-width: 0; max-width: 46vw;
+  flex: 1 1 auto; min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--st-font-mono); font-size: 0.82rem; color: var(--st-ink-2);
   cursor: pointer;
