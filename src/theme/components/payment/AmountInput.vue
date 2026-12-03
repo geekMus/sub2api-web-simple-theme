@@ -35,15 +35,15 @@
 
     <div class="amount__block">
       <label class="st-label" for="amount-custom">{{ t('payment.customAmount') }}</label>
-      <div class="amount__field">
-        <span class="amount__prefix" aria-hidden="true">$</span>
+      <div class="st-input amount__field">
+        <span class="amount__prefix">{{ currencySymbol(currency) }}</span>
         <input
           id="amount-custom"
           type="text"
           inputmode="decimal"
           :value="customText"
           :placeholder="placeholderText"
-          class="st-input amount__input"
+          class="amount__input"
           @input="handleInput"
         />
       </div>
@@ -56,7 +56,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
-import { formatPaymentAmount } from './currency'
+import { currencySymbol, formatPaymentAmount } from './currency'
 
 const props = withDefaults(defineProps<{
   amounts?: number[]
@@ -221,16 +221,10 @@ watch(() => props.modelValue, (v) => {
 }
 .amount__tag-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--st-brand-ink); }
 
-.amount__field { position: relative; min-width: 0; }
-.amount__prefix {
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.9rem;
-  color: var(--st-ink-faint);
-  pointer-events: none;
-}
-.amount__input { padding-left: 28px; }
+.amount__field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.amount__field:focus-within { border-color: var(--st-brand-line); box-shadow: 0 0 0 3px var(--st-brand-soft); }
+.amount__prefix { flex: none; color: var(--st-ink-2); }
+.amount__input { width: 100%; min-width: 0; padding: 0; background: transparent; outline: none; }
+.amount__input::placeholder { color: var(--st-ink-3); }
 </style>
 

@@ -1,6 +1,6 @@
 <template>
-  <div class="st-root st-root--user-palette st-grain cc">
-    <div class="cc__rail-column" :class="{ 'cc__rail-column--collapsed': railCollapsed }">
+  <div class="st-root st-root--user-palette st-grain cc" :class="{ 'cc--rail-collapsed': railCollapsed }">
+    <div class="cc__rail-column">
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
           <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
@@ -24,7 +24,8 @@
               @pointerdown="preloadRouteFromEvent(item.to)"
             >
               <span class="cc__rail-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
+                <span v-if="item.iconSvg" class="cc__custom-ico" v-html="item.iconSvg"></span>
+                <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
                   <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </span>
@@ -80,7 +81,8 @@
               </svg>
             </button>
             <span class="cc__page-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
+              <span v-if="activeItem?.iconSvg" class="cc__custom-ico cc__custom-ico--heading" v-html="activeItem.iconSvg"></span>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
                 <path v-for="(d, i) in pageIcon" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
@@ -146,7 +148,8 @@
                     @pointerdown="preloadRouteFromEvent(item.to)"
                   >
                     <span class="cc__drawer-ico" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
+                      <span v-if="item.iconSvg" class="cc__custom-ico" v-html="item.iconSvg"></span>
+                      <svg v-else viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
                         <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
                       </svg>
                     </span>
@@ -196,6 +199,7 @@ import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
+import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
 
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
@@ -252,8 +256,31 @@ watch(() => route.name, (name, previous) => {
   if (previous === 'Keys' && name !== 'Keys') void refreshBatchImageAccess(true)
 })
 
+interface ConsoleNavItem {
+  to: string
+  label: string
+  iconSvg?: string
+}
+
+interface ConsoleNavGroup {
+  key: string
+  label: string
+  items: ConsoleNavItem[]
+}
+
+const customPageLinks = computed<ConsoleNavItem[]>(() =>
+  (appStore.cachedPublicSettings?.custom_menu_items ?? [])
+    .filter(item => item.visibility === 'user')
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(item => ({
+      to: router.resolve({ name: 'CustomPage', params: { id: item.id } }).path,
+      label: item.label,
+      iconSvg: sanitizeSvg(item.icon_svg),
+    })),
+)
+
 // 桌面侧栏和移动抽屉共用菜单。
-const railGroups = computed(() => [
+const railGroups = computed<ConsoleNavGroup[]>(() => [
   {
     key: 'workspace',
     label: c('console.groups.workspace'),
@@ -278,7 +305,7 @@ const railGroups = computed(() => [
     key: 'account',
     label: c('console.groups.account'),
     items: [
-      { to: '/topup/balance', label: c('recharge.balance') },
+      { to: '/topup', label: c('nav.recharge') },
       { to: '/redeem', label: c('account.redeem') },
       { to: '/affiliate', label: c('account.affiliate') },
       { to: '/profile', label: c('nav.profile') },
@@ -288,11 +315,11 @@ const railGroups = computed(() => [
     key: 'other',
     label: t('dashboard.consoleResources'),
     items: [
-      { to: '/topup', label: c('recharge.thirdparty') },
       { to: '/activities', label: t('dashboard.activityCenter') },
       { to: '/faq', label: t('dashboard.faq.tutorialTitle') },
     ],
   },
+  ...(customPageLinks.value.length ? [{ key: 'pages', label: c('nav.pages'), items: customPageLinks.value }] : []),
 ])
 const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
@@ -558,25 +585,25 @@ let toastAlignObserver: ResizeObserver | null = null
 
 /**
  * 全局 Toast 被 Teleport 到 body，默认贴视口右缘；
- * 而控制台顶栏有 gutter 内缩 + 1560px 封顶居中，超宽屏下两者会错位。
- * 这里把顶栏右缘到视口右侧的距离写进 CSS 变量，供 Toast 对齐使用。
+ * 使用顶栏右边线对齐 Toast，并留出滚动定位和键盘聚焦的顶部安全区。
  */
-function syncToastAlign() {
+function syncTopGeometry() {
   const el = topRef.value
   if (!el) return
   const rect = el.getBoundingClientRect()
   const gap = Math.max(8, Math.round(window.innerWidth - rect.right))
   document.documentElement.style.setProperty('--cc-top-right', gap + 'px')
+  document.documentElement.style.setProperty('--cc-top-safe', Math.ceil(rect.bottom + 8) + 'px')
 }
 
 onMounted(() => {
   syncRailSlider()
-  syncToastAlign()
+  syncTopGeometry()
   if (typeof ResizeObserver !== 'undefined' && topRef.value) {
-    toastAlignObserver = new ResizeObserver(syncToastAlign)
+    toastAlignObserver = new ResizeObserver(syncTopGeometry)
     toastAlignObserver.observe(topRef.value)
   }
-  window.addEventListener('resize', syncToastAlign)
+  window.addEventListener('resize', syncTopGeometry)
   document.addEventListener('contextmenu', suppressNativeContextMenu)
   if (typeof window.matchMedia === 'function') {
     railMq = window.matchMedia('(min-width: 1024px)')
@@ -603,8 +630,9 @@ onBeforeUnmount(() => {
   railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
-  window.removeEventListener('resize', syncToastAlign)
+  window.removeEventListener('resize', syncTopGeometry)
   document.documentElement.style.removeProperty('--cc-top-right')
+  document.documentElement.style.removeProperty('--cc-top-safe')
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
@@ -622,11 +650,16 @@ onBeforeUnmount(() => {
 .cc {
   --cc-rail-inset: clamp(14px, 1.53vw, 22px);
   --cc-content-gutter: clamp(26px, 2.5vw, 36px);
-  --cc-desktop-top: 14px;
+  --cc-top-inset: 14px;
+  --cc-top-block-height: 46px;
+  --cc-rail-width: 236px;
+  --cc-rail-duration: 360ms;
+  --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
   align-items: flex-start;
   gap: var(--cc-content-gutter);
-  padding-block: var(--cc-desktop-top) 0;
+  padding-block: var(--cc-top-inset) 0;
   padding-inline: var(--cc-rail-inset) var(--cc-content-gutter);
   /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
   min-width: var(--st-min-width);
@@ -634,17 +667,14 @@ onBeforeUnmount(() => {
 
 /* 保留侧栏列宽，侧栏本身与文档滚动独立。 */
 .cc__rail-column {
-  --cc-rail-width: 236px;
-  --cc-rail-duration: 360ms;
-  --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex: none;
   width: var(--cc-rail-width);
   transition: width var(--cc-rail-duration) var(--cc-rail-ease);
 }
-.cc__rail-column--collapsed { --cc-rail-width: 72px; }
+.cc--rail-collapsed { --cc-rail-width: 72px; }
 .cc__rail {
   position: fixed;
-  inset-block: var(--cc-desktop-top);
+  inset-block: var(--cc-top-inset);
   inset-inline-start: var(--cc-rail-inset);
   z-index: 45;
   display: flex;
@@ -915,10 +945,14 @@ onBeforeUnmount(() => {
 
 /* ---- 右侧内容列 ---- */
 /* 保留滚动条宽度，短页和长页切换时内容边线保持一致。 */
-:global(html:has(.st-root.cc)) { scrollbar-gutter: stable; }
+:global(html:has(.st-root.cc)) {
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: var(--cc-top-safe, 0px);
+}
 
 .cc__body {
-  --cc-content-width: min(100%, 2200px);
+  --cc-content-max: 2200px;
+  --cc-content-width: min(100%, var(--cc-content-max));
   --cc-top-outset: clamp(0px, calc(4vw - 48px), 8px);
   --st-console-gap: 16px;
   --cc-footer-gap: 40px;
@@ -926,16 +960,26 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  min-height: calc(100dvh - 14px);
+  min-height: calc(100dvh - var(--cc-top-inset));
 }
 
 .cc__top {
-  --cc-top-block-height: 46px;
-  position: relative;
+  position: fixed;
+  inset-block-start: var(--cc-top-inset);
+  inset-inline: calc(var(--cc-content-start) - var(--cc-top-outset))
+    calc(var(--cc-content-gutter) - var(--cc-top-outset));
   z-index: 40;
-  flex: 0 0 auto;
-  align-self: center;
-  width: calc(var(--cc-content-width) + 2 * var(--cc-top-outset));
+  max-width: calc(var(--cc-content-max) + 2 * var(--cc-top-outset));
+  margin-inline: auto;
+  transition: inset-inline-start var(--cc-rail-duration) var(--cc-rail-ease);
+}
+.cc__top::before {
+  position: absolute;
+  inset: calc(-1 * var(--cc-top-inset)) 0 -8px;
+  z-index: -1;
+  background: linear-gradient(var(--st-canvas) calc(100% - 8px), transparent);
+  pointer-events: none;
+  content: '';
 }
 .cc__main {
   width: var(--cc-content-width);
@@ -948,6 +992,9 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 .cc__top-right { flex: none; }
+.cc__custom-ico { display: grid; place-items: center; width: 18px; height: 18px; }
+.cc__custom-ico--heading { width: 16px; height: 16px; }
+.cc__custom-ico :deep(svg) { width: 100%; height: 100%; }
 .cc__page-head,
 .cc__user-trigger {
   display: flex;
@@ -1249,7 +1296,7 @@ onBeforeUnmount(() => {
 .cc__main {
   flex: 1 0 auto;
   min-height: 0;
-  padding-block: var(--st-console-gap) var(--cc-footer-gap);
+  padding-block: calc(var(--cc-top-block-height) + var(--st-console-gap)) var(--cc-footer-gap);
 }
 .cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
 .cc__page > :deep(section) { padding-block: 0; }
@@ -1362,16 +1409,22 @@ onBeforeUnmount(() => {
 
 /* ---- 窄屏（<1024）：侧栏退场，入口改挂顶栏菜单按钮 + 抽屉 ---- */
 @media (max-width: 1023px) {
-  .cc { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px 0; }
+  .cc {
+    --cc-top-inset: 12px;
+    --cc-top-block-height: 42px;
+    --cc-content-gutter: 16px;
+    --cc-content-start: var(--cc-content-gutter);
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: var(--cc-content-gutter);
+  }
+  .cc__top { transition: none; }
   /* 侧栏整体隐藏：功能入口由抽屉接管 */
   .cc__rail-column { display: none; }
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { --cc-top-block-height: 42px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
-  /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
-  .cc__body { min-height: calc(100dvh - 12px); }
   .cc__user-trigger { justify-content: center; width: var(--cc-top-block-height); padding: 0; }
   .cc__avatar { width: 30px; height: 30px; }
   .cc__user-copy,
@@ -1385,7 +1438,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
+  .cc__top, .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
   .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
 }
