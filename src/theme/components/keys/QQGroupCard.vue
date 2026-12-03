@@ -57,7 +57,7 @@ const lc = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 .qq-group__glyph { flex: none; color: var(--st-brand-text); }
 .qq-group__copy h2 { margin: 0; color: var(--st-ink); font-size: 0.8rem; font-weight: 650; line-height: 1.35; }
 .qq-group__copy p { margin: 0; color: var(--st-ink-2); font-size: 0.73rem; line-height: 1.4; }
-.qq-group__actions { flex-wrap: wrap; margin-inline-start: auto; }
+.qq-group__actions { flex-wrap: wrap; }
 .qq-group__actions .st-btn { border-radius: var(--st-r-sm); }
 .qq-group__actions button { min-width: 8.5em; }
 

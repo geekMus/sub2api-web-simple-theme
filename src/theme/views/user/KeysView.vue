@@ -2352,8 +2352,8 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+/* 两个卡片按内容自适应宽度并排即可，右侧留白，不拉伸占满整行 */
 .keys__links { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.keys__qq-group { flex: 1 1 320px; }
 
 @media (max-width: 639px) {
   .keys__links > * { flex: 1 1 100%; }
