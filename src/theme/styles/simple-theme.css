@@ -80,7 +80,6 @@
   --st-atmos-cool: rgba(120, 128, 160, 0.06);
   --st-atmos-cool-alt: rgba(140, 150, 170, 0.04);
   --st-atmos-noise: 0.045;
-  /* 统一给 .st-root::before 与吸顶遮挡层复用，避免遮挡层平涂画布色出现割裂 */
   --st-atmos-bg:
     radial-gradient(1200px 640px at 80% -16%, var(--st-atmos-brand), transparent 62%),
     radial-gradient(900px 520px at 0% 6%, var(--st-atmos-cool), transparent 66%),

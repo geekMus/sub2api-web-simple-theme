@@ -318,36 +318,10 @@ onBeforeUnmount(() => {
 }
 
 .board__hero {
-  position: sticky;
-  top: var(--cc-top-safe, 84px);
-  z-index: 30;
   margin-bottom: var(--st-console-gap, 16px);
   padding: 10px 14px;
-  border-radius: var(--st-r-md);
-}
-/* 用与页面同一层画布底色 + 固定光晕覆盖刷新栏上下的间距，防止滚动内容从间隙透出且不留色块割裂。 */
-.board__hero::before,
-.board__hero::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-}
-.board__hero::before {
-  z-index: -2;
-  top: -24px;
-  right: calc(-1 * var(--st-gutter));
-  bottom: calc(-1 * var(--st-console-gap, 16px));
-  left: calc(-1 * var(--st-gutter));
-  background-color: var(--st-canvas);
-  /* 与 .st-root::before 完全同层的固定背景，避免遮挡层和页面底色不一致 */
-  background-image: var(--st-atmos-bg);
-  background-attachment: fixed;
-}
-.board__hero::after {
-  z-index: -1;
-  inset: 0;
   border: 1px solid var(--st-line);
-  border-radius: inherit;
+  border-radius: var(--st-r-md);
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }

@@ -566,10 +566,6 @@ function syncToastAlign() {
   const rect = el.getBoundingClientRect()
   const gap = Math.max(8, Math.round(window.innerWidth - rect.right))
   document.documentElement.style.setProperty('--cc-top-right', gap + 'px')
-  // 页面级吸顶元素的下限：顶栏吸顶偏移 + 顶栏高度 + 遮挡层下探 16px + 4px 间距。
-  const stickyTop = Number.parseFloat(getComputedStyle(el).top) || 0
-  const safeTop = Math.round(stickyTop + rect.height + 20)
-  document.documentElement.style.setProperty('--cc-top-safe', safeTop + 'px')
 }
 
 onMounted(() => {
@@ -608,7 +604,6 @@ onBeforeUnmount(() => {
   toastAlignObserver = null
   window.removeEventListener('resize', syncToastAlign)
   document.documentElement.style.removeProperty('--cc-top-right')
-  document.documentElement.style.removeProperty('--cc-top-safe')
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
@@ -935,8 +930,7 @@ onBeforeUnmount(() => {
 
 .cc__top {
   --cc-top-block-height: 46px;
-  position: sticky;
-  top: var(--cc-desktop-top);
+  position: relative;
   z-index: 40;
   flex: 0 0 auto;
   align-self: center;
@@ -1373,7 +1367,7 @@ onBeforeUnmount(() => {
   /* 顶栏显示菜单按钮；功能区图标不展示，只留菜单按钮 + 标题 */
   .cc__burger { display: grid; }
   .cc__page-ico { display: none; }
-  .cc__top { --cc-top-block-height: 42px; top: 12px; }
+  .cc__top { --cc-top-block-height: 42px; }
   .cc__page-head { gap: 8px; padding-inline: 4px 10px; }
   /* 与 .cc 的 padding-top(12px) 对齐，别用 20px：多扣的 8px 会让页脚线离底边一段 */
   .cc__body { min-height: calc(100dvh - 12px); }

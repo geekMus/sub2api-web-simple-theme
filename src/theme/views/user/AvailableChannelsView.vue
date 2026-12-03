@@ -632,13 +632,14 @@ onMounted(loadChannels)
 
 /* ---- 左侧筛选 ---- */
 .ch__filters {
+  --ch-filter-top: var(--cc-desktop-top, 14px);
   position: sticky;
-  top: var(--cc-top-safe, 84px);
+  top: var(--ch-filter-top);
   display: flex;
   flex-direction: column;
   gap: 14px;
   /* 拉满可视高度，填补分组列表下方的空白；内容超出时仍由内部列表滚动 */
-  height: calc(100dvh - var(--cc-top-safe, 84px) - 24px);
+  height: calc(100dvh - var(--ch-filter-top) - 24px);
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
