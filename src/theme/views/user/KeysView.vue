@@ -3021,12 +3021,12 @@ onUnmounted(() => {
   padding-block: 8px 6px;
 }
 .keys__grid .keys__metrics {
-  gap: 1px 16px;
+  gap: 1px clamp(28px, 9%, 64px);
   border-top: 0;
-  /* 两列详情按内容宽度排布并靠两侧：左列贴左、右列贴右，左右留白对称，
-     不再让所有内容挤在卡片左半边。 */
+  /* 两列详情按内容宽度排布并整体居中：内容向卡片中部收，中间保留间距，
+     既不贴左右边，也不挤在一起。 */
   grid-template-columns: minmax(0, max-content) minmax(0, max-content);
-  justify-content: space-between;
+  justify-content: center;
 }
 .keys__grid .keys__metric { gap: 1px; padding-block: 3px; }
 .keys__grid .keys__metric dd { line-height: 1.3; }
