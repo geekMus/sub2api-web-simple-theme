@@ -970,7 +970,9 @@ onBeforeUnmount(() => {
   --cc-content-width: min(100%, var(--cc-content-max));
   --cc-top-outset: clamp(0px, calc(4vw - 48px), 8px);
   --st-console-gap: 16px;
-  --cc-footer-gap: 40px;
+  /* 页面内容顶部相对视口的偏移（外壳内边距 + 顶栏内容块 + 内容间距）：
+     页面里的吸顶元素用它避开固定顶栏；<1024 时上面两个变量会变小。 */
+  --cc-desktop-top: calc(var(--cc-top-inset) + var(--cc-top-block-height) + var(--st-console-gap));
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -1338,7 +1340,8 @@ onBeforeUnmount(() => {
 .cc__main {
   flex: 1 0 auto;
   min-height: 0;
-  padding-block: calc(var(--cc-top-block-height) + var(--st-console-gap)) var(--cc-footer-gap);
+  /* 底部内边距与外壳内边距（侧栏 14px）对齐，内容区底边和左侧栏底边同高 */
+  padding-block: calc(var(--cc-top-block-height) + var(--st-console-gap)) var(--cc-top-inset);
 }
 .cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
 .cc__page > :deep(section) { padding-block: 0; }
@@ -1476,7 +1479,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 639px) {
-  .cc__body { --st-console-gap: 12px; --cc-footer-gap: 24px; }
+  .cc__body { --st-console-gap: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

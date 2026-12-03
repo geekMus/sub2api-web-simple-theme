@@ -638,8 +638,9 @@ onMounted(loadChannels)
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* 拉满可视高度，填补分组列表下方的空白；内容超出时仍由内部列表滚动 */
-  height: calc(100dvh - var(--ch-filter-top) - 24px);
+  /* 占满内容区剩余高度：按「视口 − 顶部偏移 − 内容区底部内边距」计算，
+     底边与左侧栏底边对齐；分组多时由内部列表滚动。 */
+  height: calc(100dvh - var(--ch-filter-top) - var(--cc-top-inset, 14px));
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
