@@ -194,7 +194,11 @@
               </button>
             </div>
 
-            <div class="keys__details">
+            <component
+              :is="keyViewMode === 'cards' ? OverlayScrollbars : 'div'"
+              class="keys__details"
+              v-bind="keyViewMode === 'cards' ? { options: cardScrollbarOptions, defer: true } : {}"
+            >
               <dl class="keys__metrics">
                 <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
@@ -286,7 +290,7 @@
                   </template>
                 </div>
               </div>
-            </div>
+            </component>
 
             <footer class="keys__card-foot">
               <button
@@ -1111,6 +1115,9 @@ import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
+import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
+import type { PartialOptions } from 'overlayscrollbars'
+import { osScrollbarOptions } from '@/utils/osTheme'
 import {
   buildCcSwitchImportDeeplink,
   CC_SWITCH_USAGE_SCRIPT,
@@ -1260,6 +1267,11 @@ function readKeyViewMode(): KeyViewMode {
   }
 }
 const keyViewMode = ref<KeyViewMode>(readKeyViewMode())
+const cardScrollbarOptions: PartialOptions = {
+  ...osScrollbarOptions,
+  scrollbars: { ...osScrollbarOptions.scrollbars, visibility: 'auto', autoHide: 'never' },
+  overflow: { x: 'hidden', y: 'scroll' },
+}
 watch(keyViewMode, (mode) => {
   try {
     localStorage.setItem(KEY_VIEW_MODE_STORAGE, mode)
@@ -2428,7 +2440,7 @@ onUnmounted(() => {
 /* 按内容区宽度增减列数，窄屏单列可缩至容器宽度。 */
 .keys__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
   gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
@@ -2462,7 +2474,7 @@ onUnmounted(() => {
 .keys__copy--done { color: var(--st-brand-text); }
 .keys__copy-label { white-space: nowrap; }
 
-/* 指标与限速窗口自适应排版，详情不限制高度。 */
+/* 指标与限速窗口共用两列；卡片模式中的详情区独立滚动。 */
 .keys__metrics,
 .keys__rl-grid {
   display: grid;
@@ -2991,6 +3003,24 @@ onUnmounted(() => {
 .keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
 .keys__rl-head { padding-bottom: 2px; }
 .keys__card-foot { gap: 8px; padding-top: 10px; }
+
+/* 卡片的标题、密钥和操作固定在中央滚动区之外。详情内容不足时自然收缩。 */
+.keys__grid:not(.keys__grid--list) { align-items: stretch; }
+.keys__grid:not(.keys__grid--list) .keys__card-head,
+.keys__grid:not(.keys__grid--list) .keys__sk,
+.keys__grid:not(.keys__grid--list) .keys__card-foot { flex: none; }
+.keys__grid:not(.keys__grid--list) .keys__name { flex: 1 1 0; }
+.keys__grid:not(.keys__grid--list) .keys__metrics > .keys__metric:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.keys__grid:not(.keys__grid--list) .keys__details {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: clamp(260px, 38dvh, 340px);
+  padding-inline-end: 8px;
+  margin-inline-end: -8px;
+}
 
 /* 列表让密钥和操作对齐，指标在宽屏排成紧凑的多列。 */
 .keys__grid--list .keys__card { gap: 10px 18px; }
