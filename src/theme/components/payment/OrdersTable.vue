@@ -23,6 +23,19 @@
           </tr>
         </tbody>
         <tbody v-else>
+          <tr v-if="orders.length === 0" class="ordt__row">
+            <td class="ordt__td" colspan="8">
+              <div class="ordt__empty-state">
+                <span class="ordt__empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
+                    <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span>{{ t('payment.orders.empty') }}</span>
+              </div>
+            </td>
+          </tr>
           <tr v-for="order in orders" :key="order.id" class="ordt__row">
             <td class="ordt__td ordt__td--order">
               <span class="ordt__no st-num" :title="order.out_trade_no || '#' + order.id">
@@ -77,6 +90,15 @@
         </article>
       </template>
       <template v-else>
+        <article v-if="orders.length === 0" class="ordt__card ordt__card--empty">
+          <span class="ordt__empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
+              <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>{{ t('payment.orders.empty') }}</span>
+        </article>
         <article v-for="order in orders" :key="'m-' + order.id" class="ordt__card">
           <header class="ordt__card-head">
             <span class="ordt__card-amount st-num">{{ paymentAmountSymbol(order) }}{{ order.pay_amount.toFixed(2) }}</span>
@@ -252,6 +274,25 @@ function hasActions(order: PaymentOrder): boolean {
 .ordt__td--time { white-space: nowrap; }
 .ordt__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .ordt__dash { color: var(--st-ink-faint, var(--st-ink-3)); }
+.ordt__empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 48px;
+  color: var(--st-ink-3);
+  font-size: 0.85rem;
+}
+.ordt__empty-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+}
 .ordt__sk { display: block; height: 12px; border-radius: 999px; }
 .ordt__sk--wide { width: 140px; }
 .ordt__sk--narrow { width: 48px; margin-left: auto; }
@@ -269,6 +310,15 @@ function hasActions(order: PaymentOrder): boolean {
   background: var(--st-bg);
 }
 .ordt__card--sk { gap: 10px; }
+.ordt__card--empty {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 148px;
+  color: var(--st-ink-3);
+  font-size: 0.85rem;
+  text-align: center;
+}
 .ordt__card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ordt__card-amount {
   color: var(--st-ink);
