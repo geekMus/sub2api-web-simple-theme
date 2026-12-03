@@ -180,7 +180,6 @@ onBeforeUnmount(() => {
                 {{ lc('官方 QQ 群', 'QQ Group') }}
               </span>
               <strong class="dash__group-value">
-                {{ lc('群号', 'Group ID') }}
                 <span class="st-num">{{ QQ_GROUP_ID }}</span>
               </strong>
             </a>
@@ -259,10 +258,10 @@ onBeforeUnmount(() => {
 .dash__group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   min-height: 48px;
-  padding: 9px 8px 9px 12px;
+  padding: 9px 8px 9px 10px;
   border-radius: var(--st-r-md);
   color: var(--st-ink-2);
   font-size: 0.8rem;
@@ -271,7 +270,7 @@ onBeforeUnmount(() => {
 .dash__group-link {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   color: inherit;
@@ -354,7 +353,7 @@ onBeforeUnmount(() => {
   .dash__loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 680px) {
-  .dash__notice-row--with-group { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
+  .dash__notice-row--with-group { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @container (min-width: 740px) {
   .dash__bottom--with-status { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
