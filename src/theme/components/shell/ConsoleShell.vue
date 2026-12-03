@@ -317,6 +317,14 @@ const railGroups = computed<ConsoleNavGroup[]>(() => [
       { to: '/affiliate', label: c('account.affiliate') },
     ],
   },
+  // 管理员才出现的入口：管理端页面自带 AppLayout，点击即离开用户端外壳。
+  ...(authStore.isAdmin
+    ? [{
+        key: 'admin',
+        label: c('console.groups.admin'),
+        items: [{ to: '/admin/dashboard', label: c('account.admin') }],
+      }]
+    : []),
   ...(customPageLinks.value.length ? [{
     key: 'other',
     label: t('dashboard.consoleResources'),

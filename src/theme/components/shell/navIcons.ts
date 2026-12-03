@@ -21,6 +21,7 @@ export const NAV_ICONS: Record<string, string[]> = {
   '/monitor': ['M3 12h3.5L9.5 5l4.5 14L16.5 12H21'],
   '/settings/mcp': ['M4 7h16v10H4z', 'M8 7V5h8v2', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   '/profile': ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M4.5 20c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5'],
+  '/admin/dashboard': ['M12 3l7 2.6v5.9c0 4.2-2.9 7.3-7 9.3-4.1-2-7-5.1-7-9.3V5.6z', 'M9 12l2.1 2.1L15.2 10'],
 }
 
 export const ACCOUNT_ICONS: Record<string, string[]> = {
