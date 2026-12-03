@@ -101,7 +101,7 @@ bun run dev                # 或 bun run dev:backend
 | 变量 | 默认行为 | 生效范围 |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | 同源 `/api/v1` | 浏览器业务请求。可用相对路径或带 `/api/v1` 的完整 URL。改变生产环境的浏览器请求地址需要重建产物。 |
-| `VITE_DEV_PROXY_TARGET` | `http://127.0.0.1:8891`（`bun dev` 自动注入，无需配置） | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
+| `VITE_DEV_PROXY_TARGET` | `http://127.0.0.1:8891`（`bun dev` 自动注入，无需配置） | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置；`bun dev` 会注入实际后端端口，预览与直接运行 Vite 使用同一默认值。 |
 | `VITE_USAGE_LOOKBACK_DAYS` | `7` | 使用记录可选择的历史范围，以浏览器本地自然日计并含今天，填写正整数。开发服务需重启，生产产物需重新构建。 |
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
