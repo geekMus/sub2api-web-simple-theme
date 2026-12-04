@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ConfigProvider } from 'reka-ui'
 import Toast from '@/theme/components/common/Toast.vue'
 import NavigationProgress from '@/theme/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/upstream/components/admin/AdminComplianceDialog.vue'
@@ -20,6 +21,18 @@ const authStore = useAuthStore()
 /** 控制台：登录 + 控制台路由（含公开的模型广场）时，由 App 提供常驻外壳。
     桌面端侧栏常驻；窄屏侧栏隐藏、入口挂顶栏菜单按钮 + 抽屉（见 ConsoleShell）。 */
 const CONSOLE_ROUTE_NAMES = new Set(['ModelPlaza', 'UserAvailableChannels'])
+
+/**
+ * 用户端页面的 html 已保留滚动条槽位（scrollbar-gutter: stable）；
+ * reka 打开 Dialog 时默认还会给 body 加 padding-right 补偿滚动条宽度，
+ * 与已预留的槽位叠加会让弹窗打开时页面内容窄 6px、关闭后弹回。
+ * 用户端关掉这个补偿；管理端保持 reka 默认行为（界面冻结）。
+ */
+const scrollBodyConfig = computed(() => {
+  const isAdminPage =
+    route.meta?.requiresAdmin === true || String(route.path ?? '').startsWith('/admin')
+  return isAdminPage ? true : { padding: false }
+})
 
 /**
  * 是否套用户端控制台外壳（ConsoleShell）。
@@ -183,6 +196,7 @@ onMounted(async () => {
 </script>
 
 <template>
+  <ConfigProvider :scroll-body="scrollBodyConfig">
   <NavigationProgress />
   <!-- PC 控制台外壳放在路由之外：切页时导航不重挂载，滑块/过渡才能连续 -->
   <ConsoleShell v-if="consoleChrome">
@@ -192,4 +206,5 @@ onMounted(async () => {
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog v-if="route.meta.requiresAdmin === true" />
+  </ConfigProvider>
 </template>
