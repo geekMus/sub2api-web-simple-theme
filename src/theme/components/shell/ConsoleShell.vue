@@ -945,7 +945,6 @@ onBeforeUnmount(() => {
   gap: 14px;
   min-height: 0;
   padding: 2px;
-  margin-inline-end: calc(-1 * var(--st-scrollbar-size));
   overflow: hidden auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;

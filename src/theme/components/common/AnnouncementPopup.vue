@@ -36,12 +36,12 @@
             <p class="ann-modal__time st-num">{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</p>
           </header>
 
-          <OverlayScrollbars class="ann-modal__body" :options="osScrollbarOptions" :defer="true">
+          <div class="ann-modal__body">
             <div
               class="ann-modal__content markdown-body prose prose-sm max-w-none dark:prose-invert"
               v-html="renderedContent"
             ></div>
-          </OverlayScrollbars>
+          </div>
 
           <footer class="ann-modal__foot">
             <button
@@ -154,8 +154,6 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { renderAnnouncementHtml } from '@/theme/utils/announcementMarkdown'
-import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
-import { osScrollbarOptions } from '@/utils/osTheme'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeWithDateTime } from '@/utils/format'
 import type { Announcement, UserAnnouncement } from '@/types'
@@ -330,6 +328,8 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   padding: 4px 26px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ann-modal__content { color: var(--st-ink-2); }
 

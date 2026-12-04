@@ -189,7 +189,7 @@
               </button>
             </div>
 
-            <OverlayScrollbars class="keys__details" :options="cardScrollbarOptions" defer>
+            <div class="keys__details">
               <dl class="keys__metrics">
                 <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
                   <dt>{{ c('usercore.keys.todaySpend') }}</dt>
@@ -281,7 +281,7 @@
                   <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
                 </div>
               </dl>
-            </OverlayScrollbars>
+            </div>
 
             <footer class="keys__card-foot">
               <button
@@ -1095,9 +1095,6 @@ import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { maskApiKey } from '@/utils/maskApiKey'
-import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
-import type { PartialOptions } from 'overlayscrollbars'
-import { osScrollbarOptions } from '@/utils/osTheme'
 import {
   buildCcSwitchImportDeeplink,
   CC_SWITCH_USAGE_SCRIPT,
@@ -1236,12 +1233,6 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 const columns = computed<Column[]>(() =>
   allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
 )
-
-const cardScrollbarOptions: PartialOptions = {
-  ...osScrollbarOptions,
-  scrollbars: { ...osScrollbarOptions.scrollbars, visibility: 'auto', autoHide: 'never' },
-  overflow: { x: 'hidden', y: 'scroll' },
-}
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -2452,7 +2443,11 @@ onUnmounted(() => {
   min-width: 0;
 }
 .keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.keys__details { min-width: 0; }
+.keys__details {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
 
@@ -3099,8 +3094,6 @@ onUnmounted(() => {
   flex: 1 1 auto;
   min-height: 0;
   max-height: clamp(170px, 24dvh, 215px);
-  padding-inline-end: 8px;
-  margin-inline-end: -8px;
 }
 .keys__card:not(:has(.keys__rl-grid)) .keys__details { max-height: none; }
 
