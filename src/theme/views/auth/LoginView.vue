@@ -204,6 +204,7 @@ import type {
 } from '@/types'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateReferralCodes } from '@/utils/oauthAffiliate'
+import { markOAuthPending } from '@/theme/utils/oauthPending'
 
 const { t } = useI18n()
 const { c } = useAuthCopy()
@@ -616,6 +617,8 @@ async function handlePasskeyLogin(): Promise<void> {
 
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   if (authActionDisabled.value) return
+  // 记录发起标记：回调页只接受本标签页发起的 OAuth 结果
+  markOAuthPending(request.provider)
 
   if (!actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)

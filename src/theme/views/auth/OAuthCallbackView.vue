@@ -87,6 +87,7 @@ import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { apiClient } from '@/api/client'
 import { buildApiUrl } from '@/api/url'
+import { clearOAuthPending, readOAuthPending } from '@/theme/utils/oauthPending'
 import {
   exchangePendingOAuthCompletion,
   persistOAuthTokenContext,
@@ -117,6 +118,9 @@ const pendingProvider = ref<'github' | 'google'>('github')
 const redirectTo = ref('/dashboard')
 const invalidCallback = ref(false)
 const EMAIL_OAUTH_PENDING_PROVIDER_KEY = 'email_oauth_pending_provider'
+
+/** 回调页只接受本标签页刚发起的 OAuth（防登录 CSRF / 会话固定） */
+const hasPendingOAuth = (): boolean => readOAuthPending() !== null
 
 type EmailOAuthPendingCompletion = Partial<OAuthTokenResponse> & {
   error?: string
@@ -307,6 +311,7 @@ onMounted(async () => {
     params.get('error_description') || params.get('error_message') || ''
 
   if (fragmentError) {
+    clearOAuthPending()
     appStore.showError(fragmentErrorDescription || fragmentError)
     return
   }
@@ -322,12 +327,20 @@ onMounted(async () => {
     return
   }
 
+  // 只接受本标签页刚发起的 OAuth：防止攻击者用带自己 token 的回调链接强制登录
+  if (!hasPendingOAuth()) {
+    invalidCallback.value = true
+    return
+  }
+
   isProcessing.value = true
   try {
     await finalizeTokenResponse(tokenResponse, params.get('redirect') || '/dashboard')
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'auth.errors', t('auth.loginFailed')))
     isProcessing.value = false
+  } finally {
+    clearOAuthPending()
   }
 })
 
