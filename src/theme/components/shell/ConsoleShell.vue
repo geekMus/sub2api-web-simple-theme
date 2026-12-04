@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="st-root st-root--user-palette st-grain cc"
-    :class="{ 'cc--rail-collapsed': railCollapsed, 'cc--hscroll': hscroll }"
-  >
+  <div class="st-root st-root--user-palette st-grain cc" :class="{ 'cc--rail-collapsed': railCollapsed }">
     <div class="cc__rail-column">
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
@@ -607,22 +604,8 @@ function suppressNativeContextMenu(e: MouseEvent) {
 }
 
 const hasScrolled = shallowRef(false)
-/** 整页是否出现横向滚动（极窄屏仍撑宽时用） */
-const hscroll = ref(false)
-
-/**
- * 极窄屏下如果仍出现整页横向滚动（内容本身撑宽），固定顶栏/侧栏原本钉在视口上，
- * 会和横向滚动的内容错位；这里按横滚距离反向平移，让导航始终跟着内容走。
- */
-function syncHorizontalOverflow() {
-  const doc = document.documentElement
-  hscroll.value = doc.scrollWidth > doc.clientWidth + 1
-  doc.style.setProperty('--cc-doc-scroll-x', window.scrollX + 'px')
-}
-
 function syncTopScroll() {
   hasScrolled.value = window.scrollY > 0
-  syncHorizontalOverflow()
 }
 
 const topRef = ref<HTMLElement | null>(null)
@@ -653,7 +636,6 @@ onMounted(() => {
     toastAlignObserver.observe(topRef.value)
   }
   window.addEventListener('resize', syncTopGeometry)
-  window.addEventListener('resize', syncHorizontalOverflow)
   document.addEventListener('contextmenu', suppressEditableNativeContextMenu, true)
   document.addEventListener('contextmenu', suppressNativeContextMenu)
   if (typeof window.matchMedia === 'function') {
@@ -681,12 +663,10 @@ onBeforeUnmount(() => {
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
   window.removeEventListener('resize', syncTopGeometry)
-  window.removeEventListener('resize', syncHorizontalOverflow)
   window.removeEventListener('scroll', syncTopScroll)
   window.removeEventListener('pageshow', syncTopScroll)
   document.documentElement.style.removeProperty('--cc-top-right')
   document.documentElement.style.removeProperty('--cc-top-safe')
-  document.documentElement.style.removeProperty('--cc-doc-scroll-x')
   document.removeEventListener('contextmenu', suppressEditableNativeContextMenu, true)
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
@@ -715,9 +695,8 @@ onBeforeUnmount(() => {
   gap: var(--cc-content-gutter);
   padding-block: var(--cc-top-inset) 0;
   padding-inline: var(--cc-rail-inset) var(--cc-content-gutter);
-  /* 控制台优先保证 320px 起可读，但视口本身更窄时跟随视口收缩，
-     不再强制撑出横向滚动条；万一仍有横向滚动，固定导航跟随内容偏移（见 html.cc-hscroll）。 */
-  min-width: 0;
+  /* 与 .st-root 一致：低于最小支持宽度时整页横向滚动，不压缩布局 */
+  min-width: var(--st-min-width);
 }
 
 /* 保留侧栏列宽，侧栏本身与文档滚动独立。 */
@@ -1004,12 +983,6 @@ onBeforeUnmount(() => {
 :global(html:has(.st-root.cc)) {
   scrollbar-gutter: stable;
   scroll-padding-block-start: var(--cc-top-safe, 0px);
-}
-
-/* 极窄屏整页横向滚动时：固定导航跟随横滚反向平移，避免和内容错位 */
-.cc--hscroll .cc__top,
-.cc--hscroll .cc__rail {
-  transform: translateX(calc(-1 * var(--cc-doc-scroll-x, 0px)));
 }
 
 .cc__body {
