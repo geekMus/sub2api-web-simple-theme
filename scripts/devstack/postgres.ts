@@ -13,7 +13,7 @@ import { PATHS, exe, getPort, isAsciiPath, isWindows } from './paths.ts'
 import { postgresBinary, postgresSource } from './registry.ts'
 import { mavenUrls } from './mirrors.ts'
 import { createService, runControlCommand } from './process.ts'
-import { capture, download, ensureDir, extract, fileSize, log } from './util.ts'
+import { capture, download, ensureDir, extract, fileSize, log, verifyFileSha256 } from './util.ts'
 import type { ServiceOptions } from './types.ts'
 
 /** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
@@ -58,8 +58,12 @@ export async function installPostgres({ force = false } = {}) {
   if (!src) throw new Error('当前平台没有可用的 PostgreSQL 分发：' + process.platform + '/' + process.arch)
 
   const archive = join(PATHS.cache, src.archive)
+  if (existsSync(archive) && fileSize(archive) > 0 && src.sha256 && !verifyFileSha256(archive, src.sha256)) {
+    log.dim('缓存校验失败，重新下载 ' + src.archive)
+    rmSync(archive, { force: true })
+  }
   if (!existsSync(archive) || fileSize(archive) === 0) {
-    await download(mavenUrls(src.url), archive, { label: 'PostgreSQL ' + src.version })
+    await download(mavenUrls(src.url), archive, { label: 'PostgreSQL ' + src.version, sha256: src.sha256 })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }

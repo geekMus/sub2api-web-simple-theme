@@ -6,6 +6,7 @@
  * （Windows 10+ 是 bsdtar，同时支持 zip 与 tar.xz）。
  */
 
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -154,7 +155,22 @@ const STALL_MS = Number(process.env.STACK_DOWNLOAD_STALL_MS || 60000)
  * 卡死检测用**本次尝试专属**的 controller——绝不能 abort 全局取消开关，
  * 否则一次卡死会让后续所有下载永远抛 AbortError。
  */
-export async function download(url: string | string[], destPath: string, { label = basename(destPath) }: { label?: string } = {}): Promise<string> {
+/** 计算文件 sha256（安装阶段文件通常 < 50MB，同步读取足够） */
+export function sha256File(file: string): string {
+  return createHash('sha256').update(readFileSync(file)).digest('hex')
+}
+
+/** 校验文件 sha256；没有期望值时返回 true（是否提示由调用方决定） */
+export function verifyFileSha256(file: string, expected?: string): boolean {
+  if (!expected) return true
+  try {
+    return sha256File(file) === expected
+  } catch {
+    return false
+  }
+}
+
+export async function download(url: string | string[], destPath: string, { label = basename(destPath), sha256 }: { label?: string; sha256?: string } = {}): Promise<string> {
   ensureDir(dirname(destPath))
   const tmp = destPath + '.part'
   const candidates = Array.isArray(url) ? url : [url]
@@ -263,6 +279,15 @@ export async function download(url: string | string[], destPath: string, { label
       const result = await downloadFrom(candidates[i])
       if (result === 'ok') {
         throwIfAborted()
+        if (sha256) {
+          const actual = sha256File(tmp)
+          if (actual !== sha256) {
+            rmSync(tmp, { force: true })
+            throw new Error(label + ' 完整性校验失败：sha256 不匹配（期望 ' + sha256 + '，实际 ' + actual + '）')
+          }
+        } else {
+          log.dim('  ' + label + ' 未配置 sha256，跳过完整性校验')
+        }
         rmSync(destPath, { force: true })
         renameSync(tmp, destPath)
         const size = (fileSize(destPath) / 1048576).toFixed(1) + 'MB'

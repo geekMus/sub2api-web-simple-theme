@@ -8,6 +8,7 @@
  *   STACK_MIRROR_MAVEN    Maven 仓库地址
  *   STACK_MIRROR_GIT      git ls-remote 加速前缀
  * 留空或写 off 表示官方源；配多个（逗号分隔）视为配置错误直接报错。
+ * 镜像前缀只接受 https://：镜像内容会被解压并执行，不接受明文 http。
  */
 
 function readMirror(name: string, validate?: (value: string) => string): string | null {
@@ -28,8 +29,9 @@ function readMirror(name: string, validate?: (value: string) => string): string 
 
 function asUrlPrefix(value: string): string {
   const trimmed = value.replace(/\/+$/, '')
-  if (!/^https?:\/\//i.test(trimmed)) {
-    throw new Error('镜像地址必须以 http:// 或 https:// 开头，当前为：' + value)
+  // 只允许 https：镜像内容随后会被解压执行，明文 http 允许中间人替换
+  if (!/^https:\/\//i.test(trimmed)) {
+    throw new Error('镜像地址必须使用 https://（不接受 http），当前为：' + value)
   }
   return trimmed
 }

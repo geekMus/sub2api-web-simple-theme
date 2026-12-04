@@ -13,7 +13,7 @@ import { PATHS, exe, getPort } from './paths.ts'
 import { redisBinary, redisSource } from './registry.ts'
 import { githubUrls } from './mirrors.ts'
 import { createService } from './process.ts'
-import { download, ensureDir, extract, fileSize, log } from './util.ts'
+import { download, ensureDir, extract, fileSize, log, verifyFileSha256 } from './util.ts'
 import type { ServiceOptions } from './types.ts'
 
 /** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
@@ -47,8 +47,12 @@ export async function installRedis({ force = false }: { force?: boolean } = {}) 
   }
 
   const archive = join(PATHS.cache, src.archive)
+  if (existsSync(archive) && fileSize(archive) > 0 && src.sha256 && !verifyFileSha256(archive, src.sha256)) {
+    log.dim('缓存校验失败，重新下载 ' + src.archive)
+    rmSync(archive, { force: true })
+  }
   if (!existsSync(archive) || fileSize(archive) === 0) {
-    await download(githubUrls(src.url), archive, { label: 'Redis ' + src.version })
+    await download(githubUrls(src.url), archive, { label: 'Redis ' + src.version, sha256: src.sha256 })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }

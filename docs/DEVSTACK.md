@@ -75,7 +75,7 @@ bun run dev
 | `VITE_DEV_SESSION_TOKEN` | 空 | 仅开发服务器为本机请求注入已有会话 |
 | `STACK_SETUP` | 关 | 后端未初始化时启用安装向导 |
 | `STACK_DEBUG` | 关 | 开发栈启动/退出诊断 |
-| `STACK_MIRROR_GITHUB` / `STACK_MIRROR_MAVEN` | 官方源 | 下载加速前缀；每项只配一个地址 |
+| `STACK_MIRROR_GITHUB` / `STACK_MIRROR_MAVEN` | 官方源 | 下载加速前缀；每项只配一个地址，且必须是 `https://`（镜像内容会解压执行） |
 
 ## 连接已部署后端
 

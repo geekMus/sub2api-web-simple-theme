@@ -21,7 +21,7 @@ import { githubUrls } from './mirrors.ts'
 import { postgresConn } from './postgres.ts'
 import { redisConn } from './redis.ts'
 import { createService } from './process.ts'
-import { download, ensureDir, extract, fileSize, isPortBusy, log } from './util.ts'
+import { download, ensureDir, extract, fileSize, isPortBusy, log, verifyFileSha256 } from './util.ts'
 import type { ServiceOptions } from './types.ts'
 
 /** start*() 只接收 ServiceOptions 的取消/日志/超时子集（command 等由各服务自己构造） */
@@ -54,8 +54,12 @@ export async function installBackend({ force = false }: { force?: boolean } = {}
   if (!src) throw new Error('当前平台没有可用的后端分发：' + process.platform + '/' + process.arch)
 
   const archive = join(PATHS.cache, src.archive)
+  if (existsSync(archive) && fileSize(archive) > 0 && src.sha256 && !verifyFileSha256(archive, src.sha256)) {
+    log.dim('缓存校验失败，重新下载 ' + src.archive)
+    rmSync(archive, { force: true })
+  }
   if (!existsSync(archive) || fileSize(archive) === 0) {
-    await download(githubUrls(src.url), archive, { label: '后端 ' + src.version })
+    await download(githubUrls(src.url), archive, { label: '后端 ' + src.version, sha256: src.sha256 })
   } else {
     log.dim('复用缓存 ' + src.archive)
   }
