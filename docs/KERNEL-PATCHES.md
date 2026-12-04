@@ -39,6 +39,16 @@
 - `constants/onboardingSteps.ts`、`i18n/syncDocumentTitle.ts`
 - `utils/{agentImport,attribution,attribution.generated,theme-transition}.ts`
 
+## 本地删除（上游遗留）
+
+以下上游文件在本主题里从入口不可达（用户端页面由 theme 接管），已删除；
+`check:kernel` 会把它们列为「上游有、我们没有」，属预期。
+
+- `composables/useForm.ts`
+- `utils/codexCatalogConfig.ts`
+
+`api/codex.ts` 同样不可达，但 `src/api/**` 是冻结契约，等上游删除后随同步消失。
+
 ## 校验
 
 ```bash
