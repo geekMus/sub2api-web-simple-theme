@@ -1,7 +1,7 @@
 <template>
   <div class="st-root st-root--user-palette st-grain cc" :class="{ 'cc--rail-collapsed': railCollapsed }">
     <div class="cc__rail-column">
-      <aside class="cc__rail st-dialog-background" :class="{ 'cc__rail--collapsed': railCollapsed }">
+      <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
           <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
@@ -63,7 +63,7 @@
     </div>
 
     <div class="cc__body">
-      <header ref="topRef" class="cc__top st-dialog-background" :class="{ 'cc__top--scrolled': hasScrolled }">
+      <header ref="topRef" class="cc__top" :class="{ 'cc__top--scrolled': hasScrolled }">
         <div ref="topContentRef" class="cc__top-content">
           <div class="cc__top-inner">
             <div class="cc__page-head">
@@ -179,7 +179,7 @@
         </div>
       </header>
 
-      <main class="cc__main st-dialog-background">
+      <main class="cc__main">
         <div :key="route.path" class="cc__page">
           <slot />
         </div>
