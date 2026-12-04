@@ -8,22 +8,19 @@
         > header(.modal-heading > title) + body + footer
    ========================================================================== */
 
-/* Override the inherited blur on the dialog layout element. */
 .st-dialog-overlay,
 body:has(.st-root) .modal-overlay {
   background: var(--st-overlay);
+}
+
+body:has(.st-root) .modal-overlay:not(.st-dialog-overlay) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-/* Paint the frost below the dialog panel, without filtering either the panel
-   or the page elements underneath. Each scrim already owns a stacking context. */
-:is(.st-dialog-overlay, .ann-modal, .agreement-modal)::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
+.st-dialog-overlay,
+.ann-modal,
+.agreement-modal {
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
