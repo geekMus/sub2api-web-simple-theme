@@ -2,110 +2,7 @@
   <UserShell>
     <section class="st-section keys">
       <div class="st-shell keys__inner">
-        <div class="keys__toolbar st-card" role="group" :aria-label="t('nav.apiKeys')">
-          <div class="keys__head-left">
-            <!-- 全选：一个方框 + 一句文案。未选中显示「全选」，选中后同一位置变成「已选 N」，不额外插入色块 -->
-            <label v-if="apiKeys.length" class="keys__selectall">
-              <input
-                type="checkbox"
-                :checked="allSelected"
-                :indeterminate.prop="selectionIndeterminate"
-                :aria-label="lc('全选当前列表', 'Select all')"
-                @change="toggleSelectAll()"
-              />
-              <span class="keys__selectall-text">
-                {{ selectedIds.length ? c('usercore.keys.selected', { count: selectedIds.length }) : lc('全选', 'Select all') }}
-              </span>
-            </label>
-
-            <template v-if="selectedIds.length">
-              <button
-                ref="bulkMenuBtnRef"
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm keys__bulk-btn"
-                :disabled="loading || !!bulkBusy"
-                :aria-expanded="bulkMenuOpen"
-                aria-haspopup="menu"
-                data-test="bulk-actions"
-                @click="toggleBulkMenu"
-              >
-                <span v-if="bulkBusy" class="keys__btn-spin" aria-hidden="true"></span>
-                {{ bulkBusy ? lc('处理中…', 'Working…') : lc('操作', 'Actions') }}
-                <svg
-                  class="keys__bulk-caret"
-                  :class="{ 'keys__bulk-caret--open': bulkMenuOpen }"
-                  viewBox="0 0 16 16"
-                  width="11"
-                  height="11"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  aria-hidden="true"
-                >
-                  <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-              <button type="button" class="keys__bulk-cancel" :disabled="!!bulkBusy" @click="selectedIds = []">
-                {{ lc('取消选择', 'Clear') }}
-              </button>
-            </template>
-            <span v-else class="keys__count">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
-          </div>
-          <div class="keys__search">
-            <SearchInput v-model="filterSearch" :placeholder="c('usercore.keys.search')" @search="onFilterChange" />
-          </div>
-          <div class="keys__filter">
-            <Select :model-value="filterGroupId" :options="groupFilterOptions" @update:model-value="onGroupFilterChange" />
-          </div>
-          <div class="keys__filter">
-            <Select :model-value="filterStatus" :options="statusFilterOptions" @update:model-value="onStatusFilterChange" />
-          </div>
-          <SegmentedControl class="keys__sortseg" :model-value="sortState.sort_by === 'current_concurrency' ? 'concurrency' : sortState.sort_order"
-            :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
-            :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
-          <div class="keys__toolbar-end">
-            <div ref="columnDropdownRef" class="keys__cols">
-              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                  <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-              <div v-if="showColumnDropdown" class="keys__cols-menu">
-                <p class="keys__cols-title">{{ c('usercore.keys.columnSettings') }} · {{ columns.length }}/{{ allColumns.length }}</p>
-                <button
-                  v-for="col in toggleableColumns"
-                  :key="col.key"
-                  type="button"
-                  class="keys__cols-item"
-                  :aria-pressed="isColumnVisible(col.key)"
-                  @click="toggleColumn(col.key)"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon v-if="isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
-                </button>
-              </div>
-            </div>
-            <button type="button" class="st-icon-btn" :title="t('common.refresh')" :disabled="loading" @click="loadApiKeys({ preserveLoaded: true })">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'keys__spin': loading }" aria-hidden="true">
-                <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-            <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
-              </svg>
-              {{ c('usercore.keys.create') }}
-            </button>
-          </div>
-        </div>
-
-        <div class="keys__links">
-          <EndpointPopover
-            :api-base-url="endpointBaseUrl"
-            :custom-endpoints="publicSettings?.custom_endpoints || []"
-          />
-          <ContactChannels class="keys__qq-group" />
-        </div>
+        <KeysToolbar :vm="keysToolbarVm" />
 
         <KeysEmptyState
           v-if="!apiKeys.length"
@@ -116,279 +13,12 @@
         />
 
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
-          <article
+          <KeyCard
             v-for="row in apiKeys"
             :key="row.id"
-            class="st-card st-card--pad st-card--lift keys__card"
-            :class="{ 'keys__card--off': row.status !== 'active', 'keys__card--group-open': groupSelectorKeyId === row.id }"
-            data-test="key-card"
-            role="listitem"
-            :data-key-id="row.id"
-            @contextmenu.prevent="openKeyContextMenu($event, row)"
-          >
-            <header class="keys__card-head">
-              <label class="keys__select">
-                <input
-                  type="checkbox"
-                  data-test="key-select"
-                  :checked="selectedIds.includes(row.id)"
-                  :aria-label="t('keys.bulkEdit.selectKey', { name: row.name })"
-                  @change="handleSelectionChange(($event.target as HTMLInputElement).checked ? [...selectedIds, row.id] : selectedIds.filter((id) => id !== row.id))"
-                />
-              </label>
-              <span class="keys__name" :title="row.name">{{ row.name }}</span>
-              <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="sm" class="keys__shield" :title="t('keys.ipRestrictionEnabled')" />
-              <span v-if="isColumnVisible('id')" class="keys__id st-num" data-test="key-id">#{{ row.id }}</span>
-              <span v-if="isColumnVisible('status')" class="keys__status" :class="'keys__status--' + row.status">
-                <span class="keys__status-dot" aria-hidden="true"></span>
-                {{ t('keys.status.' + row.status) }}
-              </span>
-            </header>
-
-            <!-- SK：始终展示 -->
-            <div v-if="isColumnVisible('key')" class="keys__sk">
-              <span class="keys__sk-tag">{{ lc('密钥', 'key') }}</span>
-              <code class="keys__sk-code">{{ maskApiKey(row.key) }}</code>
-              <button
-                type="button"
-                class="keys__sk-copy"
-                :class="{ 'keys__sk-copy--done': copiedKeyId === row.id }"
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-                @click="copyToClipboard(row.key, row.id)"
-              >
-                <Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="sm" :stroke-width="2" />
-              </button>
-            </div>
-
-            <div class="keys__details">
-              <dl class="keys__metrics">
-                <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
-                  <dt>{{ c('usercore.keys.todaySpend') }}</dt>
-                  <dd class="st-num" data-test="usage">
-                    <template v-if="usageLoading && !usageStats[row.id]">
-                      <LoadingSpinner size="sm" class="keys__loading-spinner keys__loading-spinner--inline" data-test="usage-pending" />
-                    </template>
-                    <template v-else>
-                      ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
-                    </template>
-                  </dd>
-                </div>
-                <div class="keys__metric keys__metric--wide">
-                  <dt>{{ lc('限额', 'Limit') }}</dt>
-                  <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
-                    <template v-if="row.quota > 0">
-                      ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
-                    </template>
-                    <template v-else>{{ lc('不限', 'Unlimited') }}</template>
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('rate_limit')" class="keys__extras">
-                  <dt class="sr-only">{{ t('keys.rateLimitSection') }}</dt>
-                  <dd
-                    class="keys__ratelimit"
-                    :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
-                    :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
-                  >
-                    <div class="keys__rl-head">
-                      <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                      <span class="keys__rl-side">
-                        <button
-                          v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
-                          type="button"
-                          class="keys__textbtn"
-                          :title="t('keys.resetRateLimitUsage')"
-                          @click.stop="confirmResetRateLimitFromTable(row)"
-                        >
-                          {{ t('keys.resetUsage') }}
-                        </button>
-                        <span
-                          class="keys__rl-state"
-                          :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                        >
-                          {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
-                        </span>
-                      </span>
-                    </div>
-
-                    <template v-if="hasRateLimits(row)">
-                      <div class="keys__rl-grid">
-                        <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
-                          <span class="keys__rl-w">{{ w.key }}</span>
-                          <span class="keys__rl-amt st-num">
-                            ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
-                          </span>
-                          <span class="keys__bar">
-                            <span
-                              class="keys__bar-fill"
-                              :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
-                            ></span>
-                          </span>
-                          <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
-                        </div>
-                      </div>
-                    </template>
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
-                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
-                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
-                </div>
-                <div v-if="isColumnVisible('expires_at')" class="keys__metric">
-                  <dt>{{ c('usercore.keys.expires') }}</dt>
-                  <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
-                    {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
-                  <dt>{{ t('keys.lastUsedAt') }}</dt>
-                  <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
-                </div>
-                <div v-if="isColumnVisible('created_at')" class="keys__metric">
-                  <dt>{{ t('keys.created') }}</dt>
-                  <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
-                </div>
-                <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
-                  <dt>{{ t('keys.lastUsedIP') }}</dt>
-                  <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <footer class="keys__card-foot">
-              <PopoverRoot
-                :open="groupSelectorKeyId === row.id"
-                @update:open="(open: boolean) => setGroupSelectorOpen(row, open)"
-              >
-                <PopoverTrigger as-child>
-                  <button
-                    v-if="isColumnVisible('group')"
-                    type="button"
-                    class="keys__group-btn"
-                    :class="{ 'keys__group-btn--open': groupSelectorKeyId === row.id }"
-                    :ref="(el) => setGroupButtonRef(row.id, el)"
-                    :title="t('keys.clickToChangeGroup')"
-                    :disabled="isKeyPending(row.id, 'group')"
-                    :aria-busy="isKeyPending(row.id, 'group')"
-                  >
-                    <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <span v-if="row.group" class="keys__group-chip">
-                      <span class="keys__group-dot" aria-hidden="true"></span>
-                      <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
-                    </span>
-                    <span v-else class="keys__group-empty">{{ t('keys.noGroup') }}</span>
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__group-caret" aria-hidden="true">
-                      <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </button>
-                </PopoverTrigger>
-
-                <PopoverPortal>
-                  <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
-                    <div class="keys-groups" :style="{ width: openDropdownWidth + 'px' }">
-                      <!-- 搜索分组 -->
-                      <div class="keys-groups__head">
-                        <div class="keys-prefixwrap">
-                          <svg class="keys-groups__searchicon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                          </svg>
-                          <input
-                            v-model="groupSearchQuery"
-                            type="text"
-                            class="st-input keys-groups__search"
-                            :placeholder="t('keys.searchGroup')"
-                          />
-                        </div>
-                      </div>
-                      <!-- 分组列表 -->
-                      <div class="keys-groups__list">
-                        <button
-                          v-for="option in filteredGroupOptions"
-                          :key="option.value ?? 'null'"
-                          type="button"
-                          :class="[
-                            'keys-groups__item',
-                            row.group_id === option.value || (!row.group_id && option.value === null)
-                              ? 'keys-groups__item--on'
-                              : ''
-                          ]"
-                          :title="option.description || undefined"
-                          @click="changeGroup(row, option.value)"
-                        >
-                          <GroupOptionItem
-                            :name="option.label"
-                            :platform="option.platform"
-                            :subscription-type="option.subscriptionType"
-                            :rate-multiplier="option.rate"
-                            :user-rate-multiplier="option.userRate"
-                            :peak-rate-enabled="option.peakRateEnabled"
-                            :peak-start="option.peakStart"
-                            :peak-end="option.peakEnd"
-                            :peak-rate-multiplier="option.peakRateMultiplier"
-                            :description="option.description"
-                            :selected="row.group_id === option.value || (!row.group_id && option.value === null)"
-                          />
-                        </button>
-                        <div v-if="filteredGroupOptions.length === 0" class="keys-hint keys-groups__empty">
-                          {{ t('keys.noGroupFound') }}
-                        </div>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </PopoverPortal>
-              </PopoverRoot>
-              <div class="keys__actions">
-                <button
-                  type="button"
-                  class="keys__quick-import"
-                  :title="t('keys.quickImport')"
-                  @click="openQuickImport(row)"
-                >
-                  <Icon name="sparkles" size="sm" aria-hidden="true" />
-                  <span>{{ t('keys.quickImport') }}</span>
-                </button>
-
-                <div class="keys__action-group">
-                  <button
-                    type="button"
-                    class="keys__action"
-                    :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
-                    :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                    :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                    :disabled="isKeyPending(row.id, 'status')"
-                    :aria-busy="isKeyPending(row.id, 'status')"
-                    @click="toggleKeyStatus(row)"
-                  >
-                    <span v-if="isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <template v-else>
-                      <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                      <Icon v-else name="checkCircle" size="sm" />
-                    </template>
-                  </button>
-                  <button
-                    type="button"
-                    class="keys__action"
-                    :title="t('common.edit')"
-                    :aria-label="t('common.edit')"
-                    @click="editKey(row)"
-                  >
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    type="button"
-                    class="keys__action keys__action--danger"
-                    :title="t('common.delete')"
-                    :aria-label="t('common.delete')"
-                    :disabled="isKeyPending(row.id, 'delete')"
-                    :aria-busy="isKeyPending(row.id, 'delete')"
-                    @click="confirmDelete(row)"
-                  >
-                    <span v-if="isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <Icon v-else name="trash" size="sm" />
-                  </button>
-                </div>
-              </div>
-            </footer>
-          </article>
+            :row="row"
+            :vm="keyCardVm"
+          />
         </div>
 
         <!-- 无限滚动：哨兵滚进视口就自动取下一页 -->
@@ -1002,8 +632,6 @@
 
 
 <script setup lang="ts">
-import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 	import { ref, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1028,18 +656,15 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/ap
 import { buildGatewayUrl } from '@/api/url'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import KeysToolbar from './keys/KeysToolbar.vue'
+import KeyCard from './keys/KeyCard.vue'
 import KeysEmptyState from './keys/KeysEmptyState.vue'
-import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
 	import Select from '@/theme/components/common/Select.vue'
-	import SearchInput from '@/theme/components/common/SearchInput.vue'
-	import Icon from '@/theme/components/icons/Icon.vue'
-	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
-	import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1116,18 +741,17 @@ const bulkBusy = ref<'' | 'status' | 'delete'>('')
 const bulkMenuOpen = ref(false)
 const bulkMenuX = ref(0)
 const bulkMenuY = ref(0)
-const bulkMenuBtnRef = ref<HTMLElement | null>(null)
 const bulkMenuItems = computed<CtxItem[]>(() => [
   { key: 'edit', label: lc('编辑', 'Edit'), disabled: !!bulkBusy.value },
   { key: 'status', label: bulkToggleLabel.value, disabled: !!bulkBusy.value },
   { key: 'delete', label: lc('删除', 'Delete'), danger: true, disabled: !!bulkBusy.value }
 ])
-function toggleBulkMenu(): void {
+function toggleBulkMenu(event?: MouseEvent): void {
   if (bulkMenuOpen.value) {
     bulkMenuOpen.value = false
     return
   }
-  const rect = bulkMenuBtnRef.value?.getBoundingClientRect()
+  const rect = (event?.currentTarget as HTMLElement | null)?.getBoundingClientRect()
   if (!rect) return
   bulkMenuX.value = Math.round(rect.left)
   bulkMenuY.value = Math.round(rect.bottom + 6)
@@ -1280,7 +904,6 @@ const showEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const showResetQuotaDialog = ref(false)
 const showResetRateLimitDialog = ref(false)
-const showColumnDropdown = ref(false)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
@@ -1326,7 +949,6 @@ function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
     appStore.showError(t('keys.ccSwitchNotInstalled'))
   }
 }
-const columnDropdownRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 let abortController: AbortController | null = null
 
@@ -1879,13 +1501,6 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   }
 }
 
-const closeColumnDropdownOnOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false
-  }
-}
-
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
   showDeleteDialog.value = true
@@ -2145,7 +1760,6 @@ onMounted(() => {
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
-  document.addEventListener('click', closeColumnDropdownOnOutside)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
   window.addEventListener('scroll', onListScroll, { passive: true })
   window.addEventListener('resize', onListScroll, { passive: true })
@@ -2154,11 +1768,95 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeColumnDropdownOnOutside)
   window.removeEventListener('scroll', onListScroll)
   window.removeEventListener('resize', onListScroll)
   if (scrollRaf) cancelAnimationFrame(scrollRaf)
   if (resetTimer) clearInterval(resetTimer)
 })
+const setFilterSearch = (value: string) => { filterSearch.value = value }
+const clearSelection = () => { selectedIds.value = [] }
+const refreshKeys = () => { loadApiKeys({ preserveLoaded: true }) }
+const openCreate = () => { showCreateModal.value = true }
+const onSortSelect = (value: string | number | boolean | null) => {
+  if (value === 'concurrency') handleSort('current_concurrency', 'asc')
+  else handleSort('created_at', value === 'asc' ? 'asc' : 'desc')
+}
+
+const keysToolbarVm = {
+  t,
+  c,
+  lc,
+  get total() { return pagination.value.total },
+  get hasKeys() { return apiKeys.value.length > 0 },
+  get allSelected() { return allSelected.value },
+  get selectionIndeterminate() { return selectionIndeterminate.value },
+  get selectedCount() { return selectedIds.value.length },
+  get bulkBusy() { return bulkBusy.value },
+  get bulkMenuOpen() { return bulkMenuOpen.value },
+  get loading() { return loading.value },
+  get filterSearch() { return filterSearch.value },
+  setFilterSearch,
+  onFilterChange,
+  get groupFilterOptions() { return groupFilterOptions.value },
+  get filterGroupId() { return filterGroupId.value },
+  onGroupFilterChange,
+  get statusFilterOptions() { return statusFilterOptions.value },
+  get filterStatus() { return filterStatus.value },
+  onStatusFilterChange,
+  get sortValue() { return sortState.value.sort_by === 'current_concurrency' ? 'concurrency' : sortState.value.sort_order },
+  onSortSelect,
+  get columnsCount() { return columns.value.length },
+  get allColumnsCount() { return allColumns.value.length },
+  get toggleableColumns() { return toggleableColumns.value },
+  isColumnVisible,
+  toggleColumn,
+  toggleSelectAll,
+  toggleBulkMenu,
+  clearSelection,
+  refresh: refreshKeys,
+  openCreate,
+  get endpointBaseUrl() { return endpointBaseUrl.value },
+  get customEndpoints() { return publicSettings.value?.custom_endpoints || [] },
+}
+
+const isSelected = (id: number) => selectedIds.value.includes(id)
+const onKeySelectChange = (row: ApiKey, checked: boolean) => {
+  handleSelectionChange(checked ? [...selectedIds.value, row.id] : selectedIds.value.filter((id) => id !== row.id))
+}
+const setGroupSearchQuery = (value: string) => { groupSearchQuery.value = value }
+
+const keyCardVm = {
+  t,
+  lc,
+  c,
+  isColumnVisible,
+  maskApiKey,
+  copyToClipboard,
+  hasRateLimits,
+  rateWindows,
+  formatResetTime,
+  formatDateTime,
+  formatShortDate,
+  setGroupSelectorOpen,
+  setGroupButtonRef,
+  isKeyPending,
+  setGroupSearchQuery,
+  changeGroup,
+  openQuickImport,
+  toggleKeyStatus,
+  editKey,
+  confirmDelete,
+  openKeyContextMenu,
+  confirmResetRateLimitFromTable,
+  onKeySelectChange,
+  isSelected,
+  get copiedKeyId() { return copiedKeyId.value },
+  get usageLoading() { return usageLoading.value },
+  get usageStats() { return usageStats.value },
+  get groupSelectorKeyId() { return groupSelectorKeyId.value },
+  get openDropdownWidth() { return openDropdownWidth.value },
+  get groupSearchQuery() { return groupSearchQuery.value },
+  get filteredGroupOptions() { return filteredGroupOptions.value },
+}
 </script>
 <style scoped src="./KeysView.css"></style>
