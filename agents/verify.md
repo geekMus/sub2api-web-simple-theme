@@ -81,6 +81,15 @@ bun scripts/dev/verify.ts "/dashboard,/keys,/usage" --themes=dark,light --sizes=
 逐页测横向溢出（`scrollWidth > innerWidth`）、正文长度、console 错误，截图写到 `.tmp-shots/verify/`。
 输出里 `bad` 必须为 0。
 
+### 冒烟（登录态关键页）
+
+```bash
+SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun scripts/dev/smoke.ts
+```
+
+无头浏览器注入登录态后依次访问 `/dashboard`、`/keys`、`/batch-image`，断言关键选择器并截图到 `.tmp-shots/smoke/`；失败退出码 1。
+可用 `--base/--api/--out/--browser` 覆盖默认值。
+
 ### 存放
 
 截图只放 `.tmp-shots/`（已 gitignore），**不要提交**。交付时在回复里直接贴图。
