@@ -107,7 +107,6 @@
 .st-root h1, .st-root h2, .st-root h3, .st-root h4 { color: var(--st-ink); }
 .st-root .divider, .st-root hr { border-color: var(--st-line); }
 
-.st-root .modal-overlay { background: var(--st-overlay); backdrop-filter: blur(4px); }
 .st-root .modal-content, .st-root .modal-panel {
   border-radius: var(--st-r-xl);
   border: 1px solid var(--st-line);
@@ -238,7 +237,6 @@
 
 /* Toast：用户端浮层落在导航下方，不再压住顶栏 */
 /* 用户端弹窗：BaseDialog 被 Teleport 到 body，不能靠 .st-root 祖先选择器 */
-body:has(.st-root) .modal-overlay { background: var(--st-overlay) !important; backdrop-filter: blur(10px) saturate(140%) !important; }
 body:has(.st-root) .modal-content {
   background: var(--st-bg) !important;
   border: 1px solid var(--st-line) !important;

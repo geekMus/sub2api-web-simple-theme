@@ -8,6 +8,14 @@
         > header(.modal-heading > title) + body + footer
    ========================================================================== */
 
+/* A solid-color tint avoids live full-viewport backdrop sampling. */
+.st-dialog-overlay,
+body:has(.st-root) .modal-overlay {
+  background: var(--st-overlay);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 body:has(.st-root) .modal-content--simple {
   position: relative;
   border-radius: 22px;

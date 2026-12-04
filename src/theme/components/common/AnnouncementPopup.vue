@@ -237,8 +237,6 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 24px 20px;
   background: var(--st-overlay);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 .ann-modal[data-state='open'] { animation: ann-overlay-in 160ms ease; }
 .ann-modal[data-state='closed'] { animation: ann-overlay-out 120ms ease both; }

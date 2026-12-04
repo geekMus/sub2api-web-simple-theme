@@ -137,7 +137,7 @@ function handleOutside(event: Event) {
   <ConfigProvider :scroll-body="false">
     <DialogRoot :open="show" @update:open="handleOpenChange">
       <DialogPortal>
-        <DialogOverlay class="modal-overlay" :style="zIndexStyle">
+        <DialogOverlay class="modal-overlay st-dialog-overlay" :style="zIndexStyle">
           <DialogContent
             :class="['modal-content', widthClasses, { 'modal-content--simple': isUserShell }]"
             :aria-describedby="undefined"

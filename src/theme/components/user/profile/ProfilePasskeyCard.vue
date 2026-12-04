@@ -287,7 +287,7 @@ watch(
 .profile-btn-danger { color: var(--st-danger); }
 .profile-btn-danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 .profile-sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
-.profile-sheet__scrim { position: absolute; inset: 0; background: var(--st-overlay); backdrop-filter: blur(4px); }
+.profile-sheet__scrim { position: absolute; inset: 0; background: var(--st-overlay); }
 .profile-sheet__panel { position: relative; width: 100%; max-width: 420px; box-shadow: var(--st-shadow-3); }
 .profile-sheet__body { margin: 10px 0 16px; }
 @media (min-width: 640px) {
