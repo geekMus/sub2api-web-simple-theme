@@ -26,6 +26,8 @@ const updatedAt = shallowRef('')
 const loadError = ref(false)
 const showDetail = ref(false)
 const detailTarget = ref<UserMonitorView | null>(null)
+const detailDialogRef = ref<InstanceType<typeof MonitorDetailDialog> | null>(null)
+let openDetailSeq = 0
 
 let abortController: AbortController | null = null
 
@@ -104,12 +106,18 @@ function toggleAutoRefresh() {
   autoRefresh.setEnabled(!autoRefresh.enabled.value)
 }
 
-function openDetail(row: UserMonitorView) {
+async function openDetail(row: UserMonitorView) {
+  // 先等详情返回再打开：否则弹窗先露出「加载中」，数据回来后再换成表格，
+  // 打开瞬间会闪一下。失败时 preload 内部已处理错误，弹窗直接显示错误态。
+  const seq = ++openDetailSeq
+  await detailDialogRef.value?.preload(row.id)
+  if (seq !== openDetailSeq) return
   detailTarget.value = row
   showDetail.value = true
 }
 
 function closeDetail() {
+  openDetailSeq++
   showDetail.value = false
   detailTarget.value = null
 }
@@ -241,6 +249,7 @@ onBeforeUnmount(() => {
     </section>
 
     <MonitorDetailDialog
+      ref="detailDialogRef"
       :show="showDetail"
       :monitor-id="detailTarget?.id ?? null"
       :title="detailTitle"
