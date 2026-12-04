@@ -98,6 +98,7 @@
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="allVisibleSelected"
               :indeterminate="someVisibleSelected"
+              :aria-label="t('common.selectAll')"
               @change="toggleAllVisible(($event.target as HTMLInputElement).checked)"
             />
           </template>
@@ -107,6 +108,7 @@
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="selectedJobIds.has(row.id)"
+              :aria-label="t('batchImage.list.selectJob', { name: row.task_name || defaultTaskName(row.created_at) })"
               @change="toggleJobSelection(row.id, ($event.target as HTMLInputElement).checked)"
               @click.stop
             />

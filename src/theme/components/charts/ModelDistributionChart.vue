@@ -29,7 +29,13 @@
       class="distribution-layout"
     >
       <div class="distribution-ring">
-        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
+        <Doughnut
+          :update-mode="themeUpdating ? 'none' : undefined"
+          :data="chartData"
+          :options="doughnutOptions"
+          role="img"
+          :aria-label="t('admin.dashboard.modelDistribution')"
+        />
       </div>
       <div
         class="distribution-table-wrap"

@@ -90,6 +90,15 @@ SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun scripts/dev/smoke.ts
 无头浏览器注入登录态后依次访问 `/dashboard`、`/keys`、`/batch-image`，断言关键选择器并截图到 `.tmp-shots/smoke/`；失败退出码 1。
 可用 `--base/--api/--out/--browser` 覆盖默认值。
 
+### 无障碍扫描
+
+```bash
+SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun run a11y
+```
+
+用 axe-core 在暗/亮主题下扫描 `/dashboard`、`/keys`、`/batch-image`，输出违规摘要到 `.tmp-shots/a11y/report.json`。
+可用 `--paths/--themes/--fail-on serious` 自定义范围；默认只报告不失败。
+
 ### 存放
 
 截图只放 `.tmp-shots/`（已 gitignore），**不要提交**。交付时在回复里直接贴图。

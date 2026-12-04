@@ -7,7 +7,14 @@
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0 && chartData" class="chart-line">
-      <Line :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="lineOptions" dataset-id-key="id" />
+      <Line
+        :update-mode="themeUpdating ? 'none' : undefined"
+        :data="chartData"
+        :options="lineOptions"
+        dataset-id-key="id"
+        role="img"
+        :aria-label="t('dashboard.tokenUsageTrend')"
+      />
     </div>
     <div
       v-else

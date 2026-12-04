@@ -60,6 +60,7 @@ export default {
       notDownloaded: 'Not downloaded',
       empty: 'No batch jobs yet',
       emptyHint: 'Use the button in the top-right corner to create a batch job.',
+      selectJob: 'Select job {name}',
     },
     pagination: {
       pageNumber: 'Page {page}',

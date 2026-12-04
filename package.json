@@ -38,7 +38,8 @@
     "check:surface": "bun scripts/check-theme-surface.ts",
     "check:scrollbars": "bun scripts/check-scrollbars.ts",
     "check:i18n": "bun scripts/check-i18n.ts",
-    "size:report": "bun scripts/dev/chunk-report.ts"
+    "size:report": "bun scripts/dev/chunk-report.ts",
+    "a11y": "bun scripts/dev/a11y-scan.ts"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",
@@ -75,6 +76,7 @@
     "@typescript-eslint/parser": "^7.18.0",
     "@vitejs/plugin-vue": "^6.0.11",
     "autoprefixer": "^10.7.1",
+    "axe-core": "^4.14.1",
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.25.0",
     "mri": "^1.2.0",

@@ -40,7 +40,7 @@
       </button>
     </div>
 
-    <div class="keys__details">
+    <div class="keys__details" tabindex="0" :aria-label="row.name">
       <dl class="keys__metrics">
         <div v-if="vm.isColumnVisible('usage')" class="keys__metric keys__metric--wide">
           <dt>{{ vm.c('usercore.keys.todaySpend') }}</dt>
