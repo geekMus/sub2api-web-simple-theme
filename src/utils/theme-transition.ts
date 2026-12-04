@@ -164,8 +164,8 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
     } catch {
       // The browser may skip capture when the document becomes hidden.
     }
-    // Let the reveal animation finish naturally; removing the snapshots early is
-    // what produced the final flash when switching to the light theme.
+    // Release the paused snapshot group once the reveal and any reversed commit settle.
+    transition.skipTransition()
     await transition.finished
   } finally {
     activeReveal = undefined

@@ -44,7 +44,7 @@
 - `constants/onboardingSteps.ts`：引导步骤常量。
 - `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
 - `utils/osTheme.ts`：OverlayScrollbars 滚动行为选项（历史遗留；用户端滚动条已统一为原生实现，当前无使用方）。
-- `utils/theme-transition.ts`：统一管理明暗偏好、系统跟随和圆形动画，调色时同步应用颜色。
+- `utils/theme-transition.ts`：统一管理明暗偏好、系统跟随和可反播的圆形动画。切换时等待实时页面与末帧一致后释放快照，调色时同步应用颜色。
 - `utils/agentImport.ts`：读取当前密钥的可用模型（`/v1/models`）。
 
 ## 校验
