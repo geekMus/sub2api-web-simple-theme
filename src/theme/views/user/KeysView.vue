@@ -2774,8 +2774,11 @@ onUnmounted(() => {
 .keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .keys-pager-note { color: var(--st-ink-3); }
 
-/* 打开分组浮层时卡片保持清晰，仅禁止误点卡片内的按钮（点外部仍会关闭浮层） */
-.keys__card--group-open { pointer-events: none; }
+/* 打开分组浮层时只禁用卡片内的可交互元素，卡片本身仍可接收 hover；
+   否则 pointer-events: none 会让 :hover 失效，悬停描边突然消失。点外部仍会关闭浮层。 */
+.keys__card--group-open :is(button, a, input, select, textarea, label, [role='button']) {
+  pointer-events: none;
+}
 
 /* 分组浮层进出场：定位交给 reka，弹出方向用 data-side 控制原点 */
 .keys-groups[data-side='top'] { transform-origin: bottom center; }
