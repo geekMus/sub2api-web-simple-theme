@@ -33,7 +33,7 @@
 
 | 22 | `composables/useBatchImageAccess.ts` | 按当前用户隔离批量生图权限缓存并合并并发读取。 | 控制台导航和仪表盘共用权限检查。 |
 | 23 | `i18n/index.ts` | `setLocale` 的页签标题同步改为调用新增的 `i18n/syncDocumentTitle.ts`。 | 原先逐个动态 import 的 router/stores 在别处都是静态导入，每次构建刷 5 条分包警告。 |
-| 24 | `i18n/locales/zh/dashboard.ts` | `keys.agentImport` 增加浏览器直写、本地助手与下载模式文案。 | 密钥页导入入口不再只限 dev，需要说明各写入通道。 |
+| 24 | `i18n/locales/zh/dashboard.ts` | `keys.agentImport` 文案改为线上下载形态：Magpie 唤起客户端，其余目标下载配置文件。 | 导入入口只保留线上通道，不再涉及本地写入。 |
 | 25 | `i18n/locales/en/dashboard.ts` | 同步第 24 条英文 key。 | 中英文 key 一一对应。 |
 | 24 | `i18n/locales/zh/dashboard.ts` | `monitorCommon.past/now` 由 `PAST/NOW` 改为中文「过去/现在」。 | 中文界面时间线轴不应出现英文。 |
 
@@ -45,7 +45,7 @@
 - `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
 - `utils/osTheme.ts`：OverlayScrollbars 滚动行为选项（历史遗留；用户端滚动条已统一为原生实现，当前无使用方）。
 - `utils/theme-transition.ts`：统一管理明暗偏好、系统跟随和圆形动画，调色时同步应用颜色。
-- `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
+- `utils/agentImport.ts`：读取当前密钥的可用模型（`/v1/models`）。
 
 ## 校验
 

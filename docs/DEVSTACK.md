@@ -105,7 +105,6 @@ bun run dev                # 或 bun run dev:backend
 | `VITE_USAGE_LOOKBACK_DAYS` | `7` | 使用记录可选择的历史范围，以浏览器本地自然日计并含今天，填写正整数。开发服务需重启，生产产物需重新构建。 |
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
-| `VITE_LOCAL_AGENT_IMPORT` | 关闭（仅开发调试） | 设为 `1` 并重启开发服务器会启用 Vite 中间件直写。线上形态不依赖该变量：密钥页通过浏览器直写或下载本地助手完成导入。
 
 前端通过 `VITE_*` 读取公开配置。开发会话系列 `VITE_DEV_SESSION_*` 被排除在浏览器变量映射之外，其中实际读取的是 `VITE_DEV_SESSION_TOKEN`。会话凭据应放在本地 `.env` 或进程环境，示例留空。
 
@@ -136,7 +135,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「导入到 Agent」入口始终显示，默认走线上形态，不依赖 `.env`。**浏览器直写**（Chrome / Edge）：点击目标时把该目标自己的目录路径放进剪贴板，文件选择器按目标独立记住上次打开的目录，并只显示对应扩展名（WorkBuddy / ZCode 为 `.json`，DSH 为 `.yml` / `.yaml`）；首次粘贴路径选中文件后，写入是「读现有配置 → 合并 → 写回」，WorkBuddy 按模型 ID 去重、ZCode 合并 providerRules 与模型规则、DSH 在 `providers` 下插入或替换 `beichen-api` 块，原配置始终保留，句柄按目标存进 IndexedDB，之后同一目标免选择。**本地助手**（可选，替代逐个选文件）：弹层内始终提供「下载本地助手」与「我已在运行，重新检测」，助手为单文件 `beichen-agent.cmd`，双击启动、只监听 `127.0.0.1:17890`，关闭窗口即停止；连接后点任意目标直接写入，ZCode 覆盖前会把原文件备份为 `.bak-时间戳`。**Magpie**：始终通过 `magpie://import` 协议唤起客户端确认，不依赖任何本地服务。Claude 专用分组仅提供 Magpie。含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
+密钥页的「导入到 Agent」入口始终显示，只提供线上形态：页面不接触本机文件系统，也不依赖任何本地服务。**Magpie**：通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入。**WorkBuddy / DeepSeek Harness / ZCode**：按所选模型生成配置文件并触发浏览器下载，弹层同时给出目标位置——WorkBuddy 下载 `models.patch.json`，按模型 ID 合并进 `models.json`；ZCode 下载 `provider_config.json`，替换同路径文件；DeepSeek Harness 下载 `cordis.patch.snippet.yml`，把 `beichen-api` 块合并进 `cordis.patch.yml` 的 `providers` 下。用户放置文件后重启客户端生效。Claude 专用分组仅提供 Magpie。含凭据的 DeepSeek Harness 凭据文件不在下载内容中。
 
 四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
 

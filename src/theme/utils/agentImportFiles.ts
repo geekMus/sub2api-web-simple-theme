@@ -1,13 +1,11 @@
 /**
  * Agent 导入的纯前端配置生成器
  * ------------------------------------------------------------------
- * 线上站点没有本地 Vite 中间件，无法直接写用户本机配置。这里为每个目标
- * 生成可交付物：Magpie 走 `magpie://import` 协议一键唤起；其余目标生成
- * 配置文件，优先用 File System Access API 让用户选位置直接写入，不支持
- * 的浏览器降级为下载。
+ * 只做「生成 → 下载」，不触碰用户本机文件系统：Magpie 走
+ * `magpie://import` 协议一键唤起；其余目标生成配置文件，由用户按页面
+ * 提示放到客户端对应位置。
  *
- * 与服务端 scripts/dev-agent-import.ts 的差异：不推导模型能力
- * （vision / reasoning 档位），只生成可直接使用的基础配置。
+ * 不推导模型能力（vision / reasoning 档位），只生成可直接使用的基础配置。
  */
 import type { AgentImportInput, AgentImportTarget } from '@/utils/agentImport'
 
@@ -211,98 +209,6 @@ export function buildAgentArtifact(input: AgentImportInput): AgentConfigArtifact
     default:
       return null
   }
-}
-
-/* ------------------------------------------------------------------
- * 一键安装脚本（Windows）
- * 生成 .cmd，双击后由 PowerShell 完成合并写入。脚本数据以 base64 内嵌，
- * 避免 JSON / YAML 内容的引号与中文转义问题。
- * ---------------------------------------------------------------- */
-
-function toBase64Utf16Le(text: string): string {
-  const bytes = new Uint8Array(text.length * 2)
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i)
-    bytes[i * 2] = code & 0xff
-    bytes[i * 2 + 1] = code >>> 8
-  }
-  let binary = ''
-  const chunk = 0x8000
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-  }
-  return btoa(binary)
-}
-
-/** 单个 .cmd：把 PowerShell 脚本按 base64 分段写入临时文件，再解码执行。 */
-export function buildCmdInstaller(title: string, script: string): string {
-  const encoded = toBase64Utf16Le(script)
-  const parts = encoded.match(/.{1,300}/g) ?? []
-  const lines = [
-    '@echo off',
-    'chcp 65001 >nul',
-    `title ${title}`,
-    'setlocal',
-    'set "BC_B64=%TEMP%\\bc-agent-%RANDOM%%RANDOM%.txt"',
-    '> "%BC_B64%" (',
-    ...parts.map((part) => '  echo ' + part),
-    ')',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$b=(Get-Content \'%BC_B64%\' -Raw) -replace \'\\s\',\'\'; $s=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b)); Invoke-Expression $s"',
-    'set "BC_RC=%ERRORLEVEL%"',
-    'del "%BC_B64%" >nul 2>nul',
-    'echo.',
-    'if not "%BC_RC%"=="0" echo 安装脚本执行失败，请把上面的错误信息发给管理员。',
-    'pause',
-    'exit /b %BC_RC%',
-    '',
-  ]
-  return lines.join('\r\n')
-}
-
-/** File System Access API：Chrome / Edge 可用，Safari / Firefox 走下载兜底。 */
-interface SaveFilePickerOptions {
-  suggestedName?: string
-  types?: { description?: string; accept: Record<string, string[]> }[]
-}
-interface WritableFileStreamLike {
-  write(data: BlobPart): Promise<void>
-  close(): Promise<void>
-}
-interface FileHandleLike {
-  createWritable(): Promise<WritableFileStreamLike>
-}
-type SaveFilePicker = (options?: SaveFilePickerOptions) => Promise<FileHandleLike>
-
-function getSaveFilePicker(): SaveFilePicker | undefined {
-  if (typeof window === 'undefined') return undefined
-  const picker = (window as Window & { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
-  return typeof picker === 'function' ? picker.bind(window) : undefined
-}
-
-export function canPickFile(): boolean {
-  return getSaveFilePicker() !== undefined
-}
-
-/** 让用户选位置直接写入；用户取消返回 false。 */
-export async function saveArtifact(artifact: AgentConfigArtifact): Promise<boolean> {
-  const picker = getSaveFilePicker()
-  if (picker) {
-    try {
-      const handle = await picker({
-        suggestedName: artifact.filename,
-        types: [{ description: artifact.target, accept: { [artifact.mime]: ['.' + artifact.filename.split('.').pop()] } }],
-      })
-      const writable = await handle.createWritable()
-      await writable.write(artifact.content)
-      await writable.close()
-      return true
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return false
-      // 其余错误（权限/类型不支持）降级为下载
-    }
-  }
-  downloadTextFile(artifact.filename, artifact.content, artifact.mime)
-  return true
 }
 
 export function downloadTextFile(filename: string, content: string, mime: string): void {
