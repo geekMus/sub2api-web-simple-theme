@@ -14,20 +14,9 @@
   width: var(--distribution-ring);
   height: var(--distribution-ring);
 }
-/* 分布表像普通表格一样固定高度、在表内滚动；滚动条只出现在表格内容区，
-   卡片本身不随行数增长。可见的表格边框把滚动条明确圈在内容区里。 */
-.distribution-table-wrap {
-  position: relative;
-  min-width: 0;
-  max-height: 220px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 2px 4px;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-sm);
-  background: var(--st-bg);
-}
-.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+/* 分布表只有数据行滚动：表头留在滚动区外，滚动条从模型/分组名这一行开始，
+   卡片高度固定，不会因为行数增加而无效长高。 */
+.distribution-table-wrap { min-width: 0; }
 .st-root .distribution-table {
   width: 100%;
   table-layout: fixed;
@@ -36,6 +25,30 @@
   font-size: 0.76rem;
   color: var(--st-ink-2);
 }
+/* 表头保持静态，宽度扣掉滚动条槽位，和下方数据列对齐 */
+.st-root .distribution-table > thead {
+  display: table;
+  width: calc(100% - var(--st-scrollbar-size, 6px));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.st-root .distribution-table > tbody {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.st-root .distribution-table > tbody > tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.st-root .distribution-table__body:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) {
   padding: 6px 3px;
   text-align: end;
@@ -45,18 +58,18 @@
   font-size: inherit;
 }
 .st-root .distribution-table > thead > tr > th {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
   font-weight: 500;
 }
 .st-root .distribution-table > :is(thead, tbody) > tr > :first-child { text-align: start; }
-.distribution-table > thead > tr > :first-child { width: 30%; }
-.distribution-table > thead > tr > :nth-child(2) { width: 13%; }
-.distribution-table > thead > tr > :nth-child(3) { width: 19%; }
+.distribution-table > thead > tr > :first-child,
+.distribution-table > tbody > tr.distribution-row > :first-child { width: 30%; }
+.distribution-table > thead > tr > :nth-child(2),
+.distribution-table > tbody > tr.distribution-row > :nth-child(2) { width: 13%; }
+.distribution-table > thead > tr > :nth-child(3),
+.distribution-table > tbody > tr.distribution-row > :nth-child(3) { width: 19%; }
 .st-root .distribution-table .chart-money { color: var(--st-brand-text); }
 .st-root .distribution-table .chart-account { color: var(--st-warn); }
 .st-root .distribution-table .chart-dim { color: var(--st-ink-3); }

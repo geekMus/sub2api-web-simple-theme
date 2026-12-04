@@ -16,7 +16,7 @@
       <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.groupDistribution')">
+      <div class="distribution-table-wrap">
         <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">
@@ -28,10 +28,10 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="distribution-table__body" tabindex="0" :aria-label="t('admin.dashboard.groupDistribution')">
             <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
               <tr
-                class="border-t chart-tr"
+                class="border-t chart-tr distribution-row"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer chart-tr--click' : ''"
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
