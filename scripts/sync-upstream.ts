@@ -398,6 +398,18 @@ async function main(): Promise<void> {
   const meta = readSnapshotMeta(source)
   const ref = meta && meta.ref ? meta.ref : refInput
   const version = await readVersionInfo(ref, lock && lock.repo ? lock.repo : null)
+  // --source 快照没有版本信息 / GitHub API 不可用时，沿用 lock 里已记录的版本字段，
+  // 避免一次本地同步把 version、commitDate 等清空。
+  const reusableLock = lock && lock.ref === ref ? lock : null
+  if (version.versionBase === null && reusableLock) {
+    const field = (key: 'version' | 'versionBase' | 'commitDate' | 'commitSubject'): string | null =>
+      typeof reusableLock[key] === 'string' ? (reusableLock[key] as string) : null
+    version.version = field('version') || version.version
+    version.versionBase = field('versionBase')
+    version.commitDate = field('commitDate')
+    version.commitSubject = field('commitSubject')
+    version.commitsAhead = typeof reusableLock.commitsAhead === 'number' ? reusableLock.commitsAhead : null
+  }
 
   const sourceFiles = listSourceFiles(source).filter((file) => !isSkipped(file))
   const blobs = readBlobs(source, sourceFiles)
