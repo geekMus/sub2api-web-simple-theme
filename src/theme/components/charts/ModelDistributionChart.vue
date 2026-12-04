@@ -31,8 +31,14 @@
       <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap" role="region" tabindex="0" :aria-label="t('admin.dashboard.modelDistribution')">
-        <table class="distribution-table st-num">
+      <div
+        class="distribution-table-wrap"
+        :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        role="region"
+        :tabindex="visibleRows ? undefined : 0"
+        :aria-label="t('admin.dashboard.modelDistribution')"
+      >
+        <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
               <th scope="col">{{ t('admin.dashboard.model') }}</th>
@@ -43,7 +49,7 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="(model, index) in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr distribution-row"
@@ -171,6 +177,7 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
@@ -234,6 +241,7 @@ const props = withDefaults(defineProps<{
   showSourceToggle?: boolean
   showMetricToggle?: boolean
   enableBreakdown?: boolean
+  visibleRows?: number
   showAccountCost?: boolean
   rankingLoading?: boolean
   rankingError?: boolean
@@ -330,6 +338,11 @@ const displayModelStats = computed(() => {
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
+
+const distributionBody = useDistributionTableLimit(
+  () => props.visibleRows,
+  () => displayModelStats.value,
+)
 
 const chartData = computed(() => {
   if (!displayModelStats.value.length) return null

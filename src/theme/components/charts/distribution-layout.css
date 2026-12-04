@@ -21,7 +21,33 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.distribution-table-wrap:focus-visible,
+.distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+
+/* Usage tables keep the header outside the native scroll container. */
+.distribution-table-wrap--limited {
+  max-height: none;
+  overflow: visible;
+}
+.st-root .distribution-table-wrap--limited .distribution-table,
+.st-root .distribution-table-wrap--limited .distribution-table > tbody {
+  display: block;
+}
+.st-root .distribution-table-wrap--limited .distribution-table > tbody {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.st-root .distribution-table-wrap--limited .distribution-table > thead,
+.st-root .distribution-table-wrap--limited .distribution-table > tbody > tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.st-root .distribution-table-wrap--limited .distribution-table > thead {
+  width: calc(100% - var(--distribution-scrollbar, 0px));
+}
 .st-root .distribution-table {
   width: 100%;
   table-layout: fixed;
@@ -38,10 +64,12 @@
   vertical-align: middle;
   font-size: inherit;
 }
-.st-root .distribution-table > thead > tr > th {
+.st-root .distribution-table-wrap:not(.distribution-table-wrap--limited) .distribution-table > thead > tr > th {
   position: sticky;
   top: 0;
   z-index: 1;
+}
+.st-root .distribution-table > thead > tr > th {
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
