@@ -1120,7 +1120,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                   </div>
                 </template>
               </div>
-              <ContactChannels class="pay__contact" />
+              <ContactChannels class="pay__contact" :class="{ 'pay__contact--wide': !enabledMethods.length }" />
             </div>
 
             <div v-else-if="activeTab === 'subscription'" class="pay__subscriptions">
@@ -1504,7 +1504,9 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 
 @media (min-width: 900px) {
   .pay__grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .pay__contact { grid-column: 2; }
+  /* 联系方式贴在左侧充值卡下方，和内容成组，不再孤零零挂在右列底部 */
+  .pay__contact { grid-column: 1; }
+  .pay__contact--wide { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
   .pay__sub { flex-direction: column; align-items: flex-start; }
