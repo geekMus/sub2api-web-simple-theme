@@ -100,7 +100,7 @@
             class="agent-import__path-copy"
             :title="t('keys.agentImport.copyTargetPath')"
             :aria-label="t('keys.agentImport.copyTargetPath')"
-            @click.stop="copyTargetPath(option.placement)"
+            @click.stop="copyTargetPath(option.directory)"
           >
             <Icon name="clipboard" size="sm" aria-hidden="true" />
           </button>
@@ -162,8 +162,8 @@ const { t } = useI18n()
 const { copyToClipboard: copyText } = useClipboard()
 
 /** 复制单个目标的目录路径（粘贴到文件选择器地址栏即可定位）。 */
-function copyTargetPath(path: string) {
-  const dir = path.slice(0, path.lastIndexOf('\\'))
+function copyTargetPath(dir: string) {
+  if (!dir) return
   void copyText(dir, t('keys.agentImport.copyTargetPath'))
 }
 
@@ -217,6 +217,7 @@ const importOptions = computed(() => {
       logo: magpieIcon,
       recommended: true,
       placement: '',
+      directory: '',
     },
     {
       id: 'workbuddy' as const,
@@ -225,6 +226,7 @@ const importOptions = computed(() => {
       logo: workbuddyIcon,
       recommended: false,
       placement: '%USERPROFILE%\\.workbuddy\\models.json',
+      directory: '%USERPROFILE%\\.workbuddy',
     },
     {
       id: 'dsh' as const,
@@ -233,6 +235,8 @@ const importOptions = computed(() => {
       logo: deepseekHarnessIcon,
       recommended: false,
       placement: '%USERPROFILE%\\.dsh\\profiles\\<profile>\\cordis.patch.yml',
+      // 配置在具体 profile 下，无法预知名字，定位到 profiles 让用户进入自己的 profile
+      directory: '%USERPROFILE%\\.dsh\\profiles',
     },
     {
       id: 'zcode' as const,
@@ -241,6 +245,7 @@ const importOptions = computed(() => {
       logo: zcodeIcon,
       recommended: false,
       placement: '%USERPROFILE%\\.zcode\\v2\\provider_config.json',
+      directory: '%USERPROFILE%\\.zcode\\v2',
     },
   ]
   return codexUnavailable.value ? options.filter((option) => option.id === 'magpie') : options
@@ -385,11 +390,13 @@ async function importToAgent(target: AgentImportTarget) {
       if (handle && !(await ensurePermission(handle))) handle = null
       if (!handle) {
         const option = importOptions.value.find((item) => item.id === target)
-        // 先把目标目录放进剪贴板：选择器弹出后直接粘到地址栏即可定位
-        const placement = option?.placement || ''
-        const dir = placement.slice(0, placement.lastIndexOf('\\'))
-        if (dir) void copyText(dir)
-        handle = await pickConfigFile(option?.label || target, configExtensions(target))
+        // 先把该目标自己的目录放进剪贴板：选择器弹出后粘到地址栏即可定位
+        if (option?.directory) void copyText(option.directory)
+        // id 按目标区分，浏览器会分别记住各自上次打开的目录，不会都跳到 WorkBuddy
+        handle = await pickConfigFile(option?.label || target, configExtensions(target), {
+          id: `beichen-agent-${target}`,
+          startIn: 'documents',
+        })
         if (!handle) return
         void storeHandle(target, handle)
       }

@@ -24,7 +24,13 @@ export interface ConfigDirectoryHandle {
   requestPermission?(descriptor: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
 }
 
+type WellKnownDirectory = 'desktop' | 'documents' | 'downloads' | 'music' | 'pictures' | 'videos'
+
 interface OpenFilePickerOptions {
+  /** 选择器标识：浏览器按 id 分别记住上次打开的目录，不同目标互不干扰 */
+  id?: string
+  /** 首次打开时的起始位置；已有 id 记忆时以记忆为准 */
+  startIn?: WellKnownDirectory
   multiple?: boolean
   types?: { description?: string; accept: Record<string, string[]> }[]
 }
@@ -112,12 +118,18 @@ export async function ensurePermission(handle: ConfigFileHandle): Promise<boolea
   }
 }
 
-/** 让用户选择目标配置文件；用户取消返回 null。 */
-export async function pickConfigFile(description: string, extensions: string[]): Promise<ConfigFileHandle | null> {
+/** 让用户选择目标配置文件；用户取消返回 null。id 让各目标独立记忆上次目录。 */
+export async function pickConfigFile(
+  description: string,
+  extensions: string[],
+  options: { id?: string; startIn?: WellKnownDirectory } = {},
+): Promise<ConfigFileHandle | null> {
   const picker = getOpenFilePicker()
   if (!picker) return null
   try {
     const handles = await picker({
+      id: options.id,
+      startIn: options.startIn,
       multiple: false,
       types: [{ description, accept: { 'application/octet-stream': extensions } }],
     })
