@@ -1,16 +1,12 @@
 <template>
-  <Teleport to="body">
-    <Transition name="popup-fade">
-      <!-- 用户端公告弹窗：走 simple-theme 设计变量，亮/暗主题自动跟随 -->
-      <div
-        v-if="displayedAnnouncement && !adminPresentation"
-        class="ann-modal"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="displayedAnnouncement.title"
-        @click.self="handleDismiss"
-      >
-        <div class="ann-modal__panel" @click.stop>
+  <!-- 用户端公告弹窗：reka Dialog 负责焦点陷阱 / Esc / 遮罩点击；外观仍是 ann-modal* -->
+  <DialogRoot :open="userOpen" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay as-child>
+        <div class="ann-modal" />
+      </DialogOverlay>
+      <DialogContent as-child aria-modal="true" :aria-label="dialogAnnouncement?.title">
+        <div class="ann-modal__panel">
           <span class="ann-modal__rule" aria-hidden="true"></span>
 
           <header class="ann-modal__head">
@@ -32,8 +28,8 @@
               </button>
             </div>
 
-            <h2 class="ann-modal__title">{{ displayedAnnouncement.title }}</h2>
-            <p class="ann-modal__time st-num">{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</p>
+            <h2 class="ann-modal__title">{{ dialogAnnouncement?.title }}</h2>
+            <p class="ann-modal__time st-num">{{ formatRelativeWithDateTime(dialogAnnouncement?.created_at ?? '') }}</p>
           </header>
 
           <div class="ann-modal__body">
@@ -60,11 +56,16 @@
             </button>
           </footer>
         </div>
-      </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 
+  <!-- 管理端：保持原始结构与配色（管理端界面冻结） -->
+  <Teleport to="body">
+    <Transition name="popup-fade">
       <!-- 管理端：保持原始结构与配色（管理端界面冻结） -->
       <div
-        v-else-if="displayedAnnouncement"
+        v-if="adminPresentation && displayedAnnouncement"
         class="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-gradient-to-br from-black/70 via-black/60 to-black/70 p-4 pt-[8vh] backdrop-blur-md"
       >
         <div
@@ -145,14 +146,16 @@
           </div>
         </div>
       </div>
+    
     </Transition>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { renderAnnouncementHtml } from '@/theme/utils/announcementMarkdown'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeWithDateTime } from '@/utils/format'
@@ -184,7 +187,17 @@ const displayedAnnouncement = computed(() => (
   props.preview ? props.announcement : announcementStore.currentPopup
 ))
 
-const renderedContent = computed(() => renderAnnouncementHtml(displayedAnnouncement.value?.content))
+/** 关闭动画期间 currentPopup 已被清空，保留最后一条内容用于离场渲染 */
+const lastAnnouncement = ref<PreviewAnnouncement | null>(null)
+watch(displayedAnnouncement, (popup) => {
+  if (popup) lastAnnouncement.value = popup
+}, { immediate: true })
+const dialogAnnouncement = computed(() => displayedAnnouncement.value ?? lastAnnouncement.value)
+const userOpen = computed(() => Boolean(displayedAnnouncement.value) && !adminPresentation.value)
+function onOpenChange(open: boolean) {
+  if (!open) handleDismiss()
+}
+const renderedContent = computed(() => renderAnnouncementHtml(dialogAnnouncement.value?.content))
 
 function handleDismiss() {
   if (props.preview) {
@@ -194,23 +207,18 @@ function handleDismiss() {
   announcementStore.dismissPopup()
 }
 
-// Manage body overflow — only set, never unset (bell component handles restore)
+// 用户端弹窗的滚动锁交给 reka Dialog；管理端预览弹窗没有 Dialog，仍需手动锁。
 watch(
   displayedAnnouncement,
   (popup) => {
-    if (popup) {
-      document.body.style.overflow = 'hidden'
-    } else if (props.preview) {
-      document.body.style.overflow = ''
-    }
+    if (!adminPresentation.value) return
+    document.body.style.overflow = popup ? 'hidden' : ''
   },
   { immediate: true },
 )
 
 onBeforeUnmount(() => {
-  if (props.preview) {
-    document.body.style.overflow = ''
-  }
+  if (adminPresentation.value) document.body.style.overflow = ''
 })
 </script>
 
@@ -232,12 +240,19 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
+.ann-modal[data-state='open'] { animation: ann-overlay-in 160ms ease; }
+.ann-modal[data-state='closed'] { animation: ann-overlay-out 120ms ease both; }
 
 .ann-modal__panel {
-  position: relative;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 121;
+  transform: translate(-50%, -50%);
   display: flex;
+  transform-origin: center;
   flex-direction: column;
-  width: 100%;
+  width: calc(100vw - 40px);
   max-width: 560px;
   max-height: min(82vh, 680px);
   overflow: hidden;
@@ -357,6 +372,7 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .ann-modal { align-items: center; padding: 18px 16px; }
   .ann-modal__panel {
+    width: calc(100vw - 32px);
     max-height: 82vh;
     border-radius: 18px;
   }
@@ -378,6 +394,23 @@ onBeforeUnmount(() => {
 .popup-fade-enter-from,
 .popup-fade-leave-to {
   opacity: 0;
+}
+
+.ann-modal__panel[data-state='open'] { animation: ann-panel-in 180ms var(--st-ease); }
+.ann-modal__panel[data-state='closed'] { animation: ann-panel-out 120ms ease both; }
+@keyframes ann-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ann-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ann-panel-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% - 8px)) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes ann-panel-out {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, calc(-50% - 4px)) scale(0.99); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ann-modal[data-state],
+  .ann-modal__panel[data-state] { animation: none; }
 }
 
 .popup-fade-enter-from > div {
