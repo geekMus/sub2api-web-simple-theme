@@ -302,10 +302,11 @@ const railGroups = computed<ConsoleNavGroup[]>(() => {
       label: c('console.groups.workspace'),
       items: [
         { to: '/dashboard', label: c('nav.overview') },
-        { to: '/usage', label: c('nav.usageRecords') },
         { to: '/keys', label: c('nav.passes') },
         ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
         ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
+        // 使用记录是「查明细」的入口，放到工作台分组最后
+        { to: '/usage', label: c('nav.usageRecords') },
       ],
     },
     {
