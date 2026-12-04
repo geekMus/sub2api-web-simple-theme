@@ -16,7 +16,8 @@ body:has(.st-root) .modal-overlay {
   backdrop-filter: none;
 }
 
-/* Portaled dialogs stay above the blurred content and keep their own geometry. */
+/* Blur the shell's content and navigation in place. Filtering their common
+   ancestor would change the containing block of fixed navigation. */
 body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) .st-dialog-background {
   filter: blur(6px);
 }
