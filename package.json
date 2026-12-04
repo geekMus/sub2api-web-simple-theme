@@ -35,7 +35,8 @@
     "upstream:info": "bun scripts/upstream-info.ts",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "check:kernel": "bun scripts/check-kernel-drift.ts",
-    "check:surface": "bun scripts/check-theme-surface.ts"
+    "check:surface": "bun scripts/check-theme-surface.ts",
+    "check:scrollbars": "bun scripts/check-scrollbars.ts"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",

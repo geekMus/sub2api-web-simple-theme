@@ -68,7 +68,7 @@ API 密钥和渠道状态 V1 共用 `src/theme/components/common/CardListViewSwi
 
 桌面端公告列表宽 560px，最高为 440px、视口高度的 56% 与浮层可用高度三者中的最小值。每条公告摘要按可用宽度排版，最多两行，点击条目查看完整正文。用户端自动公告弹窗在桌面端最大宽度为 720px，高度不超过 610px 和视口高度的 72%，正文区域可独立滚动。移动端列表沿用单行摘要。
 
-侧栏菜单与正文使用同一套原生滚动条样式：细圆角滑块、透明轨道，颜色跟随主题。侧栏独立滚动，滚动条放在右侧留白内，并预留宽度以避免菜单出现或消失溢出时横向跳动。
+用户端所有滚动条只有一个实现：`src/theme/styles/scrollbar.css`。页面右侧、侧栏、卡片详情、表格、下拉与弹层统一为 6px 宽、透明轨道的圆角滑块，颜色跟随主题与用户配色：默认 `--st-scrollbar-thumb`（chart 色 50% 与画布色不透明混合）、hover 80%、active 与 hover 一致（即页面右侧原生表现）；不透明混合保证卡片/侧栏/弹层等不同底色上的像素颜色与页面右侧完全一致，全部通过 `--st-*` 令牌取色。组件里禁止再写 `::-webkit-scrollbar` / `scrollbar-color` / `scrollbar-width`；需要视觉隐藏滚动条时统一加 `.st-scrollbar-none` 类。Firefox 只有单一 `scrollbar-color`，没有 hover/active 分态（浏览器限制）。`bun run check:scrollbars`（CI 强制）会阻止新的组件级私自定义；管理端保持原样。侧栏独立滚动，滚动条放在右侧留白内，并预留宽度以避免菜单出现或消失溢出时横向跳动。
 
 ```vue
 <template>
