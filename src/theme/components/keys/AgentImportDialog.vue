@@ -49,13 +49,24 @@
         </p>
       </div>
 
+      <div v-if="channelsProbed && channel === 'none'" class="agent-import__helper" role="status">
+        <span class="agent-import__helper-icon"><Icon name="infoCircle" size="sm" /></span>
+        <div class="agent-import__helper-copy">
+          <strong>{{ t('keys.agentImport.helperMissingTitle') }}</strong>
+          <span>{{ t('keys.agentImport.helperMissingDesc') }}</span>
+        </div>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="downloadHelper">
+          {{ t('keys.agentImport.helperDownload') }}
+        </button>
+      </div>
+
       <div class="agent-import__list">
         <button
           v-for="option in importOptions"
           :key="option.id"
           type="button"
           class="agent-import__option"
-          :disabled="importing !== null || modelsLoading || models.length === 0 || (!onlineMode && targets?.[option.id]?.available === false)"
+          :disabled="importing !== null || modelsLoading || models.length === 0 || (channel === 'dev' && targets?.[option.id]?.available === false)"
           @click="importToAgent(option.id)"
         >
           <span class="agent-import__option-icon">
@@ -66,23 +77,23 @@
               {{ option.label }}
               <span v-if="option.recommended" class="agent-import__badge">{{ t('keys.agentImport.recommended') }}</span>
               <span
-                v-if="!onlineMode && targets?.[option.id]?.available === false"
+                v-if="channel === 'dev' && targets?.[option.id]?.available === false"
                 class="agent-import__badge agent-import__badge--muted"
               >{{ t('keys.agentImport.unavailable') }}</span>
             </span>
             <span class="agent-import__option-desc">{{ option.description }}</span>
-            <span v-if="onlineMode && option.id !== 'magpie'" class="agent-import__placement">
-              {{ t('keys.agentImport.placement', { path: option.placement }) }}
+            <span v-if="option.id !== 'magpie' && channel === 'helper'" class="agent-import__placement">
+              {{ t('keys.agentImport.helperHint') }}
             </span>
-            <span v-if="onlineMode && option.id === 'workbuddy'" class="agent-import__placement">
-              {{ t('keys.agentImport.mergeHint') }}
+            <span v-if="option.id !== 'magpie' && channel === 'none'" class="agent-import__placement">
+              {{ t('keys.agentImport.helperFirst') }}
             </span>
           </span>
           <span v-if="importing === option.id" class="agent-import__spinner" aria-hidden="true"></span>
-          <Icon v-else :name="onlineMode ? 'download' : 'chevronRight'" size="sm" class="agent-import__chev" />
+          <Icon v-else :name="channel === 'none' ? 'download' : 'chevronRight'" size="sm" class="agent-import__chev" />
         </button>
       </div>
-      <p v-if="onlineMode" class="agent-import__note">{{ t('keys.agentImport.onlineHint') }}</p>
+      <p v-if="channel === 'helper'" class="agent-import__note">{{ t('keys.agentImport.helperReady') }}</p>
       <p class="agent-import__note">{{ t('keys.agentImport.restartHint') }}</p>
     </div>
   </BaseDialog>
@@ -104,7 +115,8 @@ import {
   type AgentImportTarget,
   type AgentImportTargets,
 } from '@/utils/agentImport'
-import { buildAgentArtifact, buildMagpieLink, saveArtifact } from '@/theme/utils/agentImportFiles'
+import { buildMagpieLink, buildWorkBuddyEntries, buildZcodeConfig, buildDshProviderBlock, downloadTextFile } from '@/theme/utils/agentImportFiles'
+import { buildLocalAgentLauncher, importViaLocalAgent, probeLocalAgent, LOCAL_AGENT_FILENAME, type LocalAgentImportRequest } from '@/theme/utils/localAgent'
 import type { ApiKey, Group } from '@/types'
 
 const props = defineProps<{
@@ -129,9 +141,16 @@ const modelsLoading = ref(false)
 const modelsError = ref('')
 const importing = ref<AgentImportTarget | null>(null)
 const targets = ref<AgentImportTargets | null>(null)
-/** 本地导入服务探测结束标记：结束且 targets 为空 → 线上模式，改为生成配置文件 */
+/** 探测结束标记：结束后 targets 为空说明没有本地中间件 */
 const targetsProbed = ref(false)
-const onlineMode = computed(() => targetsProbed.value && targets.value === null)
+const helperReady = ref(false)
+const channelsProbed = ref(false)
+/** 写入通道：dev=本地 Vite 中间件，helper=本地助手，none=需要先装助手 */
+const channel = computed<'dev' | 'helper' | 'none'>(() => {
+  if (targets.value) return 'dev'
+  if (helperReady.value) return 'helper'
+  return 'none'
+})
 
 const allModelsSelected = computed(
   () => models.value.length > 0 && selectedModels.value.length === models.value.length,
@@ -192,6 +211,8 @@ function reset() {
   importing.value = null
   targets.value = null
   targetsProbed.value = false
+  helperReady.value = false
+  channelsProbed.value = false
 }
 
 async function loadModels(row: ApiKey, signal: AbortSignal) {
@@ -208,6 +229,11 @@ async function loadModels(row: ApiKey, signal: AbortSignal) {
   }).catch(() => {
     if (signal.aborted) return
     targetsProbed.value = true
+  })
+  void probeLocalAgent().then((ready) => {
+    if (signal.aborted) return
+    helperReady.value = ready
+    channelsProbed.value = true
   })
 
   try {
@@ -248,10 +274,28 @@ function handleClose() {
   emit('close')
 }
 
+function buildHelperRequest(target: AgentImportTarget, input: Parameters<typeof buildMagpieLink>[0]): LocalAgentImportRequest | null {
+  switch (target) {
+    case 'workbuddy':
+      return { target, mode: 'merge-json', content: JSON.stringify(buildWorkBuddyEntries(input)) }
+    case 'zcode':
+      return { target, mode: 'overwrite', content: JSON.stringify(buildZcodeConfig(input), null, 2) + '\n' }
+    case 'dsh':
+      return { target, mode: 'yaml-block', content: buildDshProviderBlock(input), key: 'beichen-api' }
+    default:
+      return null
+  }
+}
+
+function downloadHelper() {
+  downloadTextFile(LOCAL_AGENT_FILENAME, buildLocalAgentLauncher(), 'text/plain')
+  emit('success', t('keys.agentImport.helperDownloaded'))
+}
+
 async function importToAgent(target: AgentImportTarget) {
   const row = props.apiKey
   if (!row || importing.value) return
-  if (!onlineMode.value && targets.value?.[target]?.available === false) return
+  if (channel.value === 'dev' && targets.value?.[target]?.available === false) return
   if (codexUnavailable.value && target !== 'magpie') {
     emit('error', t('keys.agentImport.codexUnavailableDesc'))
     return
@@ -276,39 +320,33 @@ async function importToAgent(target: AgentImportTarget) {
     codexUnavailable: codexUnavailable.value,
   }
 
-  // 线上模式：没有本地导入服务，Magpie 走协议唤起，其余生成配置文件
-  if (onlineMode.value) {
-    if (target === 'magpie') {
-      window.location.href = buildMagpieLink(input)
-      emit('success', t('keys.agentImport.magpieHandoff'))
-      emit('close')
-      return
-    }
-    const artifact = buildAgentArtifact(input)
-    if (!artifact) return
-    importing.value = target
-    try {
-      const saved = await saveArtifact(artifact)
-      if (!saved) return
-      emit('success', t('keys.agentImport.savedFile', { agent: label, path: artifact.placement }))
-      emit('close')
-    } catch (error) {
-      emit('error', t('keys.agentImport.failed', {
-        agent: label,
-        message: error instanceof Error ? error.message : String(error),
-      }))
-    } finally {
-      importing.value = null
-    }
+  // Magpie 始终走协议：客户端自己接管确认，不依赖本地助手
+  if (target === 'magpie') {
+    window.location.href = buildMagpieLink(input)
+    emit('success', t('keys.agentImport.magpieHandoff'))
+    emit('close')
+    return
+  }
+
+  // 还没有任何写入通道：先下载助手
+  if (channel.value === 'none') {
+    downloadHelper()
     return
   }
 
   importing.value = target
   try {
+    if (channel.value === 'helper') {
+      const request = buildHelperRequest(target, input)
+      if (!request) return
+      const message = await importViaLocalAgent(request)
+      emit('success', t('keys.agentImport.helperSaved', { agent: label, message }))
+      emit('close')
+      return
+    }
     const result = await importAgentConfig(input)
     const messageKey = result.status === 'handoff' ? 'handoff' : result.launched ? 'savedAndLaunched' : 'savedManualStart'
-    const successMessage = t('keys.agentImport.' + messageKey, { agent: label, count: selectedModelNames.length })
-    emit('success', successMessage)
+    emit('success', t('keys.agentImport.' + messageKey, { agent: label, count: selectedModelNames.length }))
     emit('close')
   } catch (error) {
     emit('error', t('keys.agentImport.failed', {
@@ -455,6 +493,18 @@ async function importToAgent(target: AgentImportTarget) {
   font-family: ui-monospace, Consolas, "Courier New", monospace;
   font-size: 0.72rem; color: var(--st-ink-3); overflow-wrap: anywhere;
 }
+.agent-import__helper {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--st-brand-line);
+  border-radius: 12px;
+  background: var(--st-brand-soft);
+}
+.agent-import__helper-icon { flex: none; color: var(--st-brand-text); padding-top: 1px; }
+.agent-import__helper-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; font-size: 0.8rem; line-height: 1.55; }
+.agent-import__helper-copy strong { font-size: 0.84rem; font-weight: 650; }
+.agent-import__helper-copy span { color: var(--st-ink-2); }
+.agent-import__helper .st-btn { flex: none; }
 .agent-import__badge {
   padding: 2px 7px; border-radius: 999px;
   background: var(--st-brand-soft); color: var(--st-brand-text);

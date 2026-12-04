@@ -164,6 +164,24 @@ export function buildDshPatch(input: AgentImportInput): string {
   return lines.join('\n') + '\n'
 }
 
+/** DSH 相对块（0 缩进基准）：本地助手按文件实际缩进插入或替换。 */
+export function buildDshProviderBlock(input: AgentImportInput): string {
+  const id = 'beichen-api'
+  const lines = [
+    `${id}:`,
+    `  displayName: ${yamlQuote(input.siteName?.trim() || SITE_FALLBACK)}`,
+    '  api: openai-completions',
+    `  baseURL: ${yamlQuote(normalizeBaseUrl(input.baseUrl))}`,
+    '  apiKeyEnv: DSH_BEICHEN_API_KEY',
+    '  models:',
+    ...input.models.flatMap((model) => [
+      `    - id: ${yamlQuote(model)}`,
+      `      name: ${yamlQuote(model)}`,
+    ]),
+  ]
+  return lines.join('\n')
+}
+
 export function buildAgentArtifact(input: AgentImportInput): AgentConfigArtifact | null {
   switch (input.target) {
     case 'workbuddy':
@@ -193,6 +211,52 @@ export function buildAgentArtifact(input: AgentImportInput): AgentConfigArtifact
     default:
       return null
   }
+}
+
+/* ------------------------------------------------------------------
+ * 一键安装脚本（Windows）
+ * 生成 .cmd，双击后由 PowerShell 完成合并写入。脚本数据以 base64 内嵌，
+ * 避免 JSON / YAML 内容的引号与中文转义问题。
+ * ---------------------------------------------------------------- */
+
+function toBase64Utf16Le(text: string): string {
+  const bytes = new Uint8Array(text.length * 2)
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    bytes[i * 2] = code & 0xff
+    bytes[i * 2 + 1] = code >>> 8
+  }
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(binary)
+}
+
+/** 单个 .cmd：把 PowerShell 脚本按 base64 分段写入临时文件，再解码执行。 */
+export function buildCmdInstaller(title: string, script: string): string {
+  const encoded = toBase64Utf16Le(script)
+  const parts = encoded.match(/.{1,300}/g) ?? []
+  const lines = [
+    '@echo off',
+    'chcp 65001 >nul',
+    `title ${title}`,
+    'setlocal',
+    'set "BC_B64=%TEMP%\\bc-agent-%RANDOM%%RANDOM%.txt"',
+    '> "%BC_B64%" (',
+    ...parts.map((part) => '  echo ' + part),
+    ')',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$b=(Get-Content \'%BC_B64%\' -Raw) -replace \'\\s\',\'\'; $s=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b)); Invoke-Expression $s"',
+    'set "BC_RC=%ERRORLEVEL%"',
+    'del "%BC_B64%" >nul 2>nul',
+    'echo.',
+    'if not "%BC_RC%"=="0" echo 安装脚本执行失败，请把上面的错误信息发给管理员。',
+    'pause',
+    'exit /b %BC_RC%',
+    '',
+  ]
+  return lines.join('\r\n')
 }
 
 /** File System Access API：Chrome / Edge 可用，Safari / Firefox 走下载兜底。 */

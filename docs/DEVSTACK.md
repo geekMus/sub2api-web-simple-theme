@@ -136,7 +136,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「导入到 Agent」入口始终显示，按运行形态分两种模式。**本地直写**：启用 `VITE_LOCAL_AGENT_IMPORT` 后通过 `localhost` 或回环 IP 打开开发服务器，直接写入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode 的本机配置。**线上生成**：没有本地导入服务（生产部署或未启用开关）时，Magpie 通过 `magpie://import` 协议唤起客户端完成确认，其余目标生成配置文件，Chrome / Edge 用文件选择器写入、其他浏览器直接下载，页面同时给出目标路径。Claude 专用分组仅提供 Magpie。本地直写时，WorkBuddy、DeepSeek Harness 和 ZCode 的首次覆盖会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
+密钥页的「导入到 Agent」入口始终显示，按运行形态分三种情况。**本地直写**：启用 `VITE_LOCAL_AGENT_IMPORT` 后通过 `localhost` 或回环 IP 打开开发服务器，直接写入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode 的本机配置。**本地助手**：线上部署没有 Vite 中间件时，页面探测 `127.0.0.1:17890`，未运行则提供单文件助手下载（`beichen-agent.cmd`，双击启动、关闭窗口即停止）；助手只监听回环地址，网页把已生成的配置 POST 过去，由它完成写入——WorkBuddy 按模型 ID 去重合并进 `models.json`，ZCode 写入前备份原 `provider_config.json` 为 `.bak-时间戳`，DSH 在 `cordis.patch.yml` 的 `providers` 下插入或替换 `beichen-api` 块，重复导入不产生重复条目。**Magpie**：始终通过 `magpie://import` 协议唤起客户端确认，不依赖助手。Claude 专用分组仅提供 Magpie。本地直写时，WorkBuddy、DeepSeek Harness 和 ZCode 的首次覆盖会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
 
 四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
 
