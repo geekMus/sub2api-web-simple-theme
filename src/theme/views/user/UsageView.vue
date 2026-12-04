@@ -55,7 +55,7 @@
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
-                :visible-rows="4"
+                :visible-rows="3"
                 show-series-markers
                 :loading="modelStatsLoading"
                 :show-source-toggle="false"
@@ -71,7 +71,7 @@
               <GroupDistributionChart
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
-                :visible-rows="4"
+                :visible-rows="3"
                 :loading="chartsLoading"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
