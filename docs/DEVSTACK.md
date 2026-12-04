@@ -105,7 +105,7 @@ bun run dev                # 或 bun run dev:backend
 | `VITE_USAGE_LOOKBACK_DAYS` | `7` | 使用记录可选择的历史范围，以浏览器本地自然日计并含今天，填写正整数。开发服务需重启，生产产物需重新构建。 |
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
-| `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，在本机密钥页启用 Agent 导入。 |
+| `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，启用本地直写导入服务；关闭或线上部署时，密钥页仍显示导入入口，但改为生成配置文件。
 
 前端通过 `VITE_*` 读取公开配置。开发会话系列 `VITE_DEV_SESSION_*` 被排除在浏览器变量映射之外，其中实际读取的是 `VITE_DEV_SESSION_TOKEN`。会话凭据应放在本地 `.env` 或进程环境，示例留空。
 
@@ -136,7 +136,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。预览和生产构建不提供导入入口。
+密钥页的「导入到 Agent」入口始终显示，按运行形态分两种模式。**本地直写**：启用 `VITE_LOCAL_AGENT_IMPORT` 后通过 `localhost` 或回环 IP 打开开发服务器，直接写入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode 的本机配置。**线上生成**：没有本地导入服务（生产部署或未启用开关）时，Magpie 通过 `magpie://import` 协议唤起客户端完成确认，其余目标生成配置文件，Chrome / Edge 用文件选择器写入、其他浏览器直接下载，页面同时给出目标路径。Claude 专用分组仅提供 Magpie。本地直写时，WorkBuddy、DeepSeek Harness 和 ZCode 的首次覆盖会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
 
 四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
 

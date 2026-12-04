@@ -377,7 +377,6 @@
                   <span class="keys__action-text">{{ t('keys.importToCcSwitch') }}</span>
                 </button>
                 <button
-                  v-if="localAgentImportAvailable"
                   type="button"
                   class="keys__action"
                   :title="t('keys.importToAgent')"
@@ -1065,7 +1064,6 @@ import UserShell from '@/theme/components/shell/UserShell.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import AgentImportDialog from '@/theme/components/keys/AgentImportDialog.vue'
-import { canUseLocalAgentImport } from '@/utils/agentImport'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
@@ -1428,7 +1426,6 @@ const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.ca
 const endpointBaseUrl = computed(() =>
   publicSettings.value?.api_base_url?.trim() || buildGatewayUrl('/').replace(/\/$/, '') || window.location.origin
 )
-const localAgentImportAvailable = canUseLocalAgentImport()
 const agentKey = ref<ApiKey | null>(null)
 /** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
 const ccsClientKey = ref<ApiKey | null>(null)
