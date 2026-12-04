@@ -8,8 +8,8 @@ import {
   parseContactInfo,
   type ContactChannel,
 } from '@/theme/utils/contactChannels'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
-import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 
 const appStore = useAppStore()
 const { locale } = useI18n()
@@ -47,10 +47,14 @@ async function copyId(channel: ContactChannel) {
   }, 1800)
 }
 
-const preview = ref<{ src: string; title: string } | null>(null)
-function openQrPreview(channel: ContactChannel) {
-  if (!channel.qr) return
-  preview.value = { src: channel.qr, title: `${nameOf(channel)} · ${qrLabel()}` }
+// 二维码用浮层展示（和用户卡片/公告一致），不打断页面
+const openQrKind = ref('')
+function onQrOpenChange(channel: ContactChannel, open: boolean) {
+  if (open) {
+    openQrKind.value = channel.kind
+    return
+  }
+  if (openQrKind.value === channel.kind) openQrKind.value = ''
 }
 </script>
 
@@ -82,16 +86,42 @@ function openQrPreview(channel: ContactChannel) {
 
         <!-- 只有二维码和链接需要按钮，带图标 + 文字，避免看不出是做什么的 -->
         <span v-if="channel.qr || channel.url" class="contact-row__actions">
-          <button
+          <PopoverRoot
             v-if="channel.qr"
-            type="button"
-            class="contact-row__act"
-            :title="`${nameOf(channel)} ${qrLabel()}`"
-            @click="openQrPreview(channel)"
+            :open="openQrKind === channel.kind"
+            @update:open="(value) => onQrOpenChange(channel, value)"
           >
-            <Icon name="qrCode" size="xs" aria-hidden="true" />
-            {{ qrLabel() }}
-          </button>
+            <PopoverTrigger as-child>
+              <button
+                type="button"
+                class="contact-row__act"
+                :title="`${nameOf(channel)} ${qrLabel()}`"
+              >
+                <Icon name="qrCode" size="xs" aria-hidden="true" />
+                {{ qrLabel() }}
+              </button>
+            </PopoverTrigger>
+            <PopoverPortal>
+              <PopoverContent
+                align="end"
+                :side-offset="8"
+                :collision-padding="8"
+                class="contact-row__qr-shell"
+                :style="{ zIndex: 90 }"
+                :aria-label="`${nameOf(channel)} ${qrLabel()}`"
+              >
+                <div class="contact-row__qr-pop">
+                  <img
+                    :src="channel.qr"
+                    :alt="`${nameOf(channel)} ${qrLabel()}`"
+                    class="contact-row__qr-img"
+                  />
+                  <p class="contact-row__qr-title">{{ nameOf(channel) }}</p>
+                  <p class="contact-row__qr-hint">{{ lc('扫码加入 / 长按保存', 'Scan or long-press to save') }}</p>
+                </div>
+              </PopoverContent>
+            </PopoverPortal>
+          </PopoverRoot>
           <a
             v-if="channel.url"
             class="contact-row__act"
@@ -109,15 +139,6 @@ function openQrPreview(channel: ContactChannel) {
 
     <p v-if="parsed.text" class="contact-row__text">{{ parsed.text }}</p>
 
-    <BaseDialog
-      :show="!!preview"
-      :title="preview?.title || ''"
-      width="narrow"
-      close-on-click-outside
-      @close="preview = null"
-    >
-      <img v-if="preview" :src="preview.src" :alt="preview.title" class="contact-row__preview" />
-    </BaseDialog>
   </section>
 </template>
 
@@ -218,7 +239,36 @@ function openQrPreview(channel: ContactChannel) {
   overflow-wrap: anywhere;
 }
 
-.contact-row__preview { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; border-radius: var(--st-r-sm); }
+/* 二维码浮层：贴按钮下方弹出，和用户卡片/公告一样是页面内浮层 */
+.contact-row__qr-shell { outline: none; }
+.contact-row__qr-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 232px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+}
+.contact-row__qr-shell[data-state='open'] .contact-row__qr-pop { animation: contact-qr-in 120ms var(--st-ease); }
+@keyframes contact-qr-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.contact-row__qr-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--st-r-sm);
+  background: #fff;
+}
+.contact-row__qr-title { margin: 0; color: var(--st-ink-2); font-size: 0.76rem; font-weight: 550; text-align: center; }
+.contact-row__qr-hint { margin: 0; color: var(--st-ink-3); font-size: 0.7rem; line-height: 1.4; text-align: center; }
 
 @media (max-width: 479px) {
   .contact-row { padding-inline: 10px; }
