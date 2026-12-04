@@ -5,7 +5,7 @@
  * 超时兜底杀进程树。端口从 3000 起自动顺延，实际端口由 worker 回报。
  */
 
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -44,7 +44,9 @@ const worker = fileURLToPath(new URL('./vite-worker.ts', import.meta.url))
 function viteRuntime(): string {
   if (process.env.DEVSTACK_VITE_RUNTIME) return process.env.DEVSTACK_VITE_RUNTIME
   if (!process.execPath.toLowerCase().includes('bun')) return process.execPath
-  return 'node'
+  // 启动器本身是 bun：优先用 node 跑 vite；机器上没装 node 时退回 bun（功能一致，只是少一层保险）。
+  const probe = spawnSync('node', ['--version'], { stdio: 'ignore' })
+  return probe.status === 0 ? 'node' : process.execPath
 }
 
 export function startFrontend(port: number, { signal, onOutput, onExit }: FrontendStartOptions): FrontendHandle {
@@ -87,7 +89,7 @@ export function startFrontend(port: number, { signal, onOutput, onExit }: Fronte
       if (child.connected) child.send('stop', () => {})
       await Promise.race([closed, delay(4000, null, { ref: false })])
       if (exited) return
-      await terminateProcessTree(child)
+      await terminateProcessTree(child, 'SIGKILL', { tree: true })
       await Promise.race([closed, delay(4000, null, { ref: false })])
       if (!exited) throw new Error('Vite 进程未退出（PID ' + child.pid + '）')
     },

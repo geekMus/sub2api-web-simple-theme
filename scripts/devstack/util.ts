@@ -128,7 +128,7 @@ export function abortAll(reason = '已取消'): void {
   const children = [...activeChildren]
   if (children.length) {
     void import('./process.ts').then(({ terminateProcessTree }) =>
-      Promise.allSettled(children.map((child) => terminateProcessTree(child))),
+      Promise.allSettled(children.map((child) => terminateProcessTree(child, 'SIGKILL', { tree: true }))),
     )
   }
 }

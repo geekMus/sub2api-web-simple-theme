@@ -231,8 +231,8 @@ function spawnOwnedService(name: ServiceName, label: string, options: ServiceOpt
     // 「卡一会儿」的来源。超时只是兜底。
     const finished = await completedWithin(closed, gracefulStop ? 8000 : 3000)
     if (finished && windows) return
-    // Unix 或尚未收到 close：再补一次整树强杀，然后等它真的退出
-    await terminateProcessTree(child)
+    // Unix 或尚未收到 close：再补一次整树强杀（Windows 上带 /T，扫掉孙进程），然后等它真的退出
+    await terminateProcessTree(child, 'SIGKILL', { tree: true })
     if (!(await completedWithin(closed, 3000))) {
       throw new Error(label + ' 停止超时（PID ' + child.pid + '），见 ' + logFile)
     }
