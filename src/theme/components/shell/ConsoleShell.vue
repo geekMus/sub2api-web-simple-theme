@@ -22,6 +22,7 @@
               :class="{ 'cc__rail-item--on': pendingTo !== null ? pendingTo === item.to : isActive(item.to) }"
               @pointerenter="preloadRouteFromEvent(item.to)"
               @pointerdown="preloadRouteFromEvent(item.to)"
+              @focus="preloadRouteFromEvent(item.to)"
             >
               <span class="cc__rail-ico" aria-hidden="true">
                 <span v-if="item.iconSvg" class="cc__custom-ico" v-html="item.iconSvg"></span>
@@ -501,8 +502,8 @@ watch(() => route.fullPath, () => { drawerOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 
 /* ---- 视图预加载：路由组件是懒加载 chunk，慢网络下点击要等 chunk 下载完才会换页。
-   预热两条路径：① 外壳挂载后空闲时把侧栏全部视图 chunk 拉进内存；② 指标悬停/按下时
-   提前拉对应 chunk。这样点击后路由在微任务内确认，视图立即切换（数据由页面自己显示加载态）。 */
+   只在用户明确指向某个入口时（悬停 / 按下 / 键盘聚焦）拉对应 chunk，不再挂载即
+   预载全部侧栏视图——否则代码分割形同虚设，移动端要多下所有控制台页面。 */
 const preloadedViews = new Set<string>()
 function preloadRouteView(to: string): void {
   if (preloadedViews.has(to)) return
@@ -516,9 +517,6 @@ function preloadRouteView(to: string): void {
   } catch {
     /* 预加载失败不影响导航，路由守卫自己会拉 chunk */
   }
-}
-function preloadAllRailViews(): void {
-  railLinks.value.forEach((item) => preloadRouteView(item.to))
 }
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
@@ -649,10 +647,6 @@ onMounted(() => {
   document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeDrawerOnEsc)
   window.addEventListener('resize', syncRailSlider)
-
-  // 空闲时预热全部侧栏视图 chunk（慢网络下点击功能立即换页；数据由页面自己加载）
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => preloadAllRailViews(), { timeout: 2000 })
-  else window.setTimeout(preloadAllRailViews, 800)
 })
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
