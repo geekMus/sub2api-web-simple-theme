@@ -1046,7 +1046,8 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                   />
                 </div>
               </div>
-              <div class="st-card st-card--pad pay__card pay__summary">
+              <div class="pay__side" :class="{ 'pay__side--solo': !enabledMethods.length }">
+                <div class="st-card st-card--pad pay__card pay__summary">
                 <div class="pay__account">
                   <div class="pay__account-details">
                     <span class="st-row__meta">{{ t('payment.rechargeAccount') }}</span>
@@ -1119,8 +1120,9 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                     </button>
                   </div>
                 </template>
+                </div>
+                <ContactChannels class="pay__contact" />
               </div>
-              <ContactChannels class="pay__contact" :class="{ 'pay__contact--wide': !enabledMethods.length }" />
             </div>
 
             <div v-else-if="activeTab === 'subscription'" class="pay__subscriptions">
@@ -1298,8 +1300,9 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__col, .pay__subscriptions { display: grid; gap: var(--pay-gap); min-width: 0; }
 .pay__plans { gap: var(--pay-gap); }
 .pay__card { display: grid; gap: var(--pay-gap); min-width: 0; }
-.pay__grid > .pay__summary:only-child { grid-column: 1 / -1; }
-.pay__contact { grid-column: 1 / -1; }
+.pay__side { display: flex; flex-direction: column; gap: var(--pay-gap); min-width: 0; }
+.pay__side--solo { grid-column: 1 / -1; }
+.pay__contact { min-width: 0; }
 .pay__empty { padding-block: 28px; }
 /* 未开通收款渠道：账号信息下方给出居中的说明块，避免整张卡只有一行字 */
 .pay__unavailable {
@@ -1504,9 +1507,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 
 @media (min-width: 900px) {
   .pay__grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  /* 联系方式贴在左侧充值卡下方，和内容成组，不再孤零零挂在右列底部 */
-  .pay__contact { grid-column: 1; }
-  .pay__contact--wide { grid-column: 1 / -1; }
+  /* 联系方式贴右侧摘要卡（充值卡片）正下方，跟卡片成组 */
 }
 @media (max-width: 520px) {
   .pay__sub { flex-direction: column; align-items: flex-start; }
