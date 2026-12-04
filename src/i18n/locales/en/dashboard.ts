@@ -159,6 +159,8 @@ export default {
       helperDownload: 'Download helper',
       helperHint: 'One-click write via the local helper',
       helperFirst: 'Download and run the helper first, then click again',
+      fileHint: 'Direct write: pick {path} once, it is remembered afterwards',
+      fileSaved: 'Wrote {agent} ({file})',
       helperReady: 'Local helper connected. Configuration is written directly to this machine.',
       helperSaved: 'Wrote {agent} via the local helper: {message}',
       helperDownloaded: 'Helper downloaded. Run it, come back, and click the target again.',

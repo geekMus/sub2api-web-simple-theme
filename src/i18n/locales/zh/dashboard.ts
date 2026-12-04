@@ -159,6 +159,8 @@ export default {
       helperDownload: '下载本地助手',
       helperHint: '通过本地助手一键写入',
       helperFirst: '先下载并运行本地助手，再次点击即可写入',
+      fileHint: '直接写入：首次选择一次 {path}，之后自动记住',
+      fileSaved: '已写入 {agent}（{file}）',
       helperReady: '本地助手已连接，配置会直接写入本机。',
       helperSaved: '已通过本地助手写入 {agent}：{message}',
       helperDownloaded: '已下载本地助手，双击运行后回到此页，再次点击目标即可写入。',

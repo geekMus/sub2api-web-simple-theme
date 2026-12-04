@@ -82,6 +82,9 @@
               >{{ t('keys.agentImport.unavailable') }}</span>
             </span>
             <span class="agent-import__option-desc">{{ option.description }}</span>
+            <span v-if="option.id !== 'magpie' && channel === 'file'" class="agent-import__placement">
+              {{ t('keys.agentImport.fileHint', { path: option.placement }) }}
+            </span>
             <span v-if="option.id !== 'magpie' && channel === 'helper'" class="agent-import__placement">
               {{ t('keys.agentImport.helperHint') }}
             </span>
@@ -117,6 +120,8 @@ import {
 } from '@/utils/agentImport'
 import { buildMagpieLink, buildWorkBuddyEntries, buildZcodeConfig, buildDshProviderBlock, downloadTextFile } from '@/theme/utils/agentImportFiles'
 import { buildLocalAgentLauncher, importViaLocalAgent, probeLocalAgent, LOCAL_AGENT_FILENAME, type LocalAgentImportRequest } from '@/theme/utils/localAgent'
+import { mergeAgentConfig } from '@/theme/utils/agentImportMerge'
+import { ensurePermission, getStoredHandle, pickConfigFile, readHandleText, storeHandle, supportsFileAccess, writeHandleText } from '@/theme/utils/fileAccess'
 import type { ApiKey, Group } from '@/types'
 
 const props = defineProps<{
@@ -145,10 +150,17 @@ const targets = ref<AgentImportTargets | null>(null)
 const targetsProbed = ref(false)
 const helperReady = ref(false)
 const channelsProbed = ref(false)
-/** 写入通道：dev=本地 Vite 中间件，helper=本地助手，none=需要先装助手 */
-const channel = computed<'dev' | 'helper' | 'none'>(() => {
+/**
+ * 写入通道优先级：
+ * dev    = 本地 Vite 中间件，直写且能备份
+ * helper = 本地助手正在运行，一键写入
+ * file   = 浏览器 File System Access，直接读-合并-写回（零下载，首次选一次文件）
+ * none   = 都不支持，引导下载助手
+ */
+const channel = computed<'dev' | 'helper' | 'file' | 'none'>(() => {
   if (targets.value) return 'dev'
   if (helperReady.value) return 'helper'
+  if (supportsFileAccess()) return 'file'
   return 'none'
 })
 
@@ -292,6 +304,10 @@ function downloadHelper() {
   emit('success', t('keys.agentImport.helperDownloaded'))
 }
 
+function configExtensions(target: AgentImportTarget): string[] {
+  return target === 'dsh' ? ['.yml', '.yaml'] : ['.json']
+}
+
 async function importToAgent(target: AgentImportTarget) {
   const row = props.apiKey
   if (!row || importing.value) return
@@ -336,6 +352,23 @@ async function importToAgent(target: AgentImportTarget) {
 
   importing.value = target
   try {
+    if (channel.value === 'file') {
+      // 直接读用户现有配置 → 合并 → 写回同一文件；句柄记住，下次免选择
+      let handle = await getStoredHandle(target)
+      if (handle && !(await ensurePermission(handle))) handle = null
+      if (!handle) {
+        const option = importOptions.value.find((item) => item.id === target)
+        handle = await pickConfigFile(option?.placement || target, configExtensions(target))
+        if (!handle) return
+        void storeHandle(target, handle)
+      }
+      const existing = await readHandleText(handle)
+      const merged = mergeAgentConfig(target, existing, input)
+      await writeHandleText(handle, merged)
+      emit('success', t('keys.agentImport.fileSaved', { agent: label, file: handle.name }))
+      emit('close')
+      return
+    }
     if (channel.value === 'helper') {
       const request = buildHelperRequest(target, input)
       if (!request) return
