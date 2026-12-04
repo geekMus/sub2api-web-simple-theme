@@ -284,28 +284,87 @@
             </div>
 
             <footer class="keys__card-foot">
-              <button
-                v-if="isColumnVisible('group')"
-                type="button"
-                class="keys__group-btn"
-                :class="{ 'keys__group-btn--open': groupSelectorKeyId === row.id }"
-                :ref="(el) => setGroupButtonRef(row.id, el)"
-                :title="t('keys.clickToChangeGroup')"
-                :disabled="isKeyPending(row.id, 'group')"
-                :aria-busy="isKeyPending(row.id, 'group')"
-                :aria-expanded="groupSelectorKeyId === row.id"
-                @click="openGroupSelector(row)"
+              <PopoverRoot
+                :open="groupSelectorKeyId === row.id"
+                @update:open="(open: boolean) => setGroupSelectorOpen(row, open)"
               >
-                <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
-                <span v-if="row.group" class="keys__group-chip">
-                  <span class="keys__group-dot" aria-hidden="true"></span>
-                  <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
-                </span>
-                <span v-else class="keys__group-empty">{{ t('keys.noGroup') }}</span>
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__group-caret" aria-hidden="true">
-                  <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
+                <PopoverTrigger as-child>
+                  <button
+                    v-if="isColumnVisible('group')"
+                    type="button"
+                    class="keys__group-btn"
+                    :class="{ 'keys__group-btn--open': groupSelectorKeyId === row.id }"
+                    :ref="(el) => setGroupButtonRef(row.id, el)"
+                    :title="t('keys.clickToChangeGroup')"
+                    :disabled="isKeyPending(row.id, 'group')"
+                    :aria-busy="isKeyPending(row.id, 'group')"
+                  >
+                    <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
+                    <span v-if="row.group" class="keys__group-chip">
+                      <span class="keys__group-dot" aria-hidden="true"></span>
+                      <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
+                    </span>
+                    <span v-else class="keys__group-empty">{{ t('keys.noGroup') }}</span>
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__group-caret" aria-hidden="true">
+                      <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </PopoverTrigger>
+
+                <PopoverPortal>
+                  <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
+                    <div class="keys-groups" :style="{ width: openDropdownWidth + 'px' }">
+                      <!-- 搜索分组 -->
+                      <div class="keys-groups__head">
+                        <div class="keys-prefixwrap">
+                          <svg class="keys-groups__searchicon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                          </svg>
+                          <input
+                            v-model="groupSearchQuery"
+                            type="text"
+                            class="st-input keys-groups__search"
+                            :placeholder="t('keys.searchGroup')"
+                          />
+                        </div>
+                      </div>
+                      <!-- 分组列表 -->
+                      <div class="keys-groups__list">
+                        <button
+                          v-for="option in filteredGroupOptions"
+                          :key="option.value ?? 'null'"
+                          type="button"
+                          :class="[
+                            'keys-groups__item',
+                            row.group_id === option.value || (!row.group_id && option.value === null)
+                              ? 'keys-groups__item--on'
+                              : ''
+                          ]"
+                          :title="option.description || undefined"
+                          @click="changeGroup(row, option.value)"
+                        >
+                          <GroupOptionItem
+                            :name="option.label"
+                            :platform="option.platform"
+                            :subscription-type="option.subscriptionType"
+                            :rate-multiplier="option.rate"
+                            :user-rate-multiplier="option.userRate"
+                            :peak-rate-enabled="option.peakRateEnabled"
+                            :peak-start="option.peakStart"
+                            :peak-end="option.peakEnd"
+                            :peak-rate-multiplier="option.peakRateMultiplier"
+                            :description="option.description"
+                            :selected="row.group_id === option.value || (!row.group_id && option.value === null)"
+                          />
+                        </button>
+                        <div v-if="filteredGroupOptions.length === 0" class="keys-hint keys-groups__empty">
+                          {{ t('keys.noGroupFound') }}
+                        </div>
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
               <div class="keys__actions">
                 <button
                   v-if="!publicSettings?.hide_ccs_import_button"
@@ -974,85 +1033,13 @@
       @close="ctxOpen = false"
     />
 
-    <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
-    <Teleport to="body">
-      <Transition name="keys-groups-pop">
-      <div
-        v-if="groupSelectorKeyId !== null && dropdownPosition"
-        ref="dropdownRef"
-        class="keys-groups"
-        style="pointer-events: auto !important;"
-        :style="{
-          top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-          bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px',
-          width: openDropdownWidth + 'px',
-          transformOrigin: dropdownPosition.top !== undefined ? 'top center' : 'bottom center',
-          '--keys-groups-y': dropdownPosition.top !== undefined ? '-6px' : '6px'
-        }"
-      >
-        <!-- Search box -->
-        <div class="keys-groups__head">
-          <div class="keys-prefixwrap">
-            <svg class="keys-groups__searchicon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              v-model="groupSearchQuery"
-              type="text"
-              class="st-input keys-groups__search"
-              :placeholder="t('keys.searchGroup')"
-              @click.stop
-            />
-          </div>
-        </div>
-        <!-- Group list -->
-        <div class="keys-groups__list">
-          <button
-            v-for="option in filteredGroupOptions"
-            :key="option.value ?? 'null'"
-            @click="changeGroup(selectedKeyForGroup!, option.value)"
-            :class="[
-              'keys-groups__item',
-              
-              selectedKeyForGroup?.group_id === option.value ||
-              (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'keys-groups__item--on'
-                : ''
-            ]"
-            :title="option.description || undefined"
-          >
-            <GroupOptionItem
-              :name="option.label"
-              :platform="option.platform"
-              :subscription-type="option.subscriptionType"
-              :rate-multiplier="option.rate"
-              :user-rate-multiplier="option.userRate"
-              :peak-rate-enabled="option.peakRateEnabled"
-              :peak-start="option.peakStart"
-              :peak-end="option.peakEnd"
-              :peak-rate-multiplier="option.peakRateMultiplier"
-              :description="option.description"
-              :selected="
-                selectedKeyForGroup?.group_id === option.value ||
-                (!selectedKeyForGroup?.group_id && option.value === null)
-              "
-            />
-          </button>
-          <!-- Empty state when search has no results -->
-          <div v-if="filteredGroupOptions.length === 0" class="keys-hint keys-groups__empty">
-            {{ t('keys.noGroupFound') }}
-          </div>
-        </div>
-      </div>
-      </Transition>
-    </Teleport>
   </UserShell>
 </template>
 
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1435,8 +1422,7 @@ const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
 /** 浮层宽度：打开时按触发按钮的实际宽度计算，与 Select 下拉保持一致 */
-const openDropdownWidth = ref(0)
-let dropdownEstWidth = 0
+const openDropdownWidth = ref(260)
 const fetchedPublicSettings = ref<PublicSettings | null>(null)
 const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.cachedPublicSettings)
 const endpointBaseUrl = computed(() =>
@@ -1470,17 +1456,9 @@ function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
     appStore.showError(t('keys.ccSwitchNotInstalled'))
   }
 }
-const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 let abortController: AbortController | null = null
-
-// Get the currently selected key for group change
-const selectedKeyForGroup = computed(() => {
-  if (groupSelectorKeyId.value === null) return null
-  return apiKeys.value.find((k) => k.id === groupSelectorKeyId.value) || null
-})
 
 const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance | null) => {
   if (el instanceof HTMLElement) {
@@ -1994,46 +1972,21 @@ function onCtxSelect(action: string) {
   }
 }
 
-const openGroupSelector = (key: ApiKey) => {
-  if (groupSelectorKeyId.value === key.id) {
-    groupSelectorKeyId.value = null
-    dropdownPosition.value = null
-  } else {
-    const buttonEl = groupButtonRefs.value.get(key.id)
-    if (buttonEl) {
-      const rect = buttonEl.getBoundingClientRect()
-      const dropdownEstHeight = 400 // estimated max dropdown height
-      // 与 Select 组件同一约定：浮层宽度跟随触发按钮，窄屏再夹到视口内
-      const dropdownWidth = Math.min(Math.max(Math.round(rect.width), 260), window.innerWidth - 16)
-      dropdownEstWidth = dropdownWidth
-      openDropdownWidth.value = dropdownWidth
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      // 夹取 left，避免窄屏下浮层超出视口右缘
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownEstWidth - 8))
-
-      if (spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow) {
-        // Not enough space below, pop upward
-        dropdownPosition.value = {
-          bottom: window.innerHeight - rect.top + 4,
-          left
-        }
-      } else {
-        // Default: pop downward
-        dropdownPosition.value = {
-          top: rect.bottom + 4,
-          left
-        }
-      }
-    }
-    groupSelectorKeyId.value = key.id
+const setGroupSelectorOpen = (row: ApiKey, open: boolean) => {
+  if (open) {
+    groupSelectorKeyId.value = row.id
     groupSearchQuery.value = ''
+    const rect = groupButtonRefs.value.get(row.id)?.getBoundingClientRect()
+    openDropdownWidth.value = rect
+      ? Math.min(Math.max(Math.round(rect.width), 260), window.innerWidth - 16)
+      : 260
+  } else if (groupSelectorKeyId.value === row.id) {
+    groupSelectorKeyId.value = null
   }
 }
 
 const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   groupSelectorKeyId.value = null
-  dropdownPosition.value = null
   if (key.group_id === newGroupId) return
 
   setKeyPending(key.id, 'group')
@@ -2048,15 +2001,8 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   }
 }
 
-const closeGroupSelector = (event: MouseEvent) => {
+const closeColumnDropdownOnOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  // 触发按钮也必须算「里面」：否则点击按钮冒泡到 document 时会被当成点在外面，
-  // 浮层刚打开就被自己关掉（卡片上改分组点不动就是这个原因）。
-  const clickedTrigger = Array.from(groupButtonRefs.value.values()).some((el) => el.contains(target))
-  if (!clickedTrigger && !target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
-    groupSelectorKeyId.value = null
-    dropdownPosition.value = null
-  }
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
   }
@@ -2329,7 +2275,7 @@ onMounted(() => {
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
-  document.addEventListener('click', closeGroupSelector)
+  document.addEventListener('click', closeColumnDropdownOnOutside)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
   window.addEventListener('scroll', onListScroll, { passive: true })
   window.addEventListener('resize', onListScroll, { passive: true })
@@ -2338,7 +2284,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeGroupSelector)
+  document.removeEventListener('click', closeColumnDropdownOnOutside)
   window.removeEventListener('scroll', onListScroll)
   window.removeEventListener('resize', onListScroll)
   if (scrollRaf) cancelAnimationFrame(scrollRaf)
@@ -2805,21 +2751,28 @@ onUnmounted(() => {
 .keys__card { transition: filter 160ms var(--st-ease); }
 .keys__card--group-open { filter: blur(2px) saturate(0.95); pointer-events: none; }
 
-/* 分组浮层进出场：位移方向跟随向上/向下弹出 */
-.keys-groups-pop-enter-active,
-.keys-groups-pop-leave-active { transition: opacity 150ms var(--st-ease), transform 150ms var(--st-ease); }
-.keys-groups-pop-enter-from,
-.keys-groups-pop-leave-to { opacity: 0; transform: translateY(var(--keys-groups-y, -6px)) scale(0.98); }
+/* 分组浮层进出场：定位交给 reka，弹出方向用 data-side 控制原点 */
+.keys-groups[data-side='top'] { transform-origin: bottom center; }
+.keys-groups[data-side='bottom'] { transform-origin: top center; }
+.keys-groups[data-state='open'] { animation: keys-groups-in 150ms var(--st-ease); }
+.keys-groups[data-state='closed'] { animation: keys-groups-out 120ms ease both; }
+@keyframes keys-groups-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes keys-groups-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-4px) scale(0.99); }
+}
 @media (prefers-reduced-motion: reduce) {
   .keys__card,
-  .keys-groups-pop-enter-active,
-  .keys-groups-pop-leave-active { transition: none; }
+  .keys-groups[data-state] { transition: none; animation: none; }
 }
 
 /* 分组浮层 */
 .keys-groups {
-  position: fixed; z-index: 100000020;
-  /* 宽度由触发按钮决定（见 openGroupSelector），这里只兜底夹到视口内 */
+  z-index: 100000020;
+  /* 宽度由触发按钮决定（见 setGroupSelectorOpen），这里只兜底夹到视口内 */
   max-width: calc(100vw - 16px);
   overflow: hidden; border-radius: var(--st-r-md);
   border: 1px solid var(--st-line); background: var(--st-bg);
