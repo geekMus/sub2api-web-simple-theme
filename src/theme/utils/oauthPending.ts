@@ -39,6 +39,18 @@ export function readOAuthPending(): PendingOAuthLogin | null {
   }
 }
 
+/**
+ * 校验并消费挂起标记。回调页拿到 URL token 后调用；provider 不匹配同样拒绝。
+ * 单次使用：无论成功失败都清除，避免标记被复用。
+ */
+export function consumeOAuthPending(expectedProvider?: string): PendingOAuthLogin | null {
+  const pending = readOAuthPending()
+  clearOAuthPending()
+  if (!pending) return null
+  if (expectedProvider && pending.provider !== expectedProvider) return null
+  return pending
+}
+
 export function clearOAuthPending(): void {
   try {
     window.sessionStorage.removeItem(STORAGE_KEY)

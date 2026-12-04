@@ -244,6 +244,7 @@ import PendingOAuthCreateAccountForm, {
   type PendingOAuthCreateAccountPayload
 } from '@/theme/components/auth/PendingOAuthCreateAccountForm.vue'
 import { apiClient } from '@/api/client'
+import { consumeOAuthPending } from '@/theme/utils/oauthPending'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   completeLinuxDoOAuthRegistration,
@@ -359,6 +360,11 @@ function parseFragmentParams(): URLSearchParams {
 function readLegacyFragmentLogin(params: URLSearchParams): OAuthTokenResponse | null {
   const accessToken = params.get('access_token')?.trim() || ''
   if (!accessToken) {
+    return null
+  }
+
+  // 防登录 CSRF / 会话固定：只接受本标签页刚发起的 OAuth 回调
+  if (!consumeOAuthPending('linuxdo')) {
     return null
   }
 
