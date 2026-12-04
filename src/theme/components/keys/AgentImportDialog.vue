@@ -121,7 +121,20 @@ import {
 import { buildMagpieLink, buildWorkBuddyEntries, buildZcodeConfig, buildDshProviderBlock, downloadTextFile } from '@/theme/utils/agentImportFiles'
 import { buildLocalAgentLauncher, importViaLocalAgent, probeLocalAgent, LOCAL_AGENT_FILENAME, type LocalAgentImportRequest } from '@/theme/utils/localAgent'
 import { mergeAgentConfig } from '@/theme/utils/agentImportMerge'
-import { ensurePermission, getStoredHandle, pickConfigFile, readHandleText, storeHandle, supportsFileAccess, writeHandleText } from '@/theme/utils/fileAccess'
+import {
+  AGENT_CONFIG_PATHS,
+  ensureDirectoryPermission,
+  findDshPatchFile,
+  getStoredHandle,
+  pickHomeDirectory,
+  readHandleText,
+  resolveFileHandle,
+  storeHandle,
+  supportsFileAccess,
+  writeHandleText,
+  type ConfigDirectoryHandle,
+  type ConfigFileHandle,
+} from '@/theme/utils/fileAccess'
 import type { ApiKey, Group } from '@/types'
 
 const props = defineProps<{
@@ -304,10 +317,6 @@ function downloadHelper() {
   emit('success', t('keys.agentImport.helperDownloaded'))
 }
 
-function configExtensions(target: AgentImportTarget): string[] {
-  return target === 'dsh' ? ['.yml', '.yaml'] : ['.json']
-}
-
 async function importToAgent(target: AgentImportTarget) {
   const row = props.apiKey
   if (!row || importing.value) return
@@ -353,19 +362,25 @@ async function importToAgent(target: AgentImportTarget) {
   importing.value = target
   try {
     if (channel.value === 'file') {
-      // 直接读用户现有配置 → 合并 → 写回同一文件；句柄记住，下次免选择
-      let handle = await getStoredHandle(target)
-      if (handle && !(await ensurePermission(handle))) handle = null
-      if (!handle) {
-        const option = importOptions.value.find((item) => item.id === target)
-        handle = await pickConfigFile(option?.placement || target, configExtensions(target))
-        if (!handle) return
-        void storeHandle(target, handle)
+      // 一次授权「用户主目录」，三个目标都能定位；句柄记住，下次免选择
+      let home = await getStoredHandle<ConfigDirectoryHandle>('home')
+      if (home && !(await ensureDirectoryPermission(home))) home = null
+      if (!home) {
+        home = await pickHomeDirectory()
+        if (!home) return
+        void storeHandle('home', home)
       }
-      const existing = await readHandleText(handle)
+      let fileHandle: ConfigFileHandle | null = null
+      if (target === 'dsh') {
+        fileHandle = await findDshPatchFile(home)
+        if (!fileHandle) throw new Error(t('keys.agentImport.dshNotFound'))
+      } else {
+        fileHandle = await resolveFileHandle(home, AGENT_CONFIG_PATHS[target], true)
+      }
+      const existing = await readHandleText(fileHandle)
       const merged = mergeAgentConfig(target, existing, input)
-      await writeHandleText(handle, merged)
-      emit('success', t('keys.agentImport.fileSaved', { agent: label, file: handle.name }))
+      await writeHandleText(fileHandle, merged)
+      emit('success', t('keys.agentImport.fileSaved', { agent: label, file: fileHandle.name }))
       emit('close')
       return
     }

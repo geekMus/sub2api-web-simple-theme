@@ -136,7 +136,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「导入到 Agent」入口始终显示，按环境能力自动选择写入通道。**浏览器直写**（首选，零下载）：支持 File System Access 的 Chrome / Edge 直接读写用户选中的配置文件，首次选择一次后把句柄存进 IndexedDB，之后同一浏览器免选择；写入是「读现有配置 → 合并 → 写回」，WorkBuddy 按模型 ID 去重、ZCode 合并 providerRules 与模型规则、DSH 在 `providers` 下插入或替换 `beichen-api` 块，原配置始终保留。**本地助手**：浏览器不支持或用户需要 ZCode 备份时，页面探测 `127.0.0.1:17890`，未运行则提供单文件助手下载（`beichen-agent.cmd`，双击启动、关闭窗口即停止），助手只监听回环地址，ZCode 写入前把原文件备份为 `.bak-时间戳`。**本地直写**：启用 `VITE_LOCAL_AGENT_IMPORT` 后通过 `localhost` 或回环 IP 打开开发服务器，Vite 中间件直接写入。**Magpie**：始终通过 `magpie://import` 协议唤起客户端确认，不依赖任何本地服务。Claude 专用分组仅提供 Magpie。含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
+密钥页的「导入到 Agent」入口始终显示，按环境能力自动选择写入通道。**浏览器直写**（首选，零下载）：支持 File System Access 的 Chrome / Edge 让用户选择一次**用户主目录**（`C:\Users\<用户名>`），前端按相对路径定位 `~/.workbuddy/models.json`、`~/.zcode/v2/provider_config.json`、`~/.dsh/profiles/*/cordis.patch.yml`，句柄存进 IndexedDB，三个目标之后都免选择；写入是「读现有配置 → 合并 → 写回」，WorkBuddy 按模型 ID 去重、ZCode 合并 providerRules 与模型规则、DSH 在 `providers` 下插入或替换 `beichen-api` 块，原配置始终保留。**本地助手**：浏览器不支持或用户需要 ZCode 备份时，页面探测 `127.0.0.1:17890`，未运行则提供单文件助手下载（`beichen-agent.cmd`，双击启动、关闭窗口即停止），助手只监听回环地址，ZCode 写入前把原文件备份为 `.bak-时间戳`。**本地直写**：启用 `VITE_LOCAL_AGENT_IMPORT` 后通过 `localhost` 或回环 IP 打开开发服务器，Vite 中间件直接写入。**Magpie**：始终通过 `magpie://import` 协议唤起客户端确认，不依赖任何本地服务。Claude 专用分组仅提供 Magpie。含凭据的 DeepSeek Harness 凭据文件不生成明文备份。
 
 四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
 
