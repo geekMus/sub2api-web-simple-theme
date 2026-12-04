@@ -65,6 +65,8 @@ bun run check:surface
 bun run check:scrollbars
 bun run check:i18n
 bun run build
+# 可选：产物体积基线
+bun run size:report
 ```
 
 部署到静态服务器时配置 SPA 回退，并转发 `/api`、`/v1`、`/setup`：
@@ -85,6 +87,7 @@ location /setup { proxy_pass http://127.0.0.1:8891; }
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 架构、路由、页面模块 |
 | [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 设计令牌、组件与布局 |
 | [docs/DEVSTACK.md](./docs/DEVSTACK.md) | 自包含开发栈 |
+| [docs/PERFORMANCE.md](./docs/PERFORMANCE.md) | 构建体积基线与分包结论 |
 | [docs/CONTACT-INFO.md](./docs/CONTACT-INFO.md) | 客服联系方式配置 |
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核补丁登记 |
 | [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) | 后端字段需求 |
