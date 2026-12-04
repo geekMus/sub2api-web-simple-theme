@@ -8,47 +8,47 @@
       <aside class="app__side">
         <div class="app__brand"><span class="app__logo"></span><span>Sub2API</span></div>
         <nav class="app__nav">
-          <span class="app__nav-i app__nav-i--on"><i></i>概览</span>
-          <span class="app__nav-i"><i></i>通行证</span>
-          <span class="app__nav-i"><i></i>用量</span>
-          <span class="app__nav-i"><i></i>套餐</span>
+          <span class="app__nav-i app__nav-i--on"><i></i>{{ lc('概览', 'Overview') }}</span>
+          <span class="app__nav-i"><i></i>{{ lc('通行证', 'API Keys') }}</span>
+          <span class="app__nav-i"><i></i>{{ lc('用量', 'Usage') }}</span>
+          <span class="app__nav-i"><i></i>{{ lc('套餐', 'Plans') }}</span>
         </nav>
         <div class="app__side-foot">
-          <span class="app__nav-i"><i></i>账户设置</span>
+          <span class="app__nav-i"><i></i>{{ lc('账户设置', 'Settings') }}</span>
         </div>
       </aside>
 
       <div class="app__main">
         <div class="app__head">
           <div>
-            <p class="app__eyebrow">今日概览</p>
-            <p class="app__title">晚上好，UI Dev</p>
+            <p class="app__eyebrow">{{ lc('今日概览', 'Today') }}</p>
+            <p class="app__title">{{ lc('晚上好，UI Dev', 'Good evening, UI Dev') }}</p>
           </div>
           <span class="app__avatar">U</span>
         </div>
 
         <div class="app__stats">
           <div class="app__stat app__stat--key">
-            <span class="app__sk">可用余额</span>
+            <span class="app__sk">{{ lc('可用余额', 'Balance') }}</span>
             <span class="app__sv">$128.40</span>
-            <span class="app__sd app__sd--ok">额度充足</span>
+            <span class="app__sd app__sd--ok">{{ lc('额度充足', 'Healthy') }}</span>
           </div>
           <div class="app__stat">
-            <span class="app__sk">今日调用</span>
+            <span class="app__sk">{{ lc('今日调用', 'Calls today') }}</span>
             <span class="app__sv">1,284</span>
-            <span class="app__sd">较昨日 +18%</span>
+            <span class="app__sd">{{ lc('较昨日 +18%', 'vs. yesterday +18%') }}</span>
           </div>
           <div class="app__stat">
-            <span class="app__sk">今日 Token</span>
+            <span class="app__sk">{{ lc('今日 Token', 'Tokens today') }}</span>
             <span class="app__sv">4.21M</span>
-            <span class="app__sd">输入 2.8M · 输出 1.4M</span>
+            <span class="app__sd">{{ lc('输入 2.8M · 输出 1.4M', '2.8M in · 1.4M out') }}</span>
           </div>
         </div>
 
         <div class="app__chart">
           <div class="app__chart-head">
-            <span class="app__sk">近 7 天消耗</span>
-            <span class="app__seg"><b>日</b><s>周</s></span>
+            <span class="app__sk">{{ lc('近 7 天消耗', 'Last 7 days') }}</span>
+            <span class="app__seg"><b>{{ lc('日', 'Day') }}</b><s>{{ lc('周', 'Week') }}</s></span>
           </div>
           <svg viewBox="0 0 420 96" preserveAspectRatio="none" class="app__spark">
             <defs>
@@ -65,7 +65,7 @@
 
         <div class="app__table">
           <div class="app__tr app__tr--head">
-            <span>模型</span><span>Token</span><span>费用</span><span>时间</span>
+            <span>{{ lc('模型', 'Model') }}</span><span>Token</span><span>{{ lc('费用', 'Cost') }}</span><span>{{ lc('时间', 'Time') }}</span>
           </div>
           <div v-for="(r, i) in rows" :key="i" class="app__tr">
             <span class="app__model"><b class="app__mdot" :style="{ background: r.c }"></b>{{ r.m }}</span>
@@ -80,7 +80,11 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
 withDefaults(defineProps<{ flat?: boolean }>(), { flat: false })
+const { locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
 const rows = [
   { m: 'claude-opus-4', t: '12.4k', cost: '$0.0432', at: '14:02', c: 'var(--st-brand)' },
   { m: 'gpt-5', t: '8.1k', cost: '$0.0186', at: '13:48', c: 'var(--st-ok)' },
