@@ -12,6 +12,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmS
 import { basename, dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import mri from 'mri'
 import color from 'picocolors'
 import type { DownloadProgressSink, Logger } from './types.ts'
@@ -242,7 +243,7 @@ export async function download(url: string | string[], destPath: string, { label
           callback(null, chunk)
         },
       })
-      await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream<Uint8Array>), counted, out)
+      await pipeline(Readable.fromWeb(res.body as WebReadableStream<Uint8Array>), counted, out)
       return 'ok'
     } catch (err) {
       if (stalled && !abortController.signal.aborted) return 'stall'

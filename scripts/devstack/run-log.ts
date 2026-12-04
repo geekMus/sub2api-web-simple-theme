@@ -23,6 +23,7 @@ export function startRunLog(command: string, { standaloneFrontend = false }: { s
     path,
     write(text) {
       if (stream && !stream.destroyed && !stream.writableEnded) {
+        // eslint-disable-next-line no-control-regex -- 需要匹配终端 ANSI 颜色转义
         stream.write(String(text).replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, ''))
       }
     },

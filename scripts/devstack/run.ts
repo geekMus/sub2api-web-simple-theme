@@ -160,7 +160,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
   let stackStarted = false
   let exitCode = 0
   let detachProgress: () => void = () => {}
-  let unmute: () => void = () => {}
+  const unmute: () => void = () => {}
   // 等待态的单行动画：任务板接手前要停，异常退出时在 finally 里兜底停
   let stopBoot: () => void = () => {}
   // 任务板渲染期间，服务日志只落盘不上屏（否则会冲掉原地刷新的任务区）

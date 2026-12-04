@@ -183,6 +183,7 @@ function isWideCode(code: number, ch: string): boolean {
  * 画框线必须用这个而不是 .length —— 否则右边框整列错位。
  */
 export function visibleWidth(text: string): number {
+  // eslint-disable-next-line no-control-regex -- 需要匹配终端 ANSI 颜色转义
   const plain = text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
   let width = 0
   for (const ch of plain) {

@@ -1,6 +1,6 @@
 # 内核补丁登记
 
-内核区：`src/{api,types,stores,i18n,utils,composables,constants}/`。来自上游 sub2api 的 `frontend/src`（默认快照在 `.devstack/upstream`），只允许登记过的本地改动；`src/api/**`、`src/types/**` 仍视为冻结契约。
+内核区：`src/{api,types,stores,i18n,utils,composables,constants}/` 与 `src/style.css`。来自上游 sub2api 的 `frontend/src`（默认快照在 `.devstack/upstream`），只允许登记过的本地改动；`src/api/**`、`src/types/**` 仍视为冻结契约。
 
 改内核文件后：修改代码 → 在下表补登记 → 运行 `bun run check:kernel`。未登记或登记过期都会失败。
 

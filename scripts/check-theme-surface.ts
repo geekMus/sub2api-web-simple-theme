@@ -13,6 +13,8 @@
  * 四条规则（零依赖，Bun 直接跑 TS）：
  *
  *   R1 画布兜底：simple-theme.css 必须把 html / body 也刷成 --st-canvas。
+ *   扫描范围：src/theme/** 与 src/upstream-ext/**（充值中心等用户端页面在后者）。
+ *
  *   R2 高度口径：用户端里定高的 vh（height / min-height）必须给出同值 dvh，
  *      否则移动端会与 .st-root 产生高度差。max-height 是内滚容器上限，不在范围内。
  *   R3 禁止 h-screen / min-h-screen：它们写死 100vh。
@@ -31,7 +33,32 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const THEME_DIR = join(ROOT, 'src', 'theme')
+const EXT_DIR = join(ROOT, 'src', 'upstream-ext')
 const THEME_CSS = join(THEME_DIR, 'styles', 'simple-theme.css')
+
+/** 用户端扫描根：theme 与 upstream-ext（充值中心等页面在后者） */
+const SCAN_ROOTS: Array<{ prefix: string; dir: string }> = [
+  { prefix: 'src/theme/', dir: THEME_DIR },
+  { prefix: 'src/upstream-ext/', dir: EXT_DIR },
+]
+
+/** 收集扫描文件，返回仓库相对路径（如 src/theme/views/HomeView.vue） */
+function scanFiles(): string[] {
+  const out: string[] = []
+  for (const root of SCAN_ROOTS) {
+    if (!existsSync(root.dir)) continue
+    for (const rel of listFiles(root.dir)) out.push(root.prefix + rel)
+  }
+  return out.sort()
+}
+
+/** 按仓库相对路径读取扫描文件 */
+function readScanFile(file: string): string {
+  for (const root of SCAN_ROOTS) {
+    if (file.startsWith(root.prefix)) return readFileSync(join(root.dir, file.slice(root.prefix.length)), 'utf8')
+  }
+  throw new Error('未知扫描路径：' + file)
+}
 
 /** 规则编号 */
 type RuleId = 'R1' | 'R2' | 'R3' | 'R4'
@@ -142,7 +169,7 @@ function checkCanvasBacking(): SurfaceIssue[] {
 function checkViewportUnits(files: string[]): SurfaceIssue[] {
   const issues: SurfaceIssue[] = []
   for (const rel of files) {
-    const text = readFileSync(join(THEME_DIR, rel), 'utf8')
+    const text = readScanFile(rel)
     const lines = text.split(/\r?\n/)
     lines.forEach((line, i) => {
       const trimmed = line.trim()
@@ -168,7 +195,7 @@ function checkViewportUnits(files: string[]): SurfaceIssue[] {
         if (dvhPattern.test(window)) continue
         issues.push({
           rule: 'R2',
-          file: 'src/theme/' + rel,
+          file: rel,
           line: i + 1,
           detail:
             vhValue + 'vh 没有配套的 ' + vhValue + 'dvh（移动端地址栏收放会与 .st-root 产生高度差，底部漏底色）：' + trimmed.slice(0, 90),
@@ -185,14 +212,14 @@ function checkScreenHeight(files: string[]): SurfaceIssue[] {
   const issues: SurfaceIssue[] = []
   for (const rel of files) {
     if (!rel.endsWith('.vue')) continue
-    const text = readFileSync(join(THEME_DIR, rel), 'utf8')
+    const text = readScanFile(rel)
     text.split(/\r?\n/).forEach((line, i) => {
       const trimmed = line.trim()
       if (!trimmed || isCommentLine(trimmed)) return
       if (!/\b(min-)?h-screen\b/.test(trimmed)) return
       issues.push({
         rule: 'R3',
-        file: 'src/theme/' + rel,
+        file: rel,
         line: i + 1,
         detail: 'h-screen / min-h-screen 写死 100vh，改用 .st-root 或 100dvh',
       })
@@ -206,7 +233,7 @@ function checkFullscreenOverlay(files: string[]): SurfaceIssue[] {
   const issues: SurfaceIssue[] = []
   for (const rel of files) {
     if (!rel.endsWith('.vue')) continue
-    const text = readFileSync(join(THEME_DIR, rel), 'utf8')
+    const text = readScanFile(rel)
     text.split(/\r?\n/).forEach((line, i) => {
       const trimmed = line.trim()
       if (!trimmed || isCommentLine(trimmed)) return
@@ -216,7 +243,7 @@ function checkFullscreenOverlay(files: string[]): SurfaceIssue[] {
       if (/dark:bg-/.test(trimmed)) return
       issues.push({
         rule: 'R4',
-        file: 'src/theme/' + rel,
+        file: rel,
         line: i + 1,
         detail: '全屏遮罩用了浅色底且无暗色覆盖，暗色下会露出浅色：' + trimmed.slice(0, 90),
       })
@@ -240,7 +267,7 @@ function main(): void {
   }
   if (!existsSync(THEME_DIR)) fail('找不到 src/theme')
 
-  const files = listFiles(THEME_DIR)
+  const files = scanFiles()
   const issues: SurfaceIssue[] = [
     ...checkCanvasBacking(),
     ...checkViewportUnits(files),
@@ -256,7 +283,7 @@ function main(): void {
   }
 
   console.log('用户端底色 / 高度口径检查')
-  console.log('扫描 ' + files.length + ' 个文件（src/theme/**）')
+  console.log('扫描 ' + files.length + ' 个文件（src/theme/** + src/upstream-ext/**）')
   console.log('')
   if (ok) {
     console.log('✔ 底色与高度口径一致：html / body / .st-root 三层同底色，定高都给了 dvh 口径。')

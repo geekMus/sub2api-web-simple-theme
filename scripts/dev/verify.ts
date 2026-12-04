@@ -3,10 +3,15 @@
  * 全量验收：所有用户端页面 × 暗/亮 × 桌面/移动
  * 用法: bun scripts/dev/verify.ts "/dashboard,/keys" [--themes=dark,light] [--sizes=1440x900,390x844]
  * 输出: 每页的关键指标 + 截图到 .tmp-shots/verify/
+ * 退出码: 0 = 全部正常；1 = 有横向溢出或 console 错误；2 = 找不到 msedge.exe
+ * Edge 路径可用 EDGE_PATH 覆盖（默认 C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe）
  */
 import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync, existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+
+/** 无头 Edge 路径：可用 EDGE_PATH 覆盖（与 scripts/dev/shot.ts 同口径） */
+const EDGE_PATH = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 
 /** 一页的巡检结果 */
 interface ReportRow {
@@ -60,7 +65,11 @@ for (const name of readdirSync(PROFILE_ROOT)) {
 }
 const prof = mkdtempSync(path.join(PROFILE_ROOT, 'edge-verify-'))
 const port = 12500 + Math.floor(Math.random() * 60)
-const p = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new','--disable-gpu','--hide-scrollbars','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'], { stdio: 'ignore' })
+if (!existsSync(EDGE_PATH)) {
+  console.error('[verify] 找不到 msedge.exe: ' + EDGE_PATH + '（可用 EDGE_PATH 环境变量覆盖）')
+  process.exit(2)
+}
+const p = spawn(EDGE_PATH, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore', windowsHide: true })
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // 退出清理：正常结束、抛异常、Ctrl+C 三条路径都要杀掉 Edge 并删掉 profile。
@@ -148,5 +157,6 @@ for (const theme of themes) {
 
 const bad = report.filter((r) => r.ovf || (r.errs && r.errs.length))
 console.log(JSON.stringify({ total: report.length, bad: bad.length, issues: bad, thin: report.filter((r) => r.len < 120).map((r) => r.route + '@' + r.theme + '/' + r.width) }, null, 1))
+if (bad.length > 0) console.error('[verify] 发现 ' + bad.length + ' 个异常页面（横向溢出或 console 错误），退出码 1')
 sock.close()
-process.exit(0) // 'exit' 钩子负责杀 Edge + 删 profile
+process.exit(bad.length > 0 ? 1 : 0) // 'exit' 钩子负责杀 Edge + 删 profile

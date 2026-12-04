@@ -12,8 +12,8 @@
  *   1. 用户端滚动条只允许在 src/theme/styles/scrollbar.css 里定义；
  *   2. 组件需要隐藏滚动条时，统一加 .st-scrollbar-none 类，不写 CSS；
  *   3. 禁止在用户端引入 OverlayScrollbars（原生滚动条统一，见 docs/DESIGN-SYSTEM.md）；
- *   4. 管理端冻结：DataTable / AnnouncementPopup 里管理端专用的滚动条样式保留，
- *      但必须用 html:not(:has(.st-root)) 限界，本守卫对其豁免。
+ *   4. 管理端冻结：管理端专用的滚动条样式保留，但每条规则必须挂在
+ *      html:not(:has(.st-root)) 下（逐条判断，不做整文件豁免）。
  *
  * 用法：
  *   bun run check:scrollbars          # 有违规 exit 1
@@ -39,11 +39,23 @@ const SCAN_DIRS = [
 /** 唯一允许的滚动条实现 */
 const CENTRAL_FILE = normalize(join(ROOT, 'src', 'theme', 'styles', 'scrollbar.css'))
 
-/** 管理端冻结文件的豁免：只允许 html:not(:has(.st-root)) 限界的样式 */
-const ADMIN_ONLY_FILES = new Map([
-  [normalize(join(ROOT, 'src', 'theme', 'components', 'common', 'DataTable.vue')), '管理端表格滚动条（html:not(:has(.st-root)) 限界）'],
-  [normalize(join(ROOT, 'src', 'theme', 'components', 'common', 'AnnouncementPopup.vue')), '管理端公告预览弹窗滚动条（scoped 管理端分支）'],
-])
+/**
+ * 管理端冻结样式的限界前缀：只有挂在 html:not(:has(.st-root)) 下的规则才允许声明滚动条。
+ * 逐条判断，不再整文件豁免——用户端组件（如全局挂载的 AnnouncementPopup）不能借豁免蒙混过关。
+ */
+const ADMIN_SCOPE = /html(?:\.dark)?:not\(:has\(\.st-root\)\)/
+
+/** 当前行是否落在 html:not(:has(.st-root)) 限界的规则块内 */
+function isAdminScoped(lines: string[], index: number): boolean {
+  if (ADMIN_SCOPE.test(lines[index])) return true
+  for (let i = index - 1; i >= Math.max(0, index - 40); i--) {
+    const text = lines[i].trim()
+    if (!text) continue
+    if (text.endsWith('{')) return ADMIN_SCOPE.test(lines.slice(i, index + 1).join('\n'))
+    if (text.startsWith('}')) return false
+  }
+  return false
+}
 
 const TEXT_EXT = /\.(vue|css|scss|ts|js|mjs|cjs)$/
 const RULES: Array<{ name: string; re: RegExp }> = [
@@ -77,13 +89,12 @@ function walk(dir: string, out: string[] = []): string[] {
 const issues: Issue[] = []
 for (const dir of SCAN_DIRS) {
   for (const file of walk(dir)) {
-    const key = normalize(file)
-    if (key === CENTRAL_FILE) continue
-    if (ADMIN_ONLY_FILES.has(key)) continue
+    if (normalize(file) === CENTRAL_FILE) continue
     const lines = readFileSync(file, 'utf8').split(/\r?\n/)
     lines.forEach((text, index) => {
       for (const rule of RULES) {
         if (rule.re.test(text)) {
+          if (isAdminScoped(lines, index)) break
           issues.push({
             file: relative(ROOT, file).replaceAll('\\', '/'),
             line: index + 1,
