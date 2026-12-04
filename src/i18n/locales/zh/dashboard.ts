@@ -124,10 +124,10 @@ export default {
     created: '创建时间',
     copyToClipboard: '复制到剪贴板',
     copied: '已复制！',
-    importToCcSwitch: '导入到 CCS',
+    importToCcSwitch: '导入到 CC Switch',
     importToAgent: '导入到 Agent',
     quickImport: '快捷导入',
-    quickImportCcDesc: '写入 CCS 客户端配置',
+    quickImportCcDesc: '写入 CC Switch 客户端配置',
     quickImportAgentDesc: 'Magpie / WorkBuddy / DSH / ZCode',
     agentImport: {
       title: '导入到 Agent',
@@ -354,10 +354,10 @@ export default {
     ipBlacklistHint: '每行一个 IP 或 CIDR，这些 IP 将被禁止使用此密钥',
     ipRestrictionEnabled: '已配置 IP 限制',
     ccSwitchNotInstalled:
-      'CC-Switch 未安装或协议处理程序未注册。请先安装 CC-Switch 或手动复制 API 密钥。',
+      'CC Switch 未安装或协议处理程序未注册。请先安装 CC Switch 或手动复制 API 密钥。',
     ccsClientSelect: {
       title: '选择客户端',
-      description: '请选择您要导入到 CC-Switch 的客户端类型：',
+      description: '请选择您要导入到 CC Switch 的客户端类型：',
       claudeCode: 'Claude Code',
       claudeCodeDesc: '导入为 Claude Code 配置',
       geminiCli: 'Gemini CLI',

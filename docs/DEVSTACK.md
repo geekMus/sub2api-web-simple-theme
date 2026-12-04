@@ -135,7 +135,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「快捷导入」按钮打开弹窗，提供 **Magpie** 和 **导入到 CCS** 两个入口。Magpie 通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入；CCS 走浏览器端的 CC-Switch 导入流程。站点关闭 CCS 导入时只保留 Magpie。
+密钥页的「快捷导入」按钮打开弹窗，提供 **Magpie** 和 **导入到 CC Switch** 两个入口。Magpie 通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入；CC Switch 通过浏览器端的导入流程完成配置写入。站点关闭 CC Switch 导入时只保留 Magpie。
 
 排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
 

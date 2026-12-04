@@ -29,7 +29,7 @@
           :disabled="importing"
           @click="emit('ccs')"
         >
-          <span class="quick-import__icon"><Icon name="upload" size="md" aria-hidden="true" /></span>
+          <span class="quick-import__icon quick-import__icon--ccswitch"><img :src="ccSwitchIcon" alt="" /></span>
           <span class="quick-import__copy">
             <span class="quick-import__title">{{ t('keys.importToCcSwitch') }}</span>
             <span class="quick-import__desc">{{ t('keys.quickImportCcDesc') }}</span>
@@ -48,6 +48,7 @@ import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import magpieIcon from '@/assets/icons/tools/magpie.png'
+import ccSwitchIcon from '@/assets/icons/tools/ccswitch.png'
 import { fetchAvailableModels } from '@/utils/agentImport'
 import { buildMagpieLink } from '@/theme/utils/agentImportFiles'
 import type { ApiKey, Group } from '@/types'
@@ -186,7 +187,7 @@ function handleClose(): void {
   background: var(--st-bg);
   color: var(--st-brand-text);
 }
-.quick-import__icon--magpie img { width: 24px; height: 24px; object-fit: contain; }
+.quick-import__icon--magpie img, .quick-import__icon--ccswitch img { width: 24px; height: 24px; object-fit: contain; }
 .quick-import__copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
 .quick-import__title { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; }
 .quick-import__badge {
