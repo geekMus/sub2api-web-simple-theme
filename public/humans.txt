@@ -1,15 +1,15 @@
 /* TEAM */
   维护者: geekMus
-  主页: https://github.com/geekMus
   仓库: https://github.com/geekMus/sub2api-web-simple-theme
 
 /* THANKS */
   sub2api 上游作者: Wesley Liddick
   上游仓库: https://github.com/Wei-Shaw/sub2api
+  上游版本: v0.2.25-49-g81ce8356d (81ce8356d9a2)
 
 /* SITE */
-  项目: sub2api-web-simple-theme（sub2api 用户端 simple-theme）
+  项目: sub2api-web-simple-theme（Sub2API 用户端 simple-theme）
+  版本: 1.0.0
   版权: Copyright (c) 2026 geekMus
   许可证: LGPL-3.0-or-later
   技术栈: Vue 3 / Vite 7 / TypeScript / Pinia / Tailwind
-  最后更新: 2026-12-04

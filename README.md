@@ -138,7 +138,14 @@ bun run sync:upstream --ref <tag|sha>   # 升级并重新生成 src/upstream/**
 
 ## 隐形归属信息
 
-页面不展示版权，但以下位置可查到：
+页面不展示版权，但以下位置可查到。内容由 `scripts/sync-attribution.ts` 从 `package.json`、`NOTICE`、`upstream.lock.json` 统一生成（版权年份区间、项目版本、上游版本/ref、仓库地址都不手写）：
+
+```bash
+bun run attribution:sync    # 元数据变化后更新
+bun run attribution:check   # 校验是否过期（CI 会跑，过期即失败）
+```
+
+`bun run build` 会先自动同步；不要手改生成物（`attribution.generated.ts`、`public/humans.txt`、`index.html` 的 `@attribution` 标记块）。
 
 | 位置 | 内容 |
 | --- | --- |

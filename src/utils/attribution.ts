@@ -7,21 +7,16 @@
 /**
  * 项目归属信息（隐形版权）。
  *
+ * 常量由 `scripts/sync-attribution.ts` 从 package.json / NOTICE / upstream.lock.json
+ * 生成到 `attribution.generated.ts`，这里只负责运行时展示，避免多处硬编码。
  * 只用于两处不可见位置：
  * - `index.html` 的注释 / meta / body data 属性（构建产物同样保留）；
  * - 浏览器控制台启动 banner。
  * 不要把这些文案放进页面可见区域，避免影响用户界面。
  */
-export const ATTRIBUTION = {
-  name: 'sub2api-web-simple-theme',
-  title: 'Sub2API 用户端 simple-theme',
-  repository: 'https://github.com/geekMus/sub2api-web-simple-theme',
-  license: 'LGPL-3.0-or-later',
-  copyright: 'Copyright (c) 2026 geekMus',
-  upstreamName: 'sub2api',
-  upstreamRepository: 'https://github.com/Wei-Shaw/sub2api',
-  upstreamCopyright: 'Copyright (c) 2026 Wesley Liddick',
-} as const
+import { ATTRIBUTION } from './attribution.generated'
+
+export { ATTRIBUTION }
 
 declare global {
   interface Window {
@@ -53,14 +48,15 @@ export function printAttributionBanner(): void {
   const label = 'color:#9ca3af'
   const value = 'color:#2563eb;text-decoration:underline'
   console.log(
-    '%c' + ATTRIBUTION.name + '%c ' + ATTRIBUTION.copyright + ' · ' + ATTRIBUTION.license,
+    '%c' + ATTRIBUTION.name + '%c v' + ATTRIBUTION.version + ' · ' + ATTRIBUTION.copyright + ' · ' + ATTRIBUTION.license,
     badge,
     plain,
   )
   console.log('%c源码仓库%c ' + ATTRIBUTION.repository, label, value)
   console.log(
     '%c上游 UI: ' + ATTRIBUTION.upstreamName + ' (' + ATTRIBUTION.upstreamRepository + ') · ' +
-      ATTRIBUTION.upstreamCopyright + ' · LGPL-3.0-or-later%c\n详见仓库根目录 NOTICE 与 LICENSE；控制台输入 __SIMPLE_THEME_ATTRIBUTION__ 查看结构化归属信息。',
+      ATTRIBUTION.upstreamVersion + ' · ' + ATTRIBUTION.upstreamCopyright + ' · ' + ATTRIBUTION.license +
+      '%c\n详见仓库根目录 NOTICE 与 LICENSE；控制台输入 __SIMPLE_THEME_ATTRIBUTION__ 查看结构化归属信息。',
     label,
     '',
   )

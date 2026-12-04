@@ -52,6 +52,10 @@ jobs:
         id: install
         run: bun install --frozen-lockfile
 
+      - name: 归属信息一致性
+        id: attribution
+        run: bun run attribution:check
+
       - name: ESLint
         id: lint
         run: bun run lint:check

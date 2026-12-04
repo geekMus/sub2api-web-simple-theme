@@ -2,6 +2,12 @@
   "name": "sub2api-web-simple-theme",
   "private": true,
   "version": "1.0.0",
+  "description": "在 sub2api 后端契约之上的一层纯前端用户界面主题（用户端 simple-theme）",
+  "author": "geekMus (https://github.com/geekMus)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/geekMus/sub2api-web-simple-theme"
+  },
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "packageManager": "bun@1.3.14",
@@ -12,7 +18,9 @@
     "dev": "bun scripts/devstack/run.ts",
     "dev:web": "bun scripts/devstack/run.ts --frontend-only",
     "dev:backend": "bun scripts/devstack/run.ts --backend-only",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "bun scripts/sync-attribution.ts && vue-tsc --noEmit && vite build",
+    "attribution:sync": "bun scripts/sync-attribution.ts",
+    "attribution:check": "bun scripts/sync-attribution.ts --check",
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
     "lint:check": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts",
