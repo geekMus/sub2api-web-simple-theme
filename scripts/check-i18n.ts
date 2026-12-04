@@ -10,11 +10,18 @@
  *   2. 同一 key 在两侧的类型必须一致（字符串 vs 嵌套对象）；
  *   3. en 的字符串值里不允许出现中文（语言包串行）。
  *
+ *   4.（可选）--unused：启发式列出「源码里完全找不到 key / 叶子名」的条目，仅提示不失败。
+ *      动态拼接 key（如 t('keys.status.' + status)）会被误判，需人工确认。
+ *
  * 用法：
  *   bun scripts/check-i18n.ts
  *   bun scripts/check-i18n.ts --json
+ *   bun scripts/check-i18n.ts --unused
  */
 
+import { readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import zh from '../src/i18n/locales/zh'
 import en from '../src/i18n/locales/en'
 
@@ -55,6 +62,38 @@ const cjkInEn = [...enKeys.entries()]
   .map(([key]) => key)
   .sort()
 
+function readSourceText(): string {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src')
+  const chunks: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name === 'assets') continue
+        walk(full)
+        continue
+      }
+      if (!/\.(vue|ts|tsx|js|mjs|cjs)$/.test(entry.name)) continue
+      chunks.push(readFileSync(full, 'utf8'))
+    }
+  }
+  walk(root)
+  return chunks.join('\n')
+}
+
+const sourceText = process.argv.includes('--unused') ? readSourceText() : ''
+const unusedCandidates = process.argv.includes('--unused')
+  ? [...zhKeys.entries()]
+      .filter(([key, entry]) => {
+        if (entry.type !== 'string') return false
+        if (sourceText.includes(key)) return false
+        const leaf = key.split('.').pop() || key
+        return !sourceText.includes(leaf)
+      })
+      .map(([key]) => key)
+      .sort()
+  : []
+
 const result = {
   tool: 'check-i18n',
   ok: missingInEn.length === 0 && missingInZh.length === 0 && typeMismatch.length === 0 && cjkInEn.length === 0,
@@ -64,6 +103,7 @@ const result = {
   missingInZh,
   typeMismatch,
   cjkInEn,
+  unusedCandidates,
 }
 
 const json = process.argv.includes('--json')
@@ -79,6 +119,12 @@ if (json) {
   if (cjkInEn.length > 0) console.error('  en 里出现中文 ' + cjkInEn.length + ' 处：' + cjkInEn.slice(0, 12).join(', '))
   console.error('')
   console.error('修法：补齐语言包；文案优先放 src/composables/copy/*，通用 key 放 src/i18n/locales/{zh,en}。')
+}
+
+if (result.ok && process.argv.includes('--unused')) {
+  console.log('启发式未使用 key 候选：' + unusedCandidates.length + ' 个' + (unusedCandidates.length ? '（动态 key 可能误报）' : ''))
+  for (const key of unusedCandidates.slice(0, 40)) console.log('  - ' + key)
+  if (unusedCandidates.length > 40) console.log('  ... 以及其余 ' + (unusedCandidates.length - 40) + ' 个')
 }
 
 if (!result.ok) process.exit(1)
