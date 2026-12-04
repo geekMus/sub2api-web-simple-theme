@@ -23,7 +23,7 @@
     <div class="filters__body">
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.platform') }}</span>
-      <div class="filters__rail" role="group" aria-label="platform">
+      <div class="filters__rail st-scrollbar-none" role="group" aria-label="platform">
         <SegmentedControl :model-value="platform" layout="scroll" :label="c('plaza.filter.platform')"
           :options="['all', ...platforms].map(p => ({ value: p, label: p === 'all' ? t('modelPlaza.filters.all') : p, disabled: p !== 'all' && !platformEnabled(p) }))"
           @update:model-value="$emit('update:platform', $event)">
@@ -37,7 +37,7 @@
 
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.group') }}</span>
-      <div class="filters__rail" role="group" aria-label="group">
+      <div class="filters__rail st-scrollbar-none" role="group" aria-label="group">
         <SegmentedControl :model-value="groupId" layout="scroll" :label="c('plaza.filter.group')"
           :options="[{ value: 'all' as const, label: t('modelPlaza.filters.all') }, ...groups.map(g => ({ value: g.id, label: g.name, disabled: !groupEnabled(g) }))]"
           @update:model-value="$emit('update:groupId', $event)" />
@@ -46,7 +46,7 @@
 
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.rate') }}</span>
-      <div class="filters__rail" role="group" aria-label="rate">
+      <div class="filters__rail st-scrollbar-none" role="group" aria-label="rate">
         <SegmentedControl :model-value="rate" layout="scroll" :label="c('plaza.filter.rate')"
           :options="[{ value: 'all' as const, label: t('modelPlaza.filters.all') }, ...rates.map(r => ({ value: r, label: `${r}x`, disabled: !rateEnabled(r) }))]"
           @update:model-value="$emit('update:rate', $event)" />
@@ -157,8 +157,7 @@ function rateEnabled(r: number): boolean {
   padding: clamp(14px, 1.8vw, 20px);
   border-radius: var(--st-r-lg);
   border: 1px solid var(--st-line);
-  background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-  backdrop-filter: blur(14px);
+  background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
 
@@ -191,13 +190,11 @@ function rateEnabled(r: number): boolean {
 .filters__rail {
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: none;
   scroll-snap-type: x proximity;
   padding-block: 2px;
   mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
 }
-.filters__rail::-webkit-scrollbar { display: none; }
 .filters__rail :deep(.st-seg__item) { scroll-snap-align: start; }
 
 .filters__row--search { margin-top: 2px; }

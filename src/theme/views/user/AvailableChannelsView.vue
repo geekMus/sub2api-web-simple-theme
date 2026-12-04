@@ -644,7 +644,6 @@ onMounted(loadChannels)
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 .ch__filters-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ch__filters-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -674,7 +673,7 @@ onMounted(loadChannels)
   text-transform: uppercase;
 }
 .ch__filter-options { display: flex; flex-wrap: wrap; gap: 5px; }
-.ch__filter-options--stack { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; min-height: 0; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
+.ch__filter-options--stack { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; min-height: 0; overflow-y: auto; padding-right: 2px; }
 .ch__filter-chip {
   display: inline-flex;
   align-items: center;

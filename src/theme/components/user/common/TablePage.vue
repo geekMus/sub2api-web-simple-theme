@@ -82,7 +82,6 @@ onUnmounted(() => {
 .tpl__card :deep(.table-wrapper) {
   overflow-x: auto;
   overflow-y: visible;
-  scrollbar-gutter: stable;
 }
 
 @media (max-width: 1023px) {

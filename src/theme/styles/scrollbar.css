@@ -1,87 +1,105 @@
 /* ==========================================================================
-   用户端滚动条主题 —— overlayscrollbars + 原生兜底
+   用户端滚动条 —— 唯一实现（single source of truth）
    ----------------------------------------------------------------------------
-   范围约定（AGENTS.md：管理端界面冻结）：
-   - overlayscrollbars 主题样式只影响被 <OverlayScrollbars> 接管的容器，
-     目前仅用于用户端公告弹窗（组件内部对管理员走原始渲染分支）；
-   - 原生兜底通过 html:has(body .st-root) 限定在「用户端页面」（项目约定：
-     用户端视图根节点带 .st-root，管理端 AppLayout 不带），管理端保持原生滚动条。
+   约定（由 bun run check:scrollbars 强制）：
+   - 本文件是用户端唯一允许出现滚动条外观声明的地方；
+   - 组件里禁止再写 ::-webkit-scrollbar / scrollbar-width / scrollbar-color，
+     需要隐藏滚动条时用 .st-scrollbar-none 工具类；
+   - 规则以 html:has(body .st-root) 限界：用户端全部滚动容器（含 Teleport 到
+     body 的弹层）统一命中；管理端 / 未挂 .st-root 的页面保持原样。
 
-   视觉约定：
-   - 颜色取自 simple-theme 设计变量（--st-chart-1 随主题和配色切换），禁止写死 hex；
-   - Chromium 121+ 一旦设置标准属性 scrollbar-width / scrollbar-color，
-     会整体禁用 ::-webkit-scrollbar 自定义渲染、退回带箭头的系统原生滚动条。
-     因此 Chromium/Safari 只走 webkit 伪元素；标准属性仅经
-     @-moz-document url-prefix() 提供给 Firefox（thin 无箭头）。
+   视觉基准 = 页面右侧滚动条：
+   - 6px 宽，透明轨道；
+   - 默认 50% chart 色，hover 80%，active 与 hover 一致（无独立 active 规则时
+     浏览器拖拽仍判定 :hover，页面右侧实际就是这个表现）；
+   - 颜色全部走 --st-* 令牌，跟随主题 / 用户配色。
+
+   跨浏览器：
+   - Chromium/Safari 只走 ::-webkit-scrollbar 伪元素；
+   - Firefox 没有 hover/active 分态，只能通过标准属性给单一颜色（平台限制），
+     标准属性放在 @supports (-moz-appearance:none) 内，避免 Chrome 121+ 因设置
+     scrollbar-color 而整体退回系统原生滚动条。
    ========================================================================== */
 
-/* ---------- 1. overlayscrollbars 自定义主题（悬浮、按需浮现、可拖拽） ----------
-   基础样式里 .os-scrollbar 默认 --os-size: 0（无主题即隐形），
-   因此自定义主题必须自带完整变量集。 */
-.os-theme-custom.os-scrollbar {
-  --os-size: 8px;
-  --os-padding-perpendicular: 2px;
-  --os-padding-axis: 2px;
-  --os-track-border-radius: 999px;
-  --os-track-bg: transparent;
-  --os-track-bg-hover: transparent;
-  --os-track-bg-active: transparent;
-  --os-handle-border-radius: 999px;
-  /* 高对比：品牌实色打底，悬浮/拖拽再加深，浅色/暗色主题都清晰可辨 */
-  --os-handle-bg: var(--st-brand-text);
-  --os-handle-bg-hover: var(--st-brand);
-  --os-handle-bg-active: color-mix(in srgb, var(--st-brand) 75%, var(--st-ink));
-  --os-handle-min-size: 36px;
-  --os-handle-interactive-area-offset: 6px;
+html:has(body .st-root) {
+  /* Reka sets the measured scrollbar width while the first modal holds the lock. */
+  --st-scroll-lock-gap: var(--scrollbar-width, 0px);
+  --st-scrollbar-size: 6px;
+  /* 用 --st-canvas 做不透明混合：页面右侧原本就是「55% chart 叠在画布上」，
+     固化成同色后，卡片/侧栏/弹层等不同底色上的滚动条像素颜色与页面右侧完全一致。 */
+  --st-scrollbar-thumb: color-mix(in srgb, var(--st-chart-1) 50%, var(--st-canvas));
+  --st-scrollbar-thumb-hover: color-mix(in srgb, var(--st-chart-1) 80%, var(--st-canvas));
+  --st-scrollbar-thumb-active: var(--st-scrollbar-thumb-hover);
+  --st-scrollbar-track: transparent;
+  --st-scrollbar-corner: transparent;
 }
 
-/* 文档和页面内滚动容器共用同一套尺寸与颜色。 */
-html:has(body .st-root) {
-  --st-scrollbar-size: 6px;
-  --st-scrollbar-thumb: color-mix(in srgb, var(--st-chart-1) 50%, transparent);
-  --st-scrollbar-thumb-hover: color-mix(in srgb, var(--st-chart-1) 80%, transparent);
+body:has(.st-root) {
+  padding-right: var(--st-scroll-lock-gap);
 }
+
+/* ---------- Chromium / Safari：全用户端统一 ---------- */
 
 html:has(body .st-root)::-webkit-scrollbar,
 html:has(body .st-root) ::-webkit-scrollbar {
-  width: var(--st-scrollbar-size);
-  height: var(--st-scrollbar-size);
+  width: var(--st-scrollbar-size) !important;
+  height: var(--st-scrollbar-size) !important;
 }
 
 html:has(body .st-root)::-webkit-scrollbar-track,
 html:has(body .st-root) ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--st-scrollbar-track) !important;
 }
 
 html:has(body .st-root)::-webkit-scrollbar-thumb,
 html:has(body .st-root) ::-webkit-scrollbar-thumb {
-  background-color: var(--st-scrollbar-thumb);
-  border-radius: 999px;
+  background-color: var(--st-scrollbar-thumb) !important;
+  border-radius: 999px !important;
 }
 
 html:has(body .st-root)::-webkit-scrollbar-thumb:hover,
 html:has(body .st-root) ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--st-scrollbar-thumb-hover);
+  background-color: var(--st-scrollbar-thumb-hover) !important;
+}
+
+html:has(body .st-root)::-webkit-scrollbar-thumb:active,
+html:has(body .st-root) ::-webkit-scrollbar-thumb:active {
+  background-color: var(--st-scrollbar-thumb-active) !important;
 }
 
 html:has(body .st-root)::-webkit-scrollbar-corner,
 html:has(body .st-root) ::-webkit-scrollbar-corner {
-  background: transparent;
+  background: var(--st-scrollbar-corner) !important;
 }
 
-/* 显式禁用箭头按钮（webkit 自定义渲染默认不画，双保险） */
+/* 自定义 webkit 渲染默认不画箭头，双保险清掉 */
 html:has(body .st-root)::-webkit-scrollbar-button,
 html:has(body .st-root) ::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
-/* Firefox 使用同样的前景色和透明轨道，并保留浏览器原生的细滚动条。 */
-@-moz-document url-prefix() {
+/* ---------- Firefox：标准属性没有 hover/active 分态，只能给单一颜色 ----------
+   style.css 的全局 * 规则会直接覆盖各元素，所以这里显式下发到所有后代并加
+   !important，保证 Firefox 下也与页面右侧一致。 */
+@supports (-moz-appearance:none) {
   html:has(body .st-root),
-  .st-root .cc__rail-nav {
-    scrollbar-width: thin;
-    scrollbar-color: var(--st-scrollbar-thumb) transparent;
+  html:has(body .st-root) *:not(.st-scrollbar-none) {
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--st-scrollbar-thumb) var(--st-scrollbar-track) !important;
   }
+  html:has(body .st-root) .st-scrollbar-none {
+    scrollbar-width: none !important;
+  }
+}
+
+/* ---------- 隐藏滚动条（保留滚动能力） ----------
+   横向标签条、筛选横滑条等需要视觉隐藏时统一用这个类，
+   禁止在组件里各自写 scrollbar-width: none / ::-webkit-scrollbar。 */
+.st-scrollbar-none {
+  scrollbar-width: none;
+}
+.st-scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

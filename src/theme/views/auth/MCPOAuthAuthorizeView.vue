@@ -49,19 +49,29 @@
           <aside class="st-card st-card--pad consent__card consent__side">
             <div class="consent__field">
               <label for="mcp-consent-scope" class="st-label">{{ t('mcp.scope') }}</label>
-              <select id="mcp-consent-scope" v-model="scope" class="st-input" :disabled="submitting" aria-describedby="mcp-scope-hint">
-                <option value="user">{{ t('mcp.userScope') }}</option>
-                <option v-if="authStore.isAdmin" value="admin">{{ t('mcp.adminScope') }}</option>
-              </select>
+              <Select
+                id="mcp-consent-scope"
+                :model-value="scope"
+                :options="scopeOptions"
+                :disabled="submitting"
+                class="consent__select"
+                aria-describedby="mcp-scope-hint"
+                @update:model-value="setScope"
+              />
               <p id="mcp-scope-hint" class="consent__hint">{{ scope === 'admin' ? t('mcp.adminScopeHint') : t('mcp.userScopeHint') }}</p>
             </div>
 
             <div class="consent__field">
               <label for="mcp-consent-permissions" class="st-label">{{ t('mcp.permissions') }}</label>
-              <select id="mcp-consent-permissions" v-model="readOnly" class="st-input" :disabled="submitting" aria-describedby="mcp-permissions-hint">
-                <option :value="true">{{ t('mcp.readOnly') }}</option>
-                <option :value="false">{{ t('mcp.readWrite') }}</option>
-              </select>
+              <Select
+                id="mcp-consent-permissions"
+                :model-value="readOnly"
+                :options="permissionOptions"
+                :disabled="submitting"
+                class="consent__select"
+                aria-describedby="mcp-permissions-hint"
+                @update:model-value="setReadOnly"
+              />
               <p id="mcp-permissions-hint" class="consent__hint" :class="{ 'consent__hint--warn': !readOnly }">{{ readOnly ? t('mcp.readOnlyHint') : t('mcp.readWriteHint') }}</p>
               <p v-if="scope === 'admin' && !readOnly" data-testid="admin-write-hint" class="consent__hint consent__hint--warn">{{ t('mcp.adminWriteHint') }}</p>
             </div>
@@ -85,6 +95,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import { mcpAPI, type MCPAccessScope, type MCPAuthorization, type MCPConsent } from '@/api/mcp'
 import TotpStepUpDialog from '@/theme/components/auth/TotpStepUpDialog.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
@@ -102,6 +113,22 @@ const submitError = ref('')
 const consent = ref<MCPConsent | null>(null)
 const scope = ref<MCPAccessScope>('user')
 const readOnly = ref(true)
+const scopeOptions = computed<SelectOption[]>(() => [
+  { value: 'user', label: t('mcp.userScope') },
+  ...(authStore.isAdmin ? [{ value: 'admin', label: t('mcp.adminScope') }] : []),
+])
+const permissionOptions = computed<SelectOption[]>(() => [
+  { value: true, label: t('mcp.readOnly') },
+  { value: false, label: t('mcp.readWrite') },
+])
+
+function setScope(value: string | number | boolean | null): void {
+  if (value === 'user' || value === 'admin') scope.value = value
+}
+
+function setReadOnly(value: string | number | boolean | null): void {
+  readOnly.value = value !== false
+}
 let authorization: MCPAuthorization | null = null
 let generation = 0
 const redirectOrigin = computed(() => consent.value ? new URL(consent.value.redirect_uri).origin : '')
@@ -234,6 +261,8 @@ onBeforeUnmount(() => {
 .consent__strong { color: var(--st-ink); font-weight: 550; word-break: break-all; }
 .consent__warn { margin: 0; padding: 12px 14px; border-radius: var(--st-r-sm); background: var(--st-warn-soft); color: var(--st-warn); font-size: 0.82rem; line-height: 1.55; }
 .consent__side { position: sticky; top: 88px; }
+.consent__select { width: 100%; }
+.consent__select :deep(.select-trigger) { width: 100%; min-height: 40px; height: 40px; }
 .consent__field { display: flex; flex-direction: column; gap: 7px; }
 .consent__hint { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--st-ink-3); }
 .consent__hint--warn { color: var(--st-warn); }

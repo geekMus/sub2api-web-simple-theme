@@ -14,10 +14,16 @@
     </div>
     <div v-else-if="displayGroupStats.length > 0 && chartData" class="distribution-layout">
       <div class="distribution-ring">
-        <Doughnut :data="chartData" :options="doughnutOptions" />
+        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.groupDistribution')">
-        <table class="distribution-table st-num">
+      <div
+        class="distribution-table-wrap"
+        :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        role="region"
+        :tabindex="visibleRows ? undefined : 0"
+        :aria-label="t('admin.dashboard.groupDistribution')"
+      >
+        <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
@@ -28,10 +34,10 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
               <tr
-                class="border-t chart-tr"
+                class="border-t chart-tr distribution-row"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer chart-tr--click' : ''"
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
@@ -89,8 +95,10 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { themeUpdating } from '@/utils/theme-transition'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
@@ -140,6 +148,7 @@ const props = withDefaults(defineProps<{
   metric?: DistributionMetric
   showMetricToggle?: boolean
   enableBreakdown?: boolean
+  visibleRows?: number
   showAccountCost?: boolean
   startDate?: string
   endDate?: string
@@ -212,6 +221,11 @@ const displayGroupStats = computed(() => {
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...props.groupStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
+
+const distributionBody = useDistributionTableLimit(
+  () => props.visibleRows,
+  () => displayGroupStats.value,
+)
 
 const chartData = computed(() => {
   if (!props.groupStats?.length) return null

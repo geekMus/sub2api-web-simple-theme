@@ -90,11 +90,16 @@
                 </span>
               </div>
               <div class="hist__tools">
-                <label class="hist__size">
+                <label class="hist__size" for="redeem-history-page-size">
                   {{ t('pagination.perPage') }}
-                  <select v-model="historyPageSize" class="st-select hist__select" :disabled="loadingHistory || submitting" @change="fetchHistory(1)">
-                    <option v-for="size in [20, 50, 100]" :key="size" :value="size">{{ size }}</option>
-                  </select>
+                  <Select
+                    id="redeem-history-page-size"
+                    :model-value="historyPageSize"
+                    :options="historyPageSizeOptions"
+                    :disabled="loadingHistory || submitting"
+                    class="hist__select"
+                    @update:model-value="setHistoryPageSize"
+                  />
                 </label>
                 <button class="st-btn st-btn--quiet st-btn--sm" :disabled="loadingHistory || submitting || historyPage <= 1" @click="fetchHistory(historyPage - 1)">
                   {{ t('pagination.previous') }}
@@ -150,7 +155,7 @@
               <li>{{ t('redeem.codeRule2') }}</li>
             </ul>
           </div>
-          <ContactChannels class="redeem__contact" />
+          <ContactChannels class="redeem__contact" stacked />
         </aside>
       </div>
     </section>
@@ -161,6 +166,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ContactChannels from '@/theme/components/common/ContactChannels.vue'
+import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
@@ -203,6 +209,7 @@ const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
+const historyPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value: size, label: String(size) }))
 const historyTotal = ref(0)
 let historyRequest = 0
 let loadedHistoryPageSize = 20
@@ -293,6 +300,13 @@ function openHistoryContextMenu(event: MouseEvent, item: RedeemHistoryItem) {
         break
     }
   })
+}
+
+function setHistoryPageSize(value: string | number | boolean | null): void {
+  const size = Number(value)
+  if (![20, 50, 100].includes(size) || size === historyPageSize.value) return
+  historyPageSize.value = size
+  void fetchHistory(1)
 }
 
 const fetchHistory = async (page = 1) => {
@@ -479,7 +493,15 @@ onMounted(() => {
 }
 .hist__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hist__size { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--st-ink-3); }
-.hist__select { width: auto; padding: 6px 9px; font-size: 0.78rem; }
+.hist__select { width: auto; }
+.hist__select :deep(.select-trigger) {
+  width: auto;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  font-size: 0.78rem;
+  border-radius: var(--st-r-xs);
+}
 
 .hist__body { display: block; }
 .hist__error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--st-danger); font-size: 0.84rem; }

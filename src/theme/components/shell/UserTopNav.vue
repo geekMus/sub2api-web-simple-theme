@@ -223,13 +223,11 @@ onBeforeUnmount(() => {
   /* 顶部透明：让首屏渐变直接透上来 */
   background: transparent;
   border-bottom: 1px solid transparent;
-  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease),
-    backdrop-filter 260ms var(--st-ease);
+  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease);
 }
 /* 滚动后才出现底色与描边 */
 .nv--stuck {
-  background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-  backdrop-filter: blur(16px) saturate(160%);
+  background: var(--st-bg);
   border-bottom-color: var(--st-line);
 }
 /* 透明态下滚动（或登录页这类短页）都不该出现色带 */
@@ -241,7 +239,6 @@ onBeforeUnmount(() => {
 .nv--solid {
   background: transparent;
   border-bottom-color: transparent;
-  backdrop-filter: none;
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }
@@ -562,8 +559,8 @@ onBeforeUnmount(() => {
   }
 
   /* 登录后的功能页：顶栏换成悬浮胶囊，与 PC 控制台同一套语言 */
-  .nv--console { top: 8px; background: transparent; border-bottom-color: transparent; backdrop-filter: none; }
-  .nv--console.nv--stuck { background: transparent; backdrop-filter: none; border-bottom-color: transparent; }
+  .nv--console { top: 8px; background: transparent; border-bottom-color: transparent; }
+  .nv--console.nv--stuck { background: transparent; border-bottom-color: transparent; }
   .nv--console .st-shell {
     display: flex;
     align-items: center;
@@ -571,8 +568,7 @@ onBeforeUnmount(() => {
     padding-inline: 12px 8px;
     border: 1px solid var(--st-line);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-    backdrop-filter: blur(18px) saturate(160%);
+    background: var(--st-bg);
     box-shadow: var(--st-shadow-2);
   }
   .nv--console .nv__in { height: 50px; flex: 1 1 auto; min-width: 0; }

@@ -7,7 +7,7 @@
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0 && chartData" class="chart-line">
-      <Line :data="chartData" :options="lineOptions" dataset-id-key="id" />
+      <Line :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="lineOptions" dataset-id-key="id" />
     </div>
     <div
       v-else
@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { themeUpdating } from '@/utils/theme-transition'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -298,7 +299,7 @@ function formatCost(value: number): string {
 .chart-tab--idle { color: var(--st-ink-2); }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
-.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
+.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; flex: 1; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .chart-table th { padding-bottom: 8px; font-weight: 400; white-space: nowrap; color: var(--st-ink-3); }
 .chart-table td { padding: 6px 6px; white-space: nowrap; }

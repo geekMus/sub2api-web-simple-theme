@@ -1,14 +1,16 @@
 /**
- * 客服联系方式的结构化解析。
+ * 客服联系方式的结构化解析（严格模式）。
  *
- * 后台 `contact_info` 是**单行输入框**，所以参数用分号隔开写在一行里（顺序无关）：
+ * 后台 `contact_info` 是**单行输入框**，参数用分号隔开写在一行里（顺序无关）：
  *   qq: 1130040804; qq_name: 官方 QQ 群; qq_qr: https://.../qq.png; qq_url: https://qm.qq.com/...
  *
  * 也支持：
  *   - 分隔符 `;`、`；`、`|`、`｜`，参数内 `:`、`：`、`=` 任意；
  *   - 直接粘贴 JSON 对象：{"qq":"1130040804","qq_qr":"https://...","qq_url":"https://..."}；
- *   - 保留换行分隔（以后输入框允许多行时不用改）；
- *   - 未识别的 token 按纯文本保留，兼容旧的自由文本配置。
+ *   - 保留换行分隔（以后输入框允许多行时不用改）。
+ *
+ * **严格校验**：只要出现未识别的 key、纯文本片段、非法 JSON、非法 URL 或空值，
+ * 整份配置视为不合法，前端完全不展示（不再回退展示原始文本）。
  *
  * 渲染端严格按已配置字段展示（只给号就只显示号，给了二维码才显示二维码）。
  */
@@ -30,7 +32,7 @@ export interface ContactChannel {
 
 export interface ParsedContactInfo {
   channels: ContactChannel[]
-  /** 未识别的 token，原样保留的纯文本 */
+  /** 兼容旧字段；严格模式下恒为空字符串 */
   text: string
 }
 
@@ -48,18 +50,23 @@ const KNOWN_JSON_KEYS = new Set([
   'wechat', 'wechat_id', 'wechat_name', 'wechat_qr', 'wechat_url',
 ])
 
+const INVALID: ParsedContactInfo = { channels: [], text: '' }
+
 function normalizeUrl(raw: string, allowRelative: boolean): string {
   return sanitizeUrl(raw, { allowRelative, allowDataUrl: allowRelative })
 }
 
 export function parseContactInfo(raw: string | null | undefined): ParsedContactInfo {
+  const source = String(raw ?? '').trim()
+  if (!source) return { channels: [], text: '' }
+
   const qq: ChannelDraft = {}
   const wechat: ChannelDraft = {}
-  const textEntries: string[] = []
 
   function applyEntry(rawKey: string, value: string): boolean {
     const key = rawKey.trim().toLowerCase()
     const trimmedValue = value.trim()
+    if (!trimmedValue) return false
     switch (key) {
       case 'qq':
         qq.id = trimmedValue
@@ -67,12 +74,18 @@ export function parseContactInfo(raw: string | null | undefined): ParsedContactI
       case 'qq_name':
         qq.name = trimmedValue
         return true
-      case 'qq_qr':
-        qq.qr = normalizeUrl(trimmedValue, true)
+      case 'qq_qr': {
+        const url = normalizeUrl(trimmedValue, true)
+        if (!url) return false
+        qq.qr = url
         return true
-      case 'qq_url':
-        qq.url = normalizeUrl(trimmedValue, false)
+      }
+      case 'qq_url': {
+        const url = normalizeUrl(trimmedValue, false)
+        if (!url) return false
+        qq.url = url
         return true
+      }
       case 'wechat':
       case 'wechat_id':
         wechat.id = trimmedValue
@@ -80,12 +93,18 @@ export function parseContactInfo(raw: string | null | undefined): ParsedContactI
       case 'wechat_name':
         wechat.name = trimmedValue
         return true
-      case 'wechat_qr':
-        wechat.qr = normalizeUrl(trimmedValue, true)
+      case 'wechat_qr': {
+        const url = normalizeUrl(trimmedValue, true)
+        if (!url) return false
+        wechat.qr = url
         return true
-      case 'wechat_url':
-        wechat.url = normalizeUrl(trimmedValue, false)
+      }
+      case 'wechat_url': {
+        const url = normalizeUrl(trimmedValue, false)
+        if (!url) return false
+        wechat.url = url
         return true
+      }
       default:
         return false
     }
@@ -99,28 +118,26 @@ export function parseContactInfo(raw: string | null | undefined): ParsedContactI
     if (wechat.id || wechat.qr || wechat.url) {
       channels.push({ kind: 'wechat', name: (wechat.name || '').trim(), id: wechat.id, qr: wechat.qr, url: wechat.url })
     }
-    return { channels, text: textEntries.filter(Boolean).join(' ') }
+    return { channels, text: '' }
   }
 
-  const source = String(raw ?? '').trim()
-  if (!source) return { channels: [], text: '' }
-
-  // 1) JSON 形式（单行粘贴也合法）
+  // 1) JSON 形式：必须是合法对象，key / value 全部合法，否则整份配置作废
   if (source.startsWith('{')) {
+    let parsed: unknown
     try {
-      const parsed = JSON.parse(source) as Record<string, unknown>
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const [rawKey, rawValue] of Object.entries(parsed)) {
-          const key = rawKey.trim().toLowerCase()
-          if (KNOWN_JSON_KEYS.has(key) && rawValue !== null && rawValue !== undefined) {
-            applyEntry(key, String(rawValue))
-          }
-        }
-        return finish()
-      }
+      parsed = JSON.parse(source)
     } catch {
-      // 非法 JSON：退回到分隔符解析
+      return INVALID
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return INVALID
+    for (const [rawKey, rawValue] of Object.entries(parsed as Record<string, unknown>)) {
+      const key = rawKey.trim().toLowerCase()
+      if (!KNOWN_JSON_KEYS.has(key)) return INVALID
+      if (rawValue === null || rawValue === undefined) return INVALID
+      if (typeof rawValue !== 'string' && typeof rawValue !== 'number') return INVALID
+      if (!applyEntry(key, String(rawValue))) return INVALID
+    }
+    return finish()
   }
 
   // 2) 单行 key: value; key: value 形式（也兼容换行/竖线分隔）
@@ -128,14 +145,8 @@ export function parseContactInfo(raw: string | null | undefined): ParsedContactI
     const trimmed = token.trim()
     if (!trimmed) continue
     const matched = KEY_VALUE_RE.exec(trimmed)
-    if (!matched) {
-      textEntries.push(trimmed)
-      continue
-    }
-    if (!applyEntry(matched[1], matched[2])) {
-      // 未知 key 不猜测含义，保留为纯文本，避免配置内容被静默丢掉
-      textEntries.push(trimmed)
-    }
+    if (!matched) return INVALID
+    if (!applyEntry(matched[1], matched[2])) return INVALID
   }
 
   return finish()
@@ -149,8 +160,7 @@ export function channelDisplayName(channel: ContactChannel, isZh: boolean): stri
 }
 
 /**
- * 纯文本场景（注册关闭提示、兑换页脚注）用的摘要：
- * 有号给号，只有二维码/链接时给对应提示；没有结构化渠道时回退原始文本。
+ * 纯文本场景的摘要：严格模式下没有可展示文本，保留函数只是为了让旧调用方继续编译。
  */
 export function formatContactSummary(parsed: ParsedContactInfo, isZh: boolean): string {
   if (!parsed.channels.length) return parsed.text

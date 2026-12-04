@@ -18,7 +18,7 @@ const emit = defineEmits<{ retry: [] }>()
 const { t, locale } = useI18n()
 const { c } = useUserCoreCopy()
 
-const rows = computed(() => props.data.slice(0, 12).map((log) => ({
+const rows = computed(() => props.data.slice(0, 4).map((log) => ({
   id: log.id,
   model: log.model,
   timestamp: log.created_at,
@@ -87,7 +87,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 .dash-recent {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
@@ -99,8 +99,8 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  min-height: 41px;
-  padding-bottom: 8px;
+  min-height: 36px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--st-line);
 }
 
@@ -120,18 +120,16 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 .dash-recent__skeleton {
   display: grid;
   align-content: start;
-  gap: 5px 10px;
+  gap: 4px 10px;
 }
 
 .dash-recent__list {
-  /* 让费用的 sr-only 标签随列表裁切，避免延长文档的滚动范围。 */
+  /* 最多展示 4 条，不再做卡片内滚动，避免卡片底部被撑高。 */
   position: relative;
   grid-template-columns: 28px minmax(0, 1fr) max-content max-content max-content;
   min-height: 0;
-  max-block-size: 17rem;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -142,8 +140,8 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  min-height: 42px;
-  padding: 5px 8px;
+  min-height: 36px;
+  padding: 4px 8px;
   border-radius: var(--st-r-md);
   background: var(--st-bg-soft);
 }
@@ -193,7 +191,7 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
 
 .dash-recent__cost-secondary { display: inline-flex; align-items: baseline; gap: 4px; }
 .dash-recent__cost-separator { color: var(--st-ink-3); font-weight: 400; }
-.dash-recent__skeleton-row { height: 42px; }
+.dash-recent__skeleton-row { height: 36px; }
 
 .dash-recent__state {
   display: grid;
@@ -215,9 +213,6 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   .dash-recent__list {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: max-content;
-    max-block-size: min(27rem, 55dvh);
-    padding-inline-end: 4px;
-    scrollbar-gutter: stable;
   }
 
   .dash-recent__row {

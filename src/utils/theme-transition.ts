@@ -8,14 +8,16 @@ type ThemeRequest = { preference: ThemePreference; origin?: ThemeOrigin }
 
 const storageKey = 'theme'
 const preference = shallowRef<ThemePreference>('system')
+const updating = shallowRef(false)
 export const themePreference = readonly(preference)
+export const themeUpdating = readonly(updating)
 
 let systemDark: MediaQueryList | undefined
 let pending: ThemeRequest | undefined
 let switching = false
 let requestedPreference: ThemePreference = 'system'
 let pendingPaints = 0
-let activeReveal: { from: ThemeName; animation: Animation } | undefined
+let activeReveal: { from: ThemeName; animation: Animation; reversed: boolean } | undefined
 
 function readPreference(fallback: ThemePreference): ThemePreference {
   try {
@@ -40,9 +42,13 @@ function suppressColorTransitions() {
   const root = document.documentElement
   pendingPaints += 1
   root.setAttribute('data-theme-updating', '')
+  updating.value = true
   return () => {
     pendingPaints -= 1
-    if (!pendingPaints) root.removeAttribute('data-theme-updating')
+    if (!pendingPaints) {
+      root.removeAttribute('data-theme-updating')
+      updating.value = false
+    }
   }
 }
 
@@ -71,7 +77,8 @@ function preserveThemeControlClicks(control: HTMLElement | null, signal: AbortSi
   const group = control.closest('[data-theme-group]')
   const controls = group?.querySelectorAll<HTMLElement>('[data-theme-control]') ?? [control]
   // Chromium can retarget clicks to HTML while snapshots cover the page.
-  document.addEventListener('click', event => {
+  // Capture before the document's outside-click handlers can close the menu.
+  window.addEventListener('click', event => {
     if (!event.isTrusted || event.button !== 0 ||
         (event.target !== document.documentElement && event.target !== document.body)) return
     const { clientX, clientY } = event
@@ -91,14 +98,18 @@ function steerReveal() {
   const { from, animation } = activeReveal
   if (animation.playState === 'finished') return
   const reverse = resolveTheme(pending.preference) === from
-  if (reverse === (animation.playbackRate < 0)) return
+  if (reverse === activeReveal.reversed) return
+  activeReveal.reversed = reverse
   if (reverse && animation.currentTime === 0) {
-    // Reversing from time zero would rewind to the far edge before playing.
+    // Avoid rewinding a not-yet-started animation to its far edge.
     animation.playbackRate = -1
     animation.finish()
-  } else {
-    animation.reverse()
+    return
   }
+  // Keep the current timeline position even when another click arrives before
+  // Chromium applies the requested playback rate on the next frame.
+  animation.updatePlaybackRate(reverse ? -1 : 1)
+  if (animation.playState === 'paused') animation.play()
 }
 
 async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeName, update: () => Promise<void>) {
@@ -110,6 +121,7 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
   root.style.setProperty('--theme-clip-large', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)')
   root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
   const clickRelay = new AbortController()
+  const previousPreference = preference.value
   try {
     preserveThemeControlClicks(origin.control, clickRelay.signal)
     const transition = document.startViewTransition(async () => {
@@ -132,22 +144,28 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
         item => 'animationName' in item && item.animationName === 'st-theme-radius',
       )
       if (animation) {
-        activeReveal = { from, animation }
+        const reveal = { from, animation, reversed: false }
+        activeReveal = reveal
         steerReveal()
         await animation.finished
         activeReveal = undefined
-        const visibleTheme = animation.playbackRate < 0 ? from : theme
+        const visibleTheme = reveal.reversed ? from : theme
+        let settledPreference = reveal.reversed ? previousPreference : preference.value
         if (pending && resolveTheme(pending.preference) === visibleTheme) {
-          // Match the live DOM to the finishing snapshot before removing it.
-          const { preference: next } = pending
+          settledPreference = pending.preference
           pending = undefined
-          commitTheme(next, visibleTheme)
+        }
+        if (reveal.reversed || settledPreference !== preference.value) {
+          commitTheme(settledPreference, visibleTheme)
           await nextTick()
+          await afterPaint()
         }
       }
     } catch {
-      // A skipped or canceled animation still settles through the transition.
+      // The browser may skip capture when the document becomes hidden.
     }
+    // Release the paused snapshot group once the reveal and any reversed commit settle.
+    transition.skipTransition()
     await transition.finished
   } finally {
     activeReveal = undefined
@@ -170,6 +188,8 @@ async function applyRequest({ preference: value, origin }: ThemeRequest) {
   const update = async () => {
     commitTheme(value, theme)
     committed = true
+    await nextTick()
+    // Chart wrappers schedule their canvas updates after the Vue flush.
     await nextTick()
   }
   try {

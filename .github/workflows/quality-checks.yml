@@ -52,6 +52,10 @@ jobs:
         id: install
         run: bun install --frozen-lockfile
 
+      - name: 归属信息一致性
+        id: attribution
+        run: bun run attribution:check
+
       - name: ESLint
         id: lint
         run: bun run lint:check
@@ -123,6 +127,10 @@ jobs:
         id: surface
         run: bun scripts/check-theme-surface.ts
 
+      - name: 滚动条统一检查
+        id: scrollbars
+        run: bun run check:scrollbars
+
       - name: 准备上游源码（内核漂移检查用）
         id: upstream
         # 和本地走同一个脚本：codeload 归档 + 只解 frontend/src，不需要 git
@@ -140,6 +148,7 @@ jobs:
           INSTALL: ${{ steps.install.outcome }}
           BOUNDARIES: ${{ steps.boundaries.outcome }}
           SURFACE: ${{ steps.surface.outcome }}
+          SCROLLBARS: ${{ steps.scrollbars.outcome }}
           UPSTREAM: ${{ steps.upstream.outcome }}
           KERNEL: ${{ steps.kernel.outcome }}
         shell: bash
@@ -152,6 +161,7 @@ jobs:
             echo "- **依赖安装：** ${INSTALL}"
             echo "- **四区边界：** ${BOUNDARIES}"
             echo "- **主题底色/高度口径：** ${SURFACE}"
+            echo "- **滚动条统一：** ${SCROLLBARS}"
             echo "- **上游仓库准备：** ${UPSTREAM}"
             echo "- **内核区漂移：** ${KERNEL}"
             if [[ "${JOB_STATUS}" == "success" ]]; then

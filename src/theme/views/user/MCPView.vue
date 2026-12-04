@@ -4,7 +4,7 @@
       <div class="st-shell">
         <div class="mcp__grid">
           <!-- 连接信息 -->
-          <section class="st-card st-card--pad mcp__connect st-reveal" style="--i: 2" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
+          <section class="st-card st-card--pad mcp__connect" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
             <div class="mcp__connect-head">
               <h2 id="mcp-connection-title" class="st-display-3">{{ t('mcp.connectionTitle') }}</h2>
               <p class="st-body">{{ t('mcp.connectionDescription') }}</p>
@@ -29,10 +29,16 @@
                 <button
                   data-testid="copy-endpoint"
                   class="st-btn st-btn--primary mcp__copy"
+                  :class="{ 'mcp__copy--done': copied }"
                   type="button"
                   :disabled="!endpoint || connectionLoading"
+                  :title="copied ? t('common.copied') : t('mcp.copyEndpoint')"
+                  :aria-label="copied ? t('common.copied') : t('mcp.copyEndpoint')"
                   @click="copyToClipboard(endpoint)"
-                >{{ t('mcp.copyEndpoint') }}</button>
+                >
+                  <Icon :name="copied ? 'check' : 'copy'" size="sm" :stroke-width="2" aria-hidden="true" />
+                  <span class="mcp__copy-label">{{ copied ? t('common.copied') : t('mcp.copyEndpoint') }}</span>
+                </button>
               </div>
 
               <!-- 未开启 / 取不到：先讲人话，再放技术原文 -->
@@ -163,6 +169,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mcpAPI, type MCPGrant } from '@/api/mcp'
 import BaseDialog from '@/theme/components/common/BaseDialog.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
@@ -170,7 +177,7 @@ import { formatDate } from '@/utils/format'
 
 const { t, locale } = useI18n()
 const appStore = useAppStore()
-const { copyToClipboard } = useClipboard()
+const { copied, copyToClipboard } = useClipboard()
 const endpoint = ref('')
 const connectionLoading = ref(false)
 const connectionError = ref('')
@@ -320,6 +327,16 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp__endpoint { display: flex; gap: 8px; align-items: stretch; }
 .mcp__endpoint-input { min-height: 46px; font-family: var(--st-font-mono); font-size: 0.82rem; }
 .mcp__endpoint .st-btn { flex-shrink: 0; min-height: 46px; }
+.mcp__copy { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+/* 文案在「复制地址 / 已复制」之间切换时保持按钮宽度稳定 */
+.mcp__copy-label { min-width: 4em; text-align: left; }
+/* 复制成功：短暂切成成功色，给出明确对勾反馈（2s 后由 useClipboard 自动复位） */
+.mcp__copy--done {
+  border-color: color-mix(in srgb, var(--st-ok) 35%, transparent);
+  background: var(--st-ok-soft);
+  color: var(--st-ok);
+  box-shadow: none;
+}
 
 /* ---- 未开启 / 取不到：人话在前，技术原文退到最后 ---- */
 .mcp__notice {

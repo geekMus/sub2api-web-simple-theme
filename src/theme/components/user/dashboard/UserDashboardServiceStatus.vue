@@ -10,7 +10,7 @@ import { formatMonitorMs, formatMonitorNumber, formatMonitorPercent, formatMonit
 import { getChannelMonitorMode, getChannelMonitorRefreshIntervalSeconds, isChannelMonitorRouteEnabled } from '@/utils/featureFlags'
 import { formatDateTime, formatTime } from '@/utils/format'
 
-const PREVIEW_LIMIT = 4
+const PREVIEW_LIMIT = 3
 const PROBE_LIMIT = 8
 const V2_DEFAULT_REFRESH_SECONDS = 300
 const recentFilter: MonitorFilter = { range: '90m', platforms: [], groupIds: [], models: [] }
@@ -247,14 +247,14 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 </template>
 
 <style scoped>
-.dash-service { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dash-service { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dash-service__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 41px;
-  padding-bottom: 8px;
+  min-height: 36px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--st-line);
 }
 .dash-service__actions { display: flex; flex: none; align-items: center; gap: 4px; }
@@ -277,7 +277,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 .dash-service__bar { height: 24px; border-radius: var(--st-r-xs); }
 .dash-service__window { color: var(--st-ink-2); font-size: 0.76rem; }
 .dash-service__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.dash-service__metrics > div { min-width: 0; padding: 10px; border-radius: var(--st-r-sm); background: var(--st-bg-soft); }
+.dash-service__metrics > div { min-width: 0; padding: 8px; border-radius: var(--st-r-sm); background: var(--st-bg-soft); }
 .dash-service__metrics dt { color: var(--st-ink-2); font-size: 0.76rem; overflow-wrap: anywhere; }
 .dash-service__metrics dd { margin-top: 4px; font-size: 1.12rem; font-weight: 600; overflow-wrap: anywhere; }
 .dash-service__distribution { display: flex; gap: 2px; height: 6px; overflow: hidden; border-radius: var(--st-r-xs); }
@@ -292,8 +292,8 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'identity availability' 'history status';
   align-items: center;
-  gap: 6px 10px;
-  padding: 8px 0;
+  gap: 5px 10px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--st-line);
   font-size: 0.76rem;
 }

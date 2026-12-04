@@ -55,6 +55,7 @@
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
+                :visible-rows="3"
                 show-series-markers
                 :loading="modelStatsLoading"
                 :show-source-toggle="false"
@@ -70,6 +71,7 @@
               <GroupDistributionChart
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
+                :visible-rows="3"
                 :loading="chartsLoading"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
@@ -1302,10 +1304,6 @@ onUnmounted(() => {
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 200px; min-height: 0; }
 .chart--distribution :deep(:is(.chart-skeleton, .chart-empty)) { height: 124px; min-height: 0; }
 .chart--distribution :deep(.distribution-layout) { --distribution-ring: clamp(82px, 22cqi, 108px); column-gap: 8px; }
-.chart--distribution :deep(.distribution-table-wrap) { max-height: 132px; }
-.chart--distribution :deep(.distribution-table > thead > tr > :first-child) { width: 26%; }
-.chart--distribution :deep(.distribution-table > thead > tr > :is(:nth-child(2), :last-child)) { width: 19%; }
-.chart--distribution :deep(.distribution-table > thead > tr > :nth-child(3)) { width: 18%; }
 @container usage-charts (max-width: 999px) {
   .chart--distribution :deep(.chart-box:has(.distribution-layout)) {
     display: grid;

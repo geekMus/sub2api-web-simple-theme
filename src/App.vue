@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ConfigProvider } from 'reka-ui'
 import Toast from '@/theme/components/common/Toast.vue'
 import NavigationProgress from '@/theme/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/upstream/components/admin/AdminComplianceDialog.vue'
@@ -20,6 +21,14 @@ const authStore = useAuthStore()
 /** 控制台：登录 + 控制台路由（含公开的模型广场）时，由 App 提供常驻外壳。
     桌面端侧栏常驻；窄屏侧栏隐藏、入口挂顶栏菜单按钮 + 抽屉（见 ConsoleShell）。 */
 const CONSOLE_ROUTE_NAMES = new Set(['ModelPlaza', 'UserAvailableChannels'])
+
+// Reka measures the gutter and locks scrolling. The user shell uses that one
+// measurement in CSS for both the document and fixed navigation.
+const scrollBodyConfig = computed(() => {
+  const isAdminPage =
+    route.meta?.requiresAdmin === true || String(route.path ?? '').startsWith('/admin')
+  return isAdminPage
+})
 
 /**
  * 是否套用户端控制台外壳（ConsoleShell）。
@@ -183,6 +192,7 @@ onMounted(async () => {
 </script>
 
 <template>
+  <ConfigProvider :scroll-body="scrollBodyConfig">
   <NavigationProgress />
   <!-- PC 控制台外壳放在路由之外：切页时导航不重挂载，滑块/过渡才能连续 -->
   <ConsoleShell v-if="consoleChrome">
@@ -192,4 +202,5 @@ onMounted(async () => {
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog v-if="route.meta.requiresAdmin === true" />
+  </ConfigProvider>
 </template>

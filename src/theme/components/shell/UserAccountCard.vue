@@ -15,7 +15,9 @@
       <span class="uac__balance-label">{{ c('nav.balance') }}</span>
       <div class="uac__balance-row">
         <span class="uac__balance-num st-num">{{ money }}</span>
-        <router-link v-if="billing.showBillingCenter" to="/topup" class="uac__topup" @click="emit('navigate')">
+        <!-- 只有「余额充值」真可用时才显示充值快捷键：
+             充值中心可能仅因订阅/已购订阅而存在（subscription_only、支付关闭），此时里面没有充值入口。 -->
+        <router-link v-if="billing.canRecharge" to="/topup" class="uac__topup" @click="emit('navigate')">
           {{ c('nav.rechargeShort') }}
         </router-link>
       </div>

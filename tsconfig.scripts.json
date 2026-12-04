@@ -18,11 +18,10 @@
   },
   "include": [
     "scripts/devstack/**/*.ts",
+    "scripts/lib/**/*.ts",
     "scripts/*.ts",
     "scripts/dev/*.ts",
     "scripts/env.ts",
-    "scripts/dev-agent-import.ts",
-    "scripts/agent-import-config.ts",
     "scripts/types/**/*.d.ts"
   ]
 }

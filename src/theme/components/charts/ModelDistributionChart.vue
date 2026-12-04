@@ -29,10 +29,16 @@
       class="distribution-layout"
     >
       <div class="distribution-ring">
-        <Doughnut :data="chartData" :options="doughnutOptions" />
+        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.modelDistribution')">
-        <table class="distribution-table st-num">
+      <div
+        class="distribution-table-wrap"
+        :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        role="region"
+        :tabindex="visibleRows ? undefined : 0"
+        :aria-label="t('admin.dashboard.modelDistribution')"
+      >
+        <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
               <th scope="col">{{ t('admin.dashboard.model') }}</th>
@@ -43,10 +49,10 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="(model, index) in displayModelStats" :key="model.model">
               <tr
-                class="border-t chart-tr"
+                class="border-t chart-tr distribution-row"
                 :class="enableBreakdown ? 'cursor-pointer chart-tr--click' : ''"
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
@@ -111,7 +117,7 @@
     </div>
     <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="chart-body">
       <div class="chart-doughnut">
-        <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
+        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
       <div class="chart-tablewrap">
         <table class="chart-table">
@@ -171,8 +177,10 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { themeUpdating } from '@/utils/theme-transition'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
@@ -234,6 +242,7 @@ const props = withDefaults(defineProps<{
   showSourceToggle?: boolean
   showMetricToggle?: boolean
   enableBreakdown?: boolean
+  visibleRows?: number
   showAccountCost?: boolean
   rankingLoading?: boolean
   rankingError?: boolean
@@ -330,6 +339,11 @@ const displayModelStats = computed(() => {
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
+
+const distributionBody = useDistributionTableLimit(
+  () => props.visibleRows,
+  () => displayModelStats.value,
+)
 
 const chartData = computed(() => {
   if (!displayModelStats.value.length) return null
@@ -512,7 +526,7 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-box__title--mb { margin-bottom: 2px; }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
-.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
+.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; flex: 1; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .chart-table th { padding-bottom: 8px; font-weight: 400; white-space: nowrap; color: var(--st-ink-3); }
 .chart-table td { padding: 6px 6px; white-space: nowrap; }

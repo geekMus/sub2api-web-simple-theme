@@ -1300,7 +1300,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__col, .pay__subscriptions { display: grid; gap: var(--pay-gap); min-width: 0; }
 .pay__plans { gap: var(--pay-gap); }
 .pay__card { display: grid; gap: var(--pay-gap); min-width: 0; }
-.pay__side { display: flex; flex-direction: column; gap: var(--pay-gap); min-width: 0; }
+.pay__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .pay__side--solo { grid-column: 1 / -1; }
 .pay__contact { min-width: 0; }
 .pay__empty { padding-block: 28px; }
@@ -1477,7 +1477,6 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
   justify-content: center;
   padding: 16px;
   background: var(--st-overlay);
-  backdrop-filter: blur(4px);
 }
 .pay__modal {
   position: relative;

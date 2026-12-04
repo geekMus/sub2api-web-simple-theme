@@ -569,12 +569,13 @@
 
           <div class="md:col-span-2">
             <label class="input-label">API Key</label>
-            <select v-model.number="form.apiKeyId" class="input" :disabled="loadingKeys">
-              <option :value="0">{{ loadingKeys ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') }}</option>
-              <option v-for="key in geminiApiKeys" :key="key.id" :value="key.id">
-                {{ key.name }} · {{ key.group?.name || 'Gemini' }}
-              </option>
-            </select>
+            <Select
+              :model-value="form.apiKeyId"
+              :options="formApiKeyOptions"
+              :disabled="loadingKeys"
+              class="form-select w-full"
+              @update:model-value="setFormApiKey"
+            />
             <p v-if="!loadingKeys && geminiApiKeys.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
               {{ t('batchImage.create.noKeysHint') }}
             </p>
@@ -582,13 +583,13 @@
 
           <div>
             <label class="input-label">{{ t('batchImage.create.model') }}</label>
-            <select v-model="form.model" class="input" :disabled="loadingModels || availableBatchImageModels.length === 0">
-              <option v-if="loadingModels" value="">{{ batchImageText('loadingModels') }}</option>
-              <option v-else-if="availableBatchImageModels.length === 0" value="">{{ batchImageText('noModels') }}</option>
-              <option v-for="model in availableBatchImageModels" :key="model.value" :value="model.value">
-                {{ model.label }}
-              </option>
-            </select>
+            <Select
+              :model-value="form.model"
+              :options="formModelOptions"
+              :disabled="loadingModels || availableBatchImageModels.length === 0"
+              class="form-select w-full"
+              @update:model-value="setFormModel"
+            />
             <p v-if="modelLoadError" class="input-hint text-amber-600 dark:text-amber-400">
               {{ modelLoadError }}
             </p>
@@ -607,11 +608,12 @@
 
           <div>
             <label class="input-label">{{ t('batchImage.create.outputFormat') }}</label>
-            <select v-model="form.responseMimeType" class="input">
-              <option value="image/png">PNG</option>
-              <option value="image/jpeg">JPEG</option>
-              <option value="image/webp">WebP</option>
-            </select>
+            <Select
+              :model-value="form.responseMimeType"
+              :options="responseMimeOptions"
+              class="form-select w-full"
+              @update:model-value="setResponseMime"
+            />
           </div>
 
           <div>
@@ -642,16 +644,13 @@
                 class="input h-9 text-sm"
                 :placeholder="t('batchImage.create.customIdPlaceholder')"
               />
-              <select
-                v-model.number="outputCountDraft"
-                class="batch-output-count-select input h-9 text-sm"
-                :title="t('batchImage.create.outputCountPerPrompt')"
+              <Select
+                :model-value="outputCountDraft"
+                :options="outputCountSelectOptions"
+                class="batch-output-count-select"
                 :aria-label="t('batchImage.create.outputCountPerPrompt')"
-              >
-                <option v-for="count in outputCountOptions" :key="count" :value="count">
-                  {{ t('batchImage.create.outputCountOption', { n: count }, count) }}
-                </option>
-              </select>
+                @update:model-value="setOutputCountDraft"
+              />
               <label
                 class="btn btn-secondary h-9 cursor-pointer justify-center text-sm"
                 :class="referenceImageDrafts.length >= selectedModelReferenceLimit ? 'pointer-events-none opacity-60' : ''"
@@ -985,6 +984,58 @@ const apiKeyFilterOptions = computed<SelectOption[]>(() => [
     label: key.name || `API Key #${key.id}`,
   })),
 ])
+
+const formApiKeyOptions = computed<SelectOption[]>(() => [
+  {
+    value: 0,
+    label: loadingKeys.value ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder'),
+  },
+  ...geminiApiKeys.value.map(key => ({
+    value: key.id,
+    label: `${key.name} · ${key.group?.name || 'Gemini'}`,
+  })),
+])
+
+const formModelOptions = computed<SelectOption[]>(() => {
+  if (loadingModels.value) return [{ value: '', label: batchImageText('loadingModels') }]
+  if (availableBatchImageModels.value.length === 0) return [{ value: '', label: batchImageText('noModels') }]
+  return availableBatchImageModels.value.map(model => ({ value: model.value, label: model.label }))
+})
+
+const responseMimeOptions: SelectOption[] = [
+  { value: 'image/png', label: 'PNG' },
+  { value: 'image/jpeg', label: 'JPEG' },
+  { value: 'image/webp', label: 'WebP' },
+]
+
+const outputCountSelectOptions = computed<SelectOption[]>(() =>
+  outputCountOptions.map(count => ({
+    value: count,
+    label: t('batchImage.create.outputCountOption', { n: count }, count),
+  })),
+)
+
+function setFormApiKey(value: string | number | boolean | null): void {
+  const id = Number(value)
+  if (Number.isFinite(id)) form.apiKeyId = id
+}
+
+function setFormModel(value: string | number | boolean | null): void {
+  form.model = typeof value === 'string' ? value : ''
+}
+
+function setResponseMime(value: string | number | boolean | null): void {
+  if (value === 'image/png' || value === 'image/jpeg' || value === 'image/webp') {
+    form.responseMimeType = value
+  }
+}
+
+function setOutputCountDraft(value: string | number | boolean | null): void {
+  const count = Number(value)
+  if (Number.isInteger(count) && count >= 1 && count <= BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM) {
+    outputCountDraft.value = count
+  }
+}
 
 const selectedRows = computed(() =>
   batchJobs.value.filter(job => selectedJobIds.value.has(job.id)),
@@ -2700,14 +2751,17 @@ onBeforeUnmount(() => {
   user-select: text;
 }
 
-.batch-output-count-select {
+.batch-output-count-select { width: 100%; }
+.batch-output-count-select :deep(.select-trigger) {
   height: 36px;
   min-height: 36px;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 14px;
-  padding-right: 34px;
-  line-height: 36px;
+  padding: 0 9px;
+  font-size: 0.8rem;
+}
+.form-select :deep(.select-trigger) {
+  width: 100%;
+  min-height: 40px;
+  height: 40px;
 }
 
 /* —— 页面视觉：筛选 / 批量条 / 空态 / 表格适配 —— */
