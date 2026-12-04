@@ -44,6 +44,14 @@ const KNOWN_SHA256: Record<string, string> = {
   'postgres-windows-amd64.jar': 'f6c6499661eb7064d2be60833e0e53621e42a880309ae5b82aa0f93eaed02df2',
   'redis-win64.zip': '018ea18a35876383cbb5f4cd0258adfc87747cf9d619bce1cf73a2e36f720ccf',
   'sub2api_0.2.26_windows_amd64.zip': 'd22bb44bde85b2ebb6e19d8396a97604022f74c941ab6d9ef10a0ce59129bae9',
+  'sub2api_0.2.26_darwin_amd64.tar.gz': '27f4d5e578c65ae26769e6d5e8275b95cf7a97d3a3d9712c213924a836719e47',
+  'sub2api_0.2.26_darwin_arm64.tar.gz': '0443e74fbea57791c78264add11499e5056bf6a0a10ecbec22c626252f88d266',
+  'sub2api_0.2.26_linux_amd64.tar.gz': '7bcdc015e2ef8f88e899525daedc7cc924075657823f7e532aa9da4323837db3',
+  'sub2api_0.2.26_linux_arm64.tar.gz': 'ee7f2fe415e97364e39bfbef583d1615912ed54ce9a59e293d1facc291a210c5',
+  'postgres-darwin-amd64.jar': '0be7111599308e8a670ae72e9512a4b902dabe3e2e0cda0539a0447a5bdacb26',
+  'postgres-darwin-arm64v8.jar': '53b2672c602e16e4c94fb56b9aa68cc26a0bbb0df851f256f41a2cdbeccc9cb6',
+  'postgres-linux-amd64.jar': 'd983cee24678490199e1684d6a93f49f84673696cb6f0db64e880a4cf233017b',
+  'postgres-linux-arm64v8.jar': '9d113402f70f4d134250916319ad83e87cba3796bd73a606c28dbabd326b4fa3',
 }
 
 export type ComponentSource =
