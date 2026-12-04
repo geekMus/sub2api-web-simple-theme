@@ -138,7 +138,7 @@ async function loadRecent() {
     const res = await usageAPI.query({
       ...getDashboardDateRange('last7Days'),
       page: 1,
-      page_size: 12,
+      page_size: 4,
       sort_by: 'created_at',
       sort_order: 'desc',
     })
@@ -237,18 +237,21 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.dash { padding-top: clamp(10px, 1vw, 16px); }
-.dash__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); container-type: inline-size; }
-.dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
-.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
+.dash { padding-top: clamp(8px, 0.8vw, 12px); }
+.dash__inner { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+.dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.dash__bottom { align-items: start; }
+.dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.dash__overview :deep(.st-card),
+.dash__bottom :deep(.st-card) { padding: 14px 16px; }
 .dash__notice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 48px;
-  padding: 9px 12px;
+  min-height: 42px;
+  padding: 7px 12px;
   border-radius: var(--st-r-md);
   font: inherit;
   text-align: start;
