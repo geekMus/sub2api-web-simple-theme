@@ -50,11 +50,11 @@
 | 改内核补丁校验 | `scripts/check-kernel-drift.ts` + `docs/KERNEL-PATCHES.md` |
 | 改上游同步 | `scripts/sync-upstream.ts` |
 | 截图 / 巡检 | `scripts/dev/shot.ts`、`scripts/dev/verify.ts`（见 [verify.md](./verify.md)） |
-| 改开发栈 | `scripts/devstack/**` + `docs/DEVSTACK.md` |
+| 改开发栈 | `scripts/devstack/**` + `docs/DEVSTACK.md`（命令、端口、环境、日志） |
 | 改文档 | `README.md`、`AGENTS.md`、`agents/**`、`docs/**` |
 
 ## 基线
 
-- 路由：64 条（38 用户端 / 25 管理端与 setup / 1 扩展）。
+- 路由集中定义在 `src/router/index.ts`。
 - 设计令牌与组件类集中在 `src/theme/styles/simple-theme.css`（`--st-*` / `.st-*`）。
-- 内核补丁 17 条，见 `docs/KERNEL-PATCHES.md`。
+- 内核补丁登记见 `docs/KERNEL-PATCHES.md`，由 `bun run check:kernel` 校验。
