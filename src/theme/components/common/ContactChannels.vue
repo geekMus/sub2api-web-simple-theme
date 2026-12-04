@@ -11,6 +11,11 @@ import {
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 
+const props = withDefaults(defineProps<{
+  /** 窄栏（兑换码侧栏、充值中心侧栏）用两行：信息在上、按钮在下一行左对齐 */
+  stacked?: boolean
+}>(), { stacked: false })
+
 const appStore = useAppStore()
 const { locale } = useI18n()
 const { copyToClipboard } = useClipboard()
@@ -59,30 +64,37 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 </script>
 
 <template>
-  <section v-if="visible" class="contact-row" :aria-label="lc('客服联系方式', 'Support contact')">
+  <section
+    v-if="visible"
+    class="contact-row"
+    :class="{ 'contact-row--stacked': props.stacked }"
+    :aria-label="lc('客服联系方式', 'Support contact')"
+  >
     <div class="contact-row__channels">
       <div v-for="channel in parsed.channels" :key="channel.kind" class="contact-row__channel">
-        <span class="contact-row__glyph" aria-hidden="true">
-          <Icon :name="channel.kind === 'qq' ? 'users' : 'chatBubble'" size="sm" />
-        </span>
-        <span class="contact-row__name">{{ nameOf(channel) }}</span>
-
-        <!-- 号码即复制入口：点号码复制，号码后显示已复制状态 -->
-        <template v-if="channel.id">
-          <button
-            type="button"
-            class="contact-row__id"
-            :title="lc('点击复制', 'Click to copy')"
-            :aria-label="`${lc('复制', 'Copy')} ${idLabel(channel)} ${channel.id}`"
-            @click="copyId(channel)"
-          >
-            {{ channel.id }}
-          </button>
-          <span v-if="copiedKey === channel.kind" class="contact-row__copied" role="status">
-            <Icon name="check" size="xs" aria-hidden="true" />
-            {{ lc('已复制', 'Copied') }}
+        <span class="contact-row__identity">
+          <span class="contact-row__glyph" aria-hidden="true">
+            <Icon :name="channel.kind === 'qq' ? 'users' : 'chatBubble'" size="sm" />
           </span>
-        </template>
+          <span class="contact-row__name">{{ nameOf(channel) }}</span>
+
+          <!-- 号码即复制入口：点号码复制，号码后显示已复制状态 -->
+          <template v-if="channel.id">
+            <button
+              type="button"
+              class="contact-row__id"
+              :title="lc('点击复制', 'Click to copy')"
+              :aria-label="`${lc('复制', 'Copy')} ${idLabel(channel)} ${channel.id}`"
+              @click="copyId(channel)"
+            >
+              {{ channel.id }}
+            </button>
+            <span v-if="copiedKey === channel.kind" class="contact-row__copied" role="status">
+              <Icon name="check" size="xs" aria-hidden="true" />
+              {{ lc('已复制', 'Copied') }}
+            </span>
+          </template>
+        </span>
 
         <!-- 只有二维码和链接需要按钮，带图标 + 文字，避免看不出是做什么的 -->
         <span v-if="channel.qr || channel.url" class="contact-row__actions">
@@ -157,7 +169,19 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
   background: var(--st-bg);
 }
 .contact-row__channels { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-.contact-row__channel { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+/* 信息组与操作组分成两列：宽卡片时按钮靠右同一行；窄卡片（如兑换页 300px 侧栏）
+   由容器查询自动把操作组换到下一行并靠左，避免两个按钮孤零零飘在右下角。 */
+.contact-row__channel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+/* 窄侧栏：按钮换到第二行并左对齐，不右飘 */
+.contact-row--stacked .contact-row__channel { grid-template-columns: minmax(0, 1fr); }
+.contact-row--stacked .contact-row__actions { justify-self: start; }
+.contact-row__identity { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .contact-row__glyph { display: inline-flex; flex: none; color: var(--st-brand-text); }
 .contact-row__name {
   flex: none;
@@ -202,7 +226,7 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 }
 
 /* 二维码 / 链接：小胶囊按钮，图标 + 文字 */
-.contact-row__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.contact-row__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; justify-self: end; }
 .contact-row__act {
   display: inline-flex;
   align-items: center;
@@ -270,8 +294,11 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 .contact-row__qr-title { margin: 0; color: var(--st-ink-2); font-size: 0.76rem; font-weight: 550; text-align: center; }
 .contact-row__qr-hint { margin: 0; color: var(--st-ink-3); font-size: 0.7rem; line-height: 1.4; text-align: center; }
 
+/* 手机宽度统一换行，避免任何页面出现按钮挤在右侧一行 */
 @media (max-width: 479px) {
   .contact-row { padding-inline: 10px; }
+  .contact-row__channel { grid-template-columns: minmax(0, 1fr); }
+  .contact-row__actions { justify-self: start; }
   .contact-row__act { height: 32px; padding-inline: 10px; }
 }
 </style>

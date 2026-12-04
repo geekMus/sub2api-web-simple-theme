@@ -150,7 +150,7 @@
               <li>{{ t('redeem.codeRule2') }}</li>
             </ul>
           </div>
-          <ContactChannels class="redeem__contact" />
+          <ContactChannels class="redeem__contact" stacked />
         </aside>
       </div>
     </section>
