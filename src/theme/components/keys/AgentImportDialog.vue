@@ -60,6 +60,17 @@
         </button>
       </div>
 
+      <div v-if="channelsProbed && channel === 'file'" class="agent-import__helper" role="note">
+        <span class="agent-import__helper-icon"><Icon name="infoCircle" size="sm" /></span>
+        <div class="agent-import__helper-copy">
+          <strong>{{ t('keys.agentImport.fileTitle') }}</strong>
+          <span>{{ t('keys.agentImport.fileDesc') }}</span>
+        </div>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="copyHomePath">
+          {{ copiedHomePath ? t('keys.agentImport.copiedPath') : t('keys.agentImport.copyHomePath') }}
+        </button>
+      </div>
+
       <div class="agent-import__list">
         <button
           v-for="option in importOptions"
@@ -105,6 +116,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useClipboard } from '@/composables/useClipboard'
 import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import magpieIcon from '@/assets/icons/tools/magpie.png'
@@ -125,6 +137,7 @@ import {
   AGENT_CONFIG_PATHS,
   ensureDirectoryPermission,
   findDshPatchFile,
+  looksLikeHomeDirectory,
   getStoredHandle,
   pickHomeDirectory,
   readHandleText,
@@ -152,6 +165,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { copied: copiedHomePath, copyToClipboard: copyText } = useClipboard()
+
+function copyHomePath() {
+  void copyText('%USERPROFILE%', t('keys.agentImport.copyHomePath'))
+}
 
 const models = ref<string[]>([])
 const selectedModels = ref<string[]>([])
@@ -368,6 +386,10 @@ async function importToAgent(target: AgentImportTarget) {
       if (!home) {
         home = await pickHomeDirectory()
         if (!home) return
+        if (!(await looksLikeHomeDirectory(home))) {
+          emit('error', t('keys.agentImport.notHome'))
+          return
+        }
         void storeHandle('home', home)
       }
       let fileHandle: ConfigFileHandle | null = null

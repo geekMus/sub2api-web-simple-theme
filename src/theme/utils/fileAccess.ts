@@ -31,6 +31,8 @@ interface OpenFilePickerOptions {
 
 interface DirectoryPickerOptions {
   mode?: 'read' | 'readwrite'
+  /** 打开时的起始位置；documents 是用户主目录的下一级，上一级即主目录 */
+  startIn?: 'desktop' | 'documents' | 'downloads' | 'music' | 'pictures' | 'videos'
 }
 
 type OpenFilePicker = (options?: OpenFilePickerOptions) => Promise<ConfigFileHandle[]>
@@ -142,11 +144,25 @@ export async function pickHomeDirectory(): Promise<ConfigDirectoryHandle | null>
   const picker = getDirectoryPicker()
   if (!picker) return null
   try {
-    return await picker({ mode: 'readwrite' })
+    // 从「文档」开始：它是主目录的下一级，点一次「上一级」即可到主目录
+    return await picker({ mode: 'readwrite', startIn: 'documents' })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return null
     throw error
   }
+}
+
+/** 目录里是否至少有一个目标客户端的配置目录，用于识别选错目录。 */
+export async function looksLikeHomeDirectory(handle: ConfigDirectoryHandle): Promise<boolean> {
+  for (const name of ['.workbuddy', '.zcode', '.dsh']) {
+    try {
+      await handle.getDirectoryHandle(name)
+      return true
+    } catch {
+      // 继续检查下一个
+    }
+  }
+  return false
 }
 
 export async function ensureDirectoryPermission(handle: ConfigDirectoryHandle): Promise<boolean> {
