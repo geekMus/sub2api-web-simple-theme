@@ -128,8 +128,10 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
   position: relative;
   grid-template-columns: 28px minmax(0, 1fr) max-content max-content max-content;
   min-height: 0;
+  max-block-size: 17rem;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 

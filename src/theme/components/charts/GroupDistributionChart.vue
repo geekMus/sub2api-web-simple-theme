@@ -16,7 +16,7 @@
       <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap">
+      <div class="distribution-table-wrap" tabindex="0" role="region" :aria-label="t('admin.dashboard.groupDistribution')">
         <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">

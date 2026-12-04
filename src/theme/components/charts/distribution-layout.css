@@ -14,13 +14,18 @@
   width: var(--distribution-ring);
   height: var(--distribution-ring);
 }
-/* 卡片内的分布表不再单独滚动：行数多时让卡片随内容长高，交给页面滚动，
-   避免在卡片右侧出现一条飘在留白里的内滚动条。 */
+/* 分布表像普通表格一样固定高度、在表内滚动；滚动条只出现在表格内容区，
+   卡片本身不随行数增长。可见的表格边框把滚动条明确圈在内容区里。 */
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
-  max-height: none;
-  overflow: visible;
+  max-height: 220px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-sm);
+  background: var(--st-bg);
 }
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .st-root .distribution-table {
@@ -40,6 +45,9 @@
   font-size: inherit;
 }
 .st-root .distribution-table > thead > tr > th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
