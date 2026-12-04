@@ -1121,7 +1121,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                   </div>
                 </template>
                 </div>
-                <ContactChannels class="pay__contact" />
+                <ContactChannels v-if="enabledMethods.length" class="pay__contact" />
               </div>
             </div>
 
