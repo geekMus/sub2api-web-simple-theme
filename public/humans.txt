@@ -1,4 +1,4 @@
-/* TEAM */
+﻿/* TEAM */
   维护者: geekMus
   仓库: https://github.com/geekMus/sub2api-web-simple-theme
 

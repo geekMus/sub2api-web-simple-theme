@@ -218,7 +218,9 @@ function main(): void {
 
   // 2) humans.txt
   const humans = [
-    '/* TEAM */',
+    // 加 UTF-8 BOM：静态托管常把 .txt 作为 text/plain（不带 charset），
+    // 浏览器会按系统区域编码（如 GBK）猜测，中文会乱码；BOM 可强制按 UTF-8 解码。
+    '\uFEFF/* TEAM */',
     '  维护者: ' + author,
     '  仓库: ' + repo,
     '',
