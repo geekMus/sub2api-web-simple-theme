@@ -224,7 +224,7 @@ const importOptions = computed(() => {
       description: t('keys.agentImport.workbuddyDesc'),
       logo: workbuddyIcon,
       recommended: false,
-      placement: '~/.workbuddy/models.json',
+      placement: '%USERPROFILE%\\.workbuddy\\models.json',
     },
     {
       id: 'dsh' as const,
@@ -232,7 +232,7 @@ const importOptions = computed(() => {
       description: t('keys.agentImport.dshDesc'),
       logo: deepseekHarnessIcon,
       recommended: false,
-      placement: '~/.dsh/profiles/<profile>/cordis.patch.yml',
+      placement: '%USERPROFILE%\\.dsh\\profiles\\<profile>\\cordis.patch.yml',
     },
     {
       id: 'zcode' as const,
@@ -240,7 +240,7 @@ const importOptions = computed(() => {
       description: t('keys.agentImport.zcodeDesc'),
       logo: zcodeIcon,
       recommended: false,
-      placement: '~/.zcode/v2/provider_config.json',
+      placement: '%USERPROFILE%\\.zcode\\v2\\provider_config.json',
     },
   ]
   return codexUnavailable.value ? options.filter((option) => option.id === 'magpie') : options
