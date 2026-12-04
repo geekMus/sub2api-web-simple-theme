@@ -7,7 +7,7 @@
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0 && chartData" class="chart-line">
-      <Line :data="chartData" :options="lineOptions" dataset-id-key="id" />
+      <Line :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="lineOptions" dataset-id-key="id" />
     </div>
     <div
       v-else
@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { themeUpdating } from '@/utils/theme-transition'
 import {
   Chart as ChartJS,
   CategoryScale,

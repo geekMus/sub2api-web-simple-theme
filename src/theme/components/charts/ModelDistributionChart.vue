@@ -29,7 +29,7 @@
       class="distribution-layout"
     >
       <div class="distribution-ring">
-        <Doughnut :data="chartData" :options="doughnutOptions" />
+        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
       </div>
       <div
         class="distribution-table-wrap"
@@ -117,7 +117,7 @@
     </div>
     <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="chart-body">
       <div class="chart-doughnut">
-        <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
+        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
       <div class="chart-tablewrap">
         <table class="chart-table">
@@ -180,6 +180,7 @@ import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { themeUpdating } from '@/utils/theme-transition'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
