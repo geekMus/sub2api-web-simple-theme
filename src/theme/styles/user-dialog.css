@@ -8,12 +8,17 @@
         > header(.modal-heading > title) + body + footer
    ========================================================================== */
 
-/* A solid-color tint avoids live full-viewport backdrop sampling. */
+/* The scrim dims the viewport without live backdrop sampling. */
 .st-dialog-overlay,
 body:has(.st-root) .modal-overlay {
   background: var(--st-overlay);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* Portaled dialogs stay above the blurred content and keep their own geometry. */
+body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) .st-dialog-background {
+  filter: blur(6px);
 }
 
 body:has(.st-root) .modal-content--simple {

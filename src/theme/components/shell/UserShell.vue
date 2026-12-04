@@ -8,7 +8,7 @@
       <span class="st-aurora st-aurora--c"></span>
     </div>
     <UserTopNav />
-    <main class="st-main" :class="{ 'st-main--tabbar': showTabBar }">
+    <main class="st-main st-dialog-background" :class="{ 'st-main--tabbar': showTabBar }">
       <slot />
     </main>
     <UserTabBar v-if="showTabBar" />

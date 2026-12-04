@@ -179,7 +179,7 @@
         </div>
       </header>
 
-      <main class="cc__main">
+      <main class="cc__main st-dialog-background">
         <div :key="route.path" class="cc__page">
           <slot />
         </div>
@@ -720,9 +720,8 @@ onBeforeUnmount(() => {
   padding: 12px;
   border: 1px solid var(--st-line);
   border-radius: 28px;
-  background: color-mix(in srgb, var(--st-bg) 82%, transparent);
+  background: var(--st-frosted-surface);
   box-shadow: var(--st-shadow-2);
-  backdrop-filter: blur(22px) saturate(160%);
   user-select: none;
   transition: width var(--cc-rail-duration) var(--cc-rail-ease),
     padding-inline var(--cc-rail-duration) var(--cc-rail-ease);
@@ -1019,7 +1018,7 @@ onBeforeUnmount(() => {
   position: relative;
   pointer-events: auto;
 }
-/* 底板常驻，滚动状态只改变透明度，避免重新创建背景与毛玻璃图层。 */
+/* 底板常驻，滚动状态只改变透明度。 */
 .cc__top::before {
   content: '';
   position: absolute;
@@ -1028,7 +1027,7 @@ onBeforeUnmount(() => {
   border: 1px solid color-mix(in srgb, var(--st-line-2) 70%, transparent);
   border-block-start: 0;
   border-radius: 0 0 var(--st-r-lg) var(--st-r-lg);
-  background: var(--st-bg);
+  background: var(--st-frosted-surface);
   box-shadow: var(--st-shadow-2);
   pointer-events: none;
   opacity: 0;
@@ -1037,13 +1036,6 @@ onBeforeUnmount(() => {
 .cc__top--scrolled::before {
   opacity: 1;
   transition-duration: var(--st-t);
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cc__top::before {
-    background: color-mix(in srgb, var(--st-bg) 77%, transparent);
-    backdrop-filter: blur(20px) saturate(155%);
-    -webkit-backdrop-filter: blur(20px) saturate(155%);
-  }
 }
 .cc__main {
   width: var(--cc-content-width);
@@ -1406,10 +1398,8 @@ onBeforeUnmount(() => {
   padding: 10px;
   border: 1px solid var(--st-line);
   border-radius: 18px;
-  background: color-mix(in srgb, var(--st-bg) 92%, transparent);
+  background: var(--st-frosted-surface);
   box-shadow: var(--st-shadow-3);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
 }
 .cc__drawer-links {
   display: flex;

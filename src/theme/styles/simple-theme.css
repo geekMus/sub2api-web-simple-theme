@@ -74,6 +74,11 @@
     "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --st-font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* Frosted navigation uses a painted surface without live backdrop sampling. */
+  --st-frosted-surface:
+    linear-gradient(145deg, color-mix(in srgb, var(--st-ink) 3%, transparent), transparent 72%),
+    color-mix(in srgb, var(--st-bg) 91%, transparent);
+
   /* ---- 背景氛围层（.st-root::before / ::after）：光色与强度只在这里调 ---- */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 20%, transparent);
   /* 冷光用中性灰蓝极弱，不再给暗色整体加蓝调 */
