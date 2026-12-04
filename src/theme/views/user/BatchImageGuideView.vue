@@ -537,21 +537,12 @@
       </template>
     </BaseDialog>
 
-    <BaseDialog :show="!!previewImageItem" :title="previewImageItem?.custom_id || t('batchImage.imagePreview.title')" width="extra-wide" :z-index="60" @close="closeImagePreview">
-      <div class="space-y-3">
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-          {{ t('batchImage.imagePreview.notice') }}
-        </div>
-        <div class="flex min-h-[420px] items-center justify-center rounded-lg bg-gray-50 p-4 dark:bg-dark-900">
-          <img
-            v-if="previewImageUrl"
-            :src="previewImageUrl"
-            class="max-h-[70vh] max-w-full rounded-md object-contain"
-            :alt="previewImageItem?.custom_id || ''"
-          />
-        </div>
-      </div>
-    </BaseDialog>
+    <ImagePreviewDialog
+      :show="!!previewImageItem"
+      :title="previewImageItem?.custom_id || ''"
+      :url="previewImageUrl"
+      @close="closeImagePreview"
+    />
 
     <BaseDialog :show="showCreateModal" :title="t('batchImage.create.title')" width="wide" @close="closeCreateModal">
       <form class="space-y-5" @submit.prevent="submitJob">
@@ -730,38 +721,12 @@
       </template>
     </BaseDialog>
 
-    <BaseDialog :show="showGuideModal" :title="t('batchImage.guide.title')" width="wide" @close="showGuideModal = false">
-      <div class="guide">
-        <ol class="guide__steps">
-          <li v-for="step in [1, 2, 3, 4]" :key="step" class="guide__step">
-            <span class="guide__num st-num">{{ step }}</span>
-            <div class="guide__step-copy">
-              <p class="guide__step-title">{{ c(`guide.step${step}Title`) }}</p>
-              <p class="guide__step-body">{{ t(`batchImage.guide.step${step}`).replace(/^\d+\.\s*/, '') }}</p>
-            </div>
-          </li>
-        </ol>
-
-        <section class="guide__skill">
-          <div class="guide__skill-head">
-            <div class="guide__skill-copy">
-              <p class="guide__step-title">{{ t('batchImage.guide.skillTitle') }}</p>
-              <p class="guide__step-body">{{ t('batchImage.guide.skillDesc') }}</p>
-            </div>
-            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="copyInstruction">
-              <Icon name="copy" size="sm" />
-              {{ t('batchImage.actions.copyInstruction') }}
-            </button>
-          </div>
-          <pre class="st-code guide__code">{{ agentInstruction }}</pre>
-        </section>
-      </div>
-      <template #footer>
-        <div class="guide__foot">
-          <button type="button" class="st-btn st-btn--ghost" @click="showGuideModal = false">{{ t('common.close') }}</button>
-        </div>
-      </template>
-    </BaseDialog>
+    <GuideDialog
+      :show="showGuideModal"
+      :instruction="agentInstruction"
+      @close="showGuideModal = false"
+      @copy="copyInstruction"
+    />
   </UserShell>
 </template>
 
@@ -769,13 +734,14 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import GuideDialog from './batchImage/GuideDialog.vue'
+import ImagePreviewDialog from './batchImage/ImagePreviewDialog.vue'
 import TablePage from '@/theme/components/user/common/TablePage.vue'
 import DataTable from '@/theme/components/common/DataTable.vue'
 import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import SearchInput from '@/theme/components/common/SearchInput.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
-import { useMiscCopy } from '@/composables/copy/misc'
 import { cleanupPreviewCache, createThumbnailBlob, getCachedPreviewBlob, previewCacheKey, previewCacheSupported, putCachedPreviewBlob } from '@/theme/utils/batchImagePreviewCache'
 import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -836,7 +802,6 @@ const batchPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value:
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
-const { c } = useMiscCopy()
 
 const columns = computed<Column[]>(() => [
   { key: 'select', label: '', sortable: false, class: 'w-10 text-center' },
