@@ -135,11 +135,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「导入到 Agent」入口始终显示，只提供线上形态：页面不依赖本地服务，也不下载配置文件。**Magpie**：通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入。**WorkBuddy / DeepSeek Harness / ZCode**：需要 Chrome / Edge 的 File System Access 支持——点击目标时把该目标的目录路径放进剪贴板，文件选择器按目标独立记住上次打开的目录，并只显示对应扩展名（WorkBuddy / ZCode 为 `.json`，DSH 为 `.yml` / `.yaml`）。用户选中现有配置后，页面读出内容、合并并写回同一文件：WorkBuddy 按模型 ID 去重合并进 `models.json`，ZCode 合并 providerRules 与模型规则，DSH 在 `providers` 下插入或替换 `beichen-api` 块；句柄按目标存进 IndexedDB，之后同一目标免选择。不支持的浏览器只保留 Magpie，并提示改用 Chrome / Edge。Claude 专用分组仅提供 Magpie。
-
-四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
-
-DeepSeek Harness 44+ 使用 `~/.dsh/profiles/<profile>/cordis.patch.yml`，凭据以引用形式写入同目录的 `.credentials.yaml`；旧版继续使用 `~/.dsh/settings.yaml`。`DSH_HOME` 可覆盖配置目录，`DSH_INSTALL_DIR` 可指定程序目录，否则自动探测多盘符、多版本的常见安装位置。导入会按模型补全视觉输入与推理档位等能力。配置使用 YAML 文档节点更新，保留其他配置和注释，无法识别的结构停止写入；ZCode 仅接受兼容的配置结构与 schemaVersion 1。导入结果分别提示配置已保存、已发起启动或已打开待确认窗口，启动失败不会伪报导入完成。
+密钥页的「快捷导入」按钮打开弹窗，提供 **Magpie** 和 **导入到 CCS** 两个入口。Magpie 通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入；CCS 走浏览器端的 CC-Switch 导入流程。站点关闭 CCS 导入时只保留 Magpie。
 
 排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
 
