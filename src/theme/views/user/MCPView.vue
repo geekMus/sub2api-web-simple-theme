@@ -4,7 +4,7 @@
       <div class="st-shell">
         <div class="mcp__grid">
           <!-- 连接信息 -->
-          <section class="st-card st-card--pad mcp__connect st-reveal" style="--i: 2" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
+          <section class="st-card st-card--pad mcp__connect" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
             <div class="mcp__connect-head">
               <h2 id="mcp-connection-title" class="st-display-3">{{ t('mcp.connectionTitle') }}</h2>
               <p class="st-body">{{ t('mcp.connectionDescription') }}</p>
