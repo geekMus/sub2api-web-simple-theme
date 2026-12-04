@@ -37,7 +37,7 @@
 - `composables/copy/{auth,billing,misc,userCore}.ts`
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`
 - `constants/onboardingSteps.ts`、`i18n/syncDocumentTitle.ts`
-- `utils/{agentImport,attribution,attribution.generated,theme-transition,osTheme}.ts`
+- `utils/{agentImport,attribution,attribution.generated,theme-transition}.ts`
 
 ## 校验
 
