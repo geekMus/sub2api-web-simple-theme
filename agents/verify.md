@@ -5,19 +5,22 @@
 ## 1. 静态闸门
 
 ```bash
-bun run lint:check     # eslint
-bun run typecheck      # vue-tsc --noEmit
+bun run lint:check     # eslint（含 scripts/）
+bun run typecheck      # vue-tsc + scripts + vite.config
+bun run check:i18n     # zh / en 语言包键集
+bun run attribution:check
 ```
 
 ## 2. 边界守卫
 
 ```bash
 bun scripts/check-boundaries.ts            # 改 import 后必跑
-bun scripts/check-kernel-drift.ts          # 动内核后必跑
-bun scripts/check-theme-surface.ts         # 改用户端样式/高度后必跑
+bun scripts/check-kernel-drift.ts          # 动内核后必跑（未登记 / 过期登记都失败）
+bun scripts/check-theme-surface.ts         # 改用户端样式/高度后必跑（含 upstream-ext）
+bun scripts/check-scrollbars.ts            # 改滚动条后必跑
 ```
 
-三个脚本都支持 `--json`，有违规 exit 1。
+四个脚本都支持 `--json`，有违规 exit 1。
 
 ## 3. 真实渲染截图
 
