@@ -52,7 +52,7 @@ src/
 ```
 
 - 可改：`src/theme/**`、`src/upstream-ext/**`、`src/router/**`、`src/stores/**`、`src/i18n/**`、`src/style.css`。
-- 禁止手改：`src/api/**`、`src/types/**`、`src/upstream/**`；管理端页面保持上游原样。
+- 禁止手改：`src/api/**`、`src/upstream/**`；`src/types/**` 只允许补后端已提供并登记过的字段。管理端页面保持上游原样。
 
 ## 校验与构建
 
@@ -63,6 +63,7 @@ bun run check:boundaries
 bun run check:kernel
 bun run check:surface
 bun run check:scrollbars
+bun run check:i18n
 bun run build
 ```
 

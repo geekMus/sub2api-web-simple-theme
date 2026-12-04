@@ -24,7 +24,7 @@
 | `i18n/locales/zh/landing.ts` | 同步 `keyUsage.errors` | 与英文 key 对应 |
 | `i18n/locales/zh/misc.ts` | 同步 `announcements.detail` | 与英文 key 对应 |
 | `stores/announcements.ts` | 移除弹窗队列，只取最新一条未读公告 | 避免旧公告重复弹出 |
-| `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口 |
+| `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口；字段由后端提供，需求登记见 `docs/UI-REQUESTS.md` |
 | `utils/format.ts` | `formatCurrency` 使用 `narrowSymbol` | 中文环境统一显示 `$` |
 | `utils/keyGroupProviders.ts` | 增加 `groupMatchesKeyProvider`，`composite` 匹配所有厂商 | 创建密钥时可选混合平台分组 |
 | `utils/proxyExpiry.ts` | 注释措辞调整 | 项目不写单元测试 |

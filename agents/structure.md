@@ -33,13 +33,13 @@
 | 路径 | 理由 |
 | --- | --- |
 | `src/api/**` | 后端契约 |
-| `src/types/**` | 后端类型映射 |
+| `src/types/**` | 后端类型映射（补字段须先在 `docs/UI-REQUESTS.md` 登记并列入 KERNEL-PATCHES） |
 | `src/upstream/**` | 脚本生成 |
 | `src/upstream/views/admin/**`、`components/layout/App*.vue` | 管理端冻结 |
 | `package.json` 依赖版本、`vite.config.ts` 的 proxy/outDir/注入 | 构建约定 |
 | `../sub2api/**` | 原版后端，只读 |
 
-需要后端新字段时在 `docs/UI-REQUESTS.md` 登记，不自行拼请求或猜字段。
+需要后端新字段时先在 `docs/UI-REQUESTS.md` 登记（且该字段确由后端提供），再补 `src/types/**` 并在 `docs/KERNEL-PATCHES.md` 登记；不自行拼请求或猜字段。
 
 ## 4. 内核补丁
 
@@ -71,6 +71,7 @@ bun run check:boundaries
 bun run check:kernel
 bun run check:surface
 bun run check:scrollbars
+bun run check:i18n
 ```
 
 脚本支持 `--json`，违规时 exit 1。

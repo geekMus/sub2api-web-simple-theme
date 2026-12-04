@@ -11,12 +11,12 @@
 | 路径 | 原因 |
 | --- | --- |
 | `src/api/**` | axios 实例、拦截器、token 刷新、错误分类 = 后端契约 |
-| `src/types/**` | 后端契约的类型映射 |
+| `src/types/**` | 后端契约的类型映射；**后端已提供**的新字段须先登记 `docs/UI-REQUESTS.md` 并在 `docs/KERNEL-PATCHES.md` 登记，才能补类型 |
 | `src/upstream/**` | `scripts/sync-upstream.ts` 生成，手改会被覆盖 |
 | `src/upstream/views/admin/**`、`AppLayout`/`AppSidebar`/`AppHeader` | 管理端冻结，须与上游逐像素一致 |
 
-即使「为了让类型编译通过」也不许动前两项。需要后端没给的字段时，在
-[docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) 登记，不要自己拼请求或猜字段。
+`src/api/**` 任何情况下不许动；`src/types/**` 只允许补后端已提供、且按上表登记过的字段。
+需要后端没给的字段时，在 [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) 登记，不要自己拼请求或猜字段。
 
 **可改**：`src/theme/**`、`src/upstream-ext/**`、`src/router/**`（路由与 meta）、`src/stores/**`（视图状态）、
 `src/i18n/**`（只增 key）、`src/style.css`、`tailwind.config.js`、`docs/**`、`agents/**`。
@@ -37,7 +37,8 @@ bun run typecheck      # vue-tsc --noEmit
 ```
 
 按改动追加：改 import → `bun scripts/check-boundaries.ts`；动内核 → `bun scripts/check-kernel-drift.ts`；
-改用户端样式或高度 → `bun scripts/check-theme-surface.ts`。
+改用户端样式或高度 → `bun scripts/check-theme-surface.ts`；改滚动条 → `bun scripts/check-scrollbars.ts`；
+改文案 / 语言包 → `bun run check:i18n`。
 
 本项目**不写单元测试**，不要引入测试框架。
 
@@ -75,6 +76,8 @@ bun run typecheck      # vue-tsc --noEmit
 - 提交前跑完第 3 节的闸门，红了不要提交。
 
 CI（`.github/workflows/quality-checks.yml`）在 push 到 `dev` 与 PR 时跑全部闸门，**PR 必须全绿**。
+纯文档 / 许可证改动（`**.md`、`docs/**`、`agents/**`）的 push 会按 `paths-ignore` 跳过闸门；
+PR 不跳过，文档一致性由 PR 把关。
 
 ## 7. 构建
 
