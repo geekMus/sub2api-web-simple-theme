@@ -14,6 +14,8 @@
 - 也支持直接粘贴**单行 JSON 对象**（见第 4 节）；
 - 保留换行分隔（以后输入框支持多行时不用改格式）。
 
+> **严格校验**：格式必须完全符合本文约定。只要出现未识别的 key、纯文本片段、非法 JSON、非法 URL、空值等，整份配置视为不合法，用户端**完全不展示**联系方式（不会回退显示原文）。
+
 ### 支持的参数
 
 | key | 含义 | 是否必填 | 说明 |
@@ -82,14 +84,22 @@ qq_name: 官方 QQ 群; qq: 1130040804; qq_qr: https://cdn.example.com/qq-group.
 
 JSON 里无法识别的 key 会被忽略（建议只用上表字段）。
 
-## 5. 兼容旧配置
+## 5. 不合法配置的处理
 
-- 没有可识别的结构化 key 时，按原始的纯文本展示（旧版自由文本配置继续可用）；
-- 无法识别的 `key: value` 片段不会被丢弃，会原样作为文本展示，避免配置内容被静默吞掉；
-- 结构化渠道与纯文本可以同时存在：先渲染渠道，再展示文本备注。
+不再兼容自由文本 / 多余备注。以下写法都会导致整块联系方式不展示：
+
+| 写法 | 结果 |
+| --- | --- |
+| `官方 QQ 群 1130040804，有问题加群` | 纯文本，不展示 |
+| `qq: 1130040804; 备注: 有问题加群` | 未识别 key，不展示 |
+| `qq: 1130040804; qq_url: not-a-url` | URL 非法，不展示 |
+| `{"qq":"1130040804","foo":"bar"}` | JSON 含未识别 key，不展示 |
+| `{"qq":["1130040804"]}` | 值类型非法，不展示 |
+
+要显示联系方式，请只使用第 1 节表格里的 key；改完后刷新用户端即可看到。
 
 ## 6. 代码位置
 
 - 解析：`src/theme/utils/contactChannels.ts`（`parseContactInfo` / `formatContactSummary`）；
-- 渲染：`src/theme/components/common/ContactChannels.vue`（`card` / `inline` / `compact` 三种形态）；
-- 使用方：`ProfileView`、`KeysView`、`DashboardView`、`RegisterView`、`RedeemView`。
+- 渲染：`src/theme/components/common/ContactChannels.vue`（统一单行格式，配置不合法时不渲染）；
+- 使用方：`DashboardView`、`KeysView`、`RedeemView`、充值中心（`PaymentView`）。
