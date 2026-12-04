@@ -768,7 +768,9 @@ const routes: RouteRecordRaw[] = [
     name: 'NotFound',
     component: () => import('@/theme/views/NotFoundView.vue'),
     meta: {
-      title: '404 Not Found'
+      title: '404 Not Found',
+      // 404 对匿名访客也必须可达，否则未登录访问错误 URL 会被送去登录页。
+      requiresAuth: false
     }
   }
 ]
@@ -1004,17 +1006,16 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  // 简易模式下限制访问某些页面
+  // 简易模式下限制访问某些页面。
+  // /subscriptions 与 /purchase 在路由表里已经 redirect 到 /topup，守卫看到的是落地页，
+  // 所以这里必须按「实际落地页 + query」判断，否则名单里的 /subscriptions 永远命不中。
   if (authStore.isSimpleMode) {
-    const restrictedPaths = [
-      '/admin/subscriptions',
-      '/admin/redeem',
-      '/subscriptions',
-      '/redeem'
-    ]
+    const restrictedPrefixes = ['/admin/subscriptions', '/admin/redeem', '/redeem']
+    const hitsRestrictedPage = restrictedPrefixes.some((path) => to.path.startsWith(path))
+    const hitsSubscriptionTab = to.path === '/topup' && String(to.query.tab || '') === 'subscription'
 
-    if (restrictedPaths.some((path) => to.path.startsWith(path))) {
-      // 简易模式下访问受限页面,重定向到仪表板
+    if (hitsRestrictedPage || hitsSubscriptionTab) {
+      // 简易模式下访问受限页面，重定向到仪表板
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
     }
