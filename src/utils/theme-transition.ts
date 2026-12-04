@@ -72,71 +72,6 @@ export function applyPaletteChange(update: () => void): void {
   }
 }
 
-/** 毛玻璃判定结果：命中的属性名，未命中为 null。 */
-type GlassVerdict = { key: string; own: string | null; before: string | null; after: string | null }
-
-/** 每个元素记住上一次的判定，避免每次切换都整页读计算样式。 */
-const glassVerdicts = new WeakMap<Element, GlassVerdict>()
-
-/** 判定条件：class 或视口宽度变了才需要重新读计算样式（毛玻璃规则与主题无关）。 */
-function glassVerdictKey(element: Element): string {
-  return (element.getAttribute('class') ?? '') + '\u0000' + window.innerWidth
-}
-
-function readGlassVerdict(element: Element, key: string): GlassVerdict {
-  const verdict: GlassVerdict = { key, own: null, before: null, after: null }
-  for (const pseudo of ['', '::before', '::after'] as const) {
-    const computed = getComputedStyle(element, pseudo || null)
-    if (pseudo && (computed.content === 'none' || computed.content === 'normal')) continue
-    if (computed.display === 'none' || !computed.backdropFilter || computed.backdropFilter === 'none') continue
-    const slot = pseudo === '' ? 'own' : pseudo === '::before' ? 'before' : 'after'
-    verdict[slot] = 'data-st-vt-glass' + (pseudo ? '-' + pseudo.slice(2) : '')
-  }
-  glassVerdicts.set(element, verdict)
-  return verdict
-}
-
-/** 找出页面上所有毛玻璃表面，包含伪元素。 */
-function findGlassSurfaces(): Array<[Element, string]> {
-  const surfaces: Array<[Element, string]> = []
-  for (const element of document.querySelectorAll('body, body *')) {
-    const key = glassVerdictKey(element)
-    const cached = glassVerdicts.get(element)
-    const verdict = cached && cached.key === key ? cached : readGlassVerdict(element, key)
-    for (const slot of ['own', 'before', 'after'] as const) {
-      const attribute = verdict[slot]
-      if (attribute) surfaces.push([element, attribute])
-    }
-  }
-  return surfaces
-}
-
-/** 空闲时预热扫描，第一次切换就不用等整页读计算样式。 */
-function warmGlassVerdicts(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
-  const run = () => findGlassSurfaces()
-  const idle = (window as Window & {
-    requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => void
-  }).requestIdleCallback
-  if (typeof idle === 'function') idle(run, { timeout: 3000 })
-  else window.setTimeout(run, 1500)
-}
-
-/** Snapshot capture must not resample live translucent surfaces. Include pseudo-elements. */
-function freezeGlass(style: HTMLStyleElement): () => void {
-  const surfaces = findGlassSurfaces()
-  for (const [element, attribute] of surfaces) element.setAttribute(attribute, '')
-  style.textContent += '\n' + [
-    '[data-st-vt-glass], [data-st-vt-glass-before]::before, [data-st-vt-glass-after]::after {',
-    '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
-    '  background: var(--st-bg) !important;',
-    '}',
-  ].join('\n')
-  return () => {
-    for (const [element, attribute] of surfaces) element.removeAttribute(attribute)
-  }
-}
-
 function preserveThemeControlClicks(control: HTMLElement | null, signal: AbortSignal) {
   if (!control) return
   const group = control.closest('[data-theme-group]')
@@ -184,16 +119,10 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
   const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)))
   root.style.setProperty('--theme-clip-small', 'circle(0px at ' + x + 'px ' + y + 'px)')
   root.style.setProperty('--theme-clip-large', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)')
-  // 必须先把毛玻璃换成实底，再给 html 加 data-theme-transition：
-  // 后者会通过 CSS 暂时关掉 backdrop-filter，先加就读不到哪些元素需要换实底。
-  const glassStyle = document.createElement('style')
-  document.head.appendChild(glassStyle)
-  let releaseGlass: (() => void) | null = null
+  root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
   const clickRelay = new AbortController()
   const previousPreference = preference.value
   try {
-    releaseGlass = freezeGlass(glassStyle)
-    root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
     preserveThemeControlClicks(origin.control, clickRelay.signal)
     const transition = document.startViewTransition(async () => {
       if (pending && resolveTheme(pending.preference) === from) {
@@ -241,8 +170,6 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
   } finally {
     activeReveal = undefined
     clickRelay.abort()
-    releaseGlass?.()
-    glassStyle.remove()
     delete root.dataset.themeTransition
     root.style.removeProperty('--theme-clip-small')
     root.style.removeProperty('--theme-clip-large')
@@ -330,9 +257,6 @@ export function setThemePreference(value: ThemePreference, event: MouseEvent): v
 export function syncStoredThemePreference(): void {
   requestTheme(readPreference(requestedPreference))
 }
-
-// 空闲时预热毛玻璃扫描，第一次切换就不用等整页读计算样式。
-warmGlassVerdicts()
 
 /** Apply the stored preference before mounting any page and subscribe once. */
 export function initializeTheme(): void {

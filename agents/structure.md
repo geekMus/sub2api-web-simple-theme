@@ -99,7 +99,7 @@ bun scripts/sync-upstream.ts --ref <sha>   # 重新生成并更新 lock
 **两端共用组件**（如 `DataTable.vue`）：内部用 Tailwind 调色板，不能在组件里改成 `--st-*`；
 在组件内用 `.st-root .dt-surface*` 选择器覆盖——管理端没有 `.st-root` 祖先，自动保持上游原样。
 
-**主题切换的毛玻璃**：明暗快照捕获期间 `freezeGlass()` 按 computed style 动态发现带 `backdrop-filter` 的元素和伪元素（`data-st-vt-glass` 及其 before/after 标记），临时用实底替代模糊，结束后清理标记。
+**不使用毛玻璃**：项目不使用 `backdrop-filter`，主题切换直接对不透明页面做圆形揭示。
 **不要改回手写选择器清单**。
 
 由 `scripts/check-theme-surface.ts` 静态校验，有违规 exit 1。

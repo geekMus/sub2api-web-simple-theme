@@ -1477,7 +1477,6 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
   justify-content: center;
   padding: 16px;
   background: var(--st-overlay);
-  backdrop-filter: blur(4px);
 }
 .pay__modal {
   position: relative;

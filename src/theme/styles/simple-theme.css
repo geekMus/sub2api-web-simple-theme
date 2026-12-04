@@ -74,11 +74,6 @@
     "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --st-font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Frosted navigation uses a painted surface without live backdrop sampling. */
-  --st-frosted-surface:
-    linear-gradient(145deg, color-mix(in srgb, var(--st-ink) 3%, transparent), transparent 72%),
-    color-mix(in srgb, var(--st-bg) 91%, transparent);
-
   /* ---- 背景氛围层（.st-root::before / ::after）：光色与强度只在这里调 ---- */
   --st-atmos-brand: color-mix(in srgb, var(--st-brand) 20%, transparent);
   /* 冷光用中性灰蓝极弱，不再给暗色整体加蓝调 */
@@ -476,7 +471,6 @@ body:has(.st-root) {
   transform: translateY(-1px);
 }
 .st-card--soft { background: var(--st-bg-soft); border-color: transparent; box-shadow: none; }
-.st-card--glass { background: color-mix(in srgb, var(--st-bg) 78%, transparent); backdrop-filter: blur(16px); }
 .st-card--halo { border-color: var(--st-brand-line); box-shadow: var(--st-shadow-1), var(--st-edge); }
 
 .st-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -587,13 +581,6 @@ body:has(.st-root) {
 :root[data-theme-transition]::view-transition { pointer-events: none; }
 :root[data-theme-transition] .st-marquee__track,
 :root[data-theme-transition] .st-skeleton { animation-play-state: paused; }
-/* 捕获快照期间禁止实时背景采样，避免旧实现里毛玻璃把品牌光晕反复放大成色块。 */
-:root[data-theme-transition] *,
-:root[data-theme-transition] *::before,
-:root[data-theme-transition] *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
 :root[data-theme-transition]::view-transition-group(root),
 :root[data-theme-transition]::view-transition-image-pair(root),
 :root[data-theme-transition]::view-transition-old(root),

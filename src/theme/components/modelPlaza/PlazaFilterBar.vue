@@ -157,8 +157,7 @@ function rateEnabled(r: number): boolean {
   padding: clamp(14px, 1.8vw, 20px);
   border-radius: var(--st-r-lg);
   border: 1px solid var(--st-line);
-  background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-  backdrop-filter: blur(14px);
+  background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
 

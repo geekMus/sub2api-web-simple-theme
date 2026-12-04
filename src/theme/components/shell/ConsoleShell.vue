@@ -1,7 +1,7 @@
 <template>
   <div class="st-root st-root--user-palette st-grain cc" :class="{ 'cc--rail-collapsed': railCollapsed }">
     <div class="cc__rail-column">
-      <aside class="cc__rail st-modal-background" :class="{ 'cc__rail--collapsed': railCollapsed }">
+      <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
           <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
@@ -63,7 +63,7 @@
     </div>
 
     <div class="cc__body">
-      <header ref="topRef" class="cc__top st-modal-background" :class="{ 'cc__top--scrolled': hasScrolled }">
+      <header ref="topRef" class="cc__top" :class="{ 'cc__top--scrolled': hasScrolled }">
         <div ref="topContentRef" class="cc__top-content">
           <div class="cc__top-inner">
             <div class="cc__page-head">
@@ -179,7 +179,7 @@
         </div>
       </header>
 
-      <main class="cc__main st-modal-background">
+      <main class="cc__main">
         <div :key="route.path" class="cc__page">
           <slot />
         </div>
@@ -720,7 +720,7 @@ onBeforeUnmount(() => {
   padding: 12px;
   border: 1px solid var(--st-line);
   border-radius: 28px;
-  background: var(--st-frosted-surface);
+  background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
   user-select: none;
   transition: width var(--cc-rail-duration) var(--cc-rail-ease),
@@ -1400,19 +1400,6 @@ onBeforeUnmount(() => {
   border-radius: 18px;
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cc__top::before {
-    background: color-mix(in srgb, var(--st-bg) 82%, transparent);
-  }
-  .cc__drawer {
-    background: color-mix(in srgb, var(--st-bg) 94%, transparent);
-  }
-  .cc__top::before,
-  .cc__drawer {
-    -webkit-backdrop-filter: var(--st-nav-backdrop-filter, blur(20px));
-    backdrop-filter: var(--st-nav-backdrop-filter, blur(20px));
-  }
 }
 .cc__drawer-links {
   display: flex;

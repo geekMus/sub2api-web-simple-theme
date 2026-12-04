@@ -164,32 +164,12 @@ router.afterEach(() => {
   }
 })
 
-// A tab hover preview can appear while the document still has window focus.
-function enterPage(event: PointerEvent) {
-  if (event.pointerType !== 'touch') document.documentElement.setAttribute('data-page-pointer', '')
-}
-
-function leavePage() {
-  document.documentElement.removeAttribute('data-page-pointer')
-}
-
 onBeforeUnmount(() => {
-  const root = document.documentElement
-  root.removeEventListener('pointerenter', enterPage)
-  root.removeEventListener('pointerleave', leavePage)
-  window.removeEventListener('blur', leavePage)
-  document.removeEventListener('visibilitychange', leavePage)
-  leavePage()
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
 })
 
 onMounted(async () => {
-  const root = document.documentElement
-  root.addEventListener('pointerenter', enterPage)
-  root.addEventListener('pointerleave', leavePage)
-  window.addEventListener('blur', leavePage)
-  document.addEventListener('visibilitychange', leavePage)
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 
   // Check if setup is needed
