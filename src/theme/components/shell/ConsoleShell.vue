@@ -1027,7 +1027,7 @@ onBeforeUnmount(() => {
   border: 1px solid color-mix(in srgb, var(--st-line-2) 70%, transparent);
   border-block-start: 0;
   border-radius: 0 0 var(--st-r-lg) var(--st-r-lg);
-  background: var(--st-frosted-surface);
+  background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
   pointer-events: none;
   opacity: 0;
@@ -1398,8 +1398,21 @@ onBeforeUnmount(() => {
   padding: 10px;
   border: 1px solid var(--st-line);
   border-radius: 18px;
-  background: var(--st-frosted-surface);
+  background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .cc__top::before {
+    background: color-mix(in srgb, var(--st-bg) 82%, transparent);
+  }
+  .cc__drawer {
+    background: color-mix(in srgb, var(--st-bg) 94%, transparent);
+  }
+  .cc__top::before,
+  .cc__drawer {
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
 }
 .cc__drawer-links {
   display: flex;
