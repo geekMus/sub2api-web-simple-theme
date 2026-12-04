@@ -210,7 +210,6 @@ import { useContextMenu } from '@/theme/composables/useUserContextMenu'
 import type { UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
 import { useClipboard } from '@/composables/useClipboard'
 import { parseContactInfo } from '@/theme/utils/contactChannels'
-import { getRequestedThemePreference, setThemePreference } from '@/utils/theme-transition'
 
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
 provide('consoleShellActive', true)
@@ -600,21 +599,12 @@ watch(() => route.fullPath, () => {
 /* ---- 自定义右键：控制台内统一使用定制菜单；剪切/复制/粘贴由菜单自己处理 ---- */
 /** 空白处右键：通用操作（刷新/回到顶部/复制链接/主题/文档/客服） */
 function openBlankContextMenu(event: MouseEvent) {
-  const pref = getRequestedThemePreference()
   const contact = parseContactInfo(appStore.cachedPublicSettings?.contact_info).channels[0]
   const docUrl = sanitizeUrl(appStore.docUrl, { allowRelative: true })
   const items: UserContextMenuItem[] = [
     { key: 'reload', label: lc('刷新页面', 'Refresh page'), icon: 'refresh' },
     { key: 'top', label: lc('回到顶部', 'Back to top'), icon: 'arrowUp', disabled: window.scrollY <= 0 },
     { key: 'copy-link', label: lc('复制页面链接', 'Copy page link'), icon: 'link', separated: true },
-    {
-      key: 'toggle-theme',
-      label: pref === 'dark' ? lc('切换到浅色主题', 'Switch to light theme') : lc('切换到暗色主题', 'Switch to dark theme'),
-      icon: pref === 'dark' ? 'sun' : 'moon',
-    },
-    ...(pref !== 'system'
-      ? [{ key: 'follow-system', label: lc('跟随系统主题', 'Follow system theme'), icon: 'cog' }]
-      : []),
     ...(docUrl
       ? [{ key: 'docs', label: lc('打开使用文档', 'Open documentation'), icon: 'book', separated: true }]
       : []),
@@ -635,12 +625,6 @@ function openBlankContextMenu(event: MouseEvent) {
         break
       case 'copy-link':
         void copyToClipboard(window.location.href, lc('已复制页面链接', 'Page link copied'))
-        break
-      case 'toggle-theme':
-        setThemePreference(pref === 'dark' ? 'light' : 'dark', event)
-        break
-      case 'follow-system':
-        setThemePreference('system', event)
         break
       case 'docs':
         if (docUrl) window.open(docUrl, '_blank', 'noopener,noreferrer')
