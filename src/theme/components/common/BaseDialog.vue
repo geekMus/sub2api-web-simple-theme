@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ConfigProvider, DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { useUserShell } from '@/composables/useUserShell'
@@ -29,6 +29,84 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{ close: [] }>()
 const isUserShell = useUserShell()
+
+/*
+ * 离场快照：关闭请求到达时，父组件通常会在同一 tick 清空选中的详情/标题，
+ * 但 Reka 还要播放 200ms 退场动画。先把当前标题、正文和底部操作缓存下来，
+ * 离场期间渲染快照，动画结束后再随内容一起卸载，避免闪回默认标题/空内容。
+ */
+const lastOpenTitle = ref(props.title)
+const lastOpenEyebrow = ref(props.eyebrow)
+const isClosing = ref(false)
+const closingBodyHtml = ref('')
+const closingFooterHtml = ref('')
+const bodyRef = ref<HTMLElement | null>(null)
+const footerRef = ref<HTMLElement | null>(null)
+const closingBodyRef = ref<HTMLElement | null>(null)
+let closingFormState: Array<{ value: string; checked: boolean; selectedIndex: number }> = []
+let closingScrollTop = 0
+
+const displayTitle = computed(() => (isClosing.value ? lastOpenTitle.value : props.title))
+const displayEyebrow = computed(() => (isClosing.value ? lastOpenEyebrow.value : props.eyebrow))
+
+watch(
+  () => [props.show, props.title, props.eyebrow] as const,
+  ([show, title, eyebrow]) => {
+    if (!show) return
+    lastOpenTitle.value = title
+    lastOpenEyebrow.value = eyebrow
+  },
+  { immediate: true, flush: 'pre' },
+)
+
+watch(
+  () => props.show,
+  (show, previous) => {
+    if (!show && previous) {
+      const body = bodyRef.value
+      closingScrollTop = body?.scrollTop ?? 0
+      closingFormState = Array.from(
+        body?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          'input, textarea, select',
+        ) ?? [],
+      ).map((el) => ({
+        value: el.value,
+        checked: el instanceof HTMLInputElement ? el.checked : false,
+        selectedIndex: el instanceof HTMLSelectElement ? el.selectedIndex : -1,
+      }))
+      closingBodyHtml.value = body?.innerHTML ?? ''
+      closingFooterHtml.value = footerRef.value?.innerHTML ?? ''
+      isClosing.value = true
+      void nextTick(() => {
+        const snapshot = closingBodyRef.value
+        if (!snapshot) return
+        snapshot
+          .querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+            'input, textarea, select',
+          )
+          .forEach((el, index) => {
+            const state = closingFormState[index]
+            if (!state) return
+            if (el instanceof HTMLSelectElement) el.selectedIndex = state.selectedIndex
+            else {
+              el.value = state.value
+              if (el instanceof HTMLInputElement) el.checked = state.checked
+            }
+          })
+        snapshot.scrollTop = closingScrollTop
+      })
+      return
+    }
+    if (show) {
+      isClosing.value = false
+      closingBodyHtml.value = ''
+      closingFooterHtml.value = ''
+      closingFormState = []
+    }
+  },
+  { flush: 'pre' },
+)
+
 const zIndexStyle = computed(() => props.zIndex !== 50 ? { zIndex: props.zIndex } : undefined)
 const widthClasses = computed(() => {
   const widths: Record<DialogWidth, string> = {
@@ -69,8 +147,8 @@ function handleOutside(event: Event) {
           >
             <div class="modal-header">
               <div class="modal-heading">
-                <p v-if="eyebrow" class="modal-eyebrow">{{ eyebrow }}</p>
-                <DialogTitle as="h3" class="modal-title">{{ title }}</DialogTitle>
+                <p v-if="displayEyebrow" class="modal-eyebrow">{{ displayEyebrow }}</p>
+                <DialogTitle as="h3" class="modal-title">{{ displayTitle }}</DialogTitle>
               </div>
               <DialogClose
                 v-if="showCloseButton"
@@ -80,12 +158,14 @@ function handleOutside(event: Event) {
                 <Icon name="x" size="md" />
               </DialogClose>
             </div>
-            <div class="modal-body">
+            <div v-if="!isClosing" ref="bodyRef" class="modal-body">
               <slot />
             </div>
-            <div v-if="$slots.footer" class="modal-footer">
+            <div v-else ref="closingBodyRef" class="modal-body" v-html="closingBodyHtml"></div>
+            <div v-if="!isClosing && $slots.footer" ref="footerRef" class="modal-footer">
               <slot name="footer" />
             </div>
+            <div v-else-if="isClosing && closingFooterHtml" class="modal-footer" v-html="closingFooterHtml"></div>
           </DialogContent>
         </DialogOverlay>
       </DialogPortal>
