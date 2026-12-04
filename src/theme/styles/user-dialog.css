@@ -25,6 +25,11 @@ body:has(.st-root) .modal-overlay:not(.st-dialog-overlay) {
   backdrop-filter: blur(6px);
 }
 
+/* The dialog scrim supplies the blur while it covers the navigation, including exit. */
+body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) .st-root {
+  --st-nav-backdrop-filter: none;
+}
+
 body:has(.st-root) .modal-content--simple {
   position: relative;
   border-radius: 22px;

@@ -133,7 +133,7 @@ watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
   padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--st-line);
   background: color-mix(in srgb, var(--st-bg) 94%, transparent);
-  backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: var(--st-nav-backdrop-filter, blur(20px) saturate(160%));
 }
 
 /* 滑动轨道：内容超宽时左右滑，隐藏滚动条但保留手势 */

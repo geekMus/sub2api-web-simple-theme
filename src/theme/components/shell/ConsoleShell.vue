@@ -1410,8 +1410,8 @@ onBeforeUnmount(() => {
   }
   .cc__top::before,
   .cc__drawer {
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: var(--st-nav-backdrop-filter, blur(20px));
+    backdrop-filter: var(--st-nav-backdrop-filter, blur(20px));
   }
 }
 .cc__drawer-links {

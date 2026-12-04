@@ -223,13 +223,12 @@ onBeforeUnmount(() => {
   /* 顶部透明：让首屏渐变直接透上来 */
   background: transparent;
   border-bottom: 1px solid transparent;
-  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease),
-    backdrop-filter 260ms var(--st-ease);
+  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease);
 }
 /* 滚动后才出现底色与描边 */
 .nv--stuck {
   background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-  backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: var(--st-nav-backdrop-filter, blur(16px) saturate(160%));
   border-bottom-color: var(--st-line);
 }
 /* 透明态下滚动（或登录页这类短页）都不该出现色带 */
@@ -572,7 +571,7 @@ onBeforeUnmount(() => {
     border: 1px solid var(--st-line);
     border-radius: 999px;
     background: color-mix(in srgb, var(--st-bg) 86%, transparent);
-    backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: var(--st-nav-backdrop-filter, blur(18px) saturate(160%));
     box-shadow: var(--st-shadow-2);
   }
   .nv--console .nv__in { height: 50px; flex: 1 1 auto; min-width: 0; }
