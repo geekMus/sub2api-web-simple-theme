@@ -243,6 +243,7 @@ import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { buildGatewayUrl } from '@/api/client'
 import { useBillingCopy } from '@/composables/copy/billing'
+import { formatRemainingTime } from '@/theme/utils/relativeTime'
 import { formatDateLocalInput } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 
@@ -717,15 +718,7 @@ async function queryKey() {
 // ==================== Lifecycle ====================
 
 function formatResetTime(resetAt: string | null | undefined): string {
-  if (!resetAt) return ''
-  const diff = new Date(resetAt).getTime() - now.value.getTime()
-  if (diff <= 0) return t('keyUsage.resetNow')
-  const days = Math.floor(diff / 86400000)
-  const hours = Math.floor((diff % 86400000) / 3600000)
-  const mins = Math.floor((diff % 3600000) / 60000)
-  if (days > 0) return `${days}d ${hours}h`
-  if (hours > 0) return `${hours}h ${mins}m`
-  return `${mins}m`
+  return formatRemainingTime(resetAt, now.value, t('keyUsage.resetNow'))
 }
 
 onMounted(() => {
