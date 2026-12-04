@@ -379,8 +379,8 @@
                     >
                       <Icon name="sparkles" size="sm" aria-hidden="true" />
                       <span>{{ t('keys.quickImport') }}</span>
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" class="keys__quick-caret" aria-hidden="true">
-                        <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__quick-caret" aria-hidden="true">
+                        <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
                       </svg>
                     </button>
                   </PopoverTrigger>
@@ -2914,49 +2914,53 @@ onUnmounted(() => {
   flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--st-ink-2);
   overflow-wrap: anywhere;
 }
-/* 卡片底部：左侧轻量快捷导入，右侧低噪音图标操作 */
+/* 卡片底部：左侧快捷导入，右侧紧凑图标操作 */
 .keys__actions {
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: 8px;
   width: 100%;
 }
 .keys__quick-import {
-  display: inline-flex; align-items: center; gap: 6px;
-  flex: none; height: 34px; padding: 0 11px;
-  border: 1px solid var(--st-brand-line); border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px;
+  flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px;
+  border: 1px solid var(--st-brand-line); border-radius: 11px;
   background: var(--st-brand-soft); color: var(--st-brand-text);
-  font-family: inherit; font-size: 0.78rem; font-weight: 600;
+  font-family: inherit; font-size: 0.8rem; font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    transform var(--st-t-fast) var(--st-ease);
 }
 .keys__quick-import:hover {
   border-color: var(--st-brand);
-  background: color-mix(in srgb, var(--st-brand) 15%, var(--st-bg));
+  background: color-mix(in srgb, var(--st-brand) 16%, var(--st-bg));
+  transform: translateY(-1px);
 }
+.keys__quick-import:active { transform: translateY(0); }
 .keys__quick-import:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .keys__quick-import.is-open { border-color: var(--st-brand); }
 .keys__quick-caret {
-  flex: none; color: currentColor; opacity: 0.68;
+  margin-left: auto; flex: none; color: currentColor; opacity: 0.72;
   transition: transform var(--st-t-fast) var(--st-ease);
 }
 .keys__quick-import.is-open .keys__quick-caret { transform: rotate(180deg); }
-.keys__action-group { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
+.keys__action-group { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .keys__action {
   display: inline-grid; place-items: center;
-  width: 34px; height: 34px; padding: 0;
-  border: 1px solid transparent; border-radius: 9px;
-  background: transparent; color: var(--st-ink-3);
+  width: 38px; height: 38px; padding: 0;
+  border: 1px solid var(--st-line-2); border-radius: 11px;
+  background: var(--st-bg-soft); color: var(--st-ink-2);
   cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
-    color var(--st-t-fast) var(--st-ease);
+    color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
 }
-.keys__action:hover { border-color: var(--st-line-2); background: var(--st-bg-soft); color: var(--st-ink); }
+.keys__action:hover { border-color: var(--st-ink-3); background: var(--st-bg); color: var(--st-ink); transform: translateY(-1px); }
+.keys__action:active { transform: translateY(0); }
 .keys__action:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .keys__action--danger:hover { border-color: var(--st-danger); background: var(--st-danger-soft); color: var(--st-danger); }
 /* 禁用 / 启用：用两种明显不同的色调区分「当前是开启状态」还是「当前是停用状态」 */
 .keys__action--stop {
   color: var(--st-warn);
-  border-color: color-mix(in srgb, var(--st-warn) 30%, transparent);
-  background: color-mix(in srgb, var(--st-warn) 8%, transparent);
+  border-color: color-mix(in srgb, var(--st-warn) 34%, var(--st-line-2));
+  background: color-mix(in srgb, var(--st-warn) 9%, var(--st-bg-soft));
 }
 .keys__action--stop:hover { color: var(--st-danger); border-color: var(--st-danger); background: var(--st-danger-soft); }
 .keys__action--start {
@@ -2964,35 +2968,34 @@ onUnmounted(() => {
   border-color: var(--st-brand-line);
   background: var(--st-brand-soft);
 }
-.keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 18%, var(--st-bg)); }
+.keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action > :is(svg, .keys__btn-spin) { flex: none; }
-.keys__action:disabled { opacity: 0.55; cursor: default; }
+.keys__action:disabled { opacity: 0.6; cursor: default; transform: none; }
 
-/* 快捷导入菜单：显式层级，避免被后续卡片盖住 */
+/* 快捷导入菜单 */
 .keys-quick {
-  display: flex; flex-direction: column; gap: 2px;
-  min-width: 224px; padding: 5px;
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 238px; padding: 6px;
   border: 1px solid var(--st-line-2); border-radius: 12px;
-  background: var(--st-bg); box-shadow: var(--st-shadow-3);
-  z-index: 100000020;
+  background: var(--st-bg); box-shadow: var(--st-shadow-2);
 }
 .keys-quick__item {
-  display: flex; align-items: center; gap: 9px;
-  width: 100%; padding: 8px 9px;
-  border: 0; border-radius: 8px; background: transparent;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 9px 10px;
+  border: 0; border-radius: 9px; background: transparent;
   color: var(--st-ink); font-family: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease);
 }
-.keys-quick__item:hover { background: var(--st-bg-soft); }
+.keys-quick__item:hover { background: var(--st-brand-soft); }
 .keys-quick__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
 .keys-quick__icon {
   display: inline-grid; place-items: center; flex: none;
-  width: 28px; height: 28px; border-radius: 8px;
-  background: var(--st-brand-soft); color: var(--st-brand-text);
+  width: 30px; height: 30px; border-radius: 8px;
+  background: var(--st-bg-soft); color: var(--st-brand-text);
 }
 .keys-quick__copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
-.keys-quick__title { font-size: 0.8rem; font-weight: 600; }
-.keys-quick__desc { font-size: 0.7rem; color: var(--st-ink-3); }
+.keys-quick__title { font-size: 0.82rem; font-weight: 600; }
+.keys-quick__desc { font-size: 0.72rem; color: var(--st-ink-3); }
 .keys-quick__chev { flex: none; color: var(--st-ink-3); }
 
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
