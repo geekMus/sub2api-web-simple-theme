@@ -1,9 +1,9 @@
 import type { GroupPlatform } from '@/types'
 
-export type AgentImportTarget = 'magpie' | 'workbuddy' | 'dsh' | 'zcode'
+export type AgentImportTarget = 'magpie'
 
 export interface AgentImportInput {
-  target: AgentImportTarget
+  target?: AgentImportTarget
   apiKey: string
   baseUrl: string
   models: string[]

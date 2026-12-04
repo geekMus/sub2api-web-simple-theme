@@ -366,52 +366,15 @@
                 </PopoverPortal>
               </PopoverRoot>
               <div class="keys__actions">
-                <PopoverRoot
-                  :open="quickImportKeyId === row.id"
-                  @update:open="(open: boolean) => setQuickImportOpen(row, open)"
+                <button
+                  type="button"
+                  class="keys__quick-import"
+                  :title="t('keys.quickImport')"
+                  @click="openQuickImport(row)"
                 >
-                  <PopoverTrigger as-child>
-                    <button
-                      type="button"
-                      class="keys__quick-import"
-                      :class="{ 'is-open': quickImportKeyId === row.id }"
-                      :title="t('keys.quickImport')"
-                    >
-                      <Icon name="sparkles" size="sm" aria-hidden="true" />
-                      <span>{{ t('keys.quickImport') }}</span>
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__quick-caret" aria-hidden="true">
-                        <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
-                      </svg>
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverPortal>
-                    <PopoverContent as-child align="start" :side-offset="6" :collision-padding="8">
-                      <div class="keys-quick">
-                        <button
-                          v-if="!publicSettings?.hide_ccs_import_button"
-                          type="button"
-                          class="keys-quick__item"
-                          @click="runCardImport(row, 'ccs')"
-                        >
-                          <span class="keys-quick__icon"><Icon name="upload" size="sm" aria-hidden="true" /></span>
-                          <span class="keys-quick__copy">
-                            <span class="keys-quick__title">{{ t('keys.importToCcSwitch') }}</span>
-                            <span class="keys-quick__desc">{{ t('keys.quickImportCcDesc') }}</span>
-                          </span>
-                          <Icon name="chevronRight" size="sm" class="keys-quick__chev" aria-hidden="true" />
-                        </button>
-                        <button type="button" class="keys-quick__item" @click="runCardImport(row, 'agent')">
-                          <span class="keys-quick__icon"><Icon name="sparkles" size="sm" aria-hidden="true" /></span>
-                          <span class="keys-quick__copy">
-                            <span class="keys-quick__title">{{ t('keys.importToAgent') }}</span>
-                            <span class="keys-quick__desc">{{ t('keys.quickImportAgentDesc') }}</span>
-                          </span>
-                          <Icon name="chevronRight" size="sm" class="keys-quick__chev" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </PopoverContent>
-                  </PopoverPortal>
-                </PopoverRoot>
+                  <Icon name="sparkles" size="sm" aria-hidden="true" />
+                  <span>{{ t('keys.quickImport') }}</span>
+                </button>
 
                 <div class="keys__action-group">
                   <button
@@ -469,13 +432,15 @@
     </section>
 
 
-    <AgentImportDialog
-      :show="agentKey !== null"
-      :api-key="agentKey"
-      :fallback-group="agentKey?.group ?? groups.find((group) => group.id === agentKey?.group_id) ?? null"
+    <QuickImportDialog
+      :show="quickImportKey !== null"
+      :api-key="quickImportKey"
+      :fallback-group="quickImportKey?.group ?? groups.find((group) => group.id === quickImportKey?.group_id) ?? null"
       :api-base-url="endpointBaseUrl"
       :site-name="publicSettings?.site_name"
-      @close="agentKey = null"
+      :hide-ccs="publicSettings?.hide_ccs_import_button"
+      @close="quickImportKey = null"
+      @ccs="handleQuickImportCcs"
       @success="appStore.showSuccess"
       @error="appStore.showError"
     />
@@ -1092,7 +1057,7 @@ import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
-import AgentImportDialog from '@/theme/components/keys/AgentImportDialog.vue'
+import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
@@ -1455,16 +1420,14 @@ const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.ca
 const endpointBaseUrl = computed(() =>
   publicSettings.value?.api_base_url?.trim() || buildGatewayUrl('/').replace(/\/$/, '') || window.location.origin
 )
-const agentKey = ref<ApiKey | null>(null)
-/** 卡片的「快捷导入」菜单：同一时间只开一张卡 */
-const quickImportKeyId = ref<number | null>(null)
-function setQuickImportOpen(row: ApiKey, open: boolean) {
-  quickImportKeyId.value = open ? row.id : null
+const quickImportKey = ref<ApiKey | null>(null)
+function openQuickImport(row: ApiKey): void {
+  quickImportKey.value = row
 }
-function runCardImport(row: ApiKey, target: 'ccs' | 'agent') {
-  quickImportKeyId.value = null
-  if (target === 'ccs') importToCcSwitch(row)
-  else agentKey.value = row
+function handleQuickImportCcs(): void {
+  const row = quickImportKey.value
+  quickImportKey.value = null
+  if (row) importToCcSwitch(row)
 }
 /** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
 const ccsClientKey = ref<ApiKey | null>(null)
@@ -2936,12 +2899,6 @@ onUnmounted(() => {
 }
 .keys__quick-import:active { transform: translateY(0); }
 .keys__quick-import:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.keys__quick-import.is-open { border-color: var(--st-brand); }
-.keys__quick-caret {
-  margin-left: auto; flex: none; color: currentColor; opacity: 0.72;
-  transition: transform var(--st-t-fast) var(--st-ease);
-}
-.keys__quick-import.is-open .keys__quick-caret { transform: rotate(180deg); }
 .keys__action-group { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .keys__action {
   display: inline-grid; place-items: center;
@@ -2971,32 +2928,6 @@ onUnmounted(() => {
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action > :is(svg, .keys__btn-spin) { flex: none; }
 .keys__action:disabled { opacity: 0.6; cursor: default; transform: none; }
-
-/* 快捷导入菜单 */
-.keys-quick {
-  display: flex; flex-direction: column; gap: 4px;
-  min-width: 238px; padding: 6px;
-  border: 1px solid var(--st-line-2); border-radius: 12px;
-  background: var(--st-bg); box-shadow: var(--st-shadow-2);
-}
-.keys-quick__item {
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 9px 10px;
-  border: 0; border-radius: 9px; background: transparent;
-  color: var(--st-ink); font-family: inherit; text-align: left; cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease);
-}
-.keys-quick__item:hover { background: var(--st-brand-soft); }
-.keys-quick__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
-.keys-quick__icon {
-  display: inline-grid; place-items: center; flex: none;
-  width: 30px; height: 30px; border-radius: 8px;
-  background: var(--st-bg-soft); color: var(--st-brand-text);
-}
-.keys-quick__copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
-.keys-quick__title { font-size: 0.82rem; font-weight: 600; }
-.keys-quick__desc { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys-quick__chev { flex: none; color: var(--st-ink-3); }
 
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
