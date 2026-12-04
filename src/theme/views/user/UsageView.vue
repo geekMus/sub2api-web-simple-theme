@@ -5,44 +5,22 @@
         <!-- 时间范围：整页共用的筛选条件，独立成卡放在最上面 -->
         <div class="st-card st-card--pad usage-range">
           <div class="usage-range__row">
-            <div class="st-seg" role="group" :aria-label="t('usage.timeRange')">
-              <button
-                v-for="preset in usageRangePresets"
-                :key="preset.key"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': usageRangePreset === preset.key }"
-                :aria-pressed="usageRangePreset === preset.key"
-                @click="applyUsageRangePreset(preset.key)"
-              >{{ preset.label }}</button>
-            </div>
-            <div class="usage-range__interval">
-              <UserDateRangePicker
-                v-if="usageRangePreset === 'custom'"
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                :active-preset="usageRangePreset"
-                @change="onDateRangeChange"
-              />
-              <span v-else class="usage-range__value st-num" :title="t('usage.timeRange')">{{ startDate }} → {{ endDate }}</span>
-            </div>
-            <div class="st-seg usage-range__granularity" role="group" :aria-label="t('dashboard.granularity')">
-              <button
-                v-for="option in granularityOptions"
-                :key="String(option.value)"
-                type="button"
-                class="st-seg__item"
-                :class="{ 'st-seg__item--active': granularity === option.value }"
-                :aria-pressed="granularity === option.value"
-                @click="setGranularity(String(option.value))"
-              >{{ option.label }}</button>
-            </div>
+            <UserDateRangePicker
+              class="usage-range__interval"
+              :start-date="startDate"
+              :end-date="endDate"
+              :active="usageRangePreset === 'custom'"
+              @change="applyCustomUsageRange"
+            />
+            <SegmentedControl class="usage-range__presets" :model-value="usageRangePreset" :options="usageRangePresets"
+              :label="t('usage.timeRange')" @update:model-value="applyUsageRangePreset" />
+            <SegmentedControl class="usage-range__granularity" :model-value="granularity" :options="granularityOptions"
+              :label="t('dashboard.granularity')" @update:model-value="setGranularity" />
           </div>
         </div>
 
-        <!-- 四个等权统计卡：卡片始终在位，加载时内部换成骨架，数据到了原地替换（无整块渐入） -->
-        <div class="stats" :class="{ 'stats--skeleton': showStatsSkeleton }" :aria-busy="showStatsSkeleton">
-          <article v-for="card in summaryCards" :key="card.label" class="st-card st-card--pad stat">
+        <div class="st-card stats" :aria-busy="showStatsSkeleton">
+          <article v-for="card in summaryCards" :key="card.label" class="stat">
             <span class="stat__top">
               <template v-if="showStatsSkeleton">
                 <span class="st-skeleton stat__sk stat__sk--label"></span>
@@ -58,7 +36,7 @@
               {{ card.value }}<span v-if="card.unit" class="st-stat__unit">{{ card.unit }}</span>
             </span>
             <span v-if="showStatsSkeleton" class="st-skeleton stat__sk stat__sk--hint"></span>
-            <span v-else class="stat__hint">{{ card.hint || '\u00a0' }}</span>
+            <span v-else-if="card.hint" class="stat__hint">{{ card.hint }}</span>
           </article>
         </div>
       </div>
@@ -72,34 +50,35 @@
             <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
           </article>
 
-          <article class="st-card st-card--pad chart">
-            <ModelDistributionChart
-              v-model:metric="modelDistributionMetric"
-              :model-stats="requestedModelStats"
-              show-series-markers
-              :loading="modelStatsLoading"
-              :show-source-toggle="false"
-              :show-metric-toggle="true"
-              :enable-breakdown="false"
-              :show-account-cost="false"
-              :start-date="startDate"
-              :end-date="endDate"
-            />
-          </article>
+          <div class="charts__distribution">
+            <article class="st-card st-card--pad chart chart--distribution">
+              <ModelDistributionChart
+                v-model:metric="modelDistributionMetric"
+                :model-stats="requestedModelStats"
+                show-series-markers
+                :loading="modelStatsLoading"
+                :show-source-toggle="false"
+                :show-metric-toggle="true"
+                :enable-breakdown="false"
+                :show-account-cost="false"
+                :start-date="startDate"
+                :end-date="endDate"
+              />
+            </article>
 
-          <article class="st-card st-card--pad chart">
-            <GroupDistributionChart
-              v-model:metric="groupDistributionMetric"
-              :group-stats="groupStats"
-              :loading="chartsLoading"
-              :show-metric-toggle="true"
-              :enable-breakdown="false"
-              :show-account-cost="false"
-              :start-date="startDate"
-              :end-date="endDate"
-            />
-          </article>
-
+            <article class="st-card st-card--pad chart chart--distribution">
+              <GroupDistributionChart
+                v-model:metric="groupDistributionMetric"
+                :group-stats="groupStats"
+                :loading="chartsLoading"
+                :show-metric-toggle="true"
+                :enable-breakdown="false"
+                :show-account-cost="false"
+                :start-date="startDate"
+                :end-date="endDate"
+              />
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -108,14 +87,9 @@
     <section class="st-section--tight logs-sec" :aria-label="c('usage.logs.title')">
       <div class="st-shell">
         <header v-if="errorViewEnabled" class="logs__head">
-          <div class="st-seg" role="group" :aria-label="c('usage.logs.title')">
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'usage' }" :aria-pressed="activeTab === 'usage'" @click="switchToUsage">
-              {{ t('usage.tabs.usage') }}
-            </button>
-            <button type="button" class="st-seg__item" :class="{ 'st-seg__item--active': activeTab === 'errors' }" :aria-pressed="activeTab === 'errors'" @click="switchToErrors">
-              {{ t('usage.tabs.errors') }}
-            </button>
-          </div>
+          <SegmentedControl :model-value="activeTab"
+            :options="[{ value: 'usage', label: t('usage.tabs.usage') }, { value: 'errors', label: t('usage.tabs.errors') }]"
+            :label="c('usage.logs.title')" @update:model-value="value => value === 'usage' ? switchToUsage() : switchToErrors()" />
         </header>
 
         <div class="st-card st-card--pad filters" role="group" :aria-label="c('usage.filters.title')">
@@ -300,6 +274,7 @@
               :time-sort-order="sortState.sort_order"
               @toggle-time-sort="toggleTimeSort"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
+              @row-context-menu="openLogContextMenu"
             >
               <template v-if="pagination.total > 0" #footer>
                 <div class="logs__pager">
@@ -336,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -346,6 +322,7 @@ import { useBillingCopy } from '@/composables/copy/billing'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import UserDateRangePicker from '@/theme/components/user/usage/UserDateRangePicker.vue'
+import { clampUsageDateRange, getUsagePresetDates, isUsagePresetAvailable, type UsageDatePreset, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/theme/components/charts/GroupDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
@@ -370,31 +347,36 @@ import type {
 } from '@/types'
 import type { Column } from '@/theme/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
+const { openMenu: openUsageContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 
 const { c } = useBillingCopy()
 
-// ── 展示层：账单摘要 / 区间预设 / 行式明细（只影响渲染，不改变任何请求参数） ──
-type UsageRangePreset = 'today' | '24h' | '7d' | '30d' | 'custom'
-const usageRangePreset = ref<UsageRangePreset>('24h')
+// ── 日期预设 ──
+const defaultUsagePreset = isUsagePresetAvailable('24h') ? '24h' : 'today'
+const usageRangePreset = ref<UsageDatePreset | 'custom'>(defaultUsagePreset)
 
 const usageRangePresets = computed(() => [
-  { key: 'today' as const, label: c('usage.range.today') },
-  { key: '24h' as const, label: c('usage.range.24h') },
-  { key: '7d' as const, label: c('usage.range.7d') },
-  { key: '30d' as const, label: c('usage.range.30d') },
-  { key: 'custom' as const, label: c('usage.range.custom') },
-])
+  { value: 'today' as const, label: c('usage.range.today') },
+  { value: '24h' as const, label: c('usage.range.24h') },
+  { value: '7d' as const, label: c('usage.range.7d') },
+].filter(preset => isUsagePresetAvailable(preset.value)))
 
-function applyUsageRangePreset(key: UsageRangePreset) {
-  usageRangePreset.value = key
-  if (key === 'custom') return
-  const end = new Date()
-  const days = key === 'today' ? 0 : key === '24h' ? 1 : key === '7d' ? 7 : 30
-  const start = new Date(end.getTime() - days * 86400000)
-  onDateRangeChange({ startDate: formatLocalDate(start), endDate: formatLocalDate(end), preset: key })
+function applyUsageRangePreset(preset: UsageDatePreset | 'custom') {
+  if (preset === 'custom') return
+  usageRangePreset.value = preset
+  onDateRangeChange(getUsagePresetDates(preset))
+}
+
+function applyCustomUsageRange(range: UsageDateRange) {
+  usageRangePreset.value = 'custom'
+  onDateRangeChange(range)
 }
 
 function setGranularity(value: string) {
@@ -544,24 +526,13 @@ let chartReqSeq = 0
 let statsReqSeq = 0
 let modelStatsReqSeq = 0
 
-const formatLocalDate = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-const getLast24HoursRangeDates = () => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return { start: formatLocalDate(start), end: formatLocalDate(end) }
-}
-
 const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
-  const startTime = new Date(`${start}T00:00:00`).getTime()
-  const endTime = new Date(`${end}T00:00:00`).getTime()
-  return Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24)) <= 1 ? 'hour' : 'day'
+  return Date.parse(end) - Date.parse(start) <= 86400000 ? 'hour' : 'day'
 }
 
-const defaultRange = getLast24HoursRangeDates()
-const startDate = ref(defaultRange.start)
-const endDate = ref(defaultRange.end)
+const defaultRange = getUsagePresetDates(defaultUsagePreset)
+const startDate = ref(defaultRange.startDate)
+const endDate = ref(defaultRange.endDate)
 const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, endDate.value))
 
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
@@ -570,8 +541,6 @@ const activeTab = ref<'usage' | 'errors'>('usage')
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
 
 const filters = ref<UsageQueryParams>({
-  start_date: startDate.value,
-  end_date: endDate.value,
   request_type: undefined,
   native_compaction_v2: null,
   billing_type: null,
@@ -588,7 +557,7 @@ const sortState = reactive({
   sort_order: 'desc' as 'asc' | 'desc',
 })
 
-const granularityOptions = computed<SelectOption[]>(() => [
+const granularityOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') },
 ])
@@ -635,24 +604,76 @@ const modelOptions = computed<SelectOption[]>(() => [
   ...modelOptionValues.value.map((model) => ({ value: model, label: model })),
 ])
 
-const normalizedFilters = computed<UsageQueryParams>(() => {
+function setDateRange(range: UsageDateRange) {
+  const bounded = clampUsageDateRange(range)
+  startDate.value = bounded.startDate
+  endDate.value = bounded.endDate
+}
+
+function getDateQueryParams() {
+  // 跨午夜后，预设随日期前移，自定义日期仍受当前保留范围约束。
+  const preset = usageRangePreset.value
+  setDateRange(preset === 'custom' ? { startDate: startDate.value, endDate: endDate.value } : getUsagePresetDates(preset))
+  return { start_date: startDate.value, end_date: endDate.value }
+}
+
+function normalizedFilters(): UsageQueryParams {
   const requestType = filters.value.request_type
   const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
   return {
     ...filters.value,
-    start_date: startDate.value,
-    end_date: endDate.value,
+    ...getDateQueryParams(),
     stream: legacyStream === null ? undefined : legacyStream,
   }
-})
+}
 
 const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams => ({
   page,
   page_size: pageSize,
-  ...normalizedFilters.value,
+  ...normalizedFilters(),
   sort_by: sortState.sort_by,
   sort_order: sortState.sort_order,
 })
+
+/** 右键单条使用记录：复制常用字段 / 刷新列表 */
+function openLogContextMenu(event: MouseEvent, log: UsageLog) {
+  const items: UserContextMenuItem[] = [
+    { key: 'model', label: lc('复制模型名', 'Copy model'), icon: 'copy' },
+    ...(log.request_id ? [{ key: 'request', label: lc('复制请求 ID', 'Copy request ID'), icon: 'copy' }] : []),
+    ...(log.ip_address ? [{ key: 'ip', label: lc('复制 IP 地址', 'Copy IP address'), icon: 'copy' }] : []),
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新列表', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openUsageContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'model':
+        copy(log.model)
+        break
+      case 'request':
+        copy(log.request_id)
+        break
+      case 'ip':
+        copy(log.ip_address ?? '')
+        break
+      case 'row':
+        copy([
+          log.created_at,
+          log.model,
+          log.api_key?.name ?? '',
+          'in=' + log.input_tokens,
+          'out=' + log.output_tokens,
+          'cost=' + log.actual_cost,
+        ].join('\t'))
+        break
+      case 'refresh':
+        void refreshData()
+        break
+    }
+  })
+}
 
 const loadLogs = async () => {
   abortController?.abort()
@@ -683,7 +704,7 @@ const loadStats = async () => {
   statsLoading.value = true
   endpointStatsLoading.value = true
   try {
-    const stats = await usageAPI.getStats(normalizedFilters.value)
+    const stats = await usageAPI.getStats(normalizedFilters())
     if (seq !== statsReqSeq) return
     usageStats.value = stats
     inboundEndpointStats.value = stats.endpoints || []
@@ -708,7 +729,7 @@ const loadModelStats = async () => {
   modelStatsLoading.value = true
   try {
     const response = await usageAPI.getDashboardModels({
-      ...normalizedFilters.value,
+      ...normalizedFilters(),
       model_source: 'requested',
     })
     if (seq !== modelStatsReqSeq) return
@@ -728,7 +749,7 @@ const loadChartData = async () => {
   chartsLoading.value = true
   try {
     const snapshot = await usageAPI.getDashboardSnapshotV2({
-      ...normalizedFilters.value,
+      ...normalizedFilters(),
       granularity: granularity.value,
       include_trend: true,
       include_model_stats: false,
@@ -775,47 +796,25 @@ const refreshData = () => {
 }
 
 const resetFilters = () => {
-  usageRangePreset.value = '24h'
-  const range = getLast24HoursRangeDates()
+  usageRangePreset.value = defaultUsagePreset
+  const range = getUsagePresetDates(defaultUsagePreset)
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
   }
-  startDate.value = range.start
-  endDate.value = range.end
+  setDateRange(range)
   filters.value = {
-    start_date: range.start,
-    end_date: range.end,
     request_type: undefined,
     native_compaction_v2: null,
     billing_type: null,
     billing_mode: null,
   }
-  granularity.value = getGranularityForRange(range.start, range.end)
+  granularity.value = getGranularityForRange(startDate.value, endDate.value)
   applyFilters()
 }
 
-const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
-  // 预设 key 必须与本页 usageRangePresets 对齐；未命中任何预设才归为 custom，
-  // 否则自定义日期选择器会在选了预设之后仍然留在页面上。
-  const PRESET_KEYS = ['today', '24h', '7d', '30d', 'custom'] as const
-  type PresetKey = (typeof PRESET_KEYS)[number]
-  const raw = range.preset ?? ''
-  const alias: Record<string, PresetKey> = {
-    today: 'today',
-    '24h': '24h',
-    last24Hours: '24h',
-    '7d': '7d',
-    '7days': '7d',
-    '30d': '30d',
-    '30days': '30d',
-    custom: 'custom',
-  }
-  usageRangePreset.value = alias[raw] ?? 'custom'
-  startDate.value = range.startDate
-  endDate.value = range.endDate
-  filters.value.start_date = range.startDate
-  filters.value.end_date = range.endDate
-  granularity.value = getGranularityForRange(range.startDate, range.endDate)
+const onDateRangeChange = (range: UsageDateRange) => {
+  setDateRange(range)
+  granularity.value = getGranularityForRange(startDate.value, endDate.value)
   applyFilters()
 }
 
@@ -1111,8 +1110,7 @@ const loadErrors = async () => {
     const resp = await usageAPI.listMyErrorRequests({
       page: errorPage.value,
       page_size: errorPageSize.value,
-      start_date: startDate.value,
-      end_date: endDate.value,
+      ...getDateQueryParams(),
       model: (errorFilter.value.model ?? '').trim() || undefined,
       category: errorFilter.value.category || undefined,
       api_key_id: errorFilter.value.api_key_id ?? undefined,
@@ -1175,32 +1173,30 @@ onUnmounted(() => {
 
 <style scoped>
 .usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); }
-/* 摘要与图表属于同一屏内容，收紧三个 section 之间的空档 */
-.usage-charts { padding-block: clamp(8px, 1vw, 14px); }
-.logs-sec { padding-top: clamp(12px, 1.4vw, 20px); }
+.usage-charts { padding-block: 0; }
+.usage-charts > .st-shell { container: usage-charts / inline-size; }
+.logs-sec { padding-top: var(--st-console-gap, 16px); }
 .usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); }
 /* 日期预设、区间与粒度共用一条工具栏。 */
 .usage-range { padding-block: 12px; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .usage-range__interval { min-width: 0; }
-.usage-range__value { color: var(--st-ink-2); font-size: 0.78rem; white-space: nowrap; }
 .usage-range__granularity { margin-inline-start: auto; }
 
-/* 四张等权统计卡：桌面一行四列，平板两列，手机一列两行 */
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-console-gap, 16px); }
-.stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; }
-.stat__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
-.stat__top .st-stat__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stat__tag { flex: none; font-size: 0.7rem; color: var(--st-ink-3); white-space: nowrap; }
-.stat__hint { font-size: 0.76rem; color: var(--st-ink-3); min-height: 1.2em; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px clamp(12px, 1.35vw, 18px); }
+.stat:nth-child(even) { border-inline-start: 1px solid var(--st-line); }
+.stat:nth-child(n + 3) { border-top: 1px solid var(--st-line); }
+.stat__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; min-height: 18px; }
+.stat__tag { font-size: 0.7rem; color: var(--st-ink-3); }
+.stat .st-stat__value { overflow-wrap: anywhere; }
+.stat__hint { font-size: 0.75rem; line-height: 1.35; color: var(--st-ink-3); overflow-wrap: anywhere; }
 
-/* 统计卡骨架：与真实卡片同结构同高度，加载完成时只替换内容、不改变布局 */
-.stats--skeleton .stat { pointer-events: none; box-shadow: var(--st-shadow-1); }
 .stat__sk { display: block; border-radius: 6px; }
 .stat__sk--label { width: 62px; height: 12px; }
 .stat__sk--tag { width: 40px; height: 12px; }
-.stat__sk--value { width: 108px; height: 30px; margin-top: 6px; }
-.stat__sk--hint { width: 84px; height: 11px; margin-top: auto; }
+.stat__sk--value { width: min(100%, 92px); height: clamp(21px, 1.65vw, 25px); }
+.stat__sk--hint { width: min(100%, 84px); height: 12px; }
 
 /* 明细表骨架：与 UsageLogsTable 的 .ulog__table 同结构、同内边距、同行高，
    加载完成时只是把单元格里的灰条换成文字，表格高度不变 */
@@ -1299,9 +1295,41 @@ onUnmounted(() => {
   .ulog-sk__th, .ulog-sk__td { padding-left: 10px; padding-right: 10px; }
 }
 
-.charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
-.chart { min-width: 0; }
-.chart :deep(.chart-line) { height: 244px; }
+.charts,
+.charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; }
+.chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
+.chart :deep(.chart-box) { gap: 8px; }
+.chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 200px; min-height: 0; }
+.chart--distribution :deep(:is(.chart-skeleton, .chart-empty)) { height: 124px; min-height: 0; }
+.chart--distribution :deep(.distribution-layout) { --distribution-ring: clamp(82px, 22cqi, 108px); column-gap: 8px; }
+.chart--distribution :deep(.distribution-table-wrap) { max-height: 132px; }
+.chart--distribution :deep(.distribution-table > thead > tr > :first-child) { width: 26%; }
+.chart--distribution :deep(.distribution-table > thead > tr > :is(:nth-child(2), :last-child)) { width: 19%; }
+.chart--distribution :deep(.distribution-table > thead > tr > :nth-child(3)) { width: 18%; }
+@container usage-charts (max-width: 999px) {
+  .chart--distribution :deep(.chart-box:has(.distribution-layout)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: center;
+  }
+  .chart--distribution :deep(.distribution-layout) {
+    --distribution-ring: clamp(70px, 18cqi, 92px);
+    display: contents;
+  }
+  .chart--distribution :deep(.distribution-table-wrap) { grid-column: 1 / -1; }
+}
+@container usage-charts (min-width: 680px) {
+  .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container usage-charts (min-width: 1000px) {
+  .charts { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .charts__distribution { grid-template-columns: minmax(0, 1fr); }
+  .chart--distribution :deep(.distribution-layout) { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
+  .chart--distribution :deep(.distribution-ring) { justify-self: start; }
+  .chart--trend :deep(.chart-box) { height: 100%; }
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 200px; }
+}
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 .st-colset__menu {
@@ -1371,23 +1399,25 @@ onUnmounted(() => {
 .st-pill { font-size: 0.75rem; }
 
 @media (min-width: 720px) {
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 1024px) {
   .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chart--trend { grid-column: 1 / -1; }
+  .stat:nth-child(n + 3) { border-top: 0; }
+  .stat + .stat { border-inline-start: 1px solid var(--st-line); }
 }
 @media (max-width: 639px) {
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .usage-range__row > .st-seg:first-child { width: 100%; }
-  .usage-range__row > .st-seg:first-child .st-seg__item { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 0.75rem; }
-  .usage-range__row > .st-seg:first-child .st-seg__item { line-height: 1.15; white-space: normal; }
-  .usage-range__interval { flex: 1 1 130px; }
-  .usage-range__granularity { flex: none; }
+  .usage-range__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .usage-range__interval { grid-column: 1 / -1; }
+  .usage-range__presets { min-width: 0; }
+  .usage-range__presets :deep(.st-seg__item) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 4px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
   .filters__actions { width: 100%; }
   .filters__actions .st-colset { position: static; }
-  .filters__grid :deep(.select-trigger), .st-seg__item, .st-btn, .st-colset__item { min-height: 44px; }
+  .filters__grid :deep(.select-trigger), :deep(.st-seg__item), .st-btn, .st-colset__item { min-height: 44px; }
   .logs__pager :deep(button), .logs__pager :deep(select) { min-height: 44px; }
 }
 </style>

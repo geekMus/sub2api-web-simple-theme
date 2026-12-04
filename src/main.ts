@@ -6,6 +6,7 @@ import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
+import { initializeTheme, syncStoredThemePreference } from '@/utils/theme-transition'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
@@ -31,23 +32,9 @@ function initIOSViewportZoomFix() {
   viewport.setAttribute('content', `${content}, maximum-scale=1.0`)
 }
 
-function initThemeClass() {
-  // 偏好可能是 system / light / dark；system 时跟随系统
-  let saved: string | null = null
-  try {
-    saved = localStorage.getItem('theme')
-  } catch {
-    /* 隐私模式忽略 */
-  }
-  const shouldUseDark =
-    saved === 'dark' ||
-    (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.classList.toggle('dark', shouldUseDark)
-}
-
 async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
-  initThemeClass()
+  initializeTheme()
   initIOSViewportZoomFix()
 
   const app = createApp(App)
@@ -67,6 +54,9 @@ async function bootstrap() {
 
   await initI18n()
 
+  router.afterEach((to, from, failure) => {
+    if (!failure && from.meta.requiresAdmin && !to.meta.requiresAdmin) syncStoredThemePreference()
+  })
   app.use(router)
   app.use(i18n)
 

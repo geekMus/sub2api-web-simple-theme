@@ -26,7 +26,7 @@ Windows 下，开发栈用 `huge_pages=off` 启动 PostgreSQL，避免普通终�
 2. **需要下载** → PostgreSQL / Redis / 后端**并行下载**（PG 下完立刻 initdb，
    与另外两个下载重叠），全部就绪后才进入启动阶段。
 3. **不需要下载**（第二次及以后）→ 跳过整个下载阶段，直接启动。
-4. **启动**：PG 与 Redis 并行 → 后端（首次初始化自动预置三个开发账号）。
+4. **启动**：PostgreSQL、Redis、Mock 上游并行 → 后端（首次初始化自动预置三个开发账号）。
    前端不依赖后端栈，从第一阶段就并行启动，vite 预热与数据库初始化重叠。
 
 ## 快速开始
@@ -73,7 +73,7 @@ bun run dev                # 或 bun run dev:backend
 - 启动时读取 `.env`：`STACK_SETUP=1` **且后端尚未初始化**时进入 Setup 模式——
   后端启动环境不带 `AUTO_SETUP` / `ADMIN_*`，停在安装向导，**不自动创建任何账号**。
 - 已初始化的库不受影响：检测到已初始化就照常启动（打印「跳过安装向导」）。
-- 向导必须从**后端端口**打开：http://127.0.0.1:8080/setup（页面和 `/assets/**` 由后端内嵌前端提供，
+- 向导必须从**后端端口**打开：http://127.0.0.1:8891/setup（页面和 `/assets/**` 由后端内嵌前端提供，
   走 vite 的 3000 端口会白屏）。填表用项目自带的数据库与缓存：
 
 | 项 | 值 |
@@ -92,7 +92,7 @@ bun run dev                # 或 bun run dev:backend
 
 ## 环境配置
 
-首次需要自定义配置时，把 [env.example](../env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
+首次需要自定义配置时，把 [.env.example](../.env.example) 复制为项目根目录的 `.env`，再取消所需项目的注释。已有 `.env` 时可逐项合并。所有配置均可选。
 
 项目的 dotenv 加载器只显式读取根目录的 `.env`。Vite 关闭了自身的多文件加载与自动公开变量功能。已进入进程环境的同名变量优先，包括由终端、CI 或 Bun 预加载的变量。配置值按字面读取，请填写实际值。开发服务器和预览需要重新启动才能读取配置，构建到浏览器里的值需要重新构建。
 
@@ -101,7 +101,8 @@ bun run dev                # 或 bun run dev:backend
 | 变量 | 默认行为 | 生效范围 |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | 同源 `/api/v1` | 浏览器业务请求。可用相对路径或带 `/api/v1` 的完整 URL。改变生产环境的浏览器请求地址需要重建产物。 |
-| `VITE_DEV_PROXY_TARGET` | `http://localhost:8080` | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置。 |
+| `VITE_DEV_PROXY_TARGET` | `http://127.0.0.1:8891`（`bun dev` 自动注入，无需配置） | 开发和预览的代理目标。填后端源地址，供 `/api`、`/v1`、`/setup` 转发。开发时也用于读取公开站点配置；`bun dev` 会注入实际后端端口，预览与直接运行 Vite 使用同一默认值。 |
+| `VITE_USAGE_LOOKBACK_DAYS` | `7` | 使用记录可选择的历史范围，以浏览器本地自然日计并含今天，填写正整数。开发服务需重启，生产产物需重新构建。 |
 | `VITE_WS_BASE_URL` | 从 API 地址推导网关源地址 | 运维实时 QPS WebSocket 的可选主机和端口，例如 `gateway.example.com:8443`。协议由页面的 HTTP 或 HTTPS 推导，路径由前端拼接。 |
 | `VITE_DEV_SESSION_TOKEN` | 留空，正常登录 | 仅 Vite 开发服务器为本机请求注入已有会话。请求的来源地址和 Host 均须为回环地址。 |
 | `VITE_LOCAL_AGENT_IMPORT` | 关闭 | 设为 `1` 并重启开发服务器，在本机密钥页启用 Agent 导入。 |
@@ -117,7 +118,9 @@ bun run dev                # 或 bun run dev:backend
 | `STACK_DEBUG` | 关闭 | 非空即开启启动和退出诊断，包括填 `0`。关闭时删除或留空。 |
 | `STACK_NO_PROGRESS` | 交互终端原地刷新，非交互终端逐行输出 | 设为 `1` 时，交互终端也逐行显示任务状态。 |
 | `NO_COLOR` | 运行时和终端自动决定 | 设为 `1` 可在开发栈关闭彩色输出。需要在运行时启动前生效，直接用 Node 时在命令环境中设置。 |
-| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.mjs` 和 `shot-session.mjs` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.mjs` 使用内置路径。 |
+| `STACK_NO_COLOR` | 关闭 | 设为 `1` 时连 `ui.ts` 自己的着色也关掉（和 `NO_COLOR` 叠加生效）。 |
+| `STACK_ASCII` | 关闭 | 设为 `1` 时任务板图标不用 emoji，退回 `○ ◐ ✓ ✕` 几何符号。 |
+| `EDGE_PATH` | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` | 截图脚本 `shot.ts` 和 `shot-session.ts` 读取进程环境。用 Node 直接运行时先导出该变量。全量巡检 `verify.ts` 使用内置路径。 |
 
 下载镜像和停滞阈值见下方「下载源」。开发栈端口由 `scripts/devstack/paths.ts` 定义，前端起始端口可通过 `--port` 指定。接入教程里生成的客户端变量应配置在对应的客户端运行环境里。
 
@@ -133,7 +136,11 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份。预览和生产构建不提供导入入口。DeepSeek Harness 使用 YAML 文档节点更新，保留其他配置和注释，无法识别的结构停止写入；ZCode 仅接受兼容的配置结构与 schemaVersion 1。导入结果分别提示配置已保存、已发起启动或已打开待确认窗口，启动失败不会伪报导入完成。
+启用 `VITE_LOCAL_AGENT_IMPORT` 后，通过 `localhost` 或回环 IP 打开开发服务器，在密钥页选择模型并导入 Magpie、WorkBuddy、DeepSeek Harness 或 ZCode。Claude 专用分组仅提供 Magpie。Magpie 按其 `magpie://import` 协议接收所选密钥。WorkBuddy、DeepSeek Harness 和 ZCode 将密钥保存在本机配置中，首次覆盖现有配置时会保留 `.sub2api-bak` 备份；含凭据的 DeepSeek Harness 凭据文件不生成明文备份。预览和生产构建不提供导入入口。
+
+四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
+
+DeepSeek Harness 44+ 使用 `~/.dsh/profiles/<profile>/cordis.patch.yml`，凭据以引用形式写入同目录的 `.credentials.yaml`；旧版继续使用 `~/.dsh/settings.yaml`。`DSH_HOME` 可覆盖配置目录，`DSH_INSTALL_DIR` 可指定程序目录，否则自动探测多盘符、多版本的常见安装位置。导入会按模型补全视觉输入与推理档位等能力。配置使用 YAML 文档节点更新，保留其他配置和注释，无法识别的结构停止写入；ZCode 仅接受兼容的配置结构与 schemaVersion 1。导入结果分别提示配置已保存、已发起启动或已打开待确认窗口，启动失败不会伪报导入完成。
 
 排查连通性时，分别请求后端和前端的公开配置接口。前端使用启动日志中显示的实际端口。
 
@@ -186,13 +193,63 @@ curl -fsS http://localhost:3000/api/v1/settings/public
 
 ## 启动输出与日志
 
-交互终端显示固定几行任务进度（spinner 与下载进度条原地刷新），全部完成后收掉再打印地址。
-非交互终端（重定向、CI）逐行输出。渲染由 `scripts/devstack/progress.ts` 自己实现（不依赖进度库）。
-`NO_COLOR=1` 关闭颜色，`STACK_NO_PROGRESS=1` 改为逐行输出。
+启动时先打一行横幅，然后是固定几行任务进度：每个任务左侧是它的**阶段 emoji**、右侧是实时耗时；
+下载行换成 Bun 同款的 🚚 加进度条与速度。全部完成后整块收掉，换成带框的地址表。
+
+图标全部取自 Bun 包管理器（`ProgressStrings.rs`）的同一套语义：
+
+| 场景 | 图标 |
+| --- | --- |
+| 等待 | `⚪` |
+| 环境检测（运行中） | `🔍` |
+| 下载（运行中） | `🚚` + 进度条 |
+| 安装 / 初始化 | `📦` |
+| 启动服务（运行中） | `🔧` |
+| 前端（运行中） | `🌐` |
+| 完成 | `🟢` |
+| 失败 | `🔴` |
+| 跳过 | `➖` |
+
+运行中不换字形（Bun 自己也没有逐行 spinner），进度由右侧耗时与下载进度条体现。
+
+列要对齐，有两条硬约束：
+
+1. **只用 emoji，不混文本符号**：`✔ ✖ ◍` 是「东亚歧义宽度」，同一个码点在不同终端占 1 列还是
+   2 列不一定，和 emoji 混排时标题列必然错位。
+2. **只用默认 emoji 呈现的码点**（Unicode `Emoji_Presentation=Yes`）：`⚙️`（U+2699 + U+FE0F）、
+   `➡️`（U+27A1 + U+FE0F）本质是文本符号，部分终端按 1 列渲染，那一行会比别的行左移一格。
+
+`ui.ts` 在模块加载时自检：图标含 `U+FE0F`、码点不在 emoji 呈现区间、或显示宽度不是 2，直接抛错。
+
+```
+  📦 sub2api-web-simple-theme
+    bun dev  ·  按 Ctrl+C 停止
+
+  🔍 环境检测    检查端口与路径
+  🚚 下载 PostgreSQL  ████████░░░░░░░░░░  42%  9.2 / 22.0MB · 1.4MB/s
+  ⚪ Redis
+  ⚪ 后端
+
+  🟢 就绪  ·  耗时 5.1s
+  ╭──────────────────────────────────────────╮
+  │ 前端        http://localhost:3000        │
+  │ 后端        http://127.0.0.1:8891        │
+  │ PostgreSQL  127.0.0.1:55432              │
+  │ Redis       127.0.0.1:56379              │
+  │ 日志        .devstack\logs\dev-start.log │
+  │ 停止        Ctrl+C                       │
+  ╰──────────────────────────────────────────╯
+```
+
+非交互终端（重定向、CI）自动降级：不原地刷新、不画框，逐行输出状态变化；
+`STACK_NO_PROGRESS=1` 让交互终端也逐行输出，`STACK_ASCII=1` 退回几何符号图标，
+`NO_COLOR=1` / `STACK_NO_COLOR=1` 关闭颜色。
+渲染由 `scripts/devstack/progress.ts` 实现（不依赖进度库）；图标、颜色、进度条、横幅与地址框
+都集中在 `scripts/devstack/ui.ts`，换样式只改那一个文件。
 
 默认**只显示前端日志**且不加前缀（vite 的编译 / HMR / 报错最常看）；其余服务输出完整写入日志文件。
 需要同时看后端日志时：`bun run dev --backend-logs`（或 `--verbose`），所有服务日志带
-`[前端]` / `[后端]` / `[数据库]` / `[缓存]` 前缀。
+`[前端]` / `[后端]` / `[PostgreSQL]` / `[Redis]` / `[Mock 上游]` 前缀——和任务板里的名字是同一套。
 
 | 文件（.devstack/logs/） | 内容 |
 | --- | --- |
@@ -209,7 +266,7 @@ Vite 使用 `server.warmup.clientFiles` 预编译首屏文件。启动脚本在�
 | 服务 | 端口 | 占用时的行为 |
 | --- | --- | --- |
 | 前端 | `3000` | 依次尝试下一端口，以启动输出为准 |
-| 后端 | `8080` | 启动失败 |
+| 后端 | `8891` | 启动失败 |
 | PostgreSQL | `55432` | 启动失败 |
 | Redis | `56379` | 启动失败 |
 | Mock 上游 | `18080` | 已有实例则复用 |
@@ -225,12 +282,14 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 下载源
 
-默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。取消 [env.example](../env.example) 里镜像预设的注释即可启用。每项只接受一个 HTTP(S) 地址，留空或填 `off` 使用官方源。
+默认从官方源下载。PostgreSQL 使用 Maven Central，Windows Redis、后端二进制和上游源码归档使用 GitHub。
+加速站在 [.env.example](../.env.example) 里给了示例，取消对应注释即可启用。
+每项**只能配 1 个** HTTP(S) 地址（配多个会直接报错）；留空或写 `off` 使用官方源。
 
 | 变量 | 默认值 | 行为 |
 | --- | --- | --- |
-| `STACK_MIRROR_GITHUB` | 留空 | 预设 `https://github.geekmus.com`。下载先尝试加速前缀拼接的 URL，失败后再尝试官方 URL。 |
-| `STACK_MIRROR_MAVEN` | 留空 | 预设 `https://maven.aliyun.com/repository/public`。下载先尝试镜像，失败后再尝试 Maven Central。 |
+| `STACK_MIRROR_GITHUB` | 留空 | GitHub 加速前缀（示例值见 `.env.example`）。生效时先试「前缀 + 原始 URL」，失败再走官方。 |
+| `STACK_MIRROR_MAVEN` | 留空 | Maven 仓库地址，路径结构与 Central 一致（示例值见 `.env.example`）。先试镜像，失败再走 Maven Central。 |
 | `STACK_MIRROR_GIT` | 留空 | 预留项，当前下载链路使用归档，`status` 可显示此设置。 |
 | `STACK_DOWNLOAD_STALL_MS` | `60000` | 连续未收到字节的毫秒阈值，适用于等待响应及接收正文。 |
 
@@ -249,7 +308,7 @@ PostgreSQL 便携版在非 ASCII 路径下 `initdb` 会报 `FATAL: invalid byte 
 
 ## 上游源码快照
 
-`scripts/sync-upstream.mjs` 与 `check-kernel-drift.mjs` 默认读 `.devstack/upstream`。
+`scripts/sync-upstream.ts` 与 `check-kernel-drift.ts` 默认读 `.devstack/upstream`。
 快照由 `scripts/devstack/upstream.ts` 按需拉取（codeload 归档只解 `frontend/src`，
 约 14MB 下载 / 13MB 落盘，不需要 git）。是否重拉看 `.snapshot.json` 的 ref 与 digest 比对。
 
@@ -263,7 +322,7 @@ bun run upstream:info                          # 当前版本 + 上游最新 tag
 
 ## 跨平台
 
-开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。截图和部分校验工具使用 `.mjs`。
+开发栈启动器和维护脚本由 Bun 执行，前端 Vite 子进程默认由 Node.js 执行。全部维护脚本都是 TypeScript，由 Bun 直接执行（无需编译步骤）。
 Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git Bash 里的 GNU tar 会把
 `D:\...` 当远程主机，且不支持 zip。
 
@@ -280,7 +339,8 @@ Windows 解压固定调用 `%SystemRoot%\System32\tar.exe`（bsdtar）——Git 
 | `seed-users.ts` + `seed-data.ts` | 三个开发账号与 USD 用户全页面数据 |
 | `process.ts` | 受管子进程：日志落盘、就绪探测、优雅停止 + 强杀兜底 |
 | `session.ts` | 会话互斥与远程停止 |
-| `progress.ts` | 任务板渲染（固定几行原地刷新，无第三方依赖） |
+| `ui.ts` | 终端视觉词汇：图标、颜色、进度条、横幅、地址框（换样式只改这里） |
+| `progress.ts` | 任务板编排与渲染（固定几行原地刷新，无第三方依赖） |
 | `ports.ts` | 端口检查 |
 | `mirrors.ts` | 下载源配置 |
 | `util.ts` | 下载 / 解压 / 日志 / ACL / 批处理宿主清理 |

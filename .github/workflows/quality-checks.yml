@@ -117,11 +117,11 @@ jobs:
 
       - name: 四区边界检查
         id: boundaries
-        run: bun scripts/check-boundaries.mjs
+        run: bun scripts/check-boundaries.ts
 
       - name: 主题底色与高度口径检查
         id: surface
-        run: bun scripts/check-theme-surface.mjs
+        run: bun scripts/check-theme-surface.ts
 
       - name: 准备上游源码（内核漂移检查用）
         id: upstream
@@ -130,7 +130,7 @@ jobs:
 
       - name: 内核区漂移检查
         id: kernel
-        run: bun scripts/check-kernel-drift.mjs
+        run: bun scripts/check-kernel-drift.ts
 
       - name: 阶段 2 小结
         if: always()

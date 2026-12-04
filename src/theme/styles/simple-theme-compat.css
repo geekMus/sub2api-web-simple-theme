@@ -196,11 +196,18 @@
 .st-root .st-pagination {
   background: transparent !important;
   border-top-color: var(--st-line) !important;
-  padding: 16px 2px !important;
+  /* 与表格单元格的 14px 内边距对齐，统计信息不再贴着卡片边缘 */
+  padding: 12px 14px !important;
   color: var(--st-ink-3) !important;
 }
 .st-root .st-pagination p,
 .st-root .st-pagination span { color: var(--st-ink-3) !important; font-size: 0.78rem; }
+/* 统计信息里的数字稍重一点，和「每页」控件区分为说明文字 + 控件两层 */
+.st-root .st-pagination .st-pagination__summary b {
+  color: var(--st-ink-2) !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .st-root .st-pagination .select-trigger { min-height: 30px; height: 30px; padding: 0 9px; font-size: 0.76rem; border-radius: var(--st-r-xs); }
 .st-root .st-pagination nav { gap: 4px; border-radius: 10px; box-shadow: none !important; }
 .st-root .st-pagination nav button {

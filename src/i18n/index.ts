@@ -69,21 +69,11 @@ export async function setLocale(locale: string): Promise<void> {
   localStorage.setItem(LOCALE_KEY, locale)
   document.documentElement.setAttribute('lang', locale)
 
-  // 同步更新浏览器页签标题，使其跟随语言切换
-  const { resolveRouteDocumentTitle } = await import('@/router/title')
-  const { default: router } = await import('@/router')
-  const { useAppStore } = await import('@/stores/app')
-  const { useAuthStore } = await import('@/stores/auth')
-  const { useAdminSettingsStore } = await import('@/stores/adminSettings')
-  const route = router.currentRoute.value
-  const appStore = useAppStore()
-  const authStore = useAuthStore()
-  const adminSettingsStore = useAdminSettingsStore()
-  const customMenuItems = [
-    ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
-    ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
-  ]
-  document.title = resolveRouteDocumentTitle(route, appStore.siteName, customMenuItems)
+  // 同步更新浏览器页签标题，使其跟随语言切换。
+  // 这些依赖在仓库其它地方都是静态导入，这里再逐个动态 import 会让 Rollup 为每个模块
+  // 报一条分包警告；统一收进一个只被本文件动态加载的模块。
+  const { syncDocumentTitle } = await import('./syncDocumentTitle')
+  syncDocumentTitle()
 }
 
 export function getLocale(): LocaleCode {

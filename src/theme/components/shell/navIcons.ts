@@ -5,11 +5,10 @@
  * 出现「某个入口掉回默认方块」的情况。
  */
 export const NAV_ICONS: Record<string, string[]> = {
-  '/activities': ['M5 5h14v15H5z', 'M8 3v4m8-4v4M5 10h14', 'M9 14h2m2 0h2'],
-  '/faq': ['M12 6.5c-2.5-2-5.5-2.6-9-1v13c3.5-1.6 6.5-1 9 1 2.5-2 5.5-2.6 9-1v-13c-3.5-1.6-6.5-1-9 1z', 'M12 6.5v13'],
   '/dashboard': ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
   '/keys': ['M14.5 4.5l5 5-3 3-1.5-1.5', 'M7.5 9.5l-3 3 2 2 3-3', 'M9.5 3.5l3 3', 'M3.5 12.5l3 3'],
   '/topup': ['M3 8.5h18V18H3z', 'M3 11.5h18', 'M6.5 15h3.5', 'M17 3.5v4', 'M15 5.5h4'],
+  '/topup/balance': ['M4 6.5h16v11H4z', 'M4 10h16', 'M7 14h4', 'M15.5 14h1.5'],
   '/usage': ['M4 19V5', 'M4 19h16', 'M8 15l3.5-4 3 2.5L20 8'],
   '/purchase': ['M3 7.5h18v9H3z', 'M3 10.5h18', 'M8.5 14.5h3'],
   '/subscriptions': ['M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z'],
@@ -22,6 +21,7 @@ export const NAV_ICONS: Record<string, string[]> = {
   '/monitor': ['M3 12h3.5L9.5 5l4.5 14L16.5 12H21'],
   '/settings/mcp': ['M4 7h16v10H4z', 'M8 7V5h8v2', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   '/profile': ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M4.5 20c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5'],
+  '/admin/dashboard': ['M12 3l7 2.6v5.9c0 4.2-2.9 7.3-7 9.3-4.1-2-7-5.1-7-9.3V5.6z', 'M9 12l2.1 2.1L15.2 10'],
 }
 
 export const ACCOUNT_ICONS: Record<string, string[]> = {

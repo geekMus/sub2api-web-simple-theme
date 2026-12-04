@@ -13,6 +13,16 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
+import { FeatureFlags, resolveFeatureFlag, type FeatureFlagDefinition } from '@/utils/featureFlags'
+import { resolveBillingCapability } from '@/utils/siteBillingMode'
+
+/** 登录后页面级功能开关（路由守卫用），key 与 RouteMeta.featureFlag 对应。 */
+const ROUTE_FEATURE_FLAGS: Record<string, FeatureFlagDefinition> = {
+  modelPlaza: FeatureFlags.modelPlaza,
+  availableChannels: FeatureFlags.availableChannels,
+  channelMonitor: FeatureFlags.channelMonitor,
+  affiliate: FeatureFlags.affiliate,
+}
 
 /**
  * Route definitions with lazy loading
@@ -204,18 +214,6 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
-    path: '/activities',
-    name: 'ActivityCenter',
-    component: () => import('@/theme/views/user/ActivityCenterView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Activity Center', titleKey: 'dashboard.activityCenter' }
-  },
-  {
-    path: '/faq',
-    name: 'GettingStarted',
-    component: () => import('@/theme/views/user/FaqView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Getting Started', titleKey: 'dashboard.faq.tutorialTitle' }
-  },
-  {
     path: '/keys',
     name: 'Keys',
     component: () => import('@/theme/views/user/KeysView.vue'),
@@ -273,7 +271,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Affiliate',
       titleKey: 'affiliate.title',
-      descriptionKey: 'affiliate.description'
+      descriptionKey: 'affiliate.description',
+      featureFlag: 'affiliate'
     }
   },
   {
@@ -285,7 +284,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Available Channels',
       titleKey: 'availableChannels.title',
-      descriptionKey: 'availableChannels.description'
+      descriptionKey: 'availableChannels.description',
+      featureFlag: 'availableChannels'
     }
   },
   {
@@ -295,8 +295,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'MCP Connection',
-      titleKey: 'mcp.title',
+      title: 'MCP',
       descriptionKey: 'mcp.description'
     }
   },
@@ -329,14 +328,20 @@ const routes: RouteRecordRaw[] = [
     redirect: to => ({ path: '/topup', query: { ...to.query, tab: 'subscription', view: 'owned' }, hash: to.hash })
   },
   {
+    path: '/topup/balance',
+    name: 'BalanceRecharge',
+    redirect: to => ({ path: '/topup', query: { ...to.query, tab: 'balance' }, hash: to.hash })
+  },
+  {
     path: '/topup',
     name: 'TopUp',
-    component: () => import('@/theme/views/user/PaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
       title: 'Top Up Center',
-      titleKey: 'nav.recharge'
+      titleKey: 'nav.recharge',
+      requiresBilling: true
     }
   },
   {
@@ -353,13 +358,13 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'My Orders',
       titleKey: 'nav.myOrders',
-      requiresPayment: true
+      requiresBilling: true
     }
   },
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',
-    component: () => import('@/theme/views/user/PaymentQRCodeView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentQRCodeView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -371,7 +376,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/result',
     name: 'PaymentResult',
-    component: () => import('@/theme/views/user/PaymentResultView.vue'),
+    component: () => import('@/upstream-ext/payment/PaymentResultView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -383,7 +388,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe',
     name: 'StripePayment',
-    component: () => import('@/theme/views/user/StripePaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/StripePaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -395,7 +400,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/airwallex',
     name: 'AirwallexPayment',
-    component: () => import('@/theme/views/user/AirwallexPaymentView.vue'),
+    component: () => import('@/upstream-ext/payment/AirwallexPaymentView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -407,7 +412,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/payment/stripe-popup',
     name: 'StripePopup',
-    component: () => import('@/theme/views/user/StripePopupView.vue'),
+    component: () => import('@/upstream-ext/payment/StripePopupView.vue'),
     meta: {
       requiresAuth: false,
       requiresAdmin: false,
@@ -528,7 +533,8 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresAdmin: false,
       title: 'Channel Status',
-      titleKey: 'nav.channelStatus'
+      titleKey: 'nav.channelStatus',
+      featureFlag: 'channelMonitor'
     }
   },
   {
@@ -944,7 +950,7 @@ router.beforeEach(async (to, _from, next) => {
   // 公共设置可能尚未加载（App.vue 的 onMounted 异步拉取晚于首次导航，且纯静态部署
   // 无 __APP_CONFIG__ 注入）。此时 cachedPublicSettings 为空会把 payment/risk_control
   // 误判为“未启用”而错误拦截，故这里先确保设置加载完成。
-  if ((to.meta.requiresPayment || to.meta.requiresRiskControl || to.meta.requiresSubscription) && !appStore.publicSettingsLoaded) {
+  if ((to.meta.requiresPayment || to.meta.requiresRiskControl || to.meta.requiresSubscription || to.meta.requiresBilling || to.meta.featureFlag) && !appStore.publicSettingsLoaded) {
     try {
       await appStore.fetchPublicSettings()
     } catch (error) {
@@ -978,6 +984,22 @@ router.beforeEach(async (to, _from, next) => {
     appStore.publicSettingsLoaded &&
     appStore.cachedPublicSettings?.subscription_enabled === false
   ) {
+    next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+    return
+  }
+
+  // 登录后的功能开关：关闭时直达页面重定向回控制台，避免菜单隐藏但 URL 仍可达。
+  if (to.meta.featureFlag && appStore.publicSettingsLoaded) {
+    const flag = ROUTE_FEATURE_FLAGS[to.meta.featureFlag]
+    if (flag && !resolveFeatureFlag(appStore.cachedPublicSettings, flag)) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+      return
+    }
+  }
+
+  // 计费面（充值或订阅至少一个可用）不可用时，充值中心 / 我的订单直达也回控制台。
+  if (to.meta.requiresBilling && appStore.publicSettingsLoaded &&
+    !resolveBillingCapability(appStore.cachedPublicSettings).showBillingCenter) {
     next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
     return
   }

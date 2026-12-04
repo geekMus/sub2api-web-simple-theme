@@ -31,98 +31,15 @@
           <button class="st-btn st-btn--primary orders__state-btn" @click="fetchOrders">{{ c('orders.retry') }}</button>
         </div>
 
-        <div v-else-if="!loading && orders.length === 0" class="st-card st-card--pad orders__state orders__state--empty">
-          <div class="orders__empty-main">
-            <div class="orders__mark">
-              <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
-                <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
-                <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </div>
-            <div class="orders__empty-copy">
-              <p class="st-display-3 orders__state-title">{{ c('orders.emptyTitle') }}</p>
-            </div>
-          </div>
-          <div class="orders__empty-side">
-            <button class="st-btn st-btn--primary orders__state-btn" @click="router.push('/purchase')">{{ c('orders.emptyCta') }}</button>
-          </div>
-        </div>
-
-        <!-- 订单网格：骨架与真实订单卡共用同一个 .orders__grid 容器，数据到达后原地替换 -->
-        <div v-else class="orders__grid" :aria-busy="showOrdersSkeleton">
-          <!-- 骨架内部结构照真实订单卡：金额 + 状态徽标一行，下面四行「标签 / 值」 -->
-          <template v-if="showOrdersSkeleton">
-            <article
-              v-for="i in 4"
-              :key="'order-sk-' + i"
-              class="st-card st-card--pad orders__card orders__card--skeleton"
-              aria-hidden="true"
-            >
-              <header class="orders__card-head">
-                <div class="orders__amount">
-                  <span class="st-skeleton ord-sk__sym"></span>
-                  <span class="st-skeleton ord-sk__amount"></span>
-                </div>
-                <span class="st-skeleton ord-sk__status"></span>
-              </header>
-              <div class="orders__rows">
-                <div v-for="r in 4" :key="r" class="st-row orders__row">
-                  <span class="st-skeleton ord-sk__label"></span>
-                  <span class="st-skeleton ord-sk__value" :class="{ 'ord-sk__value--wide': r === 3 }"></span>
-                </div>
-              </div>
-              <!-- 真实卡在 PENDING / 可退款时多一条按钮行（一次只出现一个按钮），骨架留同样高度 -->
-              <div class="orders__card-actions">
-                <span class="st-skeleton ord-sk__action"></span>
-              </div>
-            </article>
-          </template>
-
-          <template v-else>
-          <article v-for="order in orders" :key="order.id" class="st-card st-card--lift st-card--pad orders__card">
-            <header class="orders__card-head">
-              <div class="orders__amount">
-                <span class="orders__amount-sym">{{ paymentAmountSymbol(order) }}</span>
-                <span class="orders__amount-val st-num">{{ order.pay_amount.toFixed(2) }}</span>
-              </div>
-              <OrderStatusBadge :status="order.status" />
-            </header>
-
-            <div class="orders__rows">
-              <div class="st-row orders__row">
-                <span class="st-row__meta">{{ t('payment.orders.orderNo') }}</span>
-                <span class="orders__val orders__val--mono">{{ order.out_trade_no || '#' + order.id }}</span>
-              </div>
-              <div class="st-row orders__row">
-                <span class="st-row__meta">{{ t('payment.orders.paymentMethod') }}</span>
-                <span class="orders__val">{{ t('payment.methods.' + order.payment_type, order.payment_type) }}</span>
-              </div>
-              <div class="st-row orders__row">
-                <span class="st-row__meta">{{ c('orders.creditedAmount') }}</span>
-                <span class="orders__val">
-                  {{ creditedAmountSymbol }}{{ order.amount.toFixed(2) }}
-                  <span v-if="(order.bonus_amount ?? 0) > 0" class="orders__bonus">
-                    ({{ t('payment.orders.bonusIncluded', { amount: creditedAmountSymbol + (order.bonus_amount ?? 0).toFixed(2) }) }})
-                  </span>
-                </span>
-              </div>
-              <div class="st-row orders__row">
-                <span class="st-row__meta">{{ t('payment.orders.createdAt') }}</span>
-                <span class="orders__val">{{ formatDate(order.created_at) }}</span>
-              </div>
-            </div>
-
-            <div v-if="order.status === 'PENDING' || canRequestRefund(order)" class="orders__card-actions">
-              <button v-if="order.status === 'PENDING'" class="st-btn st-btn--quiet st-btn--sm" @click="handleCancel(order.id)">
-                <Icon name="x" size="sm" /> {{ t('payment.orders.cancel') }}
-              </button>
-              <button v-if="canRequestRefund(order)" class="st-btn st-btn--quiet st-btn--sm" @click="openRefundDialog(order)">
-                <Icon name="dollar" size="sm" /> {{ t('payment.orders.requestRefund') }}
-              </button>
-            </div>
-          </article>
-          </template>
-        </div>
+        <OrdersTable
+          v-else
+          :orders="orders"
+          :skeleton="showOrdersSkeleton"
+          :refund-eligible-providers="refundEligibleProviderIds"
+          @cancel="handleCancel"
+          @refund="openRefundDialog"
+          @row-context-menu="openOrderMenu"
+        />
 
         <Pagination
           v-if="pagination.total > 0"
@@ -192,29 +109,24 @@ import Pagination from '@/theme/components/common/Pagination.vue'
 import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Select from '@/theme/components/common/Select.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
-import OrderStatusBadge from '@/theme/components/payment/OrderStatusBadge.vue'
-import { currencySymbol } from '@/theme/components/payment/currency'
+import OrdersTable from '@/theme/components/payment/OrdersTable.vue'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
+const { openMenu: openOrderContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const { c } = useBillingCopy()
 const router = useRouter()
 const appStore = useAppStore()
 
 const errorMessage = ref('')
-const creditedAmountSymbol = currencySymbol('USD')
-
-function paymentAmountSymbol(order: PaymentOrder): string {
-  return currencySymbol(order.currency)
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
 const loading = ref(false)
 const actionLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const refundEligibleProviders = ref<Set<string>>(new Set())
+const refundEligibleProviderIds = computed(() => [...refundEligibleProviders.value])
 const currentFilter = ref('')
 const cancelTargetId = ref<number | null>(null)
 const refundTarget = ref<PaymentOrder | null>(null)
@@ -231,6 +143,47 @@ const statusFilters = computed(() => [
   { value: 'FAILED', label: t('payment.status.failed') },
   { value: 'REFUNDED', label: t('payment.status.refunded') },
 ])
+
+/** 右键单条订单：复制订单号 / 商户单号 / 金额，或刷新列表 */
+function openOrderMenu(event: MouseEvent, order: PaymentOrder) {
+  const items: UserContextMenuItem[] = [
+    { key: 'order-no', label: lc('复制订单号', 'Copy order number'), icon: 'copy' },
+    ...(order.out_trade_no
+      ? [{ key: 'trade-no', label: lc('复制商户单号', 'Copy trade number'), icon: 'copy' }]
+      : []),
+    { key: 'amount', label: lc('复制实付金额', 'Copy amount'), icon: 'copy' },
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新列表', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openOrderContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'order-no':
+        copy('#' + order.id)
+        break
+      case 'trade-no':
+        copy(order.out_trade_no ?? '')
+        break
+      case 'amount':
+        copy(`${order.pay_amount.toFixed(2)} ${order.currency ?? ''}`.trim())
+        break
+      case 'row':
+        copy([
+          '#' + order.id,
+          order.status,
+          order.pay_amount.toFixed(2) + ' ' + (order.currency ?? ''),
+          order.created_at,
+          order.out_trade_no ?? '',
+        ].join('\t'))
+        break
+      case 'refresh':
+        void fetchOrders()
+        break
+    }
+  })
+}
 
 async function fetchOrders() {
   loading.value = true
@@ -290,12 +243,6 @@ async function confirmRefund() {
   }
 }
 
-function canRequestRefund(order: PaymentOrder): boolean {
-  if (order.status !== 'COMPLETED') return false
-  if (!order.provider_instance_id) return false
-  return refundEligibleProviders.value.has(order.provider_instance_id)
-}
-
 async function loadRefundEligibility() {
   try {
     const res = await paymentAPI.getRefundEligibleProviders()
@@ -321,36 +268,6 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 .orders__refresh { width: 44px; min-width: 44px; height: 44px; padding: 0; }
 .orders__cta { min-height: 44px; }
 
-.orders__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); }
-.orders__card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  box-shadow: var(--st-shadow-2);
-}
-.orders__card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.orders__amount { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-.orders__amount-sym { font-size: 0.82rem; color: var(--st-ink-faint); }
-.orders__amount-val {
-  font-family: var(--st-font-display);
-  font-size: clamp(1.5rem, 3vw, 1.9rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.orders__rows { display: flex; flex-direction: column; }
-.orders__row { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 8px 0; }
-.orders__val { font-size: 0.82rem; color: var(--st-ink); text-align: right; overflow-wrap: anywhere; }
-.orders :deep(.st-pill) { font-size: 0.75rem; }
-.orders .st-btn { min-height: 44px; }
-.orders__val--mono { font-family: var(--st-font-mono); font-size: 0.75rem; color: var(--st-ink-2); }
-.orders__bonus { font-size: 0.78rem; color: var(--st-warn); }
-
-.orders__card-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--st-line); }
-.orders__card-actions .st-btn { flex: 1 1 auto; min-height: 44px; }
-
 .orders__state {
   display: flex;
   flex-direction: column;
@@ -360,17 +277,6 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
   text-align: center;
   box-shadow: var(--st-shadow-2);
 }
-.orders__state--empty {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(18px, 3vw, 36px);
-  padding: clamp(22px, 3.4vw, 34px);
-  text-align: left;
-}
-.orders__empty-main { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
-.orders__empty-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 54ch; }
-.orders__empty-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: 0 0 auto; }
 .orders__state-title { margin: 2px 0 0; }
 .orders__state-btn { min-width: 180px; min-height: 44px; }
 .orders__mark {
@@ -384,38 +290,17 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 }
 .orders__mark--bad { background: var(--st-danger-soft); color: var(--st-danger); }
 
-/* 订单卡骨架：复用真实卡的 padding / gap / 行高，只把文字换成灰条。
-   量自真实卡（1500px 视口，320px 高）：金额行 48、四行「标签/值」各 36、
-   按钮行 53（含 1px 分隔线与 8px 上内边距）、按钮 44 —— 卡片总高与真实卡一致。 */
-.orders__card--skeleton { pointer-events: none; }
-/* 币种符号位：真实卡是 0.82rem 的「$」，基线对齐，所以做一小块贴底的灰条 */
-.ord-sk__sym { display: block; align-self: flex-end; width: 10px; height: 13px; margin-bottom: 3px; border-radius: 3px; }
-.ord-sk__amount { display: block; width: 84px; height: 48px; border-radius: var(--st-r-sm); }
-/* 每行「标签 / 值」：真实 .orders__row 是 36px（内容 20 + 上下内边距 8） */
-.orders__card--skeleton .orders__row { min-height: 37.25px; align-items: center; }
-.ord-sk__status { display: block; width: 66px; height: 24px; border-radius: 999px; }
-.ord-sk__label { display: block; width: 62px; height: 12px; border-radius: 999px; }
-.ord-sk__value { display: block; justify-self: end; width: 96px; height: 13px; border-radius: 999px; }
-.ord-sk__value--wide { width: 132px; }
-.ord-sk__action { display: block; width: 100%; height: 44px; border-radius: 999px; }
-
 .orders__dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .orders__dialog-actions .st-btn { min-height: 44px; }
 .orders__refund { display: flex; flex-direction: column; gap: 14px; }
 .orders__refund-sum { display: flex; flex-direction: column; }
 .orders__textarea { width: 100%; min-height: 96px; resize: vertical; }
 
-@media (min-width: 720px) {
-  .orders__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 640px) {
   .orders__bar { flex-wrap: wrap; align-items: center; }
   .orders__select { flex: 1 1 220px; max-width: none; width: auto; }
   .orders__actions { flex: 0 0 auto; justify-content: flex-end; gap: 10px; margin-left: auto; }
   .orders__cta { flex: 0 1 auto; min-width: 0; }
-  .orders__state--empty { flex-direction: column; align-items: stretch; gap: 16px; padding: 20px; }
-  .orders__empty-main { gap: 12px; }
-  .orders__empty-side { align-items: stretch; }
   .orders__state-btn { width: 100%; min-height: 48px; }
 }
 </style>

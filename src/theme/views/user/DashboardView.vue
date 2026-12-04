@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
-import { useClipboard } from '@/composables/useClipboard'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { UsageLog } from '@/types'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { isChannelMonitorRouteEnabled } from '@/utils/featureFlags'
+import { parseContactInfo } from '@/theme/utils/contactChannels'
+import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
@@ -18,22 +19,67 @@ import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDash
 import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
 import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
 import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
+import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
-const { copied: contactCopied, copyToClipboard } = useClipboard()
-const contactInfo = computed(() => appStore.contactInfo.trim())
 const { c } = useUserCoreCopy()
 const { t } = useI18n()
 const monitorEnabled = computed(isChannelMonitorRouteEnabled)
+const hasContactChannels = computed(
+  () => parseContactInfo(appStore.cachedPublicSettings?.contact_info).channels.length > 0,
+)
 
 const announcementOpen = shallowRef(false)
 const latestAnnouncement = computed(() => announcementStore.announcements[0] ?? null)
-const announcementExcerpt = computed(() => {
-  const text = latestAnnouncement.value?.content?.replace(/\s+/g, ' ').trim() ?? ''
-  return text.length > 160 ? text.slice(0, 160) + '…' : text
+const announcementText = computed(() => announcementPlainText(latestAnnouncement.value?.content))
+
+// 公告正文超出横幅宽度时启用跑马灯，横向循环滚动展示完整内容。
+const noticeTextEl = shallowRef<HTMLElement | null>(null)
+const noticeScrolling = shallowRef(false)
+const noticeScrollDuration = shallowRef(20)
+let noticeObserver: ResizeObserver | null = null
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+function measureNoticeText(): void {
+  const el = noticeTextEl.value
+  const seg = el?.querySelector<HTMLElement>('.dash__notice-seg')
+  if (!el || !seg || prefersReducedMotion()) {
+    noticeScrolling.value = false
+    return
+  }
+  noticeScrolling.value = seg.offsetWidth > el.clientWidth + 1
+  if (noticeScrolling.value) {
+    // 滚完一段约按 48px/s 计速，过短的内容保底 12s，避免闪动过快。
+    noticeScrollDuration.value = Math.max(12, Math.ceil((seg.offsetWidth + 48) / 48))
+  }
+}
+
+watch(announcementText, () => {
+  noticeScrolling.value = false
+  void nextTick(measureNoticeText)
 })
+
+watch(
+  noticeTextEl,
+  (el, prev) => {
+    if (prev) noticeObserver?.unobserve(prev)
+    if (!el) return
+    if (!noticeObserver && typeof ResizeObserver !== 'undefined') {
+      noticeObserver = new ResizeObserver(() => measureNoticeText())
+    }
+    noticeObserver?.observe(el)
+  },
+  { flush: 'post' },
+)
 
 const stats = shallowRef<UserStatsType | null>(null)
 const loadingStats = shallowRef(true)
@@ -42,11 +88,42 @@ const loadingUsage = shallowRef(true)
 const usageFailed = shallowRef(false)
 const { range, granularity, trend, models, loading: loadingCharts, failed: chartsFailed, load: loadCharts } = useDashboardCharts()
 
+/**
+ * 用「浏览器本地今天」重算 today_*。
+ *
+ * /usage/dashboard/stats 的今日字段由后端按站点时区计算，并且不读取浏览器的 timezone 参数；
+ * 站点时区与用户不一致时（例如服务器在 UTC、用户在东八区），用户这边已经是新的一天、早上也用了量，
+ * 后端那边「今天」却还没开始，卡片就会显示 0（累计值不受影响）。
+ * 日期范围接口 /usage/stats 会按请求里的 timezone 统计，因此这里用本地今天再取一次并覆盖 today_*；
+ * 取不到时退回后端原值，保证页面照常可用。
+ */
+async function withLocalTodayStats(base: UserStatsType): Promise<UserStatsType> {
+  try {
+    const { start_date, end_date } = getDashboardDateRange('today')
+    const today = await usageAPI.getStatsByDateRange(start_date, end_date)
+    if (!today || typeof today.total_requests !== 'number') return base
+    return {
+      ...base,
+      today_requests: today.total_requests,
+      today_input_tokens: today.total_input_tokens ?? 0,
+      today_output_tokens: today.total_output_tokens ?? 0,
+      today_cache_creation_tokens: today.total_cache_creation_tokens ?? 0,
+      today_cache_read_tokens: today.total_cache_read_tokens ?? 0,
+      today_tokens: today.total_tokens ?? 0,
+      today_cost: today.total_cost ?? 0,
+      today_actual_cost: today.total_actual_cost ?? 0,
+    }
+  } catch {
+    return base
+  }
+}
+
 async function loadStats() {
   loadingStats.value = true
   try {
     await authStore.refreshUser()
-    stats.value = await usageAPI.getDashboardStats()
+    const base = await usageAPI.getDashboardStats()
+    stats.value = await withLocalTodayStats(base)
   } catch {
     // 缺少统计数据时由概览位置展示重试入口。
   } finally {
@@ -77,6 +154,15 @@ onMounted(() => {
   void loadStats()
   void loadRecent()
   void announcementStore.fetchAnnouncements()
+  // 字体加载完成后宽度会变，补一次测量避免漏判溢出。
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts.ready.then(() => measureNoticeText()).catch(() => {})
+  }
+})
+
+onBeforeUnmount(() => {
+  noticeObserver?.disconnect()
+  noticeObserver = null
 })
 </script>
 
@@ -84,7 +170,7 @@ onMounted(() => {
   <UserShell>
     <section class="st-section dash">
       <div class="st-shell dash__inner">
-        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-support': contactInfo }">
+        <div class="dash__notice-row" :class="{ 'dash__notice-row--with-group': hasContactChannels }">
           <button
             type="button"
             class="st-card dash__notice"
@@ -99,22 +185,19 @@ onMounted(() => {
             <span class="dash__notice-copy">
               <strong v-if="latestAnnouncement" class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
               <span v-else class="dash__notice-placeholder" role="status">{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</span>
-              <span v-if="announcementExcerpt" class="dash__notice-text">{{ announcementExcerpt }}</span>
+              <span v-if="announcementText" ref="noticeTextEl" class="dash__notice-text" :class="{ 'dash__notice-text--scroll': noticeScrolling }">
+                <span
+                  class="dash__notice-track"
+                  :style="noticeScrolling ? { animationDuration: `${noticeScrollDuration}s` } : undefined"
+                >
+                  <span class="dash__notice-seg">{{ announcementText }}</span>
+                  <span v-if="noticeScrolling" class="dash__notice-seg" aria-hidden="true">{{ announcementText }}</span>
+                </span>
+              </span>
             </span>
             <Icon v-if="latestAnnouncement" class="dash__notice-arrow" name="chevronRight" size="sm" aria-hidden="true" />
           </button>
-          <button
-            v-if="contactInfo"
-            type="button"
-            class="st-card dash__contact"
-            :title="contactInfo"
-            :aria-label="t('common.contactSupport') + ' · ' + contactInfo + ' · ' + t('common.copy')"
-            @click="copyToClipboard(contactInfo)"
-          >
-            <span class="dash__contact-label">{{ t('common.contactSupport') }}</span>
-            <strong class="dash__contact-value">{{ contactInfo }}</strong>
-            <Icon :name="contactCopied ? 'check' : 'copy'" size="sm" aria-hidden="true" />
-          </button>
+          <ContactChannels v-if="hasContactChannels" />
         </div>
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
@@ -173,26 +256,8 @@ onMounted(() => {
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
 }
 .dash__notice:disabled { cursor: default; }
-.dash__notice:not(:disabled):hover,
-.dash__contact:hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
-.dash__notice:focus-visible,
-.dash__contact:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.dash__contact {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 48px;
-  padding: 9px 12px;
-  border-radius: var(--st-r-md);
-  color: var(--st-ink-2);
-  font-size: 0.8rem;
-  text-align: start;
-  cursor: pointer;
-}
-.dash__contact-label { flex: none; }
-.dash__contact-value { flex: 1; min-width: 0; overflow: hidden; color: var(--st-ink); text-overflow: ellipsis; white-space: nowrap; }
-.dash__contact svg { flex: none; color: var(--st-brand-text); }
+.dash__notice:not(:disabled):hover { background: var(--st-bg-soft); border-color: var(--st-brand-line); }
+.dash__notice:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .dash__notice-placeholder { color: var(--st-ink-2); font-size: 0.8rem; }
 .dash__notice-tag {
   display: flex;
@@ -211,6 +276,23 @@ onMounted(() => {
 .dash__notice-title { flex: none; max-width: 60%; color: var(--st-ink); font-size: 0.86rem; }
 .dash__notice-text, .dash__notice-arrow { color: var(--st-ink-2); }
 .dash__notice-text { font-size: 0.78rem; }
+.dash__notice-track { display: inline; white-space: nowrap; }
+.dash__notice-text--scroll { text-overflow: clip; }
+.dash__notice-text--scroll .dash__notice-track {
+  display: inline-flex;
+  animation: dash-notice-scroll 20s linear infinite;
+  will-change: transform;
+}
+.dash__notice-text--scroll .dash__notice-seg { flex: none; padding-inline-end: 48px; }
+.dash__notice:not(:disabled):hover .dash__notice-text--scroll .dash__notice-track { animation-play-state: paused; }
+.dash__notice-text--scroll {
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+@keyframes dash-notice-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
 .dash__loading {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -227,7 +309,7 @@ onMounted(() => {
   .dash__loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 680px) {
-  .dash__notice-row--with-support { grid-template-columns: minmax(0, 1fr) minmax(200px, 29%); }
+  .dash__notice-row--with-group { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @container (min-width: 740px) {
   .dash__bottom--with-status { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
@@ -237,5 +319,8 @@ onMounted(() => {
   .dash__notice-title { max-width: 100%; }
   .dash__notice-text { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .dash__notice { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .dash__notice { transition: none; }
+  .dash__notice-text--scroll .dash__notice-track { animation: none; }
+}
 </style>

@@ -1,271 +1,257 @@
-<template>
-  <div ref="containerRef" class="udr">
-    <button
-      ref="triggerRef"
-      type="button"
-      class="udr__trigger"
-      :class="{ 'udr__trigger--open': isOpen }"
-      @click="toggle"
-    >
-      <svg class="udr__icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        <rect x="2" y="3.2" width="12" height="10.8" rx="2" />
-        <path d="M2 6.6h12M5.4 1.8v2.6M10.6 1.8v2.6" stroke-linecap="round" />
-      </svg>
-      <span class="udr__value">{{ displayValue }}</span>
-      <svg class="udr__chev" :class="{ 'udr__chev--open': isOpen }" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
-
-    <Teleport to="body">
-      <Transition name="udr-pop">
-        <div v-if="isOpen" ref="panelEl" class="udr__panel" :style="panelStyle" role="dialog">
-          <div class="udr__presets">
-            <button
-              v-for="preset in presets"
-              :key="preset.value"
-              type="button"
-              class="udr__preset"
-              :class="{ 'udr__preset--on': activePreset === preset.value }"
-              @click="applyPreset(preset)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-
-          <div class="udr__range">
-            <label class="udr__field">
-              <span class="udr__label">{{ lc('开始', 'From') }}</span>
-              <input v-model="localStart" type="date" class="udr__input" :max="localEnd || todayStr()" />
-            </label>
-            <span class="udr__arrow" aria-hidden="true">→</span>
-            <label class="udr__field">
-              <span class="udr__label">{{ lc('结束', 'To') }}</span>
-              <input v-model="localEnd" type="date" class="udr__input" :min="localStart" :max="todayStr()" />
-            </label>
-          </div>
-
-          <div class="udr__actions">
-            <button type="button" class="udr__cancel" @click="close">{{ lc('取消', 'Cancel') }}</button>
-            <button type="button" class="udr__apply" @click="applyCustom">{{ lc('应用', 'Apply') }}</button>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { parseDate } from '@internationalized/date'
+import {
+  PopoverClose,
+  PopoverContent,
+  PopoverPortal,
+  PopoverRoot,
+  PopoverTrigger,
+  RangeCalendarCell,
+  RangeCalendarCellTrigger,
+  RangeCalendarGrid,
+  RangeCalendarGridBody,
+  RangeCalendarGridHead,
+  RangeCalendarGridRow,
+  RangeCalendarHeadCell,
+  RangeCalendarHeader,
+  RangeCalendarHeading,
+  RangeCalendarNext,
+  RangeCalendarPrev,
+  RangeCalendarRoot,
+  type DateRange,
+} from 'reka-ui'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useBoundaryFloating } from '@/composables/useBoundaryFloating'
+import Icon from '@/theme/components/icons/Icon.vue'
+import { clampUsageDateRange, getUsageDateBounds, isUsageRangeWithinBounds, type UsageDateRange } from './usageDateRange'
 
-interface Props {
-  startDate: string
-  endDate: string
-  /** 当前激活的预设 key（由父组件维护，用于高亮） */
-  activePreset?: string
-}
-const props = withDefaults(defineProps<Props>(), { activePreset: '' })
-const emit = defineEmits<{
-  (e: 'update:startDate', value: string): void
-  (e: 'update:endDate', value: string): void
-  (e: 'change', range: { startDate: string; endDate: string; preset: string | null }): void
-}>()
+const props = defineProps<UsageDateRange & { active: boolean }>()
+const emit = defineEmits<{ change: [range: UsageDateRange] }>()
 
 const { locale } = useI18n()
-const isZh = computed(() => String((locale as unknown as { value?: unknown })?.value ?? locale).toLowerCase().startsWith('zh'))
+const isZh = computed(() => locale.value.toLowerCase().startsWith('zh'))
 function lc(zh: string, en: string): string {
   return isZh.value ? zh : en
 }
 
-const isOpen = ref(false)
-const containerRef = ref<HTMLElement | null>(null)
-const triggerRef = ref<HTMLElement | null>(null)
-const localStart = ref(props.startDate)
-const localEnd = ref(props.endDate)
-
-const { floatingRef: panelEl, position: panelPos, maxHeight: panelMax } = useBoundaryFloating(triggerRef, {
-  placement: 'bottom-start',
-  offsetPx: 8,
-  maxHeightRatio: 0.75,
+const isOpen = shallowRef(false)
+const bounds = shallowRef(getUsageDateBounds())
+const draft = shallowRef<DateRange>({ start: undefined, end: undefined })
+const minimumDate = computed(() => parseDate(bounds.value.startDate))
+const maximumDate = computed(() => parseDate(bounds.value.endDate))
+const draftStart = computed(() => draft.value.start?.toString())
+const draftEnd = computed(() => draft.value.end?.toString())
+const draftRange = computed<UsageDateRange | undefined>(() => {
+  if (!draftStart.value || !draftEnd.value) return undefined
+  return { startDate: draftStart.value, endDate: draftEnd.value }
 })
+const isValidRange = computed(() => !!draftRange.value && isUsageRangeWithinBounds(draftRange.value, bounds.value))
+const displayValue = computed(() => props.startDate === props.endDate
+  ? props.startDate
+  : props.startDate + ' – ' + props.endDate)
 
-const panelStyle = computed<Record<string, string>>(() => ({
-  position: 'fixed',
-  top: panelPos.value.y + 'px',
-  left: panelPos.value.x + 'px',
-  maxHeight: panelMax.value ? panelMax.value + 'px' : '',
-  overflowY: panelMax.value ? 'auto' : '',
-}))
-
-function todayStr(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-function shiftDays(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-const presets = computed(() => [
-  { value: 'today', label: lc('今天', 'Today'), get: () => ({ start: todayStr(), end: todayStr() }) },
-  { value: 'last24h', label: lc('近 24 小时', 'Last 24h'), get: () => ({ start: shiftDays(1), end: todayStr() }) },
-  { value: 'last7', label: lc('近 7 天', 'Last 7 days'), get: () => ({ start: shiftDays(6), end: todayStr() }) },
-  { value: 'last30', label: lc('近 30 天', 'Last 30 days'), get: () => ({ start: shiftDays(29), end: todayStr() }) },
-])
-
-const displayValue = computed(() => {
-  if (!props.startDate && !props.endDate) return lc('选择日期', 'Pick dates')
-  return `${props.startDate} → ${props.endDate}`
-})
-
-watch(
-  () => [props.startDate, props.endDate],
-  ([s, e]) => {
-    localStart.value = s
-    localEnd.value = e
-  },
-)
-
-function toggle() {
-  isOpen.value = !isOpen.value
-  if (isOpen.value) {
-    localStart.value = props.startDate
-    localEnd.value = props.endDate
+function setOpen(open: boolean) {
+  if (open) {
+    bounds.value = getUsageDateBounds()
+    const selected = clampUsageDateRange(props, bounds.value)
+    draft.value = { start: parseDate(selected.startDate), end: parseDate(selected.endDate) }
   }
+  isOpen.value = open
 }
 
-function close() {
-  isOpen.value = false
-}
-
-function applyPreset(preset: { value: string; get: () => { start: string; end: string } }) {
-  const { start, end } = preset.get()
-  emit('update:startDate', start)
-  emit('update:endDate', end)
-  emit('change', { startDate: start, endDate: end, preset: preset.value })
-  close()
+function focusCalendar(event: Event) {
+  event.preventDefault()
+  if (!(event.target instanceof HTMLElement)) return
+  event.target.querySelector<HTMLElement>('.udr__day[tabindex="0"]')?.focus({ preventScroll: true })
 }
 
 function applyCustom() {
-  if (!localStart.value || !localEnd.value) return
-  const start = localStart.value <= localEnd.value ? localStart.value : localEnd.value
-  const end = localStart.value <= localEnd.value ? localEnd.value : localStart.value
-  emit('update:startDate', start)
-  emit('update:endDate', end)
-  emit('change', { startDate: start, endDate: end, preset: null })
-  close()
+  bounds.value = getUsageDateBounds()
+  const range = draftRange.value
+  if (!range || !isValidRange.value) return
+  emit('change', range)
+  isOpen.value = false
 }
-
-function onDocClick(event: MouseEvent) {
-  const target = event.target as Node | null
-  if (!isOpen.value || !target) return
-  if (containerRef.value?.contains(target)) return
-  if (panelEl.value?.contains(target)) return
-  close()
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && isOpen.value) close()
-}
-
-onMounted(() => {
-  document.addEventListener('click', onDocClick)
-  document.addEventListener('keydown', onKeydown)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onDocClick)
-  document.removeEventListener('keydown', onKeydown)
-})
 </script>
 
+<template>
+  <div class="udr">
+    <PopoverRoot :open="isOpen" @update:open="setOpen">
+      <PopoverTrigger
+        class="st-btn udr__trigger"
+        :data-active="active || undefined"
+        :aria-label="lc('自定义日期范围', 'Custom date range') + ' ' + displayValue"
+      >
+        <Icon name="calendar" size="sm" class="udr__icon" aria-hidden="true" />
+        <span class="udr__value">{{ displayValue }}</span>
+        <Icon name="chevronDown" size="xs" class="udr__chevron" aria-hidden="true" />
+      </PopoverTrigger>
+
+      <PopoverPortal>
+        <PopoverContent
+          class="udr__panel"
+          :aria-label="lc('自定义日期范围', 'Custom date range')"
+          align="start"
+          :side-offset="8"
+          :collision-padding="12"
+          @open-auto-focus="focusCalendar"
+        >
+          <div class="udr__dates" aria-live="polite">
+            <div class="udr__date">
+              <span class="udr__label">{{ lc('开始日期', 'Start date') }}</span>
+              <span class="udr__date-value">{{ draftStart ?? '—' }}</span>
+            </div>
+            <div class="udr__date">
+              <span class="udr__label">{{ lc('结束日期', 'End date') }}</span>
+              <span class="udr__date-value">{{ draftEnd ?? lc('选择日期', 'Pick a date') }}</span>
+            </div>
+          </div>
+
+          <RangeCalendarRoot
+            v-slot="{ grid, weekDays }"
+            v-model="draft"
+            class="udr__calendar"
+            :default-placeholder="draft.end ?? maximumDate"
+            :locale="locale"
+            :calendar-label="lc('用量日期范围', 'Usage date range')"
+            :min-value="minimumDate"
+            :max-value="maximumDate"
+            weekday-format="short"
+            disable-days-outside-current-view
+            prevent-deselect
+          >
+            <RangeCalendarHeader class="udr__month">
+              <RangeCalendarPrev class="udr__nav" :aria-label="lc('上个月', 'Previous month')">
+                <Icon name="chevronLeft" size="sm" aria-hidden="true" />
+              </RangeCalendarPrev>
+              <RangeCalendarHeading class="udr__month-label" />
+              <RangeCalendarNext class="udr__nav" :aria-label="lc('下个月', 'Next month')">
+                <Icon name="chevronRight" size="sm" aria-hidden="true" />
+              </RangeCalendarNext>
+            </RangeCalendarHeader>
+
+            <RangeCalendarGrid v-for="month in grid" :key="month.value.toString()" class="udr__grid">
+              <RangeCalendarGridHead>
+                <RangeCalendarGridRow>
+                  <RangeCalendarHeadCell v-for="day in weekDays" :key="day" class="udr__weekday">
+                    {{ day }}
+                  </RangeCalendarHeadCell>
+                </RangeCalendarGridRow>
+              </RangeCalendarGridHead>
+              <RangeCalendarGridBody>
+                <RangeCalendarGridRow v-for="week in month.rows" :key="week[0].toString()">
+                  <RangeCalendarCell v-for="day in week" :key="day.toString()" :date="day" class="udr__cell">
+                    <RangeCalendarCellTrigger :day="day" :month="month.value" class="udr__day" />
+                  </RangeCalendarCell>
+                </RangeCalendarGridRow>
+              </RangeCalendarGridBody>
+            </RangeCalendarGrid>
+          </RangeCalendarRoot>
+
+          <div class="udr__footer">
+            <p class="udr__bounds">
+              {{ lc('可选日期', 'Available dates') }}
+              <span class="udr__value">{{ bounds.startDate }} – {{ bounds.endDate }}</span>
+            </p>
+            <div class="udr__actions">
+              <PopoverClose class="st-btn st-btn--sm st-btn--ghost">{{ lc('取消', 'Cancel') }}</PopoverClose>
+              <button type="button" class="st-btn st-btn--sm st-btn--primary" :disabled="!isValidRange" @click="applyCustom">
+                {{ lc('应用', 'Apply') }}
+              </button>
+            </div>
+          </div>
+        </PopoverContent>
+      </PopoverPortal>
+    </PopoverRoot>
+  </div>
+</template>
+
 <style scoped>
-.udr { position: relative; display: inline-flex; }
-
-/* 触发器：与 st-btn 同体量，圆角胶囊 */
-.udr__trigger {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--st-line-2);
-  background: var(--st-bg);
-  color: var(--st-ink);
-  font-family: inherit; font-size: 0.82rem;
-  cursor: pointer;
-  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
-}
-.udr__trigger:hover { border-color: var(--st-ink-3); }
-.udr__trigger--open { border-color: var(--st-brand-text); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.udr__icon { flex: none; color: var(--st-ink-3); }
-.udr__value { font-variant-numeric: tabular-nums; }
-.udr__chev { flex: none; color: var(--st-ink-3); transition: transform var(--st-t) var(--st-ease); }
-.udr__chev--open { transform: rotate(180deg); }
-
-/* 面板 */
-.udr__panel {
-  z-index: 100000040;
-  width: 300px;
-  padding: 12px;
-  border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg);
-  box-shadow: var(--st-shadow-3);
-}
-
-.udr__presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.udr__preset {
-  height: 32px;
-  border-radius: var(--st-r-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-  color: var(--st-ink-2);
-  font-family: inherit; font-size: 0.78rem;
-  cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
-}
-.udr__preset:hover { background: var(--st-bg-sink); color: var(--st-ink); }
-.udr__preset--on {
+.udr { display: flex; }
+.udr__trigger { height: 36px; padding-inline: 11px; gap: 7px; font-size: 0.78rem; }
+.udr__trigger[data-active], .udr__trigger[data-state="open"] {
   border-color: var(--st-brand-line);
   background: var(--st-brand-soft);
   color: var(--st-brand-text);
-  font-weight: 600;
 }
+.udr__icon, .udr__chevron { flex: none; }
+.udr__chevron { color: var(--st-ink-3); }
+.udr__trigger[data-state="open"] .udr__chevron { transform: rotate(180deg); }
+.udr__value, .udr__date-value, .udr__day { font-variant-numeric: tabular-nums; }
 
-.udr__range {
-  display: flex; align-items: flex-end; gap: 8px;
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid var(--st-line);
-}
-.udr__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
-.udr__label { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.udr__input {
-  width: 100%; height: 32px; padding: 0 8px;
-  border-radius: var(--st-r-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
+/* Reka renders its content root in a portal, outside this component's scope. */
+:global(.udr__panel) {
+  z-index: 46;
+  width: min(320px, calc(100vw - 24px));
+  max-height: var(--reka-popover-content-available-height, 100dvh);
+  overscroll-behavior: contain;
+  overflow: auto;
+  border: 1px solid var(--st-line-2);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
   color: var(--st-ink);
-  font-family: var(--st-font-mono); font-size: 0.76rem;
+  box-shadow: var(--st-shadow-3);
+  font-family: var(--st-font-body);
 }
-.udr__input:focus { outline: none; border-color: var(--st-brand-text); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.udr__arrow { flex: none; padding-bottom: 8px; color: var(--st-ink-3); font-size: 0.8rem; }
+.udr__dates { display: grid; grid-template-columns: 1fr 1fr; background: var(--st-bg-soft); border-bottom: 1px solid var(--st-line); }
+.udr__date { display: grid; gap: 3px; min-width: 0; padding: 12px 14px; }
+.udr__date + .udr__date { border-inline-start: 1px solid var(--st-line); }
+.udr__label { color: var(--st-ink-2); font-size: 0.72rem; }
+.udr__date-value { color: var(--st-ink); font-size: 0.86rem; font-weight: 600; }
 
-.udr__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.udr__cancel, .udr__apply {
-  height: 32px; padding-inline: 14px;
+.udr__calendar { padding: 8px 12px 10px; }
+.udr__month { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.udr__month-label { font-size: 0.89rem; font-weight: 650; }
+.udr__nav {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
   border-radius: var(--st-r-sm);
-  font-family: inherit; font-size: 0.8rem; font-weight: 500;
-  cursor: pointer;
+  color: var(--st-ink-2);
 }
-.udr__cancel { border: 1px solid var(--st-line-2); background: var(--st-bg); color: var(--st-ink-2); }
-.udr__cancel:hover { background: var(--st-bg-soft); }
-.udr__apply { border: 1px solid var(--st-brand); background: var(--st-brand); color: var(--st-brand-ink); font-weight: 600; }
-.udr__apply:hover { filter: brightness(0.94); }
+.udr__nav:not(:disabled):hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.udr__nav:disabled { color: var(--st-ink-3); opacity: 0.45; }
+.udr__nav:focus-visible, .udr__day:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.udr__grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.udr__weekday { height: 27px; color: var(--st-ink-2); font-size: 0.71rem; font-weight: 500; text-align: center; }
+.udr__cell { padding: 2px 0; }
+.udr__day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  user-select: none;
+}
+.udr__day[data-highlighted], .udr__day[data-selected] { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.udr__day[data-highlighted-start], .udr__day[data-selection-start] { border-start-start-radius: var(--st-r-sm); border-end-start-radius: var(--st-r-sm); }
+.udr__day[data-highlighted-end], .udr__day[data-selection-end] { border-start-end-radius: var(--st-r-sm); border-end-end-radius: var(--st-r-sm); }
+.udr__day[data-selection-start], .udr__day[data-selection-end] { background: var(--st-brand); color: var(--st-brand-ink); font-weight: 650; }
+.udr__day[data-selected]:focus-visible { outline-color: var(--st-ink); }
+.udr__day:is([data-selection-start], [data-selection-end]):focus-visible { outline-color: var(--st-brand-ink); }
+.udr__day:not([data-disabled], [data-highlighted], [data-selected]):hover { border-radius: var(--st-r-sm); background: var(--st-bg-soft); }
+.udr__day[data-disabled] { color: var(--st-ink-3); opacity: 0.52; cursor: default; }
+.udr__day[data-outside-view] { visibility: hidden; }
+.udr__day[data-today]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
 
-.udr-pop-enter-active, .udr-pop-leave-active { transition: opacity 140ms var(--st-ease), transform 140ms var(--st-ease); }
-.udr-pop-enter-from, .udr-pop-leave-to { opacity: 0; transform: translateY(-4px); }
+.udr__footer { display: grid; gap: 9px; border-top: 1px solid var(--st-line); padding: 10px 12px 12px; }
+.udr__bounds { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--st-ink-2); font-size: 0.72rem; }
+.udr__actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+@media (max-width: 639px) {
+  .udr__trigger { width: 100%; justify-content: flex-start; }
+  .udr__chevron { margin-inline-start: auto; }
+  .udr__trigger, .udr__nav, .udr__actions .st-btn { min-height: 44px; }
+  .udr__day { min-height: 38px; }
+}
 </style>

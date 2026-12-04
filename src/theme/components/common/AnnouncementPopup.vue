@@ -153,8 +153,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderAnnouncementHtml } from '@/theme/utils/announcementMarkdown'
 import { OverlayScrollbarsComponent as OverlayScrollbars } from 'overlayscrollbars-vue'
 import { osScrollbarOptions } from '@/utils/osTheme'
 import { useAnnouncementStore } from '@/stores/announcements'
@@ -187,17 +186,7 @@ const displayedAnnouncement = computed(() => (
   props.preview ? props.announcement : announcementStore.currentPopup
 ))
 
-marked.setOptions({
-  breaks: true,
-  gfm: true,
-})
-
-const renderedContent = computed(() => {
-  const content = displayedAnnouncement.value?.content
-  if (!content) return ''
-  const html = marked.parse(content) as string
-  return DOMPurify.sanitize(html)
-})
+const renderedContent = computed(() => renderAnnouncementHtml(displayedAnnouncement.value?.content))
 
 function handleDismiss() {
   if (props.preview) {
@@ -352,6 +341,16 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--st-bg-soft) 70%, transparent);
 }
 .ann-modal__cta { display: inline-flex; align-items: center; gap: 7px; min-width: 104px; justify-content: center; }
+
+@media (min-width: 1024px) {
+  .ann-modal__panel {
+    max-width: 720px;
+    /* 短窗口压缩正文滚动区，给弹窗上下留白。 */
+    max-height: min(610px, 72vh);
+    max-height: min(610px, 72dvh);
+  }
+  .ann-modal__content { overflow-wrap: anywhere; }
+}
 
 /* 移动端：与项目其它用户端弹窗（新建密钥等）保持同一尺寸语言 —— 四周留白、高度 82vh、
    头/底固定、正文内部滚动，不再顶满整屏。 */

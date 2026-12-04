@@ -3,7 +3,7 @@
 内核区：`src/{api,types,stores,i18n,utils,composables,constants}/`。来自上游 `../sub2api/frontend/src`，
 只允许**登记过的**本地改动。
 
-每改一次内核文件：改代码 → 在下面补一行 → 跑 `bun scripts/check-kernel-drift.mjs` 必须 exit 0。
+每改一次内核文件：改代码 → 在下面补一行 → 跑 `bun scripts/check-kernel-drift.ts` 必须 exit 0。
 未登记 exit 1；登记了但无差异的陈旧行要删。`src/api/**`、`src/types/**` 仍冻结。
 
 | # | 文件 | 改动摘要 | 原因 |
@@ -32,18 +32,22 @@
 | 21 | `i18n/locales/en/channelMonitorV2.ts` | 同步第 20 条英文 key。 | 中英文 key 一一对应。 |
 
 | 22 | `composables/useBatchImageAccess.ts` | 按当前用户隔离批量生图权限缓存并合并并发读取。 | 控制台导航和仪表盘共用权限检查。 |
+| 23 | `i18n/index.ts` | `setLocale` 的页签标题同步改为调用新增的 `i18n/syncDocumentTitle.ts`。 | 原先逐个动态 import 的 router/stores 在别处都是静态导入，每次构建刷 5 条分包警告。 |
+| 24 | `i18n/locales/zh/dashboard.ts` | `monitorCommon.past/now` 由 `PAST/NOW` 改为中文「过去/现在」。 | 中文界面时间线轴不应出现英文。 |
 
 ## 本地新增（上游没有，不算补丁）
 
 - `composables/copy/`：用户端文案（auth / billing / misc / userCore）。
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`：外壳与导航辅助。MCP 入口由控制台工作台负责。
 - `constants/onboardingSteps.ts`：引导步骤常量。
-- `utils/{osTheme,theme-transition}.ts`：主题切换辅助。
+- `i18n/syncDocumentTitle.ts`：语言切换后重算页签标题，只被 `i18n/index.ts` 动态加载。
+- `utils/osTheme.ts`：OverlayScrollbars 滚动行为选项（自动隐藏、拖拽），公告弹窗在用。
+- `utils/theme-transition.ts`：统一管理明暗偏好、系统跟随和圆形动画，调色时同步应用颜色。
 - `utils/agentImport.ts`：密钥模型读取与本机 Agent 导入，区分配置保存和客户端确认状态。
 
 ## 校验
 
 ```bash
-bun scripts/check-kernel-drift.mjs          # 未登记 exit 1
-bun scripts/check-kernel-drift.mjs --json
+bun scripts/check-kernel-drift.ts          # 未登记 exit 1
+bun scripts/check-kernel-drift.ts --json
 ```

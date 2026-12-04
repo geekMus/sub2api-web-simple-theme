@@ -4,31 +4,10 @@
       <h3 class="chart-box__title">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
-      <div
-        v-if="showMetricToggle"
-        class="chart-toggle"
-      >
-        <button
-          type="button"
-          class="chart-tab"
-          :class="metric === 'tokens'
-            ? 'chart-tab--active'
-            : 'chart-tab--idle'"
-          @click="emit('update:metric', 'tokens')"
-        >
-          {{ t('admin.dashboard.metricTokens') }}
-        </button>
-        <button
-          type="button"
-          class="chart-tab"
-          :class="metric === 'actual_cost'
-            ? 'chart-tab--active'
-            : 'chart-tab--idle'"
-          @click="emit('update:metric', 'actual_cost')"
-        >
-          {{ t('admin.dashboard.metricActualCost') }}
-        </button>
-      </div>
+      <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
+          :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+          :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
+          @update:model-value="value => emit('update:metric', value)" />
     </div>
     <div v-if="loading" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
@@ -109,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
@@ -318,11 +298,6 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .chart-box__title--mb { margin-bottom: 2px; }
-.chart-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--st-line); background: var(--st-bg-soft); }
-.chart-tab { height: 26px; padding-inline: 10px; border: 0; border-radius: 999px; background: transparent; font-family: inherit; font-size: 0.75rem; color: var(--st-ink-2); cursor: pointer; transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease); }
-.chart-tab:hover { color: var(--st-ink); }
-.chart-tab--active { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
-.chart-tab--idle { color: var(--st-ink-2); }
 .chart-tr { border-top: 1px solid var(--st-line); }
 .chart-tr--click { cursor: pointer; }
 .chart-tr--click:hover { background: var(--st-bg-soft); }
@@ -335,12 +310,6 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }
 .chart-link:hover { text-decoration: underline; }
-@media (max-width: 520px) {
-  .chart-tab { height: 24px; padding-inline: 8px; font-size: 0.7rem; }
-}
-@media (max-width: 720px) {
-  .chart-tab { height: 44px; }
-}
 .chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 190px; padding: 8px 0; }
 .chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
 .chart-skeleton__row:nth-child(1) { width: 62%; }

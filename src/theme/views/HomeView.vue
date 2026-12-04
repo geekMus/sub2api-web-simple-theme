@@ -5,7 +5,7 @@
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <UserShell v-else :show-footer="false">
+  <UserShell v-else>
     <!-- ============ HERO：自带顶部栏，占满一屏 ============ -->
     <section class="hero terminal-container">
       <div class="hero__bg" aria-hidden="true">
@@ -26,7 +26,6 @@
                 {{ isAuthenticated ? c('home.ctaConsole') : c('home.ctaStart') }}
               </router-link>
               <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
-              <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.models') }}</router-link>
             </div>
             <dl class="hero__stats st-reveal" style="--i: 5">
               <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
@@ -53,7 +52,6 @@ import { useUserPalette } from '@/theme/components/shell/userPalette'
 import TerminalArt from '@/theme/components/shell/art/TerminalArt.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
-import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 
 useUserPalette()
 const appStore = useAppStore()
@@ -70,11 +68,6 @@ const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
-const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
-const showModelPlazaEntry = computed(
-  () => modelPlazaEnabled.value && (isAuthenticated.value || appStore.cachedPublicSettings?.model_plaza_require_auth !== true),
-)
-
 onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()

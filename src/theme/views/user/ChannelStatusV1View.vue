@@ -148,29 +148,31 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="board__controls">
-              <button
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm board__countdown st-num"
-                :aria-label="c('status.autoRefresh')"
-                :aria-pressed="autoRefreshEnabled"
-                :title="autoRefreshEnabled ? c('status.pause') : c('status.resume')"
-                @click="toggleAutoRefresh"
-              >
-                <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefreshEnabled }" aria-hidden="true"></span>
-                {{ refreshLabel }}
-              </button>
-              <button
-                type="button"
-                class="st-btn st-btn--sm board__refresh"
-                :disabled="loading"
-                :title="t('common.refresh')"
-                :aria-label="t('common.refresh')"
-                @click="refresh()"
-              >
-                <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
+              <div class="board__refresh-controls">
+                <button
+                  type="button"
+                  class="st-btn st-btn--quiet st-btn--sm board__countdown st-num"
+                  :aria-label="c('status.autoRefresh')"
+                  :aria-pressed="autoRefreshEnabled"
+                  :title="autoRefreshEnabled ? c('status.pause') : c('status.resume')"
+                  @click="toggleAutoRefresh"
+                >
+                  <span class="board__autodot" :class="{ 'board__autodot--off': !autoRefreshEnabled }" aria-hidden="true"></span>
+                  {{ refreshLabel }}
+                </button>
+                <button
+                  type="button"
+                  class="st-btn st-btn--sm board__refresh"
+                  :disabled="loading"
+                  :title="t('common.refresh')"
+                  :aria-label="t('common.refresh')"
+                  @click="refresh()"
+                >
+                  <svg :class="{ 'board__spin': loading }" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M16 10a6 6 0 1 1-1.8-4.3M16 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -210,12 +212,18 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <ChannelStatusListView
+        <div
           v-else-if="items.length > 0 || loading"
-          :items="items"
-          :loading="loading"
-          @select="openDetail"
-        />
+          class="board__content"
+          :aria-busy="loading && items.length === 0"
+          aria-live="polite"
+        >
+          <ChannelStatusListView
+            :items="items"
+            :loading="loading"
+            @select="openDetail"
+          />
+        </div>
 
         <div v-else class="board__state st-card st-card--pad">
           <span class="board__state-mark" aria-hidden="true">
@@ -249,7 +257,14 @@ onBeforeUnmount(() => {
   --tone-bad: var(--st-danger);
 }
 
-.board__hero { margin-bottom: var(--st-console-gap, 16px); }
+.board__hero {
+  margin-bottom: var(--st-console-gap, 16px);
+  padding: 10px 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+}
 .board__top,
 .board__overview {
   display: flex;
@@ -282,13 +297,16 @@ onBeforeUnmount(() => {
 .board__legend-dot--warn { background: var(--tone-warn); }
 .board__legend-dot--bad { background: var(--tone-bad); }
 
-.board__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board__controls { flex-wrap: wrap; }
+.board__controls,
+.board__refresh-controls { display: flex; align-items: center; gap: 8px; }
 .board__countdown { min-inline-size: 13ch; }
 .board__refresh { min-inline-size: 36px; }
 .board__autodot { width: 6px; height: 6px; border-radius: 50%; background: var(--tone-ok); }
 .board__autodot--off { background: var(--st-ink-3); }
 .board__spin { animation: board-spin 900ms linear infinite; }
 @keyframes board-spin { to { transform: rotate(360deg); } }
+.board__content { min-width: 0; }
 
 .board__state {
   display: flex;

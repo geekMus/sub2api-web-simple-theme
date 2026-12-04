@@ -24,11 +24,11 @@
     "devstack:reset": "bun scripts/devstack/index.ts reset",
     "devstack:clean": "bun scripts/devstack/index.ts clean",
     "dev:reset": "bun scripts/dev/dev-reset.ts",
-    "sync:upstream": "bun scripts/sync-upstream.mjs",
-    "upstream:info": "bun scripts/upstream-info.mjs",
-    "check:boundaries": "bun scripts/check-boundaries.mjs",
-    "check:kernel": "bun scripts/check-kernel-drift.mjs",
-    "check:surface": "bun scripts/check-theme-surface.mjs"
+    "sync:upstream": "bun scripts/sync-upstream.ts",
+    "upstream:info": "bun scripts/upstream-info.ts",
+    "check:boundaries": "bun scripts/check-boundaries.ts",
+    "check:kernel": "bun scripts/check-kernel-drift.ts",
+    "check:surface": "bun scripts/check-theme-surface.ts"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",
@@ -36,6 +36,7 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@internationalized/date": "3.12.4",
     "@stripe/stripe-js": "^9.0.1",
     "@tanstack/vue-virtual": "^3.13.54",
     "@vueuse/core": "^10.7.0",
@@ -49,6 +50,7 @@
     "overlayscrollbars-vue": "^0.5.10",
     "pinia": "^2.1.7",
     "qrcode": "^1.5.4",
+    "reka-ui": "2.12.0",
     "vue": "^3.5.46",
     "vue-chartjs": "^5.3.7",
     "vue-draggable-plus": "^0.6.1",

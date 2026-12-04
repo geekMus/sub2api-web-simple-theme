@@ -24,7 +24,8 @@ import { pathToFileURL } from 'node:url'
 import { assertDevstackPath, getPort, wantsSetup } from './paths.ts'
 import { assertStackPortsFree, getFrontendPort } from './ports.ts'
 import { detectComponents } from './registry.ts'
-import { attachDownloadProgress, bar, isInteractive, runPlan } from './progress.ts'
+import { attachDownloadProgress, bar, createRenderer, isInteractive, runPlan, startBootSpinner } from './progress.ts'
+import { banner, c, icon, row, summaryBox } from './ui.ts'
 import { startRunLog } from './run-log.ts'
 import { openSession } from './session.ts'
 import { startFrontend } from './frontend.ts'
@@ -34,7 +35,7 @@ import { installRedis, startRedis, stopRedis } from './redis.ts'
 import { installBackend, startBackend, stopBackend, isSetupPending, restartBackend, setupWizardUrl, waitForSetupComplete } from './backend.ts'
 import { prepareStackDir } from './util.ts'
 import {
-  abortAll, log, muteModuleLogs, parseArgs, setChildOutputSink, setDownloadProgressSink,
+  abortAll, log, parseArgs, setChildOutputSink, setDownloadProgressSink,
   setLogSink, writeJson,
 } from './util.ts'
 import { PATHS, PORTS } from './paths.ts'
@@ -113,12 +114,13 @@ function handleInterrupt(interrupt: () => void): () => void {
 }
 
 /** 首屏预热：vite 按需编译，先请求关键模块，首次访问从 ~5s 降到 ~0.4s */
-async function warmupFrontend({ status, port, signal }: { status: TaskContext['status']; port: number; signal: AbortSignal }): Promise<void> {
+async function warmupFrontend({ status, detail, port, signal }: { status: TaskContext['status']; detail: TaskContext['detail']; port: number; signal: AbortSignal }): Promise<void> {
   const urls = ['/', '/src/main.ts', '/src/App.vue', '/src/style.css', '/src/router/index.ts']
   let warmed = 0
   for (const [i, path] of urls.entries()) {
     signal.throwIfAborted()
-    status('running', '前端  ' + bar((i / urls.length) * 100) + '  预热 ' + (i + 1) + '/' + urls.length)
+    status('running', '前端')
+    detail(bar((i / urls.length) * 100) + '  预热 ' + (i + 1) + '/' + urls.length)
     try {
       const response = await fetch('http://127.0.0.1:' + port + path, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
@@ -130,7 +132,8 @@ async function warmupFrontend({ status, port, signal }: { status: TaskContext['s
     }
   }
   signal.throwIfAborted()
-  status('ok', '前端  端口 ' + port + '  预热 ' + warmed + '/' + urls.length)
+  status('ok', '前端')
+  detail('localhost:' + port + (warmed === urls.length ? '' : '  预热 ' + warmed + '/' + urls.length))
 }
 
 const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', mock: 'Mock 上游', backend: '后端', frontend: '前端' }
@@ -158,6 +161,8 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
   let exitCode = 0
   let detachProgress: () => void = () => {}
   let unmute: () => void = () => {}
+  // 等待态的单行动画：任务板接手前要停，异常退出时在 finally 里兜底停
+  let stopBoot: () => void = () => {}
   // 任务板渲染期间，服务日志只落盘不上屏（否则会冲掉原地刷新的任务区）
   let boardActive = false
 
@@ -183,6 +188,11 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
   }
 
   try {
+    // 横幅尽早打：openSession / 端口检测都要等，这段时间不能是一片空白
+    if (isInteractive()) write(banner(command + '  ·  按 Ctrl+C 停止'))
+    // 同一条渲染器一路用到底：这里先画一行等待态，任务板接手时按已画行数擦掉
+    const renderer = createRenderer()
+    stopBoot = startBootSpinner(renderer, '正在准备开发栈')
     const preferredPort = frontend ? getFrontendPort(port) : undefined
     if (stack) releaseSession = await openSession('stack', () => cancel())
     signal.throwIfAborted()
@@ -201,7 +211,9 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const detectTask: Task = {
         name: 'detect',
         title: '环境检测',
-        run: async ({ status }) => {
+        kind: 'detect',
+        run: async ({ status, detail }) => {
+          status('running', '环境检测  检查端口与路径')
           await assertStackPortsFree()
           assertDevstackPath()
           runLog = startRunLog(command)
@@ -209,9 +221,12 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
           detected = detectComponents()
           // 上一行刚赋值；filter 回调是新的函数边界，TS 不保留 let 的收窄，这里 non-null 断言补上
           const missing = (['postgres', 'redis', 'backend'] as const).filter((name) => !detected![name])
-          status('ok', missing.length || force
-            ? '环境检测  需下载：' + (force ? '全部（--force）' : missing.map((n) => SERVICE_LABEL[n]).join('、'))
-            : '环境检测  组件已就绪，直接启动')
+          status('ok', '环境检测')
+          detail(
+            missing.length || force
+              ? '需下载 ' + (force ? '全部（--force）' : missing.map((n) => SERVICE_LABEL[n]).join('、'))
+              : '组件已就绪，直接启动',
+          )
         },
       }
       detectPhase.push(detectTask)
@@ -223,30 +238,37 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
         {
           name: 'dl-postgres',
           title: '下载 PostgreSQL',
-          run: async ({ status }) => {
-            if (!force && detected?.postgres) { status('skip', 'PostgreSQL  已就绪'); return }
+          kind: 'download',
+          run: async ({ status, detail }) => {
+            if (!force && detected?.postgres) { status('skip', 'PostgreSQL'); detail('已就绪'); return }
+            status('running', 'PostgreSQL  下载中')
             await installPostgres({ force })
             signal.throwIfAborted()
+            status('running', 'PostgreSQL  初始化数据目录')
             await initCluster({ force, signal })
-            status('ok', 'PostgreSQL  已就绪')
+            status('ok', 'PostgreSQL')
           },
         },
         {
           name: 'dl-redis',
           title: '下载 Redis',
-          run: async ({ status }) => {
-            if (!force && detected?.redis) { status('skip', 'Redis  已就绪'); return }
+          kind: 'download',
+          run: async ({ status, detail }) => {
+            if (!force && detected?.redis) { status('skip', 'Redis'); detail('已就绪'); return }
+            status('running', 'Redis  下载中')
             await installRedis({ force })
-            status('ok', 'Redis  已就绪')
+            status('ok', 'Redis')
           },
         },
         {
           name: 'dl-backend',
           title: '下载后端',
-          run: async ({ status }) => {
-            if (!force && detected?.backend) { status('skip', '后端  已就绪'); return }
+          kind: 'download',
+          run: async ({ status, detail }) => {
+            if (!force && detected?.backend) { status('skip', '后端'); detail('已就绪'); return }
+            status('running', '后端  下载中')
             await installBackend({ force })
-            status('ok', '后端  已就绪')
+            status('ok', '后端')
           },
         },
       ]
@@ -255,10 +277,12 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const startTask = (name: ServiceName, run: (options: ServiceHooks) => Promise<void>): Task => ({
         name,
         title: SERVICE_LABEL[name],
-        run: async ({ status }) => {
-          status('running', SERVICE_LABEL[name] + '  启动中')
+        kind: 'service',
+        run: async ({ status, detail }) => {
+          status('running', SERVICE_LABEL[name])
           await run(serviceOptions)
-          status('ok', SERVICE_LABEL[name] + '  端口 ' + getPort(name))
+          status('ok', SERVICE_LABEL[name])
+          detail('127.0.0.1:' + getPort(name))
         },
       })
       // mock 上游与 PG / Redis 同批起：后端首次初始化铺数据时要调它，必须先就绪
@@ -280,13 +304,15 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       const frontendTask: Task = {
         name: 'frontend',
         title: '前端',
-        run: async ({ status }) => {
+        kind: 'frontend',
+        run: async ({ status, detail }) => {
           // frontendTask 只在 frontend 为 true 时进入，此时 preferredPort 一定已算出
+          status('running', '前端  启动 vite')
           vite = startFrontend(preferredPort!, serviceOptions)
           actualPort = await vite.ready
           signal.throwIfAborted()
           if (!stack) releaseSession = await openSession('frontend:' + actualPort, () => cancel())
-          await warmupFrontend({ status, port: actualPort, signal })
+          await warmupFrontend({ status, detail, port: actualPort, signal })
         },
       }
       // 前端不依赖后端栈：与检测/下载/初始化全程并行
@@ -294,14 +320,14 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       else phases.push([frontendTask])
     }
 
-    // 渲染期间：模块日志静音（任务行已表达状态），下载进度接到对应任务行
-    unmute = isInteractive() ? muteModuleLogs() : () => {}
     boardActive = true
     // 渲染期间模块日志/子进程输出只落盘：上屏会冲掉原地刷新的任务区
     setLogSink((line: string) => { if (boardActive) runLog?.write(line + '\n'); else write(line) })
     setChildOutputSink((text: string) => { if (boardActive) runLog?.write(text + '\n'); else write(text) })
     try {
+      stopBoot()
       const result = await runPlan(phases, {
+        renderer,
         onBoard: (board: TaskBoard) => { detachProgress = attachDownloadProgress({ board, setDownloadProgressSink }) },
       })
       if (result.failed) throw result.errors[0]
@@ -342,15 +368,18 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       await waitForSetupAndRestart({ signal, serviceOptions })
     }
 
-    write('✓ 就绪，耗时 ' + ((Date.now() - started) / 1000).toFixed(1) + 's')
-    if (actualPort) write('  前端      http://localhost:' + actualPort)
-    if (stack) write('  后端      http://127.0.0.1:' + getPort('backend'))
+    const entries: Array<[string, string]> = []
+    if (actualPort) entries.push(['前端', 'http://localhost:' + actualPort])
+    if (stack) entries.push(['后端', 'http://127.0.0.1:' + getPort('backend')])
     if (stack) {
-      write('  PostgreSQL 127.0.0.1:' + getPort('postgres'))
-      write('  Redis     127.0.0.1:' + getPort('redis'))
+      entries.push(['PostgreSQL', '127.0.0.1:' + getPort('postgres')])
+      entries.push(['Redis', '127.0.0.1:' + getPort('redis')])
     }
-    if (runLog) write('  日志      ' + runLog.path)
-    write('  Ctrl+C    停止本次会话')
+    if (runLog) entries.push(['日志', runLog.path.startsWith(PATHS.root) ? runLog.path.slice(PATHS.root.length + 1) : runLog.path])
+    entries.push(['停止', 'Ctrl+C'])
+    write('')
+    write(summaryBox('就绪  ·  耗时 ' + ((Date.now() - started) / 1000).toFixed(1) + 's', entries))
+    write('')
 
     signal.throwIfAborted()
     await new Promise((resolveWait) => signal.addEventListener('abort', resolveWait, { once: true }))
@@ -359,12 +388,15 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
     // 原代码直接按 Error 读 name / message（取消信号抛的是 name 为 AbortError 的 DOMException）
     const err = error as Error
     if (err.name !== 'AbortError') {
-      write('✘ ' + err.message, process.stderr)
-      if (runLog) write('  日志  ' + runLog.path, process.stderr)
+      write('', process.stderr)
+      write('  ' + icon('fail') + ' ' + c.red(err.message), process.stderr)
+      if (runLog) write(row('日志', runLog.path, 6), process.stderr)
+      write('', process.stderr)
       exitCode = 1
     }
   } finally {
     trace('进入收尾')
+    stopBoot()
     // Ctrl+C 之后终端一个字都不再打：mintty 下 bash 在收到 Ctrl+C 的瞬间就把提示符
     // 还给用户了，这时任何输出都会落在提示符后面、和用户敲的字混在一起。
     // 收尾结果只进日志，进程尽快退出。
@@ -402,7 +434,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
           exitCode = 1
           for (const item of failed) log.err(item)
         }
-        quiet('✓ 已停止：' + stopped.join(' / ') + (failed.length ? '（' + failed.length + ' 个失败）' : ''))
+        quiet('  ' + icon('ok') + ' 已停止：' + stopped.join(' / ') + (failed.length ? '（' + failed.length + ' 个失败）' : ''))
       }
     } finally {
       try {

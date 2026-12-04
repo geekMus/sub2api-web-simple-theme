@@ -24,75 +24,32 @@
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.platform') }}</span>
       <div class="filters__rail" role="group" aria-label="platform">
-        <div class="st-seg filters__seg">
-          <button
-            v-for="p in ['all', ...platforms]"
-            :key="`platform-${p}`"
-            type="button"
-            class="st-seg__item filters__item"
-            :class="{ 'st-seg__item--active': platform === p }"
-            :disabled="p !== 'all' && !platformEnabled(p)"
-            @click="$emit('update:platform', p)"
-          >
-            <PlatformIcon v-if="p !== 'all'" :platform="p as GroupPlatform" size="xs" />
-            {{ p === 'all' ? t('modelPlaza.filters.all') : p }}
-          </button>
-        </div>
+        <SegmentedControl :model-value="platform" layout="scroll" :label="c('plaza.filter.platform')"
+          :options="['all', ...platforms].map(p => ({ value: p, label: p === 'all' ? t('modelPlaza.filters.all') : p, disabled: p !== 'all' && !platformEnabled(p) }))"
+          @update:model-value="$emit('update:platform', $event)">
+          <template #option="{ option }">
+            <PlatformIcon v-if="option.value !== 'all'" :platform="option.value as GroupPlatform" size="xs" />
+            {{ option.label }}
+          </template>
+        </SegmentedControl>
       </div>
     </div>
 
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.group') }}</span>
       <div class="filters__rail" role="group" aria-label="group">
-        <div class="st-seg filters__seg">
-          <button
-            type="button"
-            class="st-seg__item filters__item"
-            :class="{ 'st-seg__item--active': groupId === 'all' }"
-            @click="$emit('update:groupId', 'all')"
-          >
-            {{ t('modelPlaza.filters.all') }}
-          </button>
-          <button
-            v-for="g in groups"
-            :key="`group-${g.id}`"
-            type="button"
-            class="st-seg__item filters__item"
-            :class="{ 'st-seg__item--active': groupId === g.id }"
-            :disabled="!groupEnabled(g)"
-            :style="{ '--chip-accent': platformAccentColor(g.platform) }"
-            @click="$emit('update:groupId', g.id)"
-          >
-            {{ g.name }}
-          </button>
-        </div>
+        <SegmentedControl :model-value="groupId" layout="scroll" :label="c('plaza.filter.group')"
+          :options="[{ value: 'all' as const, label: t('modelPlaza.filters.all') }, ...groups.map(g => ({ value: g.id, label: g.name, disabled: !groupEnabled(g) }))]"
+          @update:model-value="$emit('update:groupId', $event)" />
       </div>
     </div>
 
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.rate') }}</span>
       <div class="filters__rail" role="group" aria-label="rate">
-        <div class="st-seg filters__seg">
-          <button
-            type="button"
-            class="st-seg__item filters__item"
-            :class="{ 'st-seg__item--active': rate === 'all' }"
-            @click="$emit('update:rate', 'all')"
-          >
-            {{ t('modelPlaza.filters.all') }}
-          </button>
-          <button
-            v-for="r in rates"
-            :key="`rate-${r}`"
-            type="button"
-            class="st-seg__item filters__item filters__item--num"
-            :class="{ 'st-seg__item--active': rate === r }"
-            :disabled="!rateEnabled(r)"
-            @click="$emit('update:rate', r)"
-          >
-            {{ r }}x
-          </button>
-        </div>
+        <SegmentedControl :model-value="rate" layout="scroll" :label="c('plaza.filter.rate')"
+          :options="[{ value: 'all' as const, label: t('modelPlaza.filters.all') }, ...rates.map(r => ({ value: r, label: `${r}x`, disabled: !rateEnabled(r) }))]"
+          @update:model-value="$emit('update:rate', $event)" />
       </div>
     </div>
 
@@ -122,10 +79,10 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
-import { platformAccentColor } from '@/utils/platformColors'
 import { useMiscCopy } from '@/composables/copy/misc'
 import type { GroupPlatform } from '@/types'
 
@@ -241,21 +198,7 @@ function rateEnabled(r: number): boolean {
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
 }
 .filters__rail::-webkit-scrollbar { display: none; }
-
-.filters__seg { display: inline-flex; flex-wrap: nowrap; max-width: 100%; background: var(--st-bg-soft); }
-.filters__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  scroll-snap-align: start;
-  border: 0;
-  background: transparent;
-}
-.filters__item:disabled { opacity: 0.34; cursor: not-allowed; }
-.filters__item:disabled:hover { color: var(--st-ink-2); }
-.filters__item--num { font-variant-numeric: tabular-nums; }
+.filters__rail :deep(.st-seg__item) { scroll-snap-align: start; }
 
 .filters__row--search { margin-top: 2px; }
 .filters__search {
@@ -300,22 +243,15 @@ function rateEnabled(r: number): boolean {
 }
 
 @media (max-width: 720px) {
+  .filters__rail :deep(.st-seg--scroll) { flex-wrap: wrap; max-width: 100%; }
   .filters { padding: 14px; border-radius: var(--st-r-md); }
   .filters__rail { overflow-x: visible; mask-image: none; -webkit-mask-image: none; }
-  .filters__seg { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; padding: 0; border: 0; background: transparent; }
-  .filters__item {
-    border: 1px solid var(--st-line);
-    border-radius: 999px;
-    background: var(--st-bg);
-  }
-  .filters__item.st-seg__item--active { border-color: var(--st-brand); background: var(--st-brand-soft); }
   .filters__toggle { display: inline-flex; }
   .filters__body { display: none; }
   .filters--open .filters__body { display: block; }
   .filters__row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .filters__label { font-size: 12px; }
   .filters__hint { font-size: 12px; }
-  .filters__item { min-height: 44px; padding-inline: 14px; font-size: 0.86rem; }
   .filters__search { height: 46px; }
   .filters__clear { width: 44px; height: 44px; }
   .filters__reset { min-height: 44px; }

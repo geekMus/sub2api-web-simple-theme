@@ -154,7 +154,8 @@ export default defineConfig(() => {
   const publicEnv = Object.entries(env).filter(([key, value]) =>
     value !== undefined && key.startsWith('VITE_') && !key.startsWith('VITE_DEV_SESSION_'),
   )
-  const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
+  // 兜底与 scripts/devstack/paths.ts 的 PORTS.backend 保持一致；bun dev 会经 VITE_DEV_PROXY_TARGET 注入实际端口。
+  const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:8891'
   const devPort = 3000
 
   return {
@@ -182,8 +183,14 @@ export default defineConfig(() => {
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // 上游管理端 AccountsView 是冻结文件，无法在页面内做异步拆分；
+    // 它是当前唯一的超大 chunk（约 864 kB / gzip 180 kB），阈值定在 900 kB：
+    // 以后再冒出来超过 900 kB 的包，说明新增了需要拆分的东西。
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
+        // Keep Rollup's shared helpers out of feature chunks that also import Vue.
+        onlyExplicitManualChunks: true,
         /**
          * 手动分包配置
          * 分离第三方库并按功能合并应用代码，避免循环依赖
@@ -194,14 +201,20 @@ export default defineConfig(() => {
             if (
               id.includes('/vue/') ||
               id.includes('/vue-router/') ||
+              id.includes('/vue-demi/') ||
               id.includes('/pinia/') ||
               id.includes('/@vue/')
             ) {
               return 'vendor-vue'
             }
 
+            // xlsx 只在导出报表时按需加载，单独成块，避免把 vendor-ui 撑大
+            if (id.includes('/xlsx/')) {
+              return 'vendor-xlsx'
+            }
+
             // UI 工具库（较大，单独分离）
-            if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
+            if (id.includes('/@vueuse/')) {
               return 'vendor-ui'
             }
 
@@ -220,8 +233,11 @@ export default defineConfig(() => {
               return 'vendor-stripe'
             }
 
-            // 其他小型第三方库合并
-            return 'vendor-misc'
+            // 无样式日历组件在模块求值时调用 Vue，独立分包以避开 Vue 与杂项依赖的循环初始化。
+            if (id.includes('/reka-ui/') || id.includes('/@internationalized/date/')) {
+              return 'vendor-calendar'
+            }
+            // 其余依赖由 Rollup 按入口拆分，避免把公共运行时与依赖 Vue 的组件捆在同一块。
           }
 
           // 应用代码：按入口点自动分包，不手动干预

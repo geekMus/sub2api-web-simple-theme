@@ -12,6 +12,10 @@
 | 改登录 / 注册 / 找回密码 | `src/theme/views/auth/**` + `src/theme/components/auth/**` |
 | 改公开页 | `src/theme/views/{HomeView,KeyUsageView,NotFoundView}.vue`、`views/public/**` |
 | 改控制台页面 | `src/theme/views/user/**` |
+| 改右键菜单 | 通用状态/渲染 → `src/theme/composables/useUserContextMenu.ts`、`src/theme/components/shell/UserContextMenu.vue`；空白菜单 → `ConsoleShell.openBlankContextMenu`；行级 → 对应视图 `@contextmenu` + `openMenu` |
+| 改控制台入口显隐 | 功能开关 → `src/theme/composables/useConsoleCapabilities.ts`；计费能力 → `src/utils/siteBillingMode.ts`（充值中心/我的订单同进同退）；直达兜底 → `src/router/meta.d.ts` 的 `featureFlag` / `requiresBilling` |
+| 改联系方式 / QQ 群 | 公开配置 `contact_info`，结构见 [docs/CONTACT-INFO.md](../docs/CONTACT-INFO.md)，渲染组件 `src/theme/components/common/ContactChannels.vue` |
+| 改充值中心 / 支付页 | `src/upstream-ext/payment/**`（页面排版我们维护，支付流程引用 `@/upstream/components/payment/**`） |
 | 改表格 / 弹窗 / 表单 | `src/theme/components/common/**`、`components/{keys,user,payment,monitor,modelPlaza}/**` |
 | 改图表 | `src/theme/components/charts/**` |
 | 改颜色 / 间距 / 圆角 / 阴影 / 动效 | `src/theme/styles/simple-theme.css` + `tailwind.config.js` |
@@ -24,7 +28,7 @@
 | --- | --- |
 | 管理端页面 / 组件 | **不改**，上游原版 |
 | 给管理端加扩展 | `src/upstream-ext/**` + `src/router/index.ts`（参考 `AdminModelPlazaView.vue`） |
-| 上游同步 | `bun scripts/sync-upstream.mjs --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
+| 上游同步 | `bun scripts/sync-upstream.ts --ref <sha>`（见 [structure.md](./structure.md) 第 5 节） |
 
 ## 内核区（改动必须登记）
 
@@ -41,10 +45,10 @@
 
 | 想做的事 | 落点 |
 | --- | --- |
-| 改四区守卫 | `scripts/check-boundaries.mjs` + [structure.md](./structure.md) + `AGENTS.md` |
-| 改内核补丁校验 | `scripts/check-kernel-drift.mjs` + `docs/KERNEL-PATCHES.md` |
-| 改上游同步 | `scripts/sync-upstream.mjs` |
-| 截图 / 巡检 | `scripts/dev/shot.mjs`、`scripts/dev/verify.mjs`（见 [verify.md](./verify.md)） |
+| 改四区守卫 | `scripts/check-boundaries.ts` + [structure.md](./structure.md) + `AGENTS.md` |
+| 改内核补丁校验 | `scripts/check-kernel-drift.ts` + `docs/KERNEL-PATCHES.md` |
+| 改上游同步 | `scripts/sync-upstream.ts` |
+| 截图 / 巡检 | `scripts/dev/shot.ts`、`scripts/dev/verify.ts`（见 [verify.md](./verify.md)） |
 | 改开发栈 | `scripts/devstack/**` + `docs/DEVSTACK.md` |
 | 改文档 | `README.md`、`AGENTS.md`、`agents/**`、`docs/**` |
 

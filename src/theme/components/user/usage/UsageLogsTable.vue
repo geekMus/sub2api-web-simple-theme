@@ -107,7 +107,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="log in logs" :key="log.id" class="ulog__row">
+          <tr v-for="log in logs" :key="log.id" class="ulog__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, log)">
             <td v-for="col in columns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
@@ -218,6 +218,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'ipGeoBatchFailed'): void
   (e: 'toggleTimeSort'): void
+  (e: 'rowContextMenu', event: MouseEvent, log: UsageLog): void
 }>()
 
 defineSlots<{

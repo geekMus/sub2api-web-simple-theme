@@ -1,5 +1,5 @@
 <template>
-  <div class="tt" :class="{ 'tt--compact': compact }" role="radiogroup" :aria-label="label">
+  <div class="tt" :class="{ 'tt--compact': compact }" role="radiogroup" data-theme-group :aria-label="label">
     <button
       v-for="item in options"
       :key="item.value"
@@ -8,6 +8,7 @@
       class="tt__item"
       :class="{ 'tt__item--on': preference === item.value }"
       :aria-checked="preference === item.value"
+      data-theme-control
       :title="item.label"
       @click="pick(item.value, $event)"
     >
@@ -20,13 +21,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { getThemePreference, setThemePreference, watchSystemTheme, type ThemePreference } from '@/utils/theme-transition'
+import { setThemePreference, themePreference as preference, type ThemePreference } from '@/utils/theme-transition'
 
 withDefaults(defineProps<{ label?: string; /** 紧凑形态：只留图标（顶栏内嵌用） */ compact?: boolean }>(), { label: 'Theme', compact: false })
-
-const preference = ref<ThemePreference>(getThemePreference())
-let stopWatch: (() => void) | null = null
 
 const options = [
   {
@@ -46,23 +43,9 @@ const options = [
   },
 ]
 
-function pick(value: ThemePreference, e: MouseEvent) {
-  if (preference.value === value) return
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-  preference.value = value
-  setThemePreference(value, origin)
+function pick(value: ThemePreference, event: MouseEvent) {
+  setThemePreference(value, event)
 }
-
-onMounted(() => {
-  stopWatch = watchSystemTheme(() => {
-    preference.value = getThemePreference()
-  })
-})
-onBeforeUnmount(() => {
-  stopWatch?.()
-  stopWatch = null
-})
 </script>
 
 <style scoped>

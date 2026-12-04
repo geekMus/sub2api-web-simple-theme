@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useAppStore } from '@/stores/app'
 import { sanitizeUrl } from '@/utils/url'
+import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const appStore = useAppStore()
-const { t } = useI18n()
+const caps = useConsoleCapabilities()
 const { c } = useUserCoreCopy()
 const { c: navCopy } = useSimpleCopy()
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl, { allowRelative: true }))
@@ -26,12 +26,14 @@ const actions = computed(() => {
   const items: QuickAction[] = [
     { to: '/keys', icon: 'key', title: c('usercore.dash.quickKeyTitle') },
     { to: '/usage', icon: 'chart', title: c('usercore.dash.quickUsageTitle') },
-    { to: '/topup', icon: 'creditCard', title: navCopy('nav.recharge') },
-    { to: '/redeem', icon: 'gift', title: navCopy('account.redeem') },
-    { to: '/activities', icon: 'calendar', title: t('dashboard.activityCenter') },
-    { to: '/faq', icon: 'book', title: t('dashboard.faq.tutorialTitle') },
   ]
-  items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
+  if (caps.billing.value.showBillingCenter) {
+    items.push({ to: '/topup', icon: 'creditCard', title: navCopy('nav.recharge') })
+  }
+  items.push({ to: '/redeem', icon: 'gift', title: navCopy('account.redeem') })
+  if (caps.availableChannels.value) {
+    items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
+  }
   if (canUseBatchImage.value) {
     items.push({ to: '/batch-image', icon: 'sparkles', title: c('usercore.dash.quickBatchTitle') })
   }
@@ -44,80 +46,100 @@ onMounted(() => {
 </script>
 
 <template>
-  <nav class="dash-quick st-card st-card--pad" :aria-label="c('usercore.dash.quickEyebrow')">
-    <ul class="dash-quick__list">
-      <li v-for="item in actions" :key="item.to">
-        <RouterLink :to="item.to" class="dash-quick__item">
-          <Icon :name="item.icon" class="dash-quick__icon" size="lg" aria-hidden="true" />
-          <span>{{ item.title }}</span>
-        </RouterLink>
-      </li>
-      <li v-if="docUrl">
-        <a :href="docUrl" target="_blank" rel="noopener noreferrer" class="dash-quick__item">
-          <Icon name="questionCircle" class="dash-quick__icon" size="lg" aria-hidden="true" />
-          <span>{{ navCopy('home.ctaDocs') }}</span>
-        </a>
-      </li>
-    </ul>
-  </nav>
+  <section class="dash-quick st-card st-card--pad" :aria-labelledby="'dash-quick-title'">
+    <header class="dash-quick__head">
+      <p id="dash-quick-title" class="dash-quick__eyebrow">{{ c('usercore.dash.quickEyebrow') }}</p>
+    </header>
+
+    <nav class="dash-quick__grid" :aria-label="c('usercore.dash.quickTitle')">
+      <RouterLink v-for="item in actions" :key="item.to" :to="item.to" class="dash-quick__item">
+        <Icon :name="item.icon" class="dash-quick__icon" size="sm" aria-hidden="true" />
+        <span class="dash-quick__label">{{ item.title }}</span>
+      </RouterLink>
+      <a
+        v-if="docUrl"
+        :href="docUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="dash-quick__item"
+      >
+        <Icon name="questionCircle" class="dash-quick__icon" size="sm" aria-hidden="true" />
+        <span class="dash-quick__label">{{ navCopy('home.ctaDocs') }}</span>
+      </a>
+    </nav>
+  </section>
 </template>
 
 <style scoped>
 .dash-quick {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
   container-type: inline-size;
 }
 
-.dash-quick__list {
+/* 标题区：说明这块是快捷入口，不只是一堆没头没尾的按钮 */
+.dash-quick__head {
+  display: flex;
+  align-items: center;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--st-line);
+  min-width: 0;
+}
+.dash-quick__eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--st-ink-3);
+}
+
+/* 入口：小尺寸横向按钮，靠剩余高度均匀分布，卡片整体高度不变 */
+.dash-quick__grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(38px, auto);
+  align-content: space-evenly;
+  gap: 6px 8px;
+  min-height: 0;
   margin: 0;
   padding: 0;
-  list-style: none;
 }
-
 .dash-quick__item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 100%;
-  min-height: 54px;
-  padding: 6px;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 10px;
   border: 1px solid var(--st-line);
-  border-radius: var(--st-r-md);
+  border-radius: 10px;
   background: var(--st-bg-soft);
-  color: var(--st-ink);
-  font-size: 0.82rem;
+  color: var(--st-ink-2);
+  font-size: 0.78rem;
   font-weight: 550;
   line-height: 1.25;
-  text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
-  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
+  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease);
 }
-
 .dash-quick__icon { flex: none; color: var(--st-brand-text); }
-
+.dash-quick__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .dash-quick__item:hover,
 .dash-quick__item:focus-visible {
   border-color: var(--st-brand-line);
   background: var(--st-brand-soft);
   color: var(--st-brand-text);
 }
+.dash-quick__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
 
-.dash-quick__item:focus-visible {
-  outline: 2px solid var(--st-brand);
-  outline-offset: 1px;
-}
-
-@container (max-width: 230px) {
-  .dash-quick__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 240px) {
+  .dash-quick__grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

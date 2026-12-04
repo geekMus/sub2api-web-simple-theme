@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useAppStore } from '@/stores'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { resolveBillingCapability } from '@/utils/siteBillingMode'
 
 export interface TabBarItem {
   to: string
@@ -21,16 +22,24 @@ export function useTabBarNav() {
   const items = computed<TabBarItem[]>(() => {
     const s = appStore.cachedPublicSettings
 
-    // 中间：优先充值；没开支付就看套餐；再退到兑换
+    // 中间：按计费能力选入口，和侧栏「充值中心/我的订单」同一套判定
+    const billing = resolveBillingCapability(s)
     let center: TabBarItem
-    if (s?.payment_enabled !== false) {
+    if (billing.canRecharge) {
       center = {
         to: '/purchase',
         label: c('nav.recharge'),
         paths: ['M3 7.5h18v9H3z', 'M3 10.5h18', 'M8.5 14.5h3'],
         center: true,
       }
-    } else if (s?.subscription_enabled !== false) {
+    } else if (billing.canPurchaseSubscription) {
+      center = {
+        to: '/purchase',
+        label: c('nav.plans'),
+        paths: ['M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z'],
+        center: true,
+      }
+    } else if (billing.canViewOwnedSubscriptions) {
       center = {
         to: '/subscriptions',
         label: c('nav.plans'),
@@ -69,7 +78,7 @@ export function useTabBarNav() {
         paths: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20a7.5 7.5 0 0 1 15 0'],
       },
       // 功能页：滑动区后半段，按站点开关出现
-      ...(s?.subscription_enabled !== false && s?.purchase_subscription_enabled !== false
+      ...(billing.canViewOwnedSubscriptions
         ? [{ to: '/subscriptions', label: c('nav.plans'), paths: ['M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z'] }]
         : []),
       ...(s?.model_plaza_enabled ? [{ to: '/model-plaza', label: c('nav.models'), paths: ['M12 3l7 4v10l-7 4-7-4V7z', 'M12 12v9', 'M5 7l7 5 7-5'] }] : []),

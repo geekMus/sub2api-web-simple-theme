@@ -5,7 +5,7 @@
  * 后端 AUTO_SETUP 只建管理员（admin@local.com）。这里在首次初始化完成后补齐：
  *   1. 管理员登录拿 token（并代签本地合规声明，否则管理接口 423）；
  *   2. 建普通用户 user@local.com（余额 $100）；
- *   3. 建 USD 演示用户 usd@local.com 并铺满全部用户端页面数据（seed-data.mjs）。
+ *   3. 建 USD 演示用户 usd@local.com 并铺满全部用户端页面数据（seed-data.ts）。
  *
  * 只走公开 REST 接口，不直接写数据库。幂等：已存在就跳过，重复执行不堆重复数据。
  * Setup 模式（STACK_SETUP=1）不会走到这里——向导完成后 config.yaml 已存在，
@@ -65,7 +65,7 @@ export interface SeedUsersResult {
 
 /**
  * 预置账号契约：写死，不读环境变量。任何机器同一套，方便直接登录。
- * 只存在于本机 .devstack 的数据库里。换账号：改这里 + seed-data.mjs，
+ * 只存在于本机 .devstack 的数据库里。换账号：改这里 + seed-data.ts，
  * 然后 bun devstack reset && bun dev。
  */
 export const SEED_USERS: { admin: SeedAccount; user: SeedAccount; usd: SeedAccount } = {
@@ -175,7 +175,7 @@ export async function seedDevUsers({ baseUrl = 'http://127.0.0.1:8080' }: { base
     log.warn('铺设 USD 演示用户数据失败：' + (error instanceof Error ? error.message : String(error)))
   }
 
-  // 账号表由启动入口在任务板收掉后统一打印（run.mjs），这里不重复
+  // 账号表由启动入口在任务板收掉后统一打印（run.ts），这里不重复
   // demo.created 是「新增项数」（0 表示没新建任何东西），与 userCreated 合并成布尔结果
   return { created: userCreated || demo.created > 0 }
 }

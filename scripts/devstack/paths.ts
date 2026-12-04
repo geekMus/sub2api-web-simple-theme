@@ -92,7 +92,7 @@ export const PATHS = {
 /** 固定端口契约：不与系统服务（5432/6379）冲突，冲突即报错不接管。 */
 export const PORTS = {
   frontend: 3000,
-  backend: 8080,
+  backend: 8891,
   postgres: 55432,
   redis: 56379,
   /** 本地 mock 上游模型服务（给 USD 演示用户造真实用量，见 mock-upstream.ts） */
@@ -104,3 +104,13 @@ export type PortName = keyof typeof PORTS
 export function getPort(name: PortName): number {
   return PORTS[name]
 }
+
+/**
+ * Vite 的代理目标默认指向本次启动的本地后端。
+ *
+ * 端口由 PORTS 固定，但 vite.config.ts 的兜底是上游遗留的 8080：不注入目标时，
+ * 开发栈全程显示就绪，页面却一路 ECONNREFUSED。.env 或进程环境里显式配置了
+ * VITE_DEV_PROXY_TARGET（例如指向远程后端）时，配置始终优先。
+ */
+const configuredProxyTarget = String(fileEnv.VITE_DEV_PROXY_TARGET || process.env.VITE_DEV_PROXY_TARGET || '').trim()
+if (!configuredProxyTarget) process.env.VITE_DEV_PROXY_TARGET = 'http://127.0.0.1:' + PORTS.backend

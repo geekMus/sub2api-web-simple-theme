@@ -1,5 +1,5 @@
 <template>
-  <UserShell :show-footer="false" :tab-bar="false">
+  <UserShell :tab-bar="false">
     <section class="st-section oauth">
       <div class="st-shell oauth__wrap">
         <div v-if="isProcessing" class="st-card st-card--pad oauth__card oauth__center">

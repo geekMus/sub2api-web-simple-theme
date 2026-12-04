@@ -127,6 +127,7 @@
                   :key="(item as any).id ?? (getHistoryItemTitle(item) + String(item.created_at))"
                   class="hist__item"
                   :class="'hist__item--' + historyKind(item.type)"
+                  @contextmenu.prevent.stop="openHistoryContextMenu($event, item)"
                 >
                   <span class="hist__dot" aria-hidden="true"></span>
                   <span class="hist__text">
@@ -148,11 +149,8 @@
               <li>{{ t('redeem.codeRule1') }}</li>
               <li>{{ t('redeem.codeRule2') }}</li>
             </ul>
-            <p v-if="contactInfo" class="redeem__notes-contact">
-              {{ t('common.contactSupport') }}
-              <span>{{ contactInfo }}</span>
-            </p>
           </div>
+          <ContactChannels class="redeem__contact" />
         </aside>
       </div>
     </section>
@@ -162,18 +160,24 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
-import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { redeemAPI, type RedeemHistoryItem } from '@/api'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
 const { c } = useBillingCopy()
+const { openMenu: openRedeemContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
@@ -202,7 +206,6 @@ const historyPageSize = ref(20)
 const historyTotal = ref(0)
 let historyRequest = 0
 let loadedHistoryPageSize = 20
-const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
@@ -253,6 +256,43 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}${item.value} ${t('redeem.requests')}`
   }
+}
+
+/** 右键单条兑换记录：复制标题/数值/时间，或刷新记录 */
+function openHistoryContextMenu(event: MouseEvent, item: RedeemHistoryItem) {
+  const items: UserContextMenuItem[] = [
+    { key: 'title', label: lc('复制记录标题', 'Copy title'), icon: 'copy' },
+    { key: 'value', label: lc('复制记录数值', 'Copy value'), icon: 'copy' },
+    { key: 'time', label: lc('复制时间', 'Copy time'), icon: 'copy' },
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新记录', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openRedeemContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'title':
+        copy(getHistoryItemTitle(item))
+        break
+      case 'value':
+        copy(formatHistoryValue(item))
+        break
+      case 'time':
+        copy(formatDateTime(item.created_at))
+        break
+      case 'row':
+        copy([
+          getHistoryItemTitle(item),
+          formatHistoryValue(item),
+          formatDateTime(item.created_at),
+        ].join('\t'))
+        break
+      case 'refresh':
+        void fetchHistory(historyPage.value)
+        break
+    }
+  })
 }
 
 const fetchHistory = async (page = 1) => {
@@ -331,14 +371,8 @@ const handleRedeem = async () => {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   fetchHistory()
-  try {
-    const settings = await authAPI.getPublicSettings()
-    contactInfo.value = settings.contact_info || ''
-  } catch (error) {
-    console.error('Failed to load contact info:', error)
-  }
 })
 </script>
 
@@ -487,15 +521,13 @@ onMounted(async () => {
 .hist__item--sub .hist__val { font-weight: 550; font-size: 0.84rem; color: var(--st-ink-2); }
 
 /* ---- 侧栏说明 ---- */
-.redeem__side { min-width: 0; }
+.redeem__side { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
+.redeem__contact { min-width: 0; }
 .redeem__notes { display: flex; flex-direction: column; gap: 10px; }
 .redeem__notes-title { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--st-ink-3); }
 .redeem__notes-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .redeem__notes-list li { position: relative; padding-left: 15px; font-size: 0.82rem; line-height: 1.6; color: var(--st-ink-2); }
 .redeem__notes-list li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--st-brand-line); }
-.redeem__notes-contact { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--st-line); font-size: 0.76rem; color: var(--st-ink-3); overflow-wrap: anywhere; }
-.redeem__notes-contact span { display: block; margin-top: 2px; color: var(--st-ink-2); font-family: var(--st-font-mono); }
-
 .fade-enter-active, .fade-leave-active { transition: opacity var(--st-t) var(--st-ease), transform var(--st-t) var(--st-ease); }
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-6px); }
 

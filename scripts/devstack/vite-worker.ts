@@ -1,7 +1,7 @@
 /**
  * scripts/devstack/vite-worker.ts —— vite dev server 子进程
  *
- * 由 frontend.mjs 启动；监听首个可用端口后经 IPC 回报，收到 'stop' 或
+ * 由 frontend.ts 启动；监听首个可用端口后经 IPC 回报，收到 'stop' 或
  * IPC 断开时优雅关闭。端口占用时依次顺延（最多 100 个）。
  */
 
