@@ -18,8 +18,10 @@ function providerId(input: AgentImportInput): string {
   return `beichen-${input.keyId ?? 'api'}`
 }
 
+/** 导入配置名使用站点名，并去掉空格及平台不接受的特殊字符。 */
 function providerName(input: AgentImportInput): string {
-  return `${input.siteName?.trim() || SITE_FALLBACK}${input.keyName ? ` · ${input.keyName}` : ''}`
+  const name = (input.siteName?.trim() || SITE_FALLBACK).replace(/[^\p{L}\p{N}_-]+/gu, '')
+  return name || SITE_FALLBACK
 }
 
 /** Magpie 导入链接：与本地中间件使用同一套参数，客户端自己完成写入。 */
