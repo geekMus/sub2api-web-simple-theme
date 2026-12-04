@@ -57,13 +57,18 @@
     </div>
   </div>
 
-  <Teleport to="body">
-    <Transition name="agreement-fade">
-      <div
-        v-if="dialogVisible"
-        class="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm"
+  <DialogRoot :open="dialogVisible">
+    <DialogPortal>
+      <DialogContent
+        as-child
+        aria-modal="true"
+        :aria-label="t('legal.loginAgreementPrompt.dialogTitle')"
+        @escape-key-down="keepAgreementOpen"
+        @pointer-down-outside="keepAgreementOpen"
+        @focus-outside="keepAgreementOpen"
       >
-        <div class="w-full max-w-[600px] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10 dark:bg-dark-900 dark:ring-white/10">
+        <div class="agreement-modal fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm">
+        <div class="agreement-panel w-full max-w-[600px] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10 dark:bg-dark-900 dark:ring-white/10">
           <div class="border-b border-gray-100 bg-white px-6 py-6 dark:border-dark-800 dark:bg-dark-900">
             <div class="flex items-start gap-4">
               <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
@@ -137,14 +142,16 @@
             </div>
           </div>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DialogContent, DialogPortal, DialogRoot } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import type { LoginAgreementDocument } from '@/types'
 
@@ -179,6 +186,11 @@ function documentRoute(doc: LoginAgreementDocument) {
       documentId: doc.id || doc.title,
     },
   }
+}
+
+/** 登录协议必须显式点「同意 / 拒绝」，不让 Esc / 外部点击关闭（交互由 reka 接管，关闭保持禁用） */
+function keepAgreementOpen(event: Event): void {
+  event.preventDefault()
 }
 
 function handleCheckboxChange(event: Event): void {
@@ -216,24 +228,23 @@ function documentIcon(index: number, title: string): 'document' | 'shield' | 'gl
 </script>
 
 <style scoped>
-.agreement-fade-enter-active,
-.agreement-fade-leave-active {
-  transition: opacity 0.18s ease;
+/* 弹层进场/退场：reka 负责挂载，动画仍用视觉规范里的 180ms 淡入 + 面板轻位移 */
+.agreement-modal[data-state='open'] { animation: agreement-fade-in 180ms ease; }
+.agreement-modal[data-state='closed'] { animation: agreement-fade-out 180ms ease both; }
+.agreement-modal[data-state='open'] .agreement-panel { animation: agreement-panel-in 180ms var(--st-ease, ease); }
+.agreement-modal[data-state='closed'] .agreement-panel { animation: agreement-panel-out 180ms ease both; }
+@keyframes agreement-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes agreement-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes agreement-panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
-
-.agreement-fade-enter-from,
-.agreement-fade-leave-to {
-  opacity: 0;
+@keyframes agreement-panel-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
 }
-
-.agreement-fade-enter-active > div,
-.agreement-fade-leave-active > div {
-  transition: transform 0.18s ease, opacity 0.18s ease;
-}
-
-.agreement-fade-enter-from > div,
-.agreement-fade-leave-to > div {
-  opacity: 0;
-  transform: translateY(8px) scale(0.98);
+@media (prefers-reduced-motion: reduce) {
+  .agreement-modal[data-state],
+  .agreement-modal[data-state] .agreement-panel { animation: none; }
 }
 </style>
