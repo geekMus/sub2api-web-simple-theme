@@ -5,6 +5,7 @@ import router from './router'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
+import { installAttribution } from '@/utils/attribution'
 import { isIOSDevice } from '@/utils/device'
 import { initializeTheme, syncStoredThemePreference } from '@/utils/theme-transition'
 import '@fontsource-variable/inter'
@@ -33,6 +34,9 @@ function initIOSViewportZoomFix() {
 }
 
 async function bootstrap() {
+  // 隐形版权信息：window 只读归属对象 + 控制台启动 banner（源码仓库 / 许可证 / 上游署名）
+  installAttribution()
+
   // Apply theme class globally before app mount to keep all routes consistent.
   initializeTheme()
   initIOSViewportZoomFix()

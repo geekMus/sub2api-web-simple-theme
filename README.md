@@ -136,6 +136,18 @@ bun run sync:upstream --ref <tag|sha>   # 升级并重新生成 src/upstream/**
 
 文档只写当前结论，不写过程材料。改行为就同提交改文档。
 
+## 隐形归属信息
+
+页面不展示版权，但以下位置可查到：
+
+| 位置 | 内容 |
+| --- | --- |
+| 网页源码 | `index.html` 头部注释 + `author` / `copyright` / `license` / `source` / `generator` meta + JSON-LD `SoftwareApplication` |
+| `/humans.txt` | 团队、感谢与站点信息（`<link rel="author">` 指向） |
+| 浏览器控制台 | 启动 banner；输入 `__SIMPLE_THEME_ATTRIBUTION__` 查看结构化对象 |
+| 生产构建产物 | JS 中的归属字符串（控制台 banner，可搜索 `sub2api-web-simple-theme`）；HTML 注释与 meta 保留在 `dist/index.html` |
+| 仓库 | `NOTICE`、`LICENSE` |
+
 ## 许可证
 
 [LGPL-3.0-or-later](./LICENSE)。上游 UI（`src/upstream/**`）版权归上游作者，同为 LGPL；

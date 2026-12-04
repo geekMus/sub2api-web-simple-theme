@@ -79,6 +79,7 @@ index.html                      Vite 开发时注入公开配置，可选注入�
 - `/purchase`、`/topup/balance` 和 `/subscriptions` 兼容入口进入充值中心并保留查询参数。结算数据来自 `/api/v1/payment/checkout-info`，原生下单接口为 `/api/v1/payment/orders`。续费、支付回跳及状态恢复复用同一支付流程。
 - 充值中心的页面与支付组件位于 `src/upstream-ext/payment/`：页面排版由我们维护，下单参数、支付方式判定、支付状态轮询、币种与有效期格式化等流程直接引用上游 `components/payment/**` 模块，不再复制一份逻辑。theme 侧只保留订单页用的状态徽标与金额格式化。
 - 客服联系方式统一读取公开配置 `contact_info`，按结构化格式解析后渲染（QQ 号 / 二维码 / 加群链接按配置逐项展示），格式与示例见 [docs/CONTACT-INFO.md](./CONTACT-INFO.md)。
+- 页面不展示版权，但保留可查的隐形归属信息：`index.html` 注释/meta/JSON-LD、`/humans.txt`、控制台 banner 与只读 `__SIMPLE_THEME_ATTRIBUTION__`、构建产物 JS 中的归属字符串（常量在 `src/utils/attribution.ts`）。
 - 控制台统一屏蔽浏览器原生右键菜单：空白处右键给出通用操作（刷新 / 回到顶部 / 复制页面链接 / 切换主题 / 打开文档 / 客服），列表行与卡片（API 密钥、使用记录、我的订单、兑换记录）通过 `useUserContextMenu` 注入各自的复制与刷新项；输入框与可编辑区域保留原生菜单。
 - 用户控制台入口按功能开关收敛：充值中心 / 我的订单由计费能力（`resolveBillingCapability`）同进同退，模型广场 / 可用渠道 / 渠道状态 / 邀请返利按对应 `*_enabled` 显示；侧栏、快捷入口、用户卡片、公开导航、底部 Tab 共用 `useConsoleCapabilities`，关闭的功能不再保留直达入口。
 - 站点自定义菜单项仍由常规自定义页面展示，遵循菜单的可见范围与排序配置。
