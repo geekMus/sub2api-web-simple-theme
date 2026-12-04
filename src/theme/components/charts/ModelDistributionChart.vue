@@ -31,8 +31,8 @@
       <div class="distribution-ring">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="distribution-table-wrap">
-        <table class="distribution-table st-num" :style="{ '--distribution-scrollbar': distributionScrollbar }">
+      <div class="distribution-table-wrap" role="region" tabindex="0" :aria-label="t('admin.dashboard.modelDistribution')">
+        <table class="distribution-table st-num">
           <thead>
             <tr class="chart-muted">
               <th scope="col">{{ t('admin.dashboard.model') }}</th>
@@ -43,7 +43,7 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody ref="distributionBody" class="distribution-table__body" tabindex="0" :aria-label="t('admin.dashboard.modelDistribution')">
+          <tbody>
             <template v-for="(model, index) in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr distribution-row"
@@ -171,7 +171,6 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
-import { useDistributionScrollbar } from './useDistributionScrollbar'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
@@ -184,7 +183,6 @@ ChartJS.register(ArcElement, Tooltip, Legend)
 
 const { t } = useI18n()
 
-const { distributionBody, distributionScrollbar } = useDistributionScrollbar()
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
 onMounted(() => {

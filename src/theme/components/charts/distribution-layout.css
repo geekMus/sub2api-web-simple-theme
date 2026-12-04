@@ -14,9 +14,14 @@
   width: var(--distribution-ring);
   height: var(--distribution-ring);
 }
-/* 分布表只有数据行滚动：表头留在滚动区外，滚动条从模型/分组名这一行开始，
-   卡片高度固定，不会因为行数增加而无效长高。 */
-.distribution-table-wrap { min-width: 0; }
+/* A single native table grid keeps columns aligned as its wrapper scrolls. */
+.distribution-table-wrap {
+  min-width: 0;
+  max-height: 246px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .st-root .distribution-table {
   width: 100%;
   table-layout: fixed;
@@ -25,29 +30,6 @@
   font-size: 0.76rem;
   color: var(--st-ink-2);
 }
-/* 表头按表体实际占用的滚动条宽度与数据列对齐。 */
-.st-root .distribution-table > thead {
-  display: table;
-  width: calc(100% - var(--distribution-scrollbar, 0px));
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-.st-root .distribution-table > tbody {
-  display: block;
-  width: 100%;
-  max-height: 220px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.st-root .distribution-table > tbody > tr {
-  display: table;
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-.st-root .distribution-table__body:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) {
   padding: 6px 3px;
   text-align: end;
@@ -57,6 +39,9 @@
   font-size: inherit;
 }
 .st-root .distribution-table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
