@@ -49,15 +49,21 @@
         </p>
       </div>
 
-      <div v-if="channelsProbed && channel === 'none'" class="agent-import__helper" role="status">
+      <div v-if="channelsProbed && (channel === 'file' || channel === 'none')" class="agent-import__helper" role="status">
         <span class="agent-import__helper-icon"><Icon name="infoCircle" size="sm" /></span>
         <div class="agent-import__helper-copy">
-          <strong>{{ t('keys.agentImport.helperMissingTitle') }}</strong>
-          <span>{{ t('keys.agentImport.helperMissingDesc') }}</span>
+          <strong>{{ channel === 'none' ? t('keys.agentImport.helperMissingTitle') : t('keys.agentImport.helperOptionalTitle') }}</strong>
+          <span>{{ channel === 'none' ? t('keys.agentImport.helperMissingDesc') : t('keys.agentImport.helperOptionalDesc') }}</span>
+          <span class="agent-import__steps">{{ t('keys.agentImport.helperSteps') }}</span>
         </div>
-        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="downloadHelper">
-          {{ t('keys.agentImport.helperDownload') }}
-        </button>
+        <div class="agent-import__helper-actions">
+          <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="downloadHelper">
+            {{ t('keys.agentImport.helperDownload') }}
+          </button>
+          <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="rechecking" @click="recheckHelper">
+            {{ rechecking ? t('keys.agentImport.helperRechecking') : t('keys.agentImport.helperRecheck') }}
+          </button>
+        </div>
       </div>
 
       <div class="agent-import__list">
@@ -340,6 +346,24 @@ function downloadHelper() {
   emit('success', t('keys.agentImport.helperDownloaded'))
 }
 
+const rechecking = ref(false)
+/** 用户启动助手后手动重探，成功后通道切到 helper，无需重开弹层。 */
+async function recheckHelper() {
+  if (rechecking.value) return
+  rechecking.value = true
+  try {
+    helperReady.value = await probeLocalAgent()
+    channelsProbed.value = true
+    if (helperReady.value) {
+      emit('success', t('keys.agentImport.helperRechecked'))
+    } else {
+      emit('error', t('keys.agentImport.helperNotDetected'))
+    }
+  } finally {
+    rechecking.value = false
+  }
+}
+
 async function importToAgent(target: AgentImportTarget) {
   const row = props.apiKey
   if (!row || importing.value) return
@@ -590,7 +614,13 @@ async function importToAgent(target: AgentImportTarget) {
 .agent-import__helper-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; font-size: 0.8rem; line-height: 1.55; }
 .agent-import__helper-copy strong { font-size: 0.84rem; font-weight: 650; }
 .agent-import__helper-copy span { color: var(--st-ink-2); }
+.agent-import__helper-copy .agent-import__steps { color: var(--st-ink-3); font-size: 0.75rem; }
+.agent-import__helper-actions { display: flex; flex: none; flex-direction: column; gap: 6px; }
 .agent-import__helper .st-btn { flex: none; }
+@media (max-width: 639px) {
+  .agent-import__helper { flex-wrap: wrap; }
+  .agent-import__helper-actions { flex-direction: row; width: 100%; }
+}
 .agent-import__badge {
   padding: 2px 7px; border-radius: 999px;
   background: var(--st-brand-soft); color: var(--st-brand-text);
