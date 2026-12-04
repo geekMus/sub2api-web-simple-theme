@@ -1657,6 +1657,8 @@ function closeDetail() {
   selectedBatchId.value = ''
   selectedBatchApiKeyId.value = 0
   items.value = []
+  refreshing.value = false
+  loadingItems.value = false
   clearItemPreviews()
 }
 
@@ -1734,20 +1736,30 @@ async function submitJob() {
   }
 }
 
+/** 当前正在查看的任务 id（选中项优先，其次当前任务）；用于丢弃切换任务后迟到的响应。 */
+function currentDetailBatchId(): string {
+  return selectedBatchId.value || currentJob.value?.id || ''
+}
+
 async function refreshSelected() {
-  if (!selectedBatchId.value) return
+  const batchId = selectedBatchId.value
+  if (!batchId) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
   refreshing.value = true
   try {
-    const job = await getBatchImageJob(key.key, selectedBatchId.value)
+    const job = await getBatchImageJob(key.key, batchId)
+    // 用户可能在请求返回前切到别的任务：迟到的结果不能覆盖当前详情。
+    if (batchId !== currentDetailBatchId()) return
     currentJob.value = job
     upsertJob(job)
     if (TERMINAL_STATUSES.has(job.status)) stopPolling()
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+    if (batchId === currentDetailBatchId()) {
+      appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+    }
   } finally {
-    refreshing.value = false
+    if (batchId === currentDetailBatchId()) refreshing.value = false
   }
 }
 
@@ -2279,12 +2291,16 @@ async function loadItems() {
       }))
     }))
     const detailItems = results.flat()
+    // 切换任务后旧请求才返回：丢弃，避免详情列表显示成另一个任务的数据。
+    if (batchId !== currentDetailBatchId()) return
     items.value = detailItems
     void hydrateCachedItemPreviews(detailItems)
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+    if (batchId === currentDetailBatchId()) {
+      appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+    }
   } finally {
-    loadingItems.value = false
+    if (batchId === currentDetailBatchId()) loadingItems.value = false
   }
 }
 
