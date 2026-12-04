@@ -13,6 +13,11 @@ body:has(.st-root) .modal-overlay {
   background: var(--st-overlay);
 }
 
+body:has(.st-root) .modal-overlay {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 body:has(.st-root) .modal-content--simple {
   position: relative;
   border-radius: 22px;
@@ -21,6 +26,37 @@ body:has(.st-root) .modal-content--simple {
   box-shadow: var(--st-shadow-3);
   overflow: hidden;
 }
+
+/* Fade the scrim color independently so it never multiplies panel opacity.
+   Reka Presence uses the exit animation to retain each element and the scroll lock. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.st-root) .st-dialog-overlay[data-state] {
+    transition: background-color 260ms cubic-bezier(0.3, 0, 0.2, 1);
+    animation: none;
+  }
+  body:has(.st-root) .st-dialog-overlay[data-state='closed'] {
+    background-color: transparent;
+    transition-duration: 220ms;
+    animation: st-dialog-exit 220ms;
+  }
+  body:has(.st-root) .modal-content--simple[data-state] {
+    opacity: 1;
+    scale: 1;
+    transition: opacity 230ms var(--st-ease), scale 230ms var(--st-ease);
+    animation: none;
+  }
+  body:has(.st-root) .modal-content--simple[data-state='closed'] {
+    opacity: 0;
+    scale: 0.985;
+    transition-duration: 180ms;
+    animation: st-dialog-exit 180ms;
+  }
+  @starting-style {
+    body:has(.st-root) .st-dialog-overlay[data-state='open'] { background-color: transparent; }
+    body:has(.st-root) .modal-content--simple[data-state='open'] { opacity: 0; scale: 0.985; }
+  }
+}
+@keyframes st-dialog-exit { from, to { visibility: visible; } }
 
 /* 亮色弹窗保留顶部识别线。 */
 html:not(.dark) body:has(.st-root) .modal-content--simple::before {
