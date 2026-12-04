@@ -2389,7 +2389,6 @@ onUnmounted(() => {
 .keys__details {
   min-width: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .keys__select { display: inline-flex; align-items: center; flex: none; }
@@ -3044,6 +3043,14 @@ onUnmounted(() => {
   max-height: clamp(170px, 24dvh, 215px);
 }
 .keys__card:not(:has(.keys__rl-grid)) .keys__details { max-height: none; }
+
+/* Keep touch panning on the document, including gestures started on key details. */
+@media (any-pointer: coarse) {
+  .keys__grid .keys__details {
+    max-height: none;
+    overflow: visible;
+  }
+}
 
 /* 速率限制未启用时，标题靠左、状态徽章靠右，只占一行。 */
 .keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
