@@ -366,63 +366,92 @@
                 </PopoverPortal>
               </PopoverRoot>
               <div class="keys__actions">
-                <button
-                  v-if="!publicSettings?.hide_ccs_import_button"
-                  type="button"
-                  class="keys__action"
-                  :title="t('keys.importToCcSwitch')"
-                  @click="importToCcSwitch(row)"
+                <PopoverRoot
+                  :open="quickImportKeyId === row.id"
+                  @update:open="(open: boolean) => setQuickImportOpen(row, open)"
                 >
-                  <Icon name="upload" size="sm" aria-hidden="true" />
-                  <span class="keys__action-text">{{ t('keys.importToCcSwitch') }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="keys__action"
-                  :title="t('keys.importToAgent')"
-                  @click="agentKey = row"
-                >
-                  <Icon name="sparkles" size="sm" aria-hidden="true" />
-                  <span class="keys__action-text">{{ t('keys.importToAgent') }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="keys__action"
-                  :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
-                  :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                  :disabled="isKeyPending(row.id, 'status')"
-                  :aria-busy="isKeyPending(row.id, 'status')"
-                  @click="toggleKeyStatus(row)"
-                >
-                  <span v-if="isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
-                  <template v-else>
-                    <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                    <Icon v-else name="checkCircle" size="sm" />
-                  </template>
-                  <span class="keys__action-text">
-                    {{ isKeyPending(row.id, 'status')
-                      ? (row.status === 'active' ? lc('禁用中…', 'Disabling…') : lc('启用中…', 'Enabling…'))
-                      : (row.status === 'active' ? t('keys.disable') : t('keys.enable')) }}
-                  </span>
-                </button>
-                <button type="button" class="keys__action" :title="t('common.edit')" @click="editKey(row)">
-                  <Icon name="edit" size="sm" />
-                  <span class="keys__action-text">{{ t('common.edit') }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="keys__action keys__action--danger"
-                  :title="t('common.delete')"
-                  :disabled="isKeyPending(row.id, 'delete')"
-                  :aria-busy="isKeyPending(row.id, 'delete')"
-                  @click="confirmDelete(row)"
-                >
-                  <span v-if="isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
-                  <Icon v-else name="trash" size="sm" />
-                  <span class="keys__action-text">
-                    {{ isKeyPending(row.id, 'delete') ? lc('删除中…', 'Deleting…') : t('common.delete') }}
-                  </span>
-                </button>
+                  <PopoverTrigger as-child>
+                    <button
+                      type="button"
+                      class="keys__quick-import"
+                      :class="{ 'is-open': quickImportKeyId === row.id }"
+                      :title="t('keys.quickImport')"
+                    >
+                      <Icon name="sparkles" size="sm" aria-hidden="true" />
+                      <span>{{ t('keys.quickImport') }}</span>
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__quick-caret" aria-hidden="true">
+                        <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverPortal>
+                    <PopoverContent as-child align="start" :side-offset="6" :collision-padding="8">
+                      <div class="keys-quick">
+                        <button
+                          v-if="!publicSettings?.hide_ccs_import_button"
+                          type="button"
+                          class="keys-quick__item"
+                          @click="runCardImport(row, 'ccs')"
+                        >
+                          <span class="keys-quick__icon"><Icon name="upload" size="sm" aria-hidden="true" /></span>
+                          <span class="keys-quick__copy">
+                            <span class="keys-quick__title">{{ t('keys.importToCcSwitch') }}</span>
+                            <span class="keys-quick__desc">{{ t('keys.quickImportCcDesc') }}</span>
+                          </span>
+                          <Icon name="chevronRight" size="sm" class="keys-quick__chev" aria-hidden="true" />
+                        </button>
+                        <button type="button" class="keys-quick__item" @click="runCardImport(row, 'agent')">
+                          <span class="keys-quick__icon"><Icon name="sparkles" size="sm" aria-hidden="true" /></span>
+                          <span class="keys-quick__copy">
+                            <span class="keys-quick__title">{{ t('keys.importToAgent') }}</span>
+                            <span class="keys-quick__desc">{{ t('keys.quickImportAgentDesc') }}</span>
+                          </span>
+                          <Icon name="chevronRight" size="sm" class="keys-quick__chev" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </PopoverContent>
+                  </PopoverPortal>
+                </PopoverRoot>
+
+                <div class="keys__action-group">
+                  <button
+                    type="button"
+                    class="keys__action"
+                    :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
+                    :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                    :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                    :disabled="isKeyPending(row.id, 'status')"
+                    :aria-busy="isKeyPending(row.id, 'status')"
+                    @click="toggleKeyStatus(row)"
+                  >
+                    <span v-if="isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
+                    <template v-else>
+                      <Icon v-if="row.status === 'active'" name="ban" size="sm" />
+                      <Icon v-else name="checkCircle" size="sm" />
+                    </template>
+                  </button>
+                  <button
+                    type="button"
+                    class="keys__action"
+                    :title="t('common.edit')"
+                    :aria-label="t('common.edit')"
+                    @click="editKey(row)"
+                  >
+                    <Icon name="edit" size="sm" />
+                  </button>
+                  <button
+                    type="button"
+                    class="keys__action keys__action--danger"
+                    :title="t('common.delete')"
+                    :aria-label="t('common.delete')"
+                    :disabled="isKeyPending(row.id, 'delete')"
+                    :aria-busy="isKeyPending(row.id, 'delete')"
+                    @click="confirmDelete(row)"
+                  >
+                    <span v-if="isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
+                    <Icon v-else name="trash" size="sm" />
+                  </button>
+                </div>
               </div>
             </footer>
           </article>
@@ -1427,6 +1456,16 @@ const endpointBaseUrl = computed(() =>
   publicSettings.value?.api_base_url?.trim() || buildGatewayUrl('/').replace(/\/$/, '') || window.location.origin
 )
 const agentKey = ref<ApiKey | null>(null)
+/** 卡片的「快捷导入」菜单：同一时间只开一张卡 */
+const quickImportKeyId = ref<number | null>(null)
+function setQuickImportOpen(row: ApiKey, open: boolean) {
+  quickImportKeyId.value = open ? row.id : null
+}
+function runCardImport(row: ApiKey, target: 'ccs' | 'agent') {
+  quickImportKeyId.value = null
+  if (target === 'ccs') importToCcSwitch(row)
+  else agentKey.value = row
+}
 /** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
 const ccsClientKey = ref<ApiKey | null>(null)
 function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
@@ -2506,14 +2545,6 @@ onUnmounted(() => {
 .keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
 .keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; transition: transform var(--st-t-fast) var(--st-ease); }
 .keys__group-btn--open .keys__group-caret { transform: rotate(180deg); }
-.keys__action {
-  display: inline-grid; place-items: center; width: 32px; height: 32px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--st-ink-3); cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
-}
-.keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); transform: translateY(-1px); }
-.keys__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
-
 .keys__loading {
   display: flex;
   align-items: center;
@@ -2848,11 +2879,9 @@ onUnmounted(() => {
 .keys__fact { min-height: 0; }
 .keys__card-foot { padding-top: 10px; gap: 8px; }
 .keys__quota, .keys__ratelimit { gap: 7px; padding-top: 10px; }
-.keys__action { border-radius: 11px; }
-.keys__action:hover { background: var(--st-brand-soft); color: var(--st-ink); }
 
 @media (max-width: 719px) {
-  .keys__actions { gap: 4px; }
+  .keys__actions { gap: 6px; }
   .keys__head-actions .st-btn,
   .keys__group-btn,
   .keys__bulk .st-btn,
@@ -2882,21 +2911,40 @@ onUnmounted(() => {
   flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--st-ink-2);
   overflow-wrap: anywhere;
 }
-/* 操作区统一三列网格：两行等宽对齐，不再靠 margin 把某一颗按钮推到另一侧 */
+/* 卡片底部：左侧快捷导入，右侧紧凑图标操作 */
 .keys__actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  flex: none;
-  gap: 6px; width: 100%;
+  display: flex; align-items: center; gap: 8px;
+  width: 100%;
 }
+.keys__quick-import {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px;
+  flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px;
+  border: 1px solid var(--st-brand-line); border-radius: 11px;
+  background: var(--st-brand-soft); color: var(--st-brand-text);
+  font-family: inherit; font-size: 0.8rem; font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    transform var(--st-t-fast) var(--st-ease);
+}
+.keys__quick-import:hover {
+  border-color: var(--st-brand);
+  background: color-mix(in srgb, var(--st-brand) 16%, var(--st-bg));
+  transform: translateY(-1px);
+}
+.keys__quick-import:active { transform: translateY(0); }
+.keys__quick-import:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.keys__quick-import.is-open { border-color: var(--st-brand); }
+.keys__quick-caret {
+  margin-left: auto; flex: none; color: currentColor; opacity: 0.72;
+  transition: transform var(--st-t-fast) var(--st-ease);
+}
+.keys__quick-import.is-open .keys__quick-caret { transform: rotate(180deg); }
+.keys__action-group { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .keys__action {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  width: 100%; min-width: 0; min-height: 36px; height: auto; padding: 5px 6px;
-  border: 1px solid var(--st-line-2);
-  border-radius: 10px;
-  background: var(--st-bg-soft);
-  color: var(--st-ink-2);
+  display: inline-grid; place-items: center;
+  width: 38px; height: 38px; padding: 0;
+  border: 1px solid var(--st-line-2); border-radius: 11px;
+  background: var(--st-bg-soft); color: var(--st-ink-2);
   cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
     color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
@@ -2919,15 +2967,34 @@ onUnmounted(() => {
 }
 .keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
 .keys__action > :is(svg, .keys__btn-spin) { flex: none; }
-.keys__action-text {
-  min-width: 0;
-  color: inherit;
-  font-size: 0.74rem;
-  line-height: 1.25;
-  text-align: center;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+.keys__action:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+/* 快捷导入菜单 */
+.keys-quick {
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 238px; padding: 6px;
+  border: 1px solid var(--st-line-2); border-radius: 12px;
+  background: var(--st-bg); box-shadow: var(--st-shadow-2);
 }
+.keys-quick__item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 9px 10px;
+  border: 0; border-radius: 9px; background: transparent;
+  color: var(--st-ink); font-family: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease);
+}
+.keys-quick__item:hover { background: var(--st-brand-soft); }
+.keys-quick__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
+.keys-quick__icon {
+  display: inline-grid; place-items: center; flex: none;
+  width: 30px; height: 30px; border-radius: 8px;
+  background: var(--st-bg-soft); color: var(--st-brand-text);
+}
+.keys-quick__copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+.keys-quick__title { font-size: 0.82rem; font-weight: 600; }
+.keys-quick__desc { font-size: 0.72rem; color: var(--st-ink-3); }
+.keys-quick__chev { flex: none; color: var(--st-ink-3); }
+
 /* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
 .keys__card--off {
   border-style: dashed;

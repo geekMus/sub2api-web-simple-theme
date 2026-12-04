@@ -126,6 +126,9 @@ export default {
     copied: '已复制！',
     importToCcSwitch: '导入到 CCS',
     importToAgent: '导入到 Agent',
+    quickImport: '快捷导入',
+    quickImportCcDesc: '写入 CCS 客户端配置',
+    quickImportAgentDesc: 'Magpie / WorkBuddy / DSH / ZCode',
     agentImport: {
       title: '导入到 Agent',
       description: '选择要导入的客户端。Magpie 会直接唤起客户端；其余目标会下载配置文件，按提示放到指定位置。',

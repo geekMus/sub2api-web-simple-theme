@@ -126,6 +126,9 @@ export default {
     copied: 'Copied!',
     importToCcSwitch: 'Import to CCS',
     importToAgent: 'Import to Agent',
+    quickImport: 'Quick import',
+    quickImportCcDesc: 'Write the CCS client config',
+    quickImportAgentDesc: 'Magpie / WorkBuddy / DSH / ZCode',
     agentImport: {
       title: 'Import to agent',
       description: 'Pick a client. Magpie opens directly; the others download a configuration file you place at the shown path.',
