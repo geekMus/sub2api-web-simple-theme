@@ -98,43 +98,49 @@
               <LocaleSwitcher v-if="isDesktop" class="cc__top-lang" />
               <AnnouncementPopover class="cc__top-announcement" />
 
-              <div ref="userRef" class="cc__user">
-                <button
-                  ref="avatarRef"
-                  class="cc__user-trigger"
-                  :class="{ 'cc__user-trigger--open': menuOpen }"
-                  type="button"
-                  :aria-label="c('nav.account')"
-                  :aria-expanded="menuOpen"
-                  @click="menuOpen = !menuOpen"
-                >
-                  <span class="cc__avatar" aria-hidden="true">
-                    <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-                    <span v-else>{{ initial }}</span>
-                  </span>
-                  <span class="cc__user-copy">
-                    <span class="cc__user-name">{{ displayName }}</span>
-                  </span>
-                  <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </button>
+              <PopoverRoot v-model:open="menuOpen" :modal="false">
+                <PopoverTrigger as-child>
+                  <button
+                    class="cc__user-trigger"
+                    :class="{ 'cc__user-trigger--open': menuOpen }"
+                    type="button"
+                    :aria-label="c('nav.account')"
+                  >
+                    <span class="cc__avatar" aria-hidden="true">
+                      <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                      <span v-else>{{ initial }}</span>
+                    </span>
+                    <span class="cc__user-copy">
+                      <span class="cc__user-name">{{ displayName }}</span>
+                    </span>
+                    <svg class="cc__user-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                      <path d="M4.5 6l3.5 4 3.5-4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </PopoverTrigger>
 
-                <transition name="cc-pop">
-                  <UserAccountCard
-                    v-if="menuOpen"
-                    ref="menuRef"
-                    class="cc__user-card"
-                    :style="cardStyle"
-                    :palette="palette"
-                    :palette-name="paletteName"
-                    @select-palette="palette = $event"
-                    @click.stop
-                    @navigate="menuOpen = false"
-                    @logout="signOut"
-                  />
-                </transition>
-              </div>
+                <PopoverPortal>
+                  <PopoverContent
+                    as-child
+                    align="end"
+                    :side-offset="8"
+                    :collision-padding="12"
+                    @pointer-down-outside="keepOpenForPalette"
+                    @focus-outside="keepOpenForPalette"
+                  >
+                    <div class="cc__user-card">
+                      <UserAccountCard
+                        ref="menuRef"
+                        :palette="palette"
+                        :palette-name="paletteName"
+                        @select-palette="palette = $event"
+                        @navigate="menuOpen = false"
+                        @logout="signOut"
+                      />
+                    </div>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
             </div>
           </div>
           <transition name="cc-drawer">
@@ -192,6 +198,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRe
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { mcpAPI } from '@/api/mcp'
@@ -463,38 +470,16 @@ const menuOpen = ref(false)
 const palette = useUserPalette()
 const paletteName = computed(() => c('console.palette.' + palette.value))
 const menuRef = ref<InstanceType<typeof UserAccountCard> | null>(null)
-const avatarRef = ref<HTMLElement | null>(null)
-/** 用户入口容器（胶囊 + 弹出的卡片）：点击其中任意位置都不应关闭 */
-const userRef = ref<HTMLElement | null>(null)
 
-
-/** 把 ref 解析成真实 DOM：卡片 ref 挂在组件上时拿到的是组件实例，需要取 $el */
-function toElement(value: unknown): HTMLElement | null {
-  if (value instanceof HTMLElement) return value
-  if (value && typeof value === 'object' && '$el' in value) {
-    const el = (value as { $el?: unknown }).$el
-    if (el instanceof HTMLElement) return el
-  }
-  return null
+/** 配色二级菜单 Teleport 到 body 后会被 Popover 判为「外部」；命中它时保持卡片打开 */
+function keepOpenForPalette(event: Event) {
+  const original = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent
+  const target = original?.target as Node | null
+  if (target && menuRef.value?.containsPaletteTarget(target)) event.preventDefault()
 }
 
-function closeMenuOnOutside(e: MouseEvent) {
-  if (!menuOpen.value) return
-  const target = e.target as Node | null
-  // 用户入口容器（胶囊 + 卡片）整体算内部
-  if (
-    toElement(userRef.value)?.contains(target) ||
-    toElement(menuRef.value)?.contains(target) ||
-    menuRef.value?.containsPaletteTarget(target) ||
-    toElement(avatarRef.value)?.contains(target)
-  ) return
-  menuOpen.value = false
-}
-function closeMenuOnEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    menuOpen.value = false
-    drawerOpen.value = false
-  }
+function closeDrawerOnEsc(e: KeyboardEvent) {
+  if (e.key === 'Escape') drawerOpen.value = false
 }
 
 /* ---- 移动端菜单抽屉：<1024px 时侧栏隐藏，功能入口改挂顶栏菜单按钮 ---- */
@@ -541,52 +526,6 @@ function preloadAllRailViews(): void {
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
 }
-
-/* ---- 用户卡片智能定位：默认在入口下方右对齐；左右/上下放不下就翻转，最后夹取到屏内 ----
-   与原生下拉行为一致：不溢出视口永远优先。 */
-const cardStyle = ref<Record<string, string>>({})
-async function positionUserCard() {
-  if (!menuOpen.value) { cardStyle.value = {}; return }
-  await nextTick()
-  // menuRef 挂在组件上：拿到的可能是组件实例，取它的根节点再量尺寸
-  const raw: unknown = menuRef.value
-  const card =
-    raw instanceof HTMLElement
-      ? raw
-      : raw && typeof raw === 'object' && '$el' in raw && (raw as { $el: unknown }).$el instanceof HTMLElement
-        ? (raw as { $el: HTMLElement }).$el
-        : null
-  const pill = avatarRef.value
-  if (!card || !pill) return
-  // 尺寸用 offset*（布局尺寸，不受进出场 transform 影响）
-  const cw = card.offsetWidth
-  const ch = card.offsetHeight
-  const pr = pill.getBoundingClientRect()
-  const margin = 12
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const origin = card.offsetParent as HTMLElement | null
-  const o = origin ? origin.getBoundingClientRect() : { left: 0, top: 0, bottom: vh, right: vw }
-  const style: Record<string, string> = { right: 'auto', transform: 'none' }
-  // 横向：默认右对齐入口；右侧放不下且左侧放得下 → 翻到左侧；再夹取到屏内
-  let left = pr.right - cw - o.left
-  left = Math.max(margin - o.left, Math.min(left, vw - margin - cw - o.left))
-  style.left = left + 'px'
-  // 纵向：默认入口下方 12px；下方放不下且上方放得下 → 翻到上方
-  // 与首页顶栏统一：卡片距胶囊 8px
-  const belowTop = pr.bottom + 8 - o.top
-  const fitsBelow = belowTop + ch <= vh - margin
-  const fitsAbove = pr.top - 8 - ch >= margin
-  if (!fitsBelow && fitsAbove) {
-    style.top = 'auto'
-    style.bottom = o.bottom - pr.top + 12 + 'px'
-  } else {
-    style.top = belowTop + 'px'
-    style.bottom = 'auto'
-  }
-  cardStyle.value = style
-}
-watch(menuOpen, positionUserCard)
 
 async function signOut() {
   menuOpen.value = false
@@ -723,11 +662,10 @@ onMounted(() => {
     if (typeof railMq.addEventListener === 'function') railMq.addEventListener('change', syncRailDesktop)
     else railMq.addListener?.(syncRailDesktop)
   }
-  document.addEventListener('click', closeMenuOnOutside, true)
   document.addEventListener('click', closeDrawerOnOutside, true)
-  document.addEventListener('keydown', closeMenuOnEsc)
+  document.addEventListener('keydown', closeDrawerOnEsc)
   window.addEventListener('resize', syncRailSlider)
-  window.addEventListener('resize', positionUserCard)
+
   // 空闲时预热全部侧栏视图 chunk（慢网络下点击功能立即换页；数据由页面自己加载）
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => preloadAllRailViews(), { timeout: 2000 })
   else window.setTimeout(preloadAllRailViews, 800)
@@ -755,11 +693,10 @@ onBeforeUnmount(() => {
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
   else railMq?.removeListener?.(syncRailDesktop)
   railMq = null
-  document.removeEventListener('click', closeMenuOnOutside, true)
   document.removeEventListener('click', closeDrawerOnOutside, true)
-  document.removeEventListener('keydown', closeMenuOnEsc)
+  document.removeEventListener('keydown', closeDrawerOnEsc)
   window.removeEventListener('resize', syncRailSlider)
-  window.removeEventListener('resize', positionUserCard)
+
 })
 </script>
 
@@ -1203,13 +1140,8 @@ onBeforeUnmount(() => {
 }
 
 /* ---- 顶栏用户入口 ---- */
-.cc__user {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-}
 .cc__user-trigger {
+  flex: none;
   gap: 8px;
   max-width: 180px;
   padding: 0 10px 0 7px;
@@ -1270,17 +1202,25 @@ onBeforeUnmount(() => {
   transform: rotate(180deg);
 }
 
-/* ---- 用户个人卡片：外壳只负责定位，视觉全部交给 UserAccountCard ---- */
+/* ---- 用户个人卡片：定位/交互交给 reka Popover，视觉全部交给 UserAccountCard ---- */
 /* 与首页顶栏统一：卡片距胶囊 8px，右缘贴胶囊右缘 */
 .cc__user-card {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 80;
+  z-index: 95;
   width: 280px;
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  transform-origin: top right;
+}
+.cc__user-card[data-state='open'] { animation: cc-user-card-in 180ms var(--st-ease); }
+.cc__user-card[data-state='closed'] { animation: cc-user-card-out 120ms ease both; }
+@keyframes cc-user-card-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cc-user-card-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
 .cc__card-head {
   display: flex;
