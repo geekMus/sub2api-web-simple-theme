@@ -2747,9 +2747,8 @@ onUnmounted(() => {
 .keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .keys-pager-note { color: var(--st-ink-3); }
 
-/* 打开分组浮层时只模糊当前这张密钥卡片，页面其他区域保持清晰 */
-.keys__card { transition: filter 160ms var(--st-ease); }
-.keys__card--group-open { filter: blur(2px) saturate(0.95); pointer-events: none; }
+/* 打开分组浮层时卡片保持清晰，仅禁止误点卡片内的按钮（点外部仍会关闭浮层） */
+.keys__card--group-open { pointer-events: none; }
 
 /* 分组浮层进出场：定位交给 reka，弹出方向用 data-side 控制原点 */
 .keys-groups[data-side='top'] { transform-origin: bottom center; }
@@ -2765,7 +2764,6 @@ onUnmounted(() => {
   to { opacity: 0; transform: translateY(-4px) scale(0.99); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .keys__card,
   .keys-groups[data-state] { transition: none; animation: none; }
 }
 
