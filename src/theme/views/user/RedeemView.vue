@@ -127,6 +127,7 @@
                   :key="(item as any).id ?? (getHistoryItemTitle(item) + String(item.created_at))"
                   class="hist__item"
                   :class="'hist__item--' + historyKind(item.type)"
+                  @contextmenu.prevent.stop="openHistoryContextMenu($event, item)"
                 >
                   <span class="hist__dot" aria-hidden="true"></span>
                   <span class="hist__text">
@@ -169,9 +170,14 @@ import { useBillingCopy } from '@/composables/copy/billing'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
 const { c } = useBillingCopy()
+const { openMenu: openRedeemContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
@@ -250,6 +256,43 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}${item.value} ${t('redeem.requests')}`
   }
+}
+
+/** 右键单条兑换记录：复制标题/数值/时间，或刷新记录 */
+function openHistoryContextMenu(event: MouseEvent, item: RedeemHistoryItem) {
+  const items: UserContextMenuItem[] = [
+    { key: 'title', label: lc('复制记录标题', 'Copy title'), icon: 'copy' },
+    { key: 'value', label: lc('复制记录数值', 'Copy value'), icon: 'copy' },
+    { key: 'time', label: lc('复制时间', 'Copy time'), icon: 'copy' },
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新记录', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openRedeemContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'title':
+        copy(getHistoryItemTitle(item))
+        break
+      case 'value':
+        copy(formatHistoryValue(item))
+        break
+      case 'time':
+        copy(formatDateTime(item.created_at))
+        break
+      case 'row':
+        copy([
+          getHistoryItemTitle(item),
+          formatHistoryValue(item),
+          formatDateTime(item.created_at),
+        ].join('\t'))
+        break
+      case 'refresh':
+        void fetchHistory(historyPage.value)
+        break
+    }
+  })
 }
 
 const fetchHistory = async (page = 1) => {

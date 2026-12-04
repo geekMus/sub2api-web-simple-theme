@@ -180,6 +180,7 @@
       </main>
 
     </div>
+    <UserContextMenu />
   </div>
 </template>
 
@@ -204,6 +205,12 @@ import { sanitizeUrl } from '@/utils/url'
 import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
+import UserContextMenu from './UserContextMenu.vue'
+import { useContextMenu } from '@/theme/composables/useUserContextMenu'
+import type { UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
+import { parseContactInfo } from '@/theme/utils/contactChannels'
+import { getRequestedThemePreference, setThemePreference } from '@/utils/theme-transition'
 
 // 告诉页面里的 UserShell：外壳已经在 App 层，别再渲染一遍导航
 provide('consoleShellActive', true)
@@ -211,12 +218,15 @@ provide('consoleShellActive', true)
 provideUserShell()
 
 const { c } = useSimpleCopy()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const caps = useConsoleCapabilities()
+const { openMenu: openContextMenu, closeMenu: closeContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
 const brandName = computed(() => appStore.siteName || 'Sub2API')
 const railVersion = computed(() => {
   const version = appStore.siteVersion.trim()
@@ -583,14 +593,75 @@ async function signOut() {
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false
+  closeContextMenu()
 })
 
 /* ---- 自定义右键：控制台内屏蔽浏览器原生菜单（输入框/可编辑区域保留，便于复制粘贴） ---- */
+/** 空白处右键：通用操作（刷新/回到顶部/复制链接/主题/文档/客服） */
+function openBlankContextMenu(event: MouseEvent) {
+  const pref = getRequestedThemePreference()
+  const contact = parseContactInfo(appStore.cachedPublicSettings?.contact_info).channels[0]
+  const docUrl = sanitizeUrl(appStore.docUrl, { allowRelative: true })
+  const items: UserContextMenuItem[] = [
+    { key: 'reload', label: lc('刷新页面', 'Refresh page'), icon: 'refresh' },
+    { key: 'top', label: lc('回到顶部', 'Back to top'), icon: 'arrowUp', disabled: window.scrollY <= 0 },
+    { key: 'copy-link', label: lc('复制页面链接', 'Copy page link'), icon: 'link', separated: true },
+    {
+      key: 'toggle-theme',
+      label: pref === 'dark' ? lc('切换到浅色主题', 'Switch to light theme') : lc('切换到暗色主题', 'Switch to dark theme'),
+      icon: pref === 'dark' ? 'sun' : 'moon',
+    },
+    ...(pref !== 'system'
+      ? [{ key: 'follow-system', label: lc('跟随系统主题', 'Follow system theme'), icon: 'cog' }]
+      : []),
+    ...(docUrl
+      ? [{ key: 'docs', label: lc('打开使用文档', 'Open documentation'), icon: 'book', separated: true }]
+      : []),
+    ...(contact?.id
+      ? [{ key: 'copy-contact', label: lc('复制客服 QQ 号', 'Copy support QQ'), icon: 'copy' }]
+      : []),
+    ...(contact?.url
+      ? [{ key: 'join-contact', label: lc('加入客服群', 'Join support group'), icon: 'externalLink' }]
+      : []),
+  ]
+  openContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'reload':
+        window.location.reload()
+        break
+      case 'top':
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        break
+      case 'copy-link':
+        void copyToClipboard(window.location.href, lc('已复制页面链接', 'Page link copied'))
+        break
+      case 'toggle-theme':
+        setThemePreference(pref === 'dark' ? 'light' : 'dark', event)
+        break
+      case 'follow-system':
+        setThemePreference('system', event)
+        break
+      case 'docs':
+        if (docUrl) window.open(docUrl, '_blank', 'noopener,noreferrer')
+        break
+      case 'copy-contact':
+        if (contact?.id) void copyToClipboard(contact.id, lc('已复制客服 QQ 号', 'Support QQ copied'))
+        break
+      case 'join-contact':
+        if (contact?.url) window.open(contact.url, '_blank', 'noopener,noreferrer')
+        break
+    }
+  })
+}
+
 function suppressNativeContextMenu(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return
   if (target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return
+  // 行/卡片自己处理过（preventDefault）时不再弹空白菜单
+  if (e.defaultPrevented) return
   e.preventDefault()
+  openBlankContextMenu(e)
 }
 
 const hasScrolled = shallowRef(false)

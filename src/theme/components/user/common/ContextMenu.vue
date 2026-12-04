@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot } from 'reka-ui'
+import Icon from '@/theme/components/icons/Icon.vue'
 
-interface ContextMenuItem {
+export interface ContextMenuItem {
   key: string
   label: string
+  /** 图标名（Icon 组件），可选 */
+  icon?: string
   danger?: boolean
   disabled?: boolean
+  /** 在该项之前画一条分隔线（用于操作分组） */
+  separated?: boolean
 }
+
+type IconName = InstanceType<typeof Icon>['$props']['name']
+const iconOf = (item: ContextMenuItem) => (item.icon ?? '') as IconName
 
 const props = defineProps<{
   open: boolean
@@ -47,18 +55,20 @@ function select(event: Event, key: string) {
         @contextmenu.prevent
         @close-auto-focus.prevent
       >
-        <DropdownMenuItem
-          v-for="item in items"
-          :key="item.key"
-          as="button"
-          type="button"
-          class="ctx__item"
-          :class="{ 'ctx__item--danger': item.danger, 'ctx__item--disabled': item.disabled }"
-          :disabled="item.disabled"
-          @select="select($event, item.key)"
-        >
-          <span class="ctx__label">{{ item.label }}</span>
-        </DropdownMenuItem>
+        <template v-for="(item, index) in items" :key="item.key">
+          <div v-if="item.separated && index > 0" class="ctx__sep" aria-hidden="true"></div>
+          <DropdownMenuItem
+            as="button"
+            type="button"
+            class="ctx__item"
+            :class="{ 'ctx__item--danger': item.danger, 'ctx__item--disabled': item.disabled }"
+            :disabled="item.disabled"
+            @select="select($event, item.key)"
+          >
+            <Icon v-if="item.icon" :name="iconOf(item)" size="xs" class="ctx__ico" aria-hidden="true" />
+            <span class="ctx__label">{{ item.label }}</span>
+          </DropdownMenuItem>
+        </template>
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>
@@ -77,7 +87,7 @@ function select(event: Event, key: string) {
   outline: none;
 }
 .ctx__item {
-  display: flex; align-items: center; width: 100%; min-height: 34px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px;
   padding: 7px 10px; border: 0; border-radius: 8px; background: none;
   font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2);
   text-align: left; cursor: pointer;
@@ -90,6 +100,9 @@ function select(event: Event, key: string) {
 .ctx__item--danger:hover:not(:disabled), .ctx__item--danger[data-highlighted]:not([data-disabled]) { background: var(--st-danger-soft); }
 .ctx__item--disabled { opacity: 0.45; cursor: not-allowed; }
 .ctx__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx__ico { flex: none; color: var(--st-ink-3); }
+.ctx__item:hover:not(:disabled) .ctx__ico { color: var(--st-ink-2); }
+.ctx__sep { height: 1px; margin: 4px 6px; background: var(--st-line); }
 
 :global(.ctx[data-state="open"]) { animation: ctx-enter 140ms var(--st-ease) both; }
 :global(.ctx[data-state="closed"]) { animation: ctx-leave 90ms ease both; }

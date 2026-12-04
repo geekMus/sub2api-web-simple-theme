@@ -36,7 +36,7 @@
               </div>
             </td>
           </tr>
-          <tr v-for="order in orders" :key="order.id" class="ordt__row">
+          <tr v-for="order in orders" :key="order.id" class="ordt__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, order)">
             <td class="ordt__td ordt__td--order">
               <span class="ordt__no st-num" :title="order.out_trade_no || '#' + order.id">
                 {{ order.out_trade_no || '#' + order.id }}
@@ -99,7 +99,12 @@
           </span>
           <span>{{ t('payment.orders.empty') }}</span>
         </article>
-        <article v-for="order in orders" :key="'m-' + order.id" class="ordt__card">
+        <article
+          v-for="order in orders"
+          :key="'m-' + order.id"
+          class="ordt__card"
+          @contextmenu.prevent.stop="emit('rowContextMenu', $event, order)"
+        >
           <header class="ordt__card-head">
             <span class="ordt__card-amount st-num">{{ paymentAmountSymbol(order) }}{{ order.pay_amount.toFixed(2) }}</span>
             <OrderStatusBadge :status="order.status" />
@@ -161,6 +166,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'cancel', id: number): void
   (e: 'refund', order: PaymentOrder): void
+  (e: 'rowContextMenu', event: MouseEvent, order: PaymentOrder): void
 }>()
 
 const { t } = useI18n()

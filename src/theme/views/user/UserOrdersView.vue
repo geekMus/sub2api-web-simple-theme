@@ -38,6 +38,7 @@
           :refund-eligible-providers="refundEligibleProviderIds"
           @cancel="handleCancel"
           @refund="openRefundDialog"
+          @row-context-menu="openOrderMenu"
         />
 
         <Pagination
@@ -109,8 +110,13 @@ import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Select from '@/theme/components/common/Select.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import OrdersTable from '@/theme/components/payment/OrdersTable.vue'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
+const { openMenu: openOrderContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const { c } = useBillingCopy()
 const router = useRouter()
 const appStore = useAppStore()
@@ -137,6 +143,47 @@ const statusFilters = computed(() => [
   { value: 'FAILED', label: t('payment.status.failed') },
   { value: 'REFUNDED', label: t('payment.status.refunded') },
 ])
+
+/** 右键单条订单：复制订单号 / 商户单号 / 金额，或刷新列表 */
+function openOrderMenu(event: MouseEvent, order: PaymentOrder) {
+  const items: UserContextMenuItem[] = [
+    { key: 'order-no', label: lc('复制订单号', 'Copy order number'), icon: 'copy' },
+    ...(order.out_trade_no
+      ? [{ key: 'trade-no', label: lc('复制商户单号', 'Copy trade number'), icon: 'copy' }]
+      : []),
+    { key: 'amount', label: lc('复制实付金额', 'Copy amount'), icon: 'copy' },
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新列表', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openOrderContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'order-no':
+        copy('#' + order.id)
+        break
+      case 'trade-no':
+        copy(order.out_trade_no ?? '')
+        break
+      case 'amount':
+        copy(`${order.pay_amount.toFixed(2)} ${order.currency ?? ''}`.trim())
+        break
+      case 'row':
+        copy([
+          '#' + order.id,
+          order.status,
+          order.pay_amount.toFixed(2) + ' ' + (order.currency ?? ''),
+          order.created_at,
+          order.out_trade_no ?? '',
+        ].join('\t'))
+        break
+      case 'refresh':
+        void fetchOrders()
+        break
+    }
+  })
+}
 
 async function fetchOrders() {
   loading.value = true

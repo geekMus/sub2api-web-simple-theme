@@ -274,6 +274,7 @@
               :time-sort-order="sortState.sort_order"
               @toggle-time-sort="toggleTimeSort"
               @ipGeoBatchFailed="handleIpGeoBatchFailed"
+              @row-context-menu="openLogContextMenu"
             >
               <template v-if="pagination.total > 0" #footer>
                 <div class="logs__pager">
@@ -346,8 +347,13 @@ import type {
 } from '@/types'
 import type { Column } from '@/theme/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
+import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
+import { useClipboard } from '@/composables/useClipboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
+const { openMenu: openUsageContextMenu } = useContextMenu()
+const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 
 const { c } = useBillingCopy()
@@ -628,6 +634,46 @@ const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams 
   sort_by: sortState.sort_by,
   sort_order: sortState.sort_order,
 })
+
+/** 右键单条使用记录：复制常用字段 / 刷新列表 */
+function openLogContextMenu(event: MouseEvent, log: UsageLog) {
+  const items: UserContextMenuItem[] = [
+    { key: 'model', label: lc('复制模型名', 'Copy model'), icon: 'copy' },
+    ...(log.request_id ? [{ key: 'request', label: lc('复制请求 ID', 'Copy request ID'), icon: 'copy' }] : []),
+    ...(log.ip_address ? [{ key: 'ip', label: lc('复制 IP 地址', 'Copy IP address'), icon: 'copy' }] : []),
+    { key: 'row', label: lc('复制整行信息', 'Copy row'), icon: 'clipboard', separated: true },
+    { key: 'refresh', label: lc('刷新列表', 'Refresh list'), icon: 'refresh', separated: true },
+  ]
+  const copy = (text: string) => {
+    if (text) void copyToClipboard(text, lc('已复制', 'Copied'))
+  }
+  openUsageContextMenu(event, items, (key) => {
+    switch (key) {
+      case 'model':
+        copy(log.model)
+        break
+      case 'request':
+        copy(log.request_id)
+        break
+      case 'ip':
+        copy(log.ip_address ?? '')
+        break
+      case 'row':
+        copy([
+          log.created_at,
+          log.model,
+          log.api_key?.name ?? '',
+          'in=' + log.input_tokens,
+          'out=' + log.output_tokens,
+          'cost=' + log.actual_cost,
+        ].join('\t'))
+        break
+      case 'refresh':
+        void refreshData()
+        break
+    }
+  })
+}
 
 const loadLogs = async () => {
   abortController?.abort()
