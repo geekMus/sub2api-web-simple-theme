@@ -596,6 +596,8 @@ function suppressEditableNativeContextMenu(e: MouseEvent) {
 function suppressNativeContextMenu(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return
+  // 二维码图片等显式标记的原生菜单区域（长按保存 / 右键另存）交还给浏览器
+  if (target.closest('[data-native-context-menu]')) return
   // 行/卡片自己处理过（preventDefault）时不再弹空白菜单；
   // 可编辑目标已由捕获阶段兜底处理，这里同样跳过。
   if (e.defaultPrevented) return

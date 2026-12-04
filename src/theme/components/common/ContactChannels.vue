@@ -40,6 +40,38 @@ const qrLabel = () => lc('二维码', 'QR code')
 
 const copiedKey = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 保存二维码：同源图片直接下载；跨域 CDN 拿不到 blob 时退回新标签打开，仍可长按/右键保存 */
+const savingQrKind = ref('')
+async function saveQr(channel: ContactChannel) {
+  if (!channel.qr || savingQrKind.value) return
+  savingQrKind.value = channel.kind
+  try {
+    const response = await fetch(channel.qr, { credentials: 'omit' })
+    if (!response.ok) throw new Error('fetch failed')
+    const blob = await response.blob()
+    if (!blob.type.startsWith('image/')) throw new Error('not an image')
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    const ext = blob.type.includes('jpeg')
+      ? 'jpg'
+      : blob.type.includes('svg')
+        ? 'svg'
+        : blob.type.includes('webp')
+          ? 'webp'
+          : 'png'
+    link.download = `${channel.kind}-qr.${ext}`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 2000)
+  } catch {
+    window.open(channel.qr, '_blank', 'noopener,noreferrer')
+  } finally {
+    savingQrKind.value = ''
+  }
+}
 async function copyId(channel: ContactChannel) {
   if (!channel.id) return
   const ok = await copyToClipboard(channel.id, lc('已复制', 'Copied'))
@@ -127,9 +159,20 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
                     :src="channel.qr"
                     :alt="`${nameOf(channel)} ${qrLabel()}`"
                     class="contact-row__qr-img"
+                    draggable="true"
+                    data-native-context-menu
                   />
                   <p class="contact-row__qr-title">{{ nameOf(channel) }}</p>
-                  <p class="contact-row__qr-hint">{{ lc('扫码加入 / 长按保存', 'Scan or long-press to save') }}</p>
+                  <p class="contact-row__qr-hint">{{ lc('长按图片保存，电脑可右键另存', 'Long-press to save; right-click on desktop') }}</p>
+                  <button
+                    type="button"
+                    class="contact-row__qr-save"
+                    :disabled="savingQrKind === channel.kind"
+                    @click="saveQr(channel)"
+                  >
+                    <Icon name="download" size="xs" aria-hidden="true" />
+                    {{ lc('保存二维码', 'Save QR code') }}
+                  </button>
                 </div>
               </PopoverContent>
             </PopoverPortal>
@@ -290,9 +333,38 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
   object-fit: contain;
   border-radius: var(--st-r-sm);
   background: #fff;
+  /* 允许系统长按图片菜单（移动端保存图片）与桌面右键另存 */
+  -webkit-touch-callout: default;
+  user-select: auto;
 }
 .contact-row__qr-title { margin: 0; color: var(--st-ink-2); font-size: 0.76rem; font-weight: 550; text-align: center; }
 .contact-row__qr-hint { margin: 0; color: var(--st-ink-3); font-size: 0.7rem; line-height: 1.4; text-align: center; }
+.contact-row__qr-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  height: 32px;
+  margin-top: 2px;
+  border: 1px solid var(--st-line);
+  border-radius: 999px;
+  background: var(--st-bg);
+  color: var(--st-ink-2);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    background-color var(--st-t-fast) var(--st-ease);
+}
+.contact-row__qr-save:hover {
+  border-color: var(--st-brand-line);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
+}
+.contact-row__qr-save:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+.contact-row__qr-save[disabled] { opacity: 0.5; pointer-events: none; }
 
 /* 手机宽度统一换行，避免任何页面出现按钮挤在右侧一行 */
 @media (max-width: 479px) {
