@@ -237,10 +237,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.dash { padding-top: clamp(8px, 0.8vw, 12px); }
-.dash__inner { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+.dash {
+  display: flex;
+  flex-direction: column;
+  /* 扣掉外壳上下内边距和固定顶栏，使末行卡片贴住视口底部。 */
+  min-height: calc(100dvh - var(--cc-top-block-height, 0px) - var(--st-console-gap, 16px) - var(--cc-top-inset, 0px) - var(--cc-top-inset, 0px));
+  padding-top: clamp(8px, 0.8vw, 12px);
+}
+.dash__inner { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; container-type: inline-size; }
 .dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.dash__bottom { align-items: start; }
+.dash__bottom { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+.dash__bottom > :deep(.st-card) { height: 100%; }
 .dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .dash__overview :deep(.st-card),
 .dash__bottom :deep(.st-card) { padding: 14px 16px; }
