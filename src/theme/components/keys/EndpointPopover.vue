@@ -125,8 +125,8 @@ onBeforeUnmount(() => {
 .keys-ep { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
 .keys-ep__chip {
   display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0;
-  max-width: 100%; padding: 8px 12px;
-  border-radius: var(--st-r-sm); border: 1px solid var(--st-line);
+  max-width: 100%; min-height: 48px; padding: 8px 12px;
+  border-radius: var(--st-r-md); border: 1px solid var(--st-line);
   background: var(--st-bg); font-size: 0.85rem;
   transition: border-color var(--st-t) var(--st-ease);
 }

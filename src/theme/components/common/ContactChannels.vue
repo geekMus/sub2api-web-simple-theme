@@ -151,7 +151,7 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
   gap: 10px 12px;
   min-width: 0;
   min-height: 48px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
   background: var(--st-bg);

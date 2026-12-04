@@ -2351,15 +2351,19 @@ onUnmounted(() => {
 <style scoped>
 .keys { padding-top: clamp(16px, 2vw, 24px); }
 .keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
-/* 端点和联系方式共享一行：端点贴左、加群贴右，各自按内容取宽；放不下时自动换行。 */
+/* 端点和联系方式共享一行：端点贴左、加群贴右，各自按内容取宽；放不下时自动换行。
+   两张卡片统一高度，避免一边胖一边瘦。 */
 .keys__links {
+  --keys-links-card-h: 48px;
   display: flex;
   flex-wrap: wrap;
-  align-items: stretch;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--st-console-gap, 16px);
   min-width: 0;
 }
+.keys__links > :first-child,
+.keys__links > .keys__qq-group { min-height: var(--keys-links-card-h); }
 /* 端点区块多留一点宽度，链接不贴边；联系方式仍在同行右侧 */
 .keys__links > :first-child { flex: 1 1 380px; max-width: 640px; min-width: 0; }
 /* 只剩一个模块时不要被 space-between 推到中间或右侧 */
