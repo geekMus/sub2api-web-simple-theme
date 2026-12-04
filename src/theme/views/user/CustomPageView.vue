@@ -97,7 +97,13 @@
               <Icon name="externalLink" size="sm" :stroke-width="2" />
               {{ t('customPage.openInNewTab') }}
             </a>
-            <iframe :src="embeddedUrl" class="custom-embed-frame" allowfullscreen></iframe>
+            <iframe
+              :src="embeddedUrl"
+              class="custom-embed-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+              referrerpolicy="no-referrer"
+              allowfullscreen
+            ></iframe>
           </div>
         </div>
       </div>

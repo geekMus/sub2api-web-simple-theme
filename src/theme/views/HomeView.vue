@@ -6,6 +6,7 @@
       :src="homeContent.trim()"
       class="home-frame w-full border-0"
       title="home"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
       referrerpolicy="no-referrer"
     />
     <!-- 后台可配置富文本首页：与全站其它 Markdown 出口一致，先净化再注入 -->
@@ -69,6 +70,7 @@ const { c } = useSimpleCopy()
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
 const homeContentHtml = computed(() => DOMPurify.sanitize(homeContent.value, { USE_PROFILES: { html: true } }))
 const hasHomeContent = computed(() => homeContent.value.trim().length > 0)
+// 自托管/内网场景常用 http 首页地址，这里不做协议限制；嵌入风险由 iframe sandbox 收敛
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
   return content.startsWith('http://') || content.startsWith('https://')
