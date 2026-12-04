@@ -250,6 +250,10 @@ body:has(.st-root) {
   z-index: 0;
   pointer-events: none;
   background: var(--st-atmos-bg);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
+  /* 右侧 scrollbar-gutter 是浏览器画布，氛围光无法画进去：
+     在进入槽位前先淡出到画布色，避免最右侧出现一条生硬竖带。 */
 }
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */
@@ -261,6 +265,8 @@ body:has(.st-root) {
   pointer-events: none;
   opacity: var(--st-atmos-noise);
   mix-blend-mode: overlay;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>");
   background-size: 140px 140px;
 }
