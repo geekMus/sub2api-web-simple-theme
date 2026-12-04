@@ -33,7 +33,7 @@
 
 | 22 | `composables/useBatchImageAccess.ts` | 按当前用户隔离批量生图权限缓存并合并并发读取。 | 控制台导航和仪表盘共用权限检查。 |
 | 23 | `i18n/index.ts` | `setLocale` 的页签标题同步改为调用新增的 `i18n/syncDocumentTitle.ts`。 | 原先逐个动态 import 的 router/stores 在别处都是静态导入，每次构建刷 5 条分包警告。 |
-| 24 | `i18n/locales/zh/dashboard.ts` | `keys.agentImport` 文案改为线上下载形态：Magpie 唤起客户端，其余目标下载配置文件。 | 导入入口只保留线上通道，不再涉及本地写入。 |
+| 24 | `i18n/locales/zh/dashboard.ts` | `keys.agentImport` 文案改为「选择现有配置文件并写回」，含不支持浏览器的提示。 | 导入入口只保留线上通道，本地写入通过浏览器 File System Access 完成。 |
 | 25 | `i18n/locales/en/dashboard.ts` | 同步第 24 条英文 key。 | 中英文 key 一一对应。 |
 | 24 | `i18n/locales/zh/dashboard.ts` | `monitorCommon.past/now` 由 `PAST/NOW` 改为中文「过去/现在」。 | 中文界面时间线轴不应出现英文。 |
 

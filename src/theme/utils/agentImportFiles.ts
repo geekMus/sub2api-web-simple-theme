@@ -1,23 +1,13 @@
 /**
- * Agent 导入的纯前端配置生成器
+ * Agent 导入的配置生成器
  * ------------------------------------------------------------------
- * 只做「生成 → 下载」，不触碰用户本机文件系统：Magpie 走
- * `magpie://import` 协议一键唤起；其余目标生成配置文件，由用户按页面
- * 提示放到客户端对应位置。
+ * 为各客户端生成供应商 / 模型配置片段：Magpie 走 `magpie://import`
+ * 协议唤起；其余目标交给 `agentImportMerge` 合并进用户选中的现有配置，
+ * 再由 `fileAccess` 写回同一文件。
  *
  * 不推导模型能力（vision / reasoning 档位），只生成可直接使用的基础配置。
  */
-import type { AgentImportInput, AgentImportTarget } from '@/utils/agentImport'
-
-export interface AgentConfigArtifact {
-  target: AgentImportTarget
-  /** 下载文件名 */
-  filename: string
-  mime: string
-  content: string
-  /** 目标文件在客户端里的位置（展示给用户） */
-  placement: string
-}
+import type { AgentImportInput } from '@/utils/agentImport'
 
 const SITE_FALLBACK = 'Sub2API'
 
@@ -134,35 +124,7 @@ function yamlQuote(value: string): string {
   return JSON.stringify(value)
 }
 
-/** DSH 44+：cordis.patch.yml 里的 providers 片段；密钥按引用写入 .credentials.yaml。 */
-export function buildDshPatch(input: AgentImportInput): string {
-  const id = 'beichen-api'
-  const baseUrl = normalizeBaseUrl(input.baseUrl)
-  const lines = [
-    '# 合并到 ~/.dsh/profiles/<profile>/cordis.patch.yml 的 providers 下，保留已有配置',
-    '- id: llm-pi-ai',
-    "  name: '@deepseek-ai/dsh-llm-pi-ai'",
-    '  config:',
-    '    providers:',
-    `      ${id}:`,
-    `        displayName: ${yamlQuote(input.siteName?.trim() || SITE_FALLBACK)}`,
-    '        api: openai-completions',
-    `        baseURL: ${yamlQuote(baseUrl)}`,
-    '        apiKeyEnv: DSH_BEICHEN_API_KEY',
-    '        models:',
-    ...input.models.flatMap((model) => [
-      `          - id: ${yamlQuote(model)}`,
-      `            name: ${yamlQuote(model)}`,
-    ]),
-    '',
-    '# 同时在 ~/.dsh/profiles/<profile>/.credentials.yaml 的 refs 下补充：',
-    '#   DSH_BEICHEN_API_KEY:',
-    `#     value: ${yamlQuote(input.apiKey)}`,
-  ]
-  return lines.join('\n') + '\n'
-}
-
-/** DSH 相对块（0 缩进基准）：本地助手按文件实际缩进插入或替换。 */
+/** DSH 相对块（0 缩进基准）：合并时按文件实际缩进插入或替换。 */
 export function buildDshProviderBlock(input: AgentImportInput): string {
   const id = 'beichen-api'
   const lines = [
@@ -178,45 +140,4 @@ export function buildDshProviderBlock(input: AgentImportInput): string {
     ]),
   ]
   return lines.join('\n')
-}
-
-export function buildAgentArtifact(input: AgentImportInput): AgentConfigArtifact | null {
-  switch (input.target) {
-    case 'workbuddy':
-      return {
-        target: 'workbuddy',
-        filename: 'models.patch.json',
-        mime: 'application/json',
-        content: JSON.stringify(buildWorkBuddyEntries(input), null, 2) + '\n',
-        placement: '~/.workbuddy/models.json',
-      }
-    case 'zcode':
-      return {
-        target: 'zcode',
-        filename: 'provider_config.json',
-        mime: 'application/json',
-        content: JSON.stringify(buildZcodeConfig(input), null, 2) + '\n',
-        placement: '~/.zcode/v2/provider_config.json',
-      }
-    case 'dsh':
-      return {
-        target: 'dsh',
-        filename: 'cordis.patch.snippet.yml',
-        mime: 'text/yaml',
-        content: buildDshPatch(input),
-        placement: '~/.dsh/profiles/<profile>/cordis.patch.yml',
-      }
-    default:
-      return null
-  }
-}
-
-export function downloadTextFile(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime + ';charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

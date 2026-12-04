@@ -135,7 +135,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 联调已有会话时，可以另设 `VITE_DEV_SESSION_TOKEN`。Vite 开发服务器会在满足本机请求条件时把会话写入浏览器的 `localStorage`。预览和生产构建均无会话注入。
 
-密钥页的「导入到 Agent」入口始终显示，只提供线上形态：页面不接触本机文件系统，也不依赖任何本地服务。**Magpie**：通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入。**WorkBuddy / DeepSeek Harness / ZCode**：按所选模型生成配置文件并触发浏览器下载，弹层同时给出目标位置——WorkBuddy 下载 `models.patch.json`，按模型 ID 合并进 `models.json`；ZCode 下载 `provider_config.json`，替换同路径文件；DeepSeek Harness 下载 `cordis.patch.snippet.yml`，把 `beichen-api` 块合并进 `cordis.patch.yml` 的 `providers` 下。用户放置文件后重启客户端生效。Claude 专用分组仅提供 Magpie。含凭据的 DeepSeek Harness 凭据文件不在下载内容中。
+密钥页的「导入到 Agent」入口始终显示，只提供线上形态：页面不依赖本地服务，也不下载配置文件。**Magpie**：通过 `magpie://import` 协议唤起客户端，由用户在客户端确认导入。**WorkBuddy / DeepSeek Harness / ZCode**：需要 Chrome / Edge 的 File System Access 支持——点击目标时把该目标的目录路径放进剪贴板，文件选择器按目标独立记住上次打开的目录，并只显示对应扩展名（WorkBuddy / ZCode 为 `.json`，DSH 为 `.yml` / `.yaml`）。用户选中现有配置后，页面读出内容、合并并写回同一文件：WorkBuddy 按模型 ID 去重合并进 `models.json`，ZCode 合并 providerRules 与模型规则，DSH 在 `providers` 下插入或替换 `beichen-api` 块；句柄按目标存进 IndexedDB，之后同一目标免选择。不支持的浏览器只保留 Magpie，并提示改用 Chrome / Edge。Claude 专用分组仅提供 Magpie。
 
 四个客户端均使用中转站提供的模型 ID。WorkBuddy 的 `id` 和 `name` 都使用该 ID。用同一密钥重新导入时，所选模型的旧版记录会替换为原始 ID。同名模型已绑定其他接口或密钥时，导入会提示冲突并保留原配置。
 

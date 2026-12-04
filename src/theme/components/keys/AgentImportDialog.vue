@@ -54,7 +54,7 @@
           <button
             type="button"
             class="agent-import__option-main"
-            :disabled="importing !== null || modelsLoading || models.length === 0"
+            :disabled="importing !== null || modelsLoading || models.length === 0 || (!canWriteFiles && option.id !== 'magpie')"
             @click="importToAgent(option.id)"
           >
             <span class="agent-import__option-icon">
@@ -64,14 +64,17 @@
               <span class="agent-import__option-title">
                 {{ option.label }}
                 <span v-if="option.recommended" class="agent-import__badge">{{ t('keys.agentImport.recommended') }}</span>
+                <span v-if="!canWriteFiles && option.id !== 'magpie'" class="agent-import__badge agent-import__badge--muted">
+                  {{ t('keys.agentImport.unsupported') }}
+                </span>
               </span>
               <span class="agent-import__option-desc">{{ option.description }}</span>
               <span v-if="option.id !== 'magpie'" class="agent-import__placement">
-                {{ t('keys.agentImport.placementHint', { path: option.placement }) }}
+                {{ t('keys.agentImport.fileHint', { path: option.placement }) }}
               </span>
             </span>
             <span v-if="importing === option.id" class="agent-import__spinner" aria-hidden="true"></span>
-            <Icon v-else :name="option.id === 'magpie' ? 'chevronRight' : 'download'" size="sm" class="agent-import__chev" />
+            <Icon v-else name="chevronRight" size="sm" class="agent-import__chev" />
           </button>
           <button
             v-if="option.placement"
@@ -85,6 +88,7 @@
           </button>
         </div>
       </div>
+      <p v-if="!canWriteFiles" class="agent-import__note">{{ t('keys.agentImport.unsupportedHint') }}</p>
       <p class="agent-import__note">{{ t('keys.agentImport.restartHint') }}</p>
     </div>
   </BaseDialog>
@@ -104,7 +108,18 @@ import {
   fetchAvailableModels,
   type AgentImportTarget,
 } from '@/utils/agentImport'
-import { buildAgentArtifact, buildMagpieLink, downloadTextFile } from '@/theme/utils/agentImportFiles'
+import { buildMagpieLink } from '@/theme/utils/agentImportFiles'
+import { mergeAgentConfig } from '@/theme/utils/agentImportMerge'
+import {
+  ensurePermission,
+  getStoredHandle,
+  pickConfigFile,
+  readHandleText,
+  storeHandle,
+  supportsFileAccess,
+  writeHandleText,
+  type ConfigFileHandle,
+} from '@/theme/utils/fileAccess'
 import type { ApiKey, Group } from '@/types'
 
 const props = defineProps<{
@@ -124,10 +139,17 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { copyToClipboard: copyText } = useClipboard()
 
-/** 复制单个目标的目录路径（粘贴到资源管理器地址栏即可打开）。 */
+/** 复制单个目标的目录路径（粘贴到文件选择器地址栏即可定位）。 */
 function copyTargetPath(dir: string) {
   if (!dir) return
   void copyText(dir, t('keys.agentImport.copyTargetPath'))
+}
+
+/** Chrome / Edge 才支持 File System Access；其他浏览器只能走 Magpie。 */
+const canWriteFiles = supportsFileAccess()
+
+function configExtensions(target: AgentImportTarget): string[] {
+  return target === 'dsh' ? ['.yml', '.yaml'] : ['.json']
 }
 
 const models = ref<string[]>([])
@@ -280,19 +302,37 @@ async function importToAgent(target: AgentImportTarget) {
     return
   }
 
-  // 其余目标只生成配置文件并下载，由用户按展示的路径放置
-  const artifact = buildAgentArtifact(input)
-  if (!artifact) return
+  // 其余目标：打开选择器让用户选中现有配置，读出内容合并后写回同一文件
+  if (!canWriteFiles) {
+    emit('error', t('keys.agentImport.unsupportedHint'))
+    return
+  }
   const option = importOptions.value.find((item) => item.id === target)
   importing.value = target
   try {
-    downloadTextFile(artifact.filename, artifact.content, artifact.mime)
-    emit('success', t('keys.agentImport.downloaded', {
-      agent: label,
-      file: artifact.filename,
-      path: option?.placement || artifact.placement,
-    }))
+    let handle = await getStoredHandle<ConfigFileHandle>(target)
+    if (handle && !(await ensurePermission(handle))) handle = null
+    if (!handle) {
+      // 先把该目标自己的目录放进剪贴板：选择器弹出后粘到地址栏即可定位
+      if (option?.directory) void copyText(option.directory)
+      // id 按目标区分，浏览器分别记住各自上次打开的目录
+      handle = await pickConfigFile(option?.label || target, configExtensions(target), {
+        id: `beichen-agent-${target}`,
+        startIn: 'documents',
+      })
+      if (!handle) return
+      void storeHandle(target, handle)
+    }
+    const existing = await readHandleText(handle)
+    const merged = mergeAgentConfig(target, existing, input)
+    await writeHandleText(handle, merged)
+    emit('success', t('keys.agentImport.fileSaved', { agent: label, file: handle.name }))
     emit('close')
+  } catch (error) {
+    emit('error', t('keys.agentImport.failed', {
+      agent: label,
+      message: error instanceof Error ? error.message : String(error),
+    }))
   } finally {
     importing.value = null
   }
