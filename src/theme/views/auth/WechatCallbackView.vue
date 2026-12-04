@@ -454,11 +454,6 @@ function readLegacyFragmentLogin(params: URLSearchParams): OAuthTokenResponse | 
     return null
   }
 
-  // 防登录 CSRF / 会话固定：只接受本标签页刚发起的 OAuth 回调
-  if (!consumeOAuthPending('wechat')) {
-    return null
-  }
-
   const completion: OAuthTokenResponse = {
     access_token: accessToken
   }
@@ -1027,6 +1022,12 @@ onMounted(async () => {
   }
 
   const params = parseFragmentParams()
+  // 防登录 CSRF：拒绝不是本标签页发起的 legacy fragment 登录
+  if (params.get('access_token') && !consumeOAuthPending('wechat')) {
+    appStore.showError(t('auth.oauth.invalidCallbackHint'))
+    await router.replace('/login')
+    return
+  }
   const legacyLogin = readLegacyFragmentLogin(params)
   const legacyPendingToken = params.get('pending_oauth_token')?.trim() || ''
   const error = params.get('error')
