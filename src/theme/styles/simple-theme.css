@@ -246,21 +246,20 @@ body:has(.st-root) {
 .st-root::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 var(--st-scroll-lock-gap, 0px) 0 0;
   z-index: 0;
   pointer-events: none;
   background: var(--st-atmos-bg);
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
   mask-image: linear-gradient(to right, #000 calc(100% - 200px), transparent calc(100% - 20px));
-  /* 右侧 scrollbar-gutter 是浏览器画布，氛围光无法画进去：
-     在进入槽位前先淡出到画布色，避免最右侧出现一条生硬竖带。 */
+  /* 氛围光在右侧淡出到画布色，避免原生滚动条出现时形成色带。 */
 }
 
 /* 细噪点：给平涂的底子一点「膜」的质感。内联 SVG，无网络请求、无新依赖 */
 .st-root::after {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 var(--st-scroll-lock-gap, 0px) 0 0;
   z-index: 0;
   pointer-events: none;
   opacity: var(--st-atmos-noise);

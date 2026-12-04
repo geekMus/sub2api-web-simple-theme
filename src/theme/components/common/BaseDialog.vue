@@ -133,7 +133,7 @@ function handleOutside(event: Event) {
 </script>
 
 <template>
-  <!-- 用户外壳已保留滚动条 gutter，禁止重复补偿 body 宽度，由 Reka 负责滚动锁及焦点。 -->
+  <!-- Reka 负责测量、锁定滚动和焦点，用户端样式统一补偿宽度。 -->
   <ConfigProvider :scroll-body="false">
     <DialogRoot :open="show" @update:open="handleOpenChange">
       <DialogPortal>

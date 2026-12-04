@@ -22,16 +22,12 @@ const authStore = useAuthStore()
     桌面端侧栏常驻；窄屏侧栏隐藏、入口挂顶栏菜单按钮 + 抽屉（见 ConsoleShell）。 */
 const CONSOLE_ROUTE_NAMES = new Set(['ModelPlaza', 'UserAvailableChannels'])
 
-/**
- * 用户端页面的 html 已保留滚动条槽位（scrollbar-gutter: stable）；
- * reka 打开 Dialog 时默认还会给 body 加 padding-right 补偿滚动条宽度，
- * 与已预留的槽位叠加会让弹窗打开时页面内容窄 6px、关闭后弹回。
- * 用户端关掉这个补偿；管理端保持 reka 默认行为（界面冻结）。
- */
+// Reka measures the gutter and locks scrolling. The user shell uses that one
+// measurement in CSS for both the document and fixed navigation.
 const scrollBodyConfig = computed(() => {
   const isAdminPage =
     route.meta?.requiresAdmin === true || String(route.path ?? '').startsWith('/admin')
-  return isAdminPage ? true : { padding: false }
+  return isAdminPage
 })
 
 /**

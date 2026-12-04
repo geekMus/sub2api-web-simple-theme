@@ -25,10 +25,10 @@
   font-size: 0.76rem;
   color: var(--st-ink-2);
 }
-/* 表头保持静态，宽度扣掉滚动条槽位，和下方数据列对齐 */
+/* 表头按表体实际占用的滚动条宽度与数据列对齐。 */
 .st-root .distribution-table > thead {
   display: table;
-  width: calc(100% - var(--st-scrollbar-size, 6px));
+  width: calc(100% - var(--distribution-scrollbar, 0px));
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -39,7 +39,6 @@
   max-height: 220px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 .st-root .distribution-table > tbody > tr {
   display: table;

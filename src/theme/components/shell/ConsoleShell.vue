@@ -864,7 +864,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 2px;
   overflow: hidden auto;
-  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
@@ -1007,7 +1006,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset-block-start: 0;
   inset-inline: calc(var(--cc-content-start) - var(--cc-top-outset) - var(--cc-top-frame-padding))
-    calc(var(--cc-content-gutter) - var(--cc-top-outset) - var(--cc-top-frame-padding));
+    calc(var(--cc-content-gutter) - var(--cc-top-outset) - var(--cc-top-frame-padding) + var(--st-scroll-lock-gap, 0px));
   z-index: 40;
   max-width: calc(var(--cc-content-max) + 2 * (var(--cc-top-outset) + var(--cc-top-frame-padding)));
   margin-inline: auto;

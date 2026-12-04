@@ -21,10 +21,9 @@
      scrollbar-color 而整体退回系统原生滚动条。
    ========================================================================== */
 
-/* 所有用户端页面固定预留滚动条槽位：导航/正文宽度不会随页面滚动条出现或消失而变化；
-   槽位前的氛围光会淡出到画布色（见 .st-root::before），右侧不会出现生硬竖带。 */
 html:has(body .st-root) {
-  scrollbar-gutter: stable;
+  /* Reka sets the measured scrollbar width while the first modal holds the lock. */
+  --st-scroll-lock-gap: var(--scrollbar-width, 0px);
   --st-scrollbar-size: 6px;
   /* 用 --st-canvas 做不透明混合：页面右侧原本就是「55% chart 叠在画布上」，
      固化成同色后，卡片/侧栏/弹层等不同底色上的滚动条像素颜色与页面右侧完全一致。 */
@@ -33,6 +32,10 @@ html:has(body .st-root) {
   --st-scrollbar-thumb-active: var(--st-scrollbar-thumb-hover);
   --st-scrollbar-track: transparent;
   --st-scrollbar-corner: transparent;
+}
+
+body:has(.st-root) {
+  padding-right: var(--st-scroll-lock-gap);
 }
 
 /* ---------- Chromium / Safari：全用户端统一 ---------- */

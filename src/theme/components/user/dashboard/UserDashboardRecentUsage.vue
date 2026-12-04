@@ -217,7 +217,6 @@ const rows = computed(() => props.data.slice(0, 12).map((log) => ({
     grid-auto-rows: max-content;
     max-block-size: min(27rem, 55dvh);
     padding-inline-end: 4px;
-    scrollbar-gutter: stable;
   }
 
   .dash-recent__row {

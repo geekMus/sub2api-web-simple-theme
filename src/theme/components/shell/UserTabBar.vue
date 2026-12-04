@@ -124,7 +124,7 @@ watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
 .tabbar {
   position: fixed;
   left: 0;
-  right: 0;
+  right: var(--st-scroll-lock-gap, 0px);
   bottom: 0;
   z-index: 45;
   display: flex;
