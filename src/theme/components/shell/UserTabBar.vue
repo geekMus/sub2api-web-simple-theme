@@ -1,7 +1,7 @@
 <template>
   <nav class="tabbar" :aria-label="c('nav.menu')">
     <!-- 横向滑动功能区：核心页 + 站点功能页，超出屏宽左右滑 -->
-    <div ref="trackRef" class="tabbar__track" @scroll="onScroll">
+    <div ref="trackRef" class="tabbar__track st-scrollbar-none" @scroll="onScroll">
       <span ref="sliderEl" class="tabbar__slider" :style="sliderStyle" aria-hidden="true"></span>
       <router-link
         v-for="item in items"
@@ -144,12 +144,10 @@ watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
   width: 100%;
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   padding: 0 10px;
 }
-.tabbar__track::-webkit-scrollbar { display: none; }
 .tabbar__track { position: relative; }
 
 /* 滑块：激活背景在胶囊之间滑动 */

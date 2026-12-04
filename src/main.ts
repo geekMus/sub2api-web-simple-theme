@@ -14,8 +14,7 @@ import '@fontsource-variable/jetbrains-mono'
 import './style.css'
 import '@/theme/styles/simple-theme.css'
 import '@/theme/styles/simple-theme-compat.css'
-// 滚动条主题：先加载 overlayscrollbars 基础样式，再叠加项目定制（悬浮主题 + 原生兜底）
-import 'overlayscrollbars/overlayscrollbars.css'
+// 滚动条：用户端唯一实现见 theme/styles/scrollbar.css（check:scrollbars 守卫）
 import '@/theme/styles/scrollbar.css'
 import '@/theme/styles/user-dialog.css'
 
