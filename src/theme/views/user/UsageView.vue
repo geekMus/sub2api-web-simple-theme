@@ -1304,12 +1304,6 @@ onUnmounted(() => {
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 200px; min-height: 0; }
 .chart--distribution :deep(:is(.chart-skeleton, .chart-empty)) { height: 124px; min-height: 0; }
 .chart--distribution :deep(.distribution-layout) { --distribution-ring: clamp(82px, 22cqi, 108px); column-gap: 8px; }
-.chart--distribution :deep(.distribution-table > thead > tr > :first-child),
-.chart--distribution :deep(.distribution-table > tbody > tr.distribution-row > :first-child) { width: 26%; }
-.chart--distribution :deep(.distribution-table > thead > tr > :is(:nth-child(2), :last-child)),
-.chart--distribution :deep(.distribution-table > tbody > tr.distribution-row > :is(:nth-child(2), :last-child)) { width: 19%; }
-.chart--distribution :deep(.distribution-table > thead > tr > :nth-child(3)),
-.chart--distribution :deep(.distribution-table > tbody > tr.distribution-row > :nth-child(3)) { width: 18%; }
 @container usage-charts (max-width: 999px) {
   .chart--distribution :deep(.chart-box:has(.distribution-layout)) {
     display: grid;

@@ -24,7 +24,7 @@
 .distribution-table-wrap:focus-visible,
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* Usage tables keep the header outside the native scroll container. */
+/* Row-limited tables keep the header outside the native scroll container. */
 .distribution-table-wrap--limited {
   max-height: none;
   overflow: visible;
@@ -77,11 +77,17 @@
 }
 .st-root .distribution-table > :is(thead, tbody) > tr > :first-child { text-align: start; }
 .distribution-table > thead > tr > :first-child,
-.distribution-table > tbody > tr.distribution-row > :first-child { width: 30%; }
+.distribution-table > tbody > tr.distribution-row > :first-child { width: var(--distribution-name-width, 30%); }
 .distribution-table > thead > tr > :nth-child(2),
-.distribution-table > tbody > tr.distribution-row > :nth-child(2) { width: 13%; }
+.distribution-table > tbody > tr.distribution-row > :nth-child(2) { width: var(--distribution-requests-width, 13%); }
 .distribution-table > thead > tr > :nth-child(3),
-.distribution-table > tbody > tr.distribution-row > :nth-child(3) { width: 19%; }
+.distribution-table > tbody > tr.distribution-row > :nth-child(3) { width: var(--distribution-tokens-width, 19%); }
+.distribution-table-wrap--limited .distribution-table:has(> thead > tr > th:nth-child(5):last-child) {
+  --distribution-name-width: 26%;
+  --distribution-requests-width: 19%;
+  --distribution-tokens-width: 18%;
+}
+.distribution-table-wrap--limited .distribution-table > :is(thead, tbody) > tr > :nth-child(5):last-child { width: 19%; }
 .st-root .distribution-table .chart-money { color: var(--st-brand-text); }
 .st-root .distribution-table .chart-account { color: var(--st-warn); }
 .st-root .distribution-table .chart-dim { color: var(--st-ink-3); }

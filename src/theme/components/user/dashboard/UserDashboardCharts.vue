@@ -53,6 +53,7 @@ const trendForChart = computed(() => {
     <article class="st-card st-card--pad dash-charts__panel dash-charts__models" :aria-busy="loading">
       <ModelDistributionChart
         :model-stats="failed ? [] : models"
+        :visible-rows="4"
         :loading="loading"
         :show-account-cost="false"
         :enable-breakdown="false"
