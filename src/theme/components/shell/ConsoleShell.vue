@@ -1175,8 +1175,12 @@ onBeforeUnmount(() => {
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  border-radius: 18px;
+  /* 阴影放在滚动容器上：卡片自身阴影会被 overflow 裁成底部两角的灰色方块 */
+  box-shadow: var(--st-shadow-3);
   transform-origin: top right;
 }
+.cc__user-card :deep(.uac) { box-shadow: none; }
 .cc__user-card[data-state='open'] { animation: cc-user-card-in 180ms var(--st-ease); }
 .cc__user-card[data-state='closed'] { animation: cc-user-card-out 120ms ease both; }
 @keyframes cc-user-card-in {
