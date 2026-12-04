@@ -18,6 +18,7 @@
   },
   "include": [
     "scripts/devstack/**/*.ts",
+    "scripts/lib/**/*.ts",
     "scripts/*.ts",
     "scripts/dev/*.ts",
     "scripts/env.ts",

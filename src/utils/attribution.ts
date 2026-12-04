@@ -18,10 +18,59 @@ import { ATTRIBUTION } from './attribution.generated'
 
 export { ATTRIBUTION }
 
+interface BuildVersionInfo {
+  frontendVersion?: string
+  commit?: string | null
+  branch?: string | null
+  buildTime?: string | null
+  release?: boolean
+  upstreamVersion?: string
+  upstreamRef?: string
+}
+
+/** 构建信息（CalVer + commit）由 scripts/build-version.ts 写进 dist/index.html。 */
+export type AttributionInfo = typeof ATTRIBUTION & {
+  version: string
+  commit: string | null
+  branch: string | null
+  buildTime: string | null
+  release: boolean | null
+}
+
+/**
+ * 读取构建注入的版本信息。
+ * 开发环境没有 #app-version-info，版本号按 MarkPic 的约定显示为 dev。
+ */
+function readBuildVersionInfo(): BuildVersionInfo | null {
+  if (typeof document === 'undefined') return null
+  const node = document.getElementById('app-version-info')
+  if (!node?.textContent) return null
+  try {
+    return JSON.parse(node.textContent) as BuildVersionInfo
+  } catch {
+    return null
+  }
+}
+
+const buildVersionInfo = readBuildVersionInfo()
+export const APP_VERSION = buildVersionInfo?.frontendVersion ?? 'dev'
+export const APP_COMMIT = buildVersionInfo?.commit ?? null
+
+function attributionInfo(): AttributionInfo {
+  return {
+    ...ATTRIBUTION,
+    version: APP_VERSION,
+    commit: APP_COMMIT,
+    branch: buildVersionInfo?.branch ?? null,
+    buildTime: buildVersionInfo?.buildTime ?? null,
+    release: buildVersionInfo?.release ?? null,
+  }
+}
+
 declare global {
   interface Window {
     /** 控制台可查的项目归属信息（只读）。 */
-    __SIMPLE_THEME_ATTRIBUTION__?: typeof ATTRIBUTION
+    __SIMPLE_THEME_ATTRIBUTION__?: AttributionInfo
   }
 }
 
@@ -30,7 +79,7 @@ export function exposeAttribution(): void {
   if (typeof window === 'undefined') return
   try {
     Object.defineProperty(window, '__SIMPLE_THEME_ATTRIBUTION__', {
-      value: ATTRIBUTION,
+      value: attributionInfo(),
       writable: false,
       configurable: false,
       enumerable: false,
@@ -47,8 +96,10 @@ export function printAttributionBanner(): void {
   const plain = 'color:#6b7280'
   const label = 'color:#9ca3af'
   const value = 'color:#2563eb;text-decoration:underline'
+  const info = attributionInfo()
+  const versionLabel = info.version + (info.commit ? ' (' + info.commit + ')' : '')
   console.log(
-    '%c' + ATTRIBUTION.name + '%c v' + ATTRIBUTION.version + ' · ' + ATTRIBUTION.copyright + ' · ' + ATTRIBUTION.license,
+    '%c' + ATTRIBUTION.name + '%c ' + versionLabel + ' · ' + ATTRIBUTION.copyright + ' · ' + ATTRIBUTION.license,
     badge,
     plain,
   )

@@ -9,7 +9,7 @@
 
 /* SITE */
   项目: sub2api-web-simple-theme（Sub2API 用户端 simple-theme）
-  前端版本: 1.0.0
+  前端版本: 由构建写入 /version.json（CalVer）
   上游版本: v0.2.25-49-g81ce8356d
   上游 ref: 81ce8356d9a289411987bdefeddc9710340d6d52
   版权: Copyright (c) 2026 geekMus

@@ -40,7 +40,6 @@ const FALLBACK_START_YEAR = 2026
 
 interface PackageJson {
   name: string
-  version: string
   description?: string
   license?: string
   author?: string | { name?: string }
@@ -197,11 +196,11 @@ function main(): void {
     '// 该文件由 scripts/sync-attribution.ts 自动生成，请勿手工修改。',
     '// 更新：bun run attribution:sync；校验：bun run attribution:check',
     '// 数据来源：package.json、NOTICE、upstream.lock.json',
+    '// 前端版本号属于构建产物（CalVer），由 scripts/build-version.ts 写入 /version.json，不固化在这里。',
     '',
     'export const ATTRIBUTION = {',
     '  name: ' + tsString(pkg.name) + ',',
     '  title: ' + tsString(TITLE) + ',',
-    '  version: ' + tsString(pkg.version) + ',',
     '  description: ' + tsString(pkg.description ?? '') + ',',
     '  repository: ' + tsString(repo) + ',',
     '  license: ' + tsString(license) + ',',
@@ -230,7 +229,7 @@ function main(): void {
     '',
     '/* SITE */',
     '  项目: ' + pkg.name + '（' + TITLE + '）',
-    '  前端版本: ' + pkg.version,
+    '  前端版本: 由构建写入 /version.json（CalVer）',
     '  上游版本: ' + lock.version,
     '  上游 ref: ' + lock.ref,
     '  版权: ' + projectCopyright,
@@ -246,7 +245,6 @@ function main(): void {
     name: pkg.name,
     description: pkg.description ?? '',
     applicationCategory: 'WebApplication',
-    softwareVersion: pkg.version,
     license: licenseUrl,
     codeRepository: repo,
     author: { '@type': 'Person', name: author },
@@ -271,7 +269,6 @@ function main(): void {
     '    <meta name="license" content="' + license + '" />',
     '    <meta name="source" content="' + repo + '" />',
     '    <meta name="generator" content="Vite" />',
-    '    <meta name="version" content="' + pkg.version + '" />',
     '    <meta name="upstream-version" content="' + lock.version + '" />',
     '    <link rel="author" href="/humans.txt" type="text/plain" />',
     '    <link rel="license" href="' + licenseUrl + '" />',
@@ -281,7 +278,6 @@ function main(): void {
   ].join('\n')
   const bodyContent =
     '  <body data-app="' + pkg.name +
-    '" data-version="' + pkg.version +
     '" data-upstream-version="' + lock.version +
     '" data-upstream-ref="' + lock.ref +
     '" data-source="' + repo +

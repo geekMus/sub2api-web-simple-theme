@@ -153,11 +153,22 @@ bun run attribution:check   # 校验是否过期（CI 会跑，过期即失败�
 | `/humans.txt` | 团队、感谢与站点信息（`<link rel="author">` 指向） |
 | 浏览器控制台 | 启动 banner；输入 `__SIMPLE_THEME_ATTRIBUTION__` 查看结构化对象 |
 | 生产构建产物 | JS 中的归属字符串（控制台 banner，可搜索 `sub2api-web-simple-theme`）；HTML 注释与 meta 保留在 `dist/index.html` |
-| `/version.json` | 部署版本快照（构建时生成）：`frontendVersion`、`upstreamVersion`、`upstreamRef`、`upstreamSyncedAt`、`license`、`repository`、`commit`、`branch`、`buildTime` |
+| `/version.json` | 部署版本快照（构建时生成）：`versionScheme`、`frontendVersion`、`release`、`commit`、`branch`、`buildTime`、`upstreamVersion`、`upstreamRef`、`upstreamSyncedAt`、`license`、`repository` |
 | `dist/index.html` 构建字段 | `meta[name=version|upstream-version|build-commit|build-time]`、`<script id="app-version-info">`、`<body data-version data-upstream-version data-upstream-ref>` |
 | 仓库 | `NOTICE`、`LICENSE` |
 
-部署后查版本：`curl https://站点/version.json`，或看 `meta[name=version]` / `meta[build-commit]`；源码目录里的版本在控制台 `__SIMPLE_THEME_ATTRIBUTION__`（前端版本、上游版本/ref）。
+部署后查版本：`curl https://站点/version.json`，或看 `meta[name=version]` / `meta[build-commit]`；运行时可在控制台读 `__SIMPLE_THEME_ATTRIBUTION__`（含 `version` / `commit` / 上游版本/ref）。
+
+## 版本号
+
+采用和 [MarkPic](https://github.com/geekMus/MarkPic) 相同的日历版本（CalVer），规则在 `scripts/lib/version.ts`：
+
+- **发布版**：`YYYY.MM.DD`（同一天第二版 `YYYY.MM.DD.1`、`.2`…），对应 git tag `vYYYY.MM.DD`；
+- **开发版**：`YYYY.MM.DD+dev`，没有日期 tag 时自动生成；当前仓库**暂不发布版本**，构建即为此格式；
+- 解析顺序：`APP_VERSION`（或 `--version`）> 最近的日期 tag > 今天 + `+dev`；commit 取短 hash，构建时间取生成时刻；
+- 版本信息只写 `dist/`（`version.json` + 页面 meta/JSON），不固化进源码，所以不会因为跨天或发版提交产生脏文件。
+
+以后要发版：打一个 `vYYYY.MM.DD` tag 再 `bun run build`，版本自动变成正式版号（`release: true`），无需改代码。
 
 ## 许可证
 

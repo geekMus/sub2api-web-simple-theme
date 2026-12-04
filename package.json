@@ -1,7 +1,6 @@
 {
   "name": "sub2api-web-simple-theme",
   "private": true,
-  "version": "1.0.0",
   "description": "在 sub2api 后端契约之上的一层纯前端用户界面主题（用户端 simple-theme）",
   "author": "geekMus (https://github.com/geekMus)",
   "repository": {
