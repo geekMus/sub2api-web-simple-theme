@@ -776,6 +776,7 @@ import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import SearchInput from '@/theme/components/common/SearchInput.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { useMiscCopy } from '@/composables/copy/misc'
+import { cleanupPreviewCache, createThumbnailBlob, getCachedPreviewBlob, previewCacheKey, previewCacheSupported, putCachedPreviewBlob } from '@/theme/utils/batchImagePreviewCache'
 import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useAppStore } from '@/stores/app'
@@ -826,24 +827,7 @@ type ReferenceImageDraft = BatchImageReferenceImage & {
   size: number
 }
 
-type PreviewCacheRecord = {
-  key: string
-  blob: Blob
-  size: number
-  createdAt: number
-  lastAccessedAt: number
-}
-
-type PreviewImageSource = ImageBitmap | HTMLImageElement
-
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
-const PREVIEW_CACHE_DB_NAME = 'sub2api-batch-image-preview-cache'
-const PREVIEW_CACHE_STORE_NAME = 'thumbnails'
-const PREVIEW_THUMBNAIL_MAX_EDGE = 360
-const PREVIEW_THUMBNAIL_QUALITY = 0.72
-const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
-const PREVIEW_CACHE_MAX_ENTRIES = 120
-const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
 const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
 const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
 const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
@@ -953,7 +937,6 @@ const promptPopover = reactive({
 })
 let modelRequestSeq = 0
 let pollTimer: ReturnType<typeof setInterval> | null = null
-let previewCacheDBPromise: Promise<IDBDatabase | null> | null = null
 let previewCacheCleanupTimer: ReturnType<typeof setInterval> | null = null
 let promptPopoverCloseTimer: ReturnType<typeof setTimeout> | null = null
 let promptPopoverOpenTimer: ReturnType<typeof setTimeout> | null = null
@@ -1154,7 +1137,7 @@ ${endpointBase.value}
 2. 从用户要求或上下文推断任务名称；没有明确名称时用当前时间生成任务名。
 3. 从用户要求或上下文推断输出目录；如果用户没有说保存到哪里，才询问用户。
 4. 提交前必须先计算 expected_output_count = 所有 item 的 output_count 之和。单个批量任务硬性最多 200 张输出图；超过 200 张必须拆成多组任务，不能提交一个超大任务，也不能把参考图附件上限当成生成张数上限。
-5. 如果用户提供参考图，把参考图按用途绑定到具体 item。参考图只是输入附件，不是输出图数量。模型单条限制必须按模型执行：Gemini 2.5 Flash Image 每条最多 3 张参考图；Gemini 3 Pro Image 每条最多 14 张参考图。不要把后端附件风控理解成 Pro 单条能力：按 output_count 展开后，所有 item 的参考图附件总数还有内部保护阈值 1000 个，inline base64 参考图解码后总量最多 128MB。这个 1000 只是服务器拒绝异常请求的保护阈值，不是推荐规模；参考图很多或总请求体较大时应主动拆分任务。
+5. 如果用户提供参考图，把参考图按用途绑定到具体 item。参考图只是输入附件，不是输出图数量。模型单条限制必须按模型执行：Gemini 2.5 Flash Image 每条最多 3 张参考图；Gemini 3 Pro Image 每条最
 6. 参考图会按 output_count 重复消耗输入 token；大量任务、重复复用同一张参考图或参考图总体积较大时，优先使用 gs:// file_uri 或拆分成多组任务。
 7. 选择 API Key 和模型：先获取当前可用的批量生图 Key/模型；如果用户指定模型且该 Key 支持，则使用用户指定模型；否则使用该 Key 可用模型中的默认/第一个。不要展示或询问内部 provider 名称。
 8. 调用批量生图 API 提交、轮询、下载，不要求用户去页面里手填。
@@ -2080,60 +2063,8 @@ function detailItemRowClass(item: BatchImageDetailItem) {
   return 'hover:bg-gray-50/70 dark:hover:bg-dark-800/60'
 }
 
-function previewCacheSupported() {
-  return typeof window !== 'undefined' && 'indexedDB' in window
-}
-
-function previewCacheKey(batchId: string, customID: string, imageIndex = 0) {
-  return [batchId, customID, imageIndex].map(part => encodeURIComponent(String(part))).join(':')
-}
-
 function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
   return previewCacheKey(item.batch_id || selectedBatchId.value || currentJob.value?.id || '', item.custom_id, 0)
-}
-
-function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-function openPreviewCacheDB(): Promise<IDBDatabase | null> {
-  if (!previewCacheSupported()) return Promise.resolve(null)
-  if (previewCacheDBPromise) return previewCacheDBPromise
-
-  previewCacheDBPromise = new Promise((resolve) => {
-    const request = window.indexedDB.open(PREVIEW_CACHE_DB_NAME, 1)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(PREVIEW_CACHE_STORE_NAME)) {
-        const store = db.createObjectStore(PREVIEW_CACHE_STORE_NAME, { keyPath: 'key' })
-        store.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => resolve(null)
-    request.onblocked = () => resolve(null)
-  })
-  return previewCacheDBPromise
-}
-
-async function getCachedPreviewBlob(cacheKey: string): Promise<Blob | null> {
-  const db = await openPreviewCacheDB()
-  if (!db) return null
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).get(cacheKey),
-  ).catch(() => undefined)
-  if (!record?.blob) return null
-
-  const now = Date.now()
-  if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-    void deleteCachedPreview(cacheKey)
-    return null
-  }
-  void touchCachedPreview(cacheKey, now)
-  return record.blob
 }
 
 async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
@@ -2148,129 +2079,6 @@ async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
     if (!cached || itemPreviewUrls[previewKey]) return
     itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
   }))
-}
-
-async function putCachedPreviewBlob(cacheKey: string, blob: Blob) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const now = Date.now()
-  const record: PreviewCacheRecord = {
-    key: cacheKey,
-    blob,
-    size: blob.size,
-    createdAt: now,
-    lastAccessedAt: now,
-  }
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).put(record)).catch(() => null)
-  void cleanupPreviewCache()
-}
-
-async function touchCachedPreview(cacheKey: string, lastAccessedAt: number) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).get(cacheKey),
-  ).catch(() => undefined)
-  if (!record) return
-  record.lastAccessedAt = lastAccessedAt
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).put(record)).catch(() => null)
-}
-
-async function deleteCachedPreview(cacheKey: string) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).delete(cacheKey)).catch(() => null)
-}
-
-async function cleanupPreviewCache() {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const records = await idbRequest<PreviewCacheRecord[]>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).getAll(),
-  ).catch(() => [])
-  if (!records.length) return
-
-  const now = Date.now()
-  const sorted = [...records].sort((a, b) => a.lastAccessedAt - b.lastAccessedAt)
-  const deleteKeys = new Set<string>()
-  let totalBytes = 0
-  let keptCount = 0
-
-  for (const record of sorted) {
-    if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-      deleteKeys.add(record.key)
-      continue
-    }
-    totalBytes += record.size || record.blob?.size || 0
-    keptCount += 1
-  }
-
-  for (const record of sorted) {
-    if (deleteKeys.has(record.key)) continue
-    if (keptCount <= PREVIEW_CACHE_MAX_ENTRIES && totalBytes <= PREVIEW_CACHE_MAX_BYTES) break
-    deleteKeys.add(record.key)
-    totalBytes -= record.size || record.blob?.size || 0
-    keptCount -= 1
-  }
-
-  if (!deleteKeys.size) return
-  const store = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME)
-  for (const key of deleteKeys) {
-    store.delete(key)
-  }
-}
-
-async function createThumbnailBlob(blob: Blob): Promise<Blob> {
-  const source = await loadPreviewImageSource(blob)
-  const width = source.width
-  const height = source.height
-  const scale = Math.min(1, PREVIEW_THUMBNAIL_MAX_EDGE / Math.max(width, height))
-  const targetWidth = Math.max(1, Math.round(width * scale))
-  const targetHeight = Math.max(1, Math.round(height * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = targetWidth
-  canvas.height = targetHeight
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas unavailable')
-  ctx.drawImage(source.image, 0, 0, targetWidth, targetHeight)
-  source.close()
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((thumbnail) => {
-      if (thumbnail) resolve(thumbnail)
-      else reject(new Error('thumbnail unavailable'))
-    }, 'image/webp', PREVIEW_THUMBNAIL_QUALITY)
-  })
-}
-
-async function loadPreviewImageSource(blob: Blob): Promise<{ image: PreviewImageSource, width: number, height: number, close: () => void }> {
-  if ('createImageBitmap' in window) {
-    const bitmap = await window.createImageBitmap(blob)
-    return {
-      image: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    }
-  }
-
-  const url = URL.createObjectURL(blob)
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('image unavailable'))
-      img.src = url
-    })
-    return {
-      image,
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
-      close: () => URL.revokeObjectURL(url),
-    }
-  } catch (error) {
-    URL.revokeObjectURL(url)
-    throw error
-  }
 }
 
 async function loadItems() {
@@ -2739,246 +2547,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.batch-row-action {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-width: 42px;
-  line-height: 1;
-  outline: none;
-}
-
-.batch-row-action:focus {
-  outline: none;
-}
-
-.batch-row-action :deep(svg) {
-  margin-right: 0 !important;
-}
-
-.batch-prompt-trigger:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.batch-prompt-popover {
-  user-select: text;
-}
-
-.batch-output-count-select { width: 100%; }
-.batch-output-count-select :deep(.select-trigger) {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 9px;
-  font-size: 0.8rem;
-}
-.form-select :deep(.select-trigger) {
-  width: 100%;
-  min-height: 40px;
-  height: 40px;
-}
-
-/* —— 页面视觉：筛选 / 批量条 / 空态 / 表格适配 —— */
-
-.bi-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.bi-filters__toggle { display: none; }
-.bi-filters__count {
-  display: inline-grid; place-items: center;
-  min-width: 18px; height: 18px; padding-inline: 5px;
-  border-radius: 999px;
-  background: var(--st-brand); color: var(--st-brand-ink);
-  font-size: 0.68rem; font-weight: 600;
-}
-.bi-filters__fields {
-  display: grid;
-  flex: 1 1 520px;
-  min-width: 0;
-  grid-template-columns: minmax(min(100%, 190px), 1.35fr) repeat(3, minmax(min(100%, 118px), 0.75fr));
-  gap: 10px;
-}
-.bi-filters__search { min-width: 0; }
-.bi-filters__actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-left: auto;
-}
-.bi-icon-btn { width: 38px; min-width: 38px; padding: 0; }
-.bi-filters :deep(.select-trigger) { min-height: 40px; }
-.bi-filters :deep(input.input) { height: 40px; padding-left: 2.65rem; }
-
-.bi-bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 14px;
-  border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-}
-.bi-bulk > span { color: var(--st-ink-2); font-size: 0.84rem; }
-.bi-bulk > span > span { color: var(--st-ink); font-weight: 600; }
-
-.bi-empty {
-  display: flex;
-  min-height: 240px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 40px 16px;
-  text-align: center;
-}
-.bi-empty__mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-  color: var(--st-ink-3);
-}
-.bi-empty__title {
-  margin: 0;
-  font-family: var(--st-font-display);
-  font-size: 1.08rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--st-ink);
-}
-.bi-empty__hint { margin: 0 0 12px; font-size: 0.86rem; color: var(--st-ink-3); }
-
-.bi :deep(.table-wrapper) { overflow-x: auto; }
-.bi :deep(table) { min-width: 1020px; }
-.bi :deep(th),
-.bi :deep(td) { padding-left: 14px !important; padding-right: 14px !important; }
-.bi :deep(.table-scroll-container thead th) { color: var(--st-ink-2) !important; }
-.bi :deep(.table-scroll-container tbody td) { color: var(--st-ink-2) !important; background-color: transparent !important; }
-.bi :deep(.table-scroll-container tbody) { background-color: var(--st-bg) !important; }
-
-.bi-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px 0; }
-.bi-pagination__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 0.82rem; color: var(--st-ink-3); }
-
-@media (max-width: 900px) {
-  .bi-filters__fields { grid-template-columns: 1fr 1fr; }
-  .bi-filters__search { grid-column: 1 / -1; }
-}
-@media (max-width: 640px) {
-  /* 手机端：筛选默认收起，先把任务列表露出来 */
-  .bi-filters__toggle { display: inline-flex; width: 100%; justify-content: center; min-height: 42px; }
-  .bi-filters__fields { display: none; grid-template-columns: 1fr; }
-  .bi-filters--open .bi-filters__fields { display: grid; }
-  .bi-filters__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0; gap: 8px; }
-  .bi-filters__actions .st-btn { width: 100%; }
-  .bi-filters__actions .bi-icon-btn { width: 100%; }
-  .bi-filters__actions .st-btn:last-child { grid-column: 1 / -1; }
-  .bi-pagination__meta { gap: 8px; }
-}
-@media (max-width: 1023px) {
-  .bi :deep(.table-scroll-container) { border: 0 !important; box-shadow: none !important; background: transparent !important; margin-bottom: 0; }
-  .bi :deep(.table-scroll-container > .space-y-3 > .rounded-lg) {
-    border-color: var(--st-line) !important;
-    background: var(--st-bg) !important;
-    border-radius: var(--st-r-md) !important;
-  }
-  .bi :deep(.table-scroll-container .text-gray-500) { color: var(--st-ink-3) !important; }
-  .bi :deep(.table-scroll-container .text-gray-900) { color: var(--st-ink) !important; }
-}
-</style>
-
-<style scoped>
-.guide { display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 18px); }
-.guide__steps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.guide__step {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-}
-.guide__num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid var(--st-brand-line);
-  background: var(--st-brand-soft);
-  color: var(--st-brand-text);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.guide__step-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.guide__step-title { font-size: 0.85rem; font-weight: 600; color: var(--st-ink); }
-.guide__step-body { font-size: 0.79rem; line-height: 1.65; color: var(--st-ink-2); overflow-wrap: anywhere; }
-.guide__skill { display: flex; flex-direction: column; gap: 10px; padding-top: clamp(16px, 2.4vw, 22px); border-top: 1px solid var(--st-line); }
-.guide__skill-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.guide__skill-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.guide__code {
-  display: block;
-  margin: 0;
-  max-height: min(46vh, 420px);
-  overflow: auto;
-  padding: 14px 16px;
-  border-radius: var(--st-r-md);
-  background: var(--st-bg-sink);
-  border: 1px solid var(--st-line);
-  font-family: var(--st-font-mono);
-  font-size: 0.74rem;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--st-ink-2);
-}
-.guide__foot { display: flex; justify-content: flex-end; }
-@media (max-width: 720px) {
-  .guide__steps { grid-template-columns: 1fr; }
-}
-@media (max-width: 720px) {
-  .guide .st-btn { min-height: 44px; }
-  .guide__step { padding: 14px; }
-  .guide__num { font-size: 12px; }
-  .guide__code { font-size: 0.78rem; }
-}
-
-/* 矮屏手机：把首屏收紧到一屏内 */
-@media (max-width: 719px) and (max-height: 740px) {
-  .bi-filters { gap: 6px; }
-  .bi-filters__toggle { min-height: 34px; }
-  .bi-filters__actions .st-btn { height: 32px; font-size: 0.76rem; padding-inline: 8px; }
-  .bi-filters__actions { gap: 6px; }
-  .bi-empty { padding: 16px 14px; gap: 5px; }
-  .bi-empty__mark { width: 32px; height: 32px; margin-bottom: 2px; }
-  .bi-filters__toggle { min-height: 32px; }
-  .bi-empty__title { font-size: 1rem; }
-  .bi-empty__hint { display: none; }
-  .bi-empty__title { margin: 0; }
-  /* 空态卡片收矮，省掉中间的大片留白 */
-  .table-page-layout--user :deep(.table-scroll-container) { min-height: 0; }
-  .bi-empty { justify-content: flex-start; }
-  .bi-empty__mark { width: 38px; height: 38px; }
-  .table-page-layout--user { gap: 8px; }
-  .table-page-layout--user :deep(.dt-empty-cell) { padding-top: 18px !important; padding-bottom: 18px !important; }
-  .table-page-layout--user :deep(.dt-empty-cell .mb-4) { margin-bottom: 8px; }
-  .table-page-layout--user :deep(.table-scroll-container) { margin-bottom: 0; }
-  .table-page-layout--user :deep(.layout-section-scrollable) { gap: 0; }
-}
-</style>
+<style scoped src="./BatchImageGuideView.css"></style>
