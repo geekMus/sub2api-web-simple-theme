@@ -14,11 +14,13 @@
   width: var(--distribution-ring);
   height: var(--distribution-ring);
 }
+/* 卡片内的分布表不再单独滚动：行数多时让卡片随内容长高，交给页面滚动，
+   避免在卡片右侧出现一条飘在留白里的内滚动条。 */
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
-  max-height: 220px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
 }
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .st-root .distribution-table {
@@ -38,9 +40,6 @@
   font-size: inherit;
 }
 .st-root .distribution-table > thead > tr > th {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
