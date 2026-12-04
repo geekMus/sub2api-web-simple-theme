@@ -288,10 +288,12 @@
                 v-if="isColumnVisible('group')"
                 type="button"
                 class="keys__group-btn"
+                :class="{ 'keys__group-btn--open': groupSelectorKeyId === row.id }"
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 :title="t('keys.clickToChangeGroup')"
                 :disabled="isKeyPending(row.id, 'group')"
                 :aria-busy="isKeyPending(row.id, 'group')"
+                :aria-expanded="groupSelectorKeyId === row.id"
                 @click="openGroupSelector(row)"
               >
                 <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
@@ -974,6 +976,15 @@
 
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
+      <!-- 打开分组浮层时轻微模糊页面其他区域，把焦点收在浮层上 -->
+      <Transition name="keys-groups-fade">
+        <div
+          v-if="groupSelectorKeyId !== null && dropdownPosition"
+          class="keys-groups-backdrop"
+          aria-hidden="true"
+        />
+      </Transition>
+      <Transition name="keys-groups-pop">
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
@@ -983,7 +994,9 @@
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
           bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
           left: dropdownPosition.left + 'px',
-          width: openDropdownWidth + 'px'
+          width: openDropdownWidth + 'px',
+          transformOrigin: dropdownPosition.top !== undefined ? 'top center' : 'bottom center',
+          '--keys-groups-y': dropdownPosition.top !== undefined ? '-6px' : '6px'
         }"
       >
         <!-- Search box -->
@@ -1040,6 +1053,7 @@
           </div>
         </div>
       </div>
+      </Transition>
     </Teleport>
   </UserShell>
 </template>
@@ -2561,7 +2575,8 @@ onUnmounted(() => {
 .keys__group-btn:hover { border-color: var(--st-line-2); background: var(--st-bg); }
 .keys__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
-.keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; }
+.keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; transition: transform var(--st-t-fast) var(--st-ease); }
+.keys__group-btn--open .keys__group-caret { transform: rotate(180deg); }
 .keys__action {
   display: inline-grid; place-items: center; width: 32px; height: 32px;
   border: 0; border-radius: 10px; background: transparent; color: var(--st-ink-3); cursor: pointer;
@@ -2798,6 +2813,29 @@ onUnmounted(() => {
 .keys-note__value { color: var(--st-ink); font-weight: 500; }
 .keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .keys-pager-note { color: var(--st-ink-3); }
+
+/* 分组浮层遮罩：轻微模糊 + 淡色，弹层之外的内容不再抢焦点 */
+.keys-groups-backdrop {
+  position: fixed; inset: 0; z-index: 100000019;
+  background: color-mix(in srgb, var(--st-bg) 24%, transparent);
+  -webkit-backdrop-filter: blur(3px) saturate(0.92);
+  backdrop-filter: blur(3px) saturate(0.92);
+}
+.keys-groups-backdrop.keys-groups-fade-enter-active,
+.keys-groups-backdrop.keys-groups-fade-leave-active { transition: opacity 150ms var(--st-ease); }
+.keys-groups-backdrop.keys-groups-fade-enter-from,
+.keys-groups-backdrop.keys-groups-fade-leave-to { opacity: 0; }
+
+/* 分组浮层进出场：位移方向跟随向上/向下弹出 */
+.keys-groups-pop-enter-active,
+.keys-groups-pop-leave-active { transition: opacity 150ms var(--st-ease), transform 150ms var(--st-ease); }
+.keys-groups-pop-enter-from,
+.keys-groups-pop-leave-to { opacity: 0; transform: translateY(var(--keys-groups-y, -6px)) scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .keys-groups-backdrop,
+  .keys-groups-pop-enter-active,
+  .keys-groups-pop-leave-active { transition: none; }
+}
 
 /* 分组浮层 */
 .keys-groups {
