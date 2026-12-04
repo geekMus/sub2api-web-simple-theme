@@ -12,6 +12,7 @@
 | 改登录 / 注册 / 找回密码 | `src/theme/views/auth/**` + `src/theme/components/auth/**` |
 | 改公开页 | `src/theme/views/{HomeView,KeyUsageView,NotFoundView}.vue`、`views/public/**` |
 | 改控制台页面 | `src/theme/views/user/**` |
+| 改控制台入口显隐 | 功能开关 → `src/theme/composables/useConsoleCapabilities.ts`；计费能力 → `src/utils/siteBillingMode.ts`（充值中心/我的订单同进同退）；直达兜底 → `src/router/meta.d.ts` 的 `featureFlag` / `requiresBilling` |
 | 改联系方式 / QQ 群 | 公开配置 `contact_info`，结构见 [docs/CONTACT-INFO.md](../docs/CONTACT-INFO.md)，渲染组件 `src/theme/components/common/ContactChannels.vue` |
 | 改充值中心 / 支付页 | `src/upstream-ext/payment/**`（页面排版我们维护，支付流程引用 `@/upstream/components/payment/**`） |
 | 改表格 / 弹窗 / 表单 | `src/theme/components/common/**`、`components/{keys,user,payment,monitor,modelPlaza}/**` |

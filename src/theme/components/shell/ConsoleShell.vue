@@ -200,8 +200,8 @@ import AnnouncementPopover from './AnnouncementPopover.vue'
 import ConsoleBalance from './ConsoleBalance.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useAppStore, useAuthStore } from '@/stores'
-import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { sanitizeUrl } from '@/utils/url'
+import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
 
@@ -216,6 +216,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const caps = useConsoleCapabilities()
 const brandName = computed(() => appStore.siteName || 'Sub2API')
 const railVersion = computed(() => {
   const version = appStore.siteVersion.trim()
@@ -282,55 +283,57 @@ const customPageLinks = computed<ConsoleNavItem[]>(() =>
     })),
 )
 
-// 桌面侧栏和移动抽屉共用菜单。
-const railGroups = computed<ConsoleNavGroup[]>(() => [
-  {
-    key: 'workspace',
-    label: c('console.groups.workspace'),
-    items: [
-      { to: '/dashboard', label: c('nav.overview') },
-      { to: '/usage', label: c('nav.usageRecords') },
-      { to: '/keys', label: c('nav.passes') },
-      ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
-      ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
-    ],
-  },
-  {
-    key: 'models',
-    label: c('console.groups.models'),
-    items: [
-      { to: '/model-plaza', label: t('modelPlaza.title') },
-      { to: '/available-channels', label: c('nav.channels') },
-      { to: '/monitor', label: t('nav.channelStatus') },
-    ],
-  },
-  {
-    key: 'account',
-    label: c('console.groups.account'),
-    items: [
-      { to: '/profile', label: c('nav.profile') },
-      { to: '/topup', label: c('nav.recharge') },
-      ...(resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.payment)
-        ? [{ to: '/orders', label: t('nav.myOrders') }]
-        : []),
-      { to: '/redeem', label: c('account.redeem') },
-      { to: '/affiliate', label: c('account.affiliate') },
-    ],
-  },
-  // 管理员才出现的入口：管理端页面自带 AppLayout，点击即离开用户端外壳。
-  ...(authStore.isAdmin
-    ? [{
-        key: 'admin',
-        label: c('console.groups.admin'),
-        items: [{ to: '/admin/dashboard', label: c('account.admin') }],
-      }]
-    : []),
-  ...(customPageLinks.value.length ? [{
-    key: 'other',
-    label: t('dashboard.consoleResources'),
-    items: customPageLinks.value,
-  }] : []),
-])
+// 桌面侧栏和移动抽屉共用菜单：功能开关关掉时整组/整条入口消失。
+const railGroups = computed<ConsoleNavGroup[]>(() => {
+  const billing = caps.billing.value
+  const groups: ConsoleNavGroup[] = [
+    {
+      key: 'workspace',
+      label: c('console.groups.workspace'),
+      items: [
+        { to: '/dashboard', label: c('nav.overview') },
+        { to: '/usage', label: c('nav.usageRecords') },
+        { to: '/keys', label: c('nav.passes') },
+        ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
+        ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
+      ],
+    },
+    {
+      key: 'models',
+      label: c('console.groups.models'),
+      items: [
+        ...(caps.modelPlaza.value ? [{ to: '/model-plaza', label: t('modelPlaza.title') }] : []),
+        ...(caps.availableChannels.value ? [{ to: '/available-channels', label: c('nav.channels') }] : []),
+        ...(caps.channelMonitor.value ? [{ to: '/monitor', label: t('nav.channelStatus') }] : []),
+      ],
+    },
+    {
+      key: 'account',
+      label: c('console.groups.account'),
+      items: [
+        { to: '/profile', label: c('nav.profile') },
+        ...(billing.showBillingCenter ? [{ to: '/topup', label: c('nav.recharge') }] : []),
+        ...(billing.showOrders ? [{ to: '/orders', label: t('nav.myOrders') }] : []),
+        { to: '/redeem', label: c('account.redeem') },
+        ...(caps.affiliate.value ? [{ to: '/affiliate', label: c('account.affiliate') }] : []),
+      ],
+    },
+    // 管理员才出现的入口：管理端页面自带 AppLayout，点击即离开用户端外壳。
+    ...(authStore.isAdmin
+      ? [{
+          key: 'admin',
+          label: c('console.groups.admin'),
+          items: [{ to: '/admin/dashboard', label: c('account.admin') }],
+        }]
+      : []),
+    ...(customPageLinks.value.length ? [{
+      key: 'other',
+      label: t('dashboard.consoleResources'),
+      items: customPageLinks.value,
+    }] : []),
+  ]
+  return groups.filter(group => group.items.length > 0)
+})
 const railLinks = computed(() => railGroups.value.flatMap((group) => group.items))
 
 const activeItem = computed(() => railLinks.value.find((item) => isActive(item.to)))

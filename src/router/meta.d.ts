@@ -62,6 +62,19 @@ declare module 'vue-router' {
     requiresSubscription?: boolean
 
     /**
+     * 是否要求计费面可用（充值或订阅至少一个可用）。
+     * 两者都不可用时直达会被重定向回控制台。
+     * @default false
+     */
+    requiresBilling?: boolean
+
+    /**
+     * 登录后功能开关：显式关闭时直达会被重定向回控制台。
+     * @default undefined
+     */
+    featureFlag?: 'modelPlaza' | 'availableChannels' | 'channelMonitor' | 'affiliate'
+
+    /**
      * i18n key for the page title
      */
     titleKey?: string

@@ -15,7 +15,9 @@
       <span class="uac__balance-label">{{ c('nav.balance') }}</span>
       <div class="uac__balance-row">
         <span class="uac__balance-num st-num">{{ money }}</span>
-        <router-link to="/topup" class="uac__topup" @click="emit('navigate')">{{ c('nav.rechargeShort') }}</router-link>
+        <router-link v-if="billing.showBillingCenter" to="/topup" class="uac__topup" @click="emit('navigate')">
+          {{ c('nav.rechargeShort') }}
+        </router-link>
       </div>
     </div>
 
@@ -122,6 +124,7 @@ import Icon from '@/theme/components/icons/Icon.vue'
 import { useAuthStore } from '@/stores'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
+import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
 import { iconForAccount } from './navIcons'
 import { formatCurrency } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
@@ -149,6 +152,7 @@ defineOptions({ inheritAttrs: false })
 const authStore = useAuthStore()
 const { c } = useSimpleCopy()
 const { accountMenu } = useNavLinks()
+const { billing } = useConsoleCapabilities()
 
 const paletteOpen = ref(false)
 const paletteTrigger = ref<HTMLButtonElement | null>(null)

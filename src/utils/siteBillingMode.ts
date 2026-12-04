@@ -24,6 +24,8 @@ export const SITE_BILLING_MODE_I18N_KEYS: Record<SiteBillingMode, string> = {
 }
 
 export interface BillingModeSettings {
+  /** 支付总开关；缺省视为开启（opt-out）。 */
+  payment_enabled?: boolean
   subscription_enabled?: boolean
   payment_balance_disabled?: boolean
   /** 后台「购买订阅入口」开关；缺省开，false 时用户端隐藏套餐入口与订阅 tab。 */
@@ -41,7 +43,51 @@ export function resolveSiteBillingMode(settings: BillingModeSettings | null | un
   return 'recharge_and_subscription'
 }
 
-export function billingModeToSettings(mode: SiteBillingMode): Required<BillingModeSettings> {
+/** 用户端计费相关的「哪些入口该出现」的单一判定。 */
+export interface BillingCapability {
+  /** 可以余额充值（支付开 + 余额充值未关） */
+  canRecharge: boolean
+  /** 可以购买订阅（支付开 + 订阅开 + 购买入口未关） */
+  canPurchaseSubscription: boolean
+  /** 可以查看自己的订阅（订阅面开） */
+  canViewOwnedSubscriptions: boolean
+  /** 是否展示「充值中心」入口 */
+  showBillingCenter: boolean
+  /** 是否展示「我的订单」入口（与充值中心同进同退） */
+  showOrders: boolean
+  mode: SiteBillingMode
+}
+
+export function resolveBillingCapability(
+  settings: BillingModeSettings | null | undefined,
+): BillingCapability {
+  const paymentEnabled = resolveFeatureFlag(
+    { payment_enabled: settings?.payment_enabled } as Partial<PublicSettings>,
+    FeatureFlags.payment,
+  )
+  const subscriptionEnabled = resolveFeatureFlag(
+    { subscription_enabled: settings?.subscription_enabled } as Partial<PublicSettings>,
+    FeatureFlags.subscription,
+  )
+  const purchaseEnabled = settings?.purchase_subscription_enabled !== false
+  const balanceDisabled = settings?.payment_balance_disabled === true
+  const canRecharge = paymentEnabled && !balanceDisabled
+  const canPurchaseSubscription = paymentEnabled && subscriptionEnabled && purchaseEnabled
+  const canViewOwnedSubscriptions = subscriptionEnabled
+  const showBillingCenter = canRecharge || canPurchaseSubscription || canViewOwnedSubscriptions
+  return {
+    canRecharge,
+    canPurchaseSubscription,
+    canViewOwnedSubscriptions,
+    showBillingCenter,
+    showOrders: showBillingCenter,
+    mode: resolveSiteBillingMode(settings),
+  }
+}
+
+export function billingModeToSettings(
+  mode: SiteBillingMode,
+): Required<Pick<BillingModeSettings, 'subscription_enabled' | 'payment_balance_disabled' | 'purchase_subscription_enabled'>> {
   switch (mode) {
     case 'recharge_only':
       return { subscription_enabled: false, payment_balance_disabled: false, purchase_subscription_enabled: false }

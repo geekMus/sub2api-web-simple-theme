@@ -6,9 +6,11 @@ import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useAppStore } from '@/stores/app'
 import { sanitizeUrl } from '@/utils/url'
+import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
 import Icon from '@/theme/components/icons/Icon.vue'
 
 const appStore = useAppStore()
+const caps = useConsoleCapabilities()
 const { c } = useUserCoreCopy()
 const { c: navCopy } = useSimpleCopy()
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl, { allowRelative: true }))
@@ -24,10 +26,14 @@ const actions = computed(() => {
   const items: QuickAction[] = [
     { to: '/keys', icon: 'key', title: c('usercore.dash.quickKeyTitle') },
     { to: '/usage', icon: 'chart', title: c('usercore.dash.quickUsageTitle') },
-    { to: '/topup', icon: 'creditCard', title: navCopy('nav.recharge') },
-    { to: '/redeem', icon: 'gift', title: navCopy('account.redeem') },
   ]
-  items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
+  if (caps.billing.value.showBillingCenter) {
+    items.push({ to: '/topup', icon: 'creditCard', title: navCopy('nav.recharge') })
+  }
+  items.push({ to: '/redeem', icon: 'gift', title: navCopy('account.redeem') })
+  if (caps.availableChannels.value) {
+    items.push({ to: '/available-channels', icon: 'server', title: c('usercore.dash.quickChannelsTitle') })
+  }
   if (canUseBatchImage.value) {
     items.push({ to: '/batch-image', icon: 'sparkles', title: c('usercore.dash.quickBatchTitle') })
   }
