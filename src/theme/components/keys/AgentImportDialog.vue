@@ -60,52 +60,51 @@
         </button>
       </div>
 
-      <div v-if="channelsProbed && channel === 'file'" class="agent-import__helper" role="note">
-        <span class="agent-import__helper-icon"><Icon name="infoCircle" size="sm" /></span>
-        <div class="agent-import__helper-copy">
-          <strong>{{ t('keys.agentImport.fileTitle') }}</strong>
-          <span>{{ t('keys.agentImport.fileDesc') }}</span>
-        </div>
-        <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="copyHomePath">
-          {{ copiedHomePath ? t('keys.agentImport.copiedPath') : t('keys.agentImport.copyHomePath') }}
-        </button>
-      </div>
-
       <div class="agent-import__list">
-        <button
-          v-for="option in importOptions"
-          :key="option.id"
-          type="button"
-          class="agent-import__option"
-          :disabled="importing !== null || modelsLoading || models.length === 0 || (channel === 'dev' && targets?.[option.id]?.available === false)"
-          @click="importToAgent(option.id)"
-        >
-          <span class="agent-import__option-icon">
-            <img class="agent-import__option-logo" :src="option.logo" :alt="option.label" />
-          </span>
-          <span class="agent-import__option-copy">
-            <span class="agent-import__option-title">
-              {{ option.label }}
-              <span v-if="option.recommended" class="agent-import__badge">{{ t('keys.agentImport.recommended') }}</span>
-              <span
-                v-if="channel === 'dev' && targets?.[option.id]?.available === false"
-                class="agent-import__badge agent-import__badge--muted"
-              >{{ t('keys.agentImport.unavailable') }}</span>
+        <div v-for="option in importOptions" :key="option.id" class="agent-import__option">
+          <button
+            type="button"
+            class="agent-import__option-main"
+            :disabled="importing !== null || modelsLoading || models.length === 0 || (channel === 'dev' && targets?.[option.id]?.available === false)"
+            @click="importToAgent(option.id)"
+          >
+            <span class="agent-import__option-icon">
+              <img class="agent-import__option-logo" :src="option.logo" :alt="option.label" />
             </span>
-            <span class="agent-import__option-desc">{{ option.description }}</span>
-            <span v-if="option.id !== 'magpie' && channel === 'file'" class="agent-import__placement">
-              {{ t('keys.agentImport.fileHint', { path: option.placement }) }}
+            <span class="agent-import__option-text">
+              <span class="agent-import__option-title">
+                {{ option.label }}
+                <span v-if="option.recommended" class="agent-import__badge">{{ t('keys.agentImport.recommended') }}</span>
+                <span
+                  v-if="channel === 'dev' && targets?.[option.id]?.available === false"
+                  class="agent-import__badge agent-import__badge--muted"
+                >{{ t('keys.agentImport.unavailable') }}</span>
+              </span>
+              <span class="agent-import__option-desc">{{ option.description }}</span>
+              <span v-if="option.id !== 'magpie' && channel === 'file'" class="agent-import__placement">
+                {{ t('keys.agentImport.fileHint', { path: option.placement }) }}
+              </span>
+              <span v-if="option.id !== 'magpie' && channel === 'helper'" class="agent-import__placement">
+                {{ t('keys.agentImport.helperHint') }}
+              </span>
+              <span v-if="option.id !== 'magpie' && channel === 'none'" class="agent-import__placement">
+                {{ t('keys.agentImport.helperFirst') }}
+              </span>
             </span>
-            <span v-if="option.id !== 'magpie' && channel === 'helper'" class="agent-import__placement">
-              {{ t('keys.agentImport.helperHint') }}
-            </span>
-            <span v-if="option.id !== 'magpie' && channel === 'none'" class="agent-import__placement">
-              {{ t('keys.agentImport.helperFirst') }}
-            </span>
-          </span>
-          <span v-if="importing === option.id" class="agent-import__spinner" aria-hidden="true"></span>
-          <Icon v-else :name="channel === 'none' ? 'download' : 'chevronRight'" size="sm" class="agent-import__chev" />
-        </button>
+            <span v-if="importing === option.id" class="agent-import__spinner" aria-hidden="true"></span>
+            <Icon v-else :name="channel === 'none' ? 'download' : 'chevronRight'" size="sm" class="agent-import__chev" />
+          </button>
+          <button
+            v-if="option.placement"
+            type="button"
+            class="agent-import__path-copy"
+            :title="t('keys.agentImport.copyTargetPath')"
+            :aria-label="t('keys.agentImport.copyTargetPath')"
+            @click.stop="copyTargetPath(option.placement)"
+          >
+            <Icon name="clipboard" size="sm" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <p v-if="channel === 'helper'" class="agent-import__note">{{ t('keys.agentImport.helperReady') }}</p>
       <p class="agent-import__note">{{ t('keys.agentImport.restartHint') }}</p>
@@ -134,18 +133,13 @@ import { buildMagpieLink, buildWorkBuddyEntries, buildZcodeConfig, buildDshProvi
 import { buildLocalAgentLauncher, importViaLocalAgent, probeLocalAgent, LOCAL_AGENT_FILENAME, type LocalAgentImportRequest } from '@/theme/utils/localAgent'
 import { mergeAgentConfig } from '@/theme/utils/agentImportMerge'
 import {
-  AGENT_CONFIG_PATHS,
-  ensureDirectoryPermission,
-  findDshPatchFile,
-  looksLikeHomeDirectory,
+  ensurePermission,
   getStoredHandle,
-  pickHomeDirectory,
+  pickConfigFile,
   readHandleText,
-  resolveFileHandle,
   storeHandle,
   supportsFileAccess,
   writeHandleText,
-  type ConfigDirectoryHandle,
   type ConfigFileHandle,
 } from '@/theme/utils/fileAccess'
 import type { ApiKey, Group } from '@/types'
@@ -165,10 +159,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { copied: copiedHomePath, copyToClipboard: copyText } = useClipboard()
+const { copyToClipboard: copyText } = useClipboard()
 
-function copyHomePath() {
-  void copyText('%USERPROFILE%', t('keys.agentImport.copyHomePath'))
+/** 复制单个目标的目录路径（粘贴到文件选择器地址栏即可定位）。 */
+function copyTargetPath(path: string) {
+  const dir = path.slice(0, path.lastIndexOf('\\'))
+  void copyText(dir, t('keys.agentImport.copyTargetPath'))
+}
+
+function configExtensions(target: AgentImportTarget): string[] {
+  return target === 'dsh' ? ['.yml', '.yaml'] : ['.json']
 }
 
 const models = ref<string[]>([])
@@ -380,29 +380,23 @@ async function importToAgent(target: AgentImportTarget) {
   importing.value = target
   try {
     if (channel.value === 'file') {
-      // 一次授权「用户主目录」，三个目标都能定位；句柄记住，下次免选择
-      let home = await getStoredHandle<ConfigDirectoryHandle>('home')
-      if (home && !(await ensureDirectoryPermission(home))) home = null
-      if (!home) {
-        home = await pickHomeDirectory()
-        if (!home) return
-        if (!(await looksLikeHomeDirectory(home))) {
-          emit('error', t('keys.agentImport.notHome'))
-          return
-        }
-        void storeHandle('home', home)
+      // 每个目标记住自己的配置文件句柄；首次让用户粘目录路径选中文件，之后免选择
+      let handle = await getStoredHandle<ConfigFileHandle>(target)
+      if (handle && !(await ensurePermission(handle))) handle = null
+      if (!handle) {
+        const option = importOptions.value.find((item) => item.id === target)
+        // 先把目标目录放进剪贴板：选择器弹出后直接粘到地址栏即可定位
+        const placement = option?.placement || ''
+        const dir = placement.slice(0, placement.lastIndexOf('\\'))
+        if (dir) void copyText(dir)
+        handle = await pickConfigFile(option?.label || target, configExtensions(target))
+        if (!handle) return
+        void storeHandle(target, handle)
       }
-      let fileHandle: ConfigFileHandle | null = null
-      if (target === 'dsh') {
-        fileHandle = await findDshPatchFile(home)
-        if (!fileHandle) throw new Error(t('keys.agentImport.dshNotFound'))
-      } else {
-        fileHandle = await resolveFileHandle(home, AGENT_CONFIG_PATHS[target], true)
-      }
-      const existing = await readHandleText(fileHandle)
+      const existing = await readHandleText(handle)
       const merged = mergeAgentConfig(target, existing, input)
-      await writeHandleText(fileHandle, merged)
-      emit('success', t('keys.agentImport.fileSaved', { agent: label, file: fileHandle.name }))
+      await writeHandleText(handle, merged)
+      emit('success', t('keys.agentImport.fileSaved', { agent: label, file: handle.name }))
       emit('close')
       return
     }
@@ -528,23 +522,38 @@ async function importToAgent(target: AgentImportTarget) {
 .agent-import__hint { margin: 6px 0 0; font-size: 0.76rem; color: var(--st-ink-3); }
 .agent-import__list { display: flex; flex-direction: column; gap: 10px; }
 .agent-import__option {
-  display: flex; align-items: center; gap: 14px;
-  width: 100%; padding: 14px 16px;
+  display: flex; align-items: stretch;
+  width: 100%;
   border: 1px solid var(--st-line-2); border-radius: 14px;
   background: var(--st-bg); color: var(--st-ink);
-  font-family: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
     transform var(--st-t-fast) var(--st-ease), box-shadow var(--st-t-fast) var(--st-ease);
 }
-.agent-import__option:hover:not(:disabled) {
+.agent-import__option:hover {
   border-color: var(--st-brand-line);
   background: var(--st-brand-soft);
   transform: translateY(-1px);
   box-shadow: var(--st-shadow-1);
 }
-.agent-import__option:active:not(:disabled) { transform: translateY(0); }
-.agent-import__option:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.agent-import__option:disabled { opacity: 0.62; cursor: not-allowed; }
+.agent-import__option-main {
+  display: flex; align-items: center; gap: 14px;
+  flex: 1; min-width: 0;
+  padding: 14px 6px 14px 16px;
+  border: 0; background: none; color: inherit;
+  font-family: inherit; text-align: left; cursor: pointer;
+}
+.agent-import__option-main:active:not(:disabled) { transform: translateY(0); }
+.agent-import__option-main:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.agent-import__option-main:disabled { opacity: 0.62; cursor: not-allowed; }
+.agent-import__path-copy {
+  display: grid; place-items: center; flex: none;
+  width: 40px; margin: 8px 8px 8px 2px;
+  border: 0; border-radius: 10px; background: transparent;
+  color: var(--st-ink-3); cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+}
+.agent-import__path-copy:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.agent-import__path-copy:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .agent-import__option-icon {
   display: inline-grid; place-items: center; flex: none;
   width: 38px; height: 38px; border-radius: 12px;
@@ -556,7 +565,7 @@ async function importToAgent(target: AgentImportTarget) {
   object-fit: contain;
   border-radius: 7px;
 }
-.agent-import__option-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.agent-import__option-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
 .agent-import__option-title { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; font-weight: 600; }
 .agent-import__option-desc { font-size: 0.78rem; color: var(--st-ink-3); }
 .agent-import__placement {
