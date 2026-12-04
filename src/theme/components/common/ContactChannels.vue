@@ -89,7 +89,7 @@ function openQrPreview(channel: ContactChannel) {
             :title="`${nameOf(channel)} ${qrLabel()}`"
             @click="openQrPreview(channel)"
           >
-            <Icon name="eye" size="xs" aria-hidden="true" />
+            <Icon name="qrCode" size="xs" aria-hidden="true" />
             {{ qrLabel() }}
           </button>
           <a
