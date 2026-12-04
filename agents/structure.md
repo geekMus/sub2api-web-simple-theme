@@ -75,3 +75,14 @@ bun run check:i18n
 ```
 
 脚本支持 `--json`，违规时 exit 1。
+## 8. HTML 注入（`v-html`）规范
+
+后台配置的富文本/首页内容/公告/自定义图标都会进 `v-html`，统一要求：
+
+- Markdown → `marked.parse()` 后必须过 `DOMPurify.sanitize()`；公告统一走 `renderAnnouncementHtml()`。
+- SVG 图标 → `sanitizeSvg()`（`src/utils/sanitize.ts`）。
+- 后台可配的 URL（头像/文档/外链/嵌入）→ `sanitizeUrl()`，禁止 `javascript:` 等协议。
+- 新增 `v-html` 时必须在本节登记出口，并说明净化方式；不允许直接注入原始 HTML 字符串。
+
+当前出口：`HomeView`、`CustomPageView`、`LegalDocumentView`、`AnnouncementDetailDialog`/`AnnouncementPopup`、
+`ModelPlazaContent`/`PlazaCatalog`、`ConsoleShell`（自定义图标）。
