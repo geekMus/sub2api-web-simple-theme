@@ -597,7 +597,7 @@ watch(() => route.fullPath, () => {
   closeContextMenu()
 })
 
-/* ---- 自定义右键：控制台内屏蔽浏览器原生菜单（输入框/可编辑区域保留，便于复制粘贴） ---- */
+/* ---- 自定义右键：控制台内统一使用定制菜单；剪切/复制/粘贴由菜单自己处理 ---- */
 /** 空白处右键：通用操作（刷新/回到顶部/复制链接/主题/文档/客服） */
 function openBlankContextMenu(event: MouseEvent) {
   const pref = getRequestedThemePreference()
@@ -658,7 +658,6 @@ function openBlankContextMenu(event: MouseEvent) {
 function suppressNativeContextMenu(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return
-  if (target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return
   // 行/卡片自己处理过（preventDefault）时不再弹空白菜单
   if (e.defaultPrevented) return
   e.preventDefault()
