@@ -655,10 +655,26 @@ function openBlankContextMenu(event: MouseEvent) {
   })
 }
 
+const EDITABLE_TARGET_SELECTOR = 'input, textarea, [contenteditable="true"], [contenteditable=""]'
+
+/**
+ * 可编辑目标（input / textarea / contenteditable）的兜底：
+ * 在**捕获阶段**就拦住原生菜单并直接弹定制菜单。
+ * 这样即使某个组件在冒泡阶段 stopPropagation（或 input 自身有特殊行为），
+ * 也不会回退成浏览器原生菜单。冒泡阶段看到 defaultPrevented 会跳过，不会重复弹。
+ */
+function suppressEditableNativeContextMenu(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (!target?.closest(EDITABLE_TARGET_SELECTOR)) return
+  e.preventDefault()
+  openBlankContextMenu(e)
+}
+
 function suppressNativeContextMenu(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return
-  // 行/卡片自己处理过（preventDefault）时不再弹空白菜单
+  // 行/卡片自己处理过（preventDefault）时不再弹空白菜单；
+  // 可编辑目标已由捕获阶段兜底处理，这里同样跳过。
   if (e.defaultPrevented) return
   e.preventDefault()
   openBlankContextMenu(e)
@@ -697,6 +713,7 @@ onMounted(() => {
     toastAlignObserver.observe(topRef.value)
   }
   window.addEventListener('resize', syncTopGeometry)
+  document.addEventListener('contextmenu', suppressEditableNativeContextMenu, true)
   document.addEventListener('contextmenu', suppressNativeContextMenu)
   if (typeof window.matchMedia === 'function') {
     railMq = window.matchMedia('(min-width: 1024px)')
@@ -728,6 +745,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pageshow', syncTopScroll)
   document.documentElement.style.removeProperty('--cc-top-right')
   document.documentElement.style.removeProperty('--cc-top-safe')
+  document.removeEventListener('contextmenu', suppressEditableNativeContextMenu, true)
   document.removeEventListener('contextmenu', suppressNativeContextMenu)
   removePendingGuards.forEach((remove) => remove())
   if (typeof railMq?.removeEventListener === 'function') railMq.removeEventListener('change', syncRailDesktop)
