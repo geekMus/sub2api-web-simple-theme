@@ -107,42 +107,13 @@
           <ContactChannels class="keys__qq-group" />
         </div>
 
-        <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
-          <LoadingSpinner size="sm" class="keys__loading-spinner" aria-hidden="true" />
-          <span>{{ t('common.loading') }}</span>
-        </div>
-
-        <div v-else-if="!apiKeys.length" class="keys__empty" data-test="keys-empty">
-          <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
-            <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
-            <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
-            <circle cx="44" cy="48" r="3" fill="var(--st-line-strong)" />
-            <circle cx="56" cy="48" r="3" fill="var(--st-line-strong)" />
-            <rect x="44" y="76" width="52" height="7" rx="3.5" fill="var(--st-accent-soft)" />
-            <rect x="44" y="90" width="34" height="7" rx="3.5" fill="var(--st-line)" />
-            <circle cx="168" cy="52" r="18" stroke="var(--st-accent-line)" stroke-width="1.5" />
-            <path d="M160 52h16M168 44v16" stroke="var(--st-accent)" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M78 120c10-8 22-8 32 0 10-8 22-8 32 0" stroke="var(--st-line-strong)" stroke-width="1.4" stroke-linecap="round" />
-          </svg>
-          <h2 class="st-display-3 keys__empty-title">
-            {{ filterSearch || filterStatus || filterGroupId !== '' ? c('usercore.keys.emptyFilteredTitle') : c('usercore.keys.emptyTitle') }}
-          </h2>
-          <p class="st-body keys__empty-body">
-            {{ filterSearch || filterStatus || filterGroupId !== '' ? c('usercore.keys.emptyFilteredBody') : c('usercore.keys.emptyBody') }}
-          </p>
-          <button
-            v-if="filterSearch || filterStatus || filterGroupId !== ''"
-            type="button"
-            class="st-btn st-btn--quiet"
-            data-test="clear-filters"
-            @click="filterSearch = ''; filterStatus = ''; filterGroupId = ''; onFilterChange()"
-          >
-            {{ c('usercore.keys.emptyFilteredCta') }}
-          </button>
-          <button v-else type="button" class="st-btn st-btn--primary" data-test="keys-empty-cta" @click="showCreateModal = true">
-            {{ c('usercore.keys.emptyCta') }}
-          </button>
-        </div>
+        <KeysEmptyState
+          v-if="!apiKeys.length"
+          :loading="loading"
+          :filtered="!!(filterSearch || filterStatus || filterGroupId !== '')"
+          @clear="resetEmptyFilters"
+          @create="showCreateModal = true"
+        />
 
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <article
@@ -1057,6 +1028,7 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/ap
 import { buildGatewayUrl } from '@/api/url'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import KeysEmptyState from './keys/KeysEmptyState.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
@@ -1435,6 +1407,14 @@ const onFilterChange = () => {
   selectedIds.value = []
   pagination.value.page = 1
   loadApiKeys()
+}
+
+/** 空状态「清除筛选」：清空三个筛选条件后重新加载 */
+const resetEmptyFilters = () => {
+  filterSearch.value = ''
+  filterStatus.value = ''
+  filterGroupId.value = ''
+  onFilterChange()
 }
 
 const onGroupFilterChange = (value: string | number | boolean | null) => {

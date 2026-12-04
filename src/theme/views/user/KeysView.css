@@ -215,29 +215,11 @@
 .keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
 .keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; transition: transform var(--st-t-fast) var(--st-ease); }
 .keys__group-btn--open .keys__group-caret { transform: rotate(180deg); }
-.keys__loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 200px;
-  color: var(--st-ink-2);
-}
 .keys__loading-spinner { flex: none; color: var(--st-brand-text); }
 .keys__loading-spinner--inline { width: 12px; height: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .keys__loading-spinner { animation: none; }
 }
-
-.keys__empty {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: clamp(32px, 6vw, 64px) 20px; text-align: center;
-  border-radius: var(--st-r-xl); border: 1px dashed var(--st-line-2);
-  background: radial-gradient(ellipse 60% 70% at 50% 0%, color-mix(in srgb, var(--st-brand) 7%, transparent), transparent 72%);
-}
-.keys__empty-art { margin-bottom: 4px; max-width: 100%; height: auto; }
-.keys__empty-title { margin-top: 4px; }
-.keys__empty-body { font-size: 0.9rem; max-width: 44ch; }
 
 /* 无限滚动的哨兵与状态提示 */
 .keys__loadmore { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-top: 6px; }
