@@ -983,7 +983,6 @@ onBeforeUnmount(() => {
 /* ---- 右侧内容列 ---- */
 /* 保留滚动条宽度，短页和长页切换时内容边线保持一致。 */
 :global(html:has(.st-root.cc)) {
-  scrollbar-gutter: stable;
   scroll-padding-block-start: var(--cc-top-safe, 0px);
 }
 
