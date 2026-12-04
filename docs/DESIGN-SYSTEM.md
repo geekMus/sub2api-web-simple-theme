@@ -70,7 +70,9 @@ API 密钥和渠道状态 V1 共用 `src/theme/components/common/CardListViewSwi
 
 卡片正文、图表表格和行式列表不设置内部纵向滚动容器：数据多时卡片随内容长高，由页面右侧滚动条统一滚动，避免卡片边缘出现一条脱离内容的漂浮滚动条。只有侧栏导航、筛选面板、下拉/弹层、对话框正文等独立区域保留内部滚动；数据表格的横向滚动保留。
 
-用户端所有滚动条只有一个实现：`src/theme/styles/scrollbar.css`。页面右侧、侧栏、卡片详情、表格、下拉与弹层统一为 6px 宽、透明轨道的圆角滑块，颜色跟随主题与用户配色：默认 `--st-scrollbar-thumb`（chart 色 50% 与画布色不透明混合）、hover 80%、active 与 hover 一致（即页面右侧原生表现）；不透明混合保证卡片/侧栏/弹层等不同底色上的像素颜色与页面右侧完全一致，全部通过 `--st-*` 令牌取色。组件里禁止再写 `::-webkit-scrollbar` / `scrollbar-color` / `scrollbar-width`；需要视觉隐藏滚动条时统一加 `.st-scrollbar-none` 类。Firefox 只有单一 `scrollbar-color`，没有 hover/active 分态（浏览器限制）。`bun run check:scrollbars`（CI 强制）会阻止新的组件级私自定义；管理端保持原样。侧栏独立滚动，滚动条放在右侧留白内，并预留宽度以避免菜单出现或消失溢出时横向跳动。
+用户端所有滚动条只有一个实现：`src/theme/styles/scrollbar.css`。页面右侧、侧栏、卡片详情、表格、下拉与弹层统一为 6px 宽、透明轨道的圆角滑块，颜色跟随主题与用户配色：默认 `--st-scrollbar-thumb`（chart 色 50% 与画布色不透明混合）、hover 80%、active 与 hover 一致（即页面右侧原生表现）；不透明混合保证卡片/侧栏/弹层等不同底色上的像素颜色与页面右侧完全一致，全部通过 `--st-*` 令牌取色。
+
+文本选区：用户端默认保持浏览器可选行为，正文段落、表格数据、日志、代码和输入框都能正常复制；导航、顶栏、侧栏、按钮、表单标签、卡片标题、表头、统计标签等纯界面文本统一 `user-select: none`，避免拖拽/双击选中整片 UI。需要让某块界面文本可复制时，在其元素上显式加 `st-selectable`（样式集中在 `simple-theme.css` 的「文本选区策略」段）。组件里禁止再写 `::-webkit-scrollbar` / `scrollbar-color` / `scrollbar-width`；需要视觉隐藏滚动条时统一加 `.st-scrollbar-none` 类。Firefox 只有单一 `scrollbar-color`，没有 hover/active 分态（浏览器限制）。`bun run check:scrollbars`（CI 强制）会阻止新的组件级私自定义；管理端保持原样。侧栏独立滚动，滚动条放在右侧留白内，并预留宽度以避免菜单出现或消失溢出时横向跳动。
 
 ```vue
 <template>

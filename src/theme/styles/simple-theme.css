@@ -715,3 +715,69 @@ body:has(.st-root) {
   --st-dur: var(--st-t);
   --st-dur-slow: var(--st-t-slow);
 }
+
+/* ==========================================================================
+   文本选区策略（用户端统一）
+   ----------------------------------------------------------------------------
+   默认保持浏览器行为：正文段落、表格数据、日志、代码、输入框可以正常选中。
+   导航 / 顶栏 / 侧栏 / 按钮 / 表单标签 / 卡片标题 / 表头 / 统计标签等纯界面
+   文本不允许选中，避免拖拽或双击时把整片 UI 选蓝。
+   需要让某块 UI 文本可复制时，在该元素上显式加 .st-selectable。
+   ========================================================================== */
+
+html:has(body .st-root) :where(
+  a,
+  button,
+  label,
+  summary,
+  select,
+  nav,
+  h1, h2, h3, h4, h5, h6,
+  th,
+  [role='button'],
+  [role='tab'],
+  [role='tablist'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='option'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='radio'],
+  .cc__rail,
+  .cc__top,
+  .cc__drawer,
+  .tabbar,
+  .nv,
+  .st-btn,
+  .st-chip,
+  .st-badge,
+  .st-tag,
+  .st-eyebrow,
+  .st-kicker,
+  .st-stat__label,
+  .st-stat__unit,
+  .st-field-label,
+  .chart-muted,
+  [class*='__label'],
+  [class*='__unit'],
+  [class*='__hint'],
+  [class*='__caption'],
+  [class*='__title']
+) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 显式需要复制/选中的区域：反向覆盖上面的界面文本规则 */
+html:has(body .st-root) :where(
+  input,
+  textarea,
+  [contenteditable='true'],
+  [contenteditable=''],
+  pre,
+  code,
+  .st-selectable
+) {
+  -webkit-user-select: text;
+  user-select: text;
+}
