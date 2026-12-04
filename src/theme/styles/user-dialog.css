@@ -21,13 +21,24 @@ body:has(.st-root) .modal-overlay:not(.st-dialog-overlay) {
 .st-dialog-overlay,
 .ann-modal,
 .agreement-modal {
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: var(--st-modal-scrim-filter, blur(6px));
+  backdrop-filter: var(--st-modal-scrim-filter, blur(6px));
 }
 
 /* The dialog scrim supplies the blur while it covers the navigation, including exit. */
 body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) .st-root {
   --st-nav-backdrop-filter: none;
+}
+
+/* Edge's browser UI can disturb a live viewport backdrop. Use blur on the
+   page's paint layers while the pointer is outside, with dialogs still crisp. */
+@media (any-hover: hover) {
+  html:not([data-page-pointer]) body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) {
+    --st-modal-scrim-filter: none;
+  }
+  html:not([data-page-pointer]) body:has(> :is(.st-dialog-overlay, .ann-modal, .agreement-modal)) .st-root .st-modal-background {
+    filter: blur(6px);
+  }
 }
 
 body:has(.st-root) .modal-content--simple {

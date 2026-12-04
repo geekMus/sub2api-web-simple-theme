@@ -7,11 +7,11 @@
       <span class="st-aurora st-aurora--b"></span>
       <span class="st-aurora st-aurora--c"></span>
     </div>
-    <UserTopNav />
-    <main class="st-main" :class="{ 'st-main--tabbar': showTabBar }">
+    <UserTopNav class="st-modal-background" />
+    <main class="st-main st-modal-background" :class="{ 'st-main--tabbar': showTabBar }">
       <slot />
     </main>
-    <UserTabBar v-if="showTabBar" />
+    <UserTabBar v-if="showTabBar" class="st-modal-background" />
   </div>
 </template>
 
