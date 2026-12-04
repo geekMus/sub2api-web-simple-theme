@@ -66,4 +66,12 @@ export function printAttributionBanner(): void {
 export function installAttribution(): void {
   exposeAttribution()
   printAttributionBanner()
+  // 生产构建会生成 /version.json 与构建 meta；开发环境没有这个文件，只在生产提示查阅方式。
+  if (import.meta.env.PROD && typeof console !== 'undefined') {
+    console.log(
+      '%c版本信息%c /version.json · meta[name=version|upstream-version|build-commit|build-time] · #app-version-info',
+      'color:#9ca3af',
+      'color:#2563eb;text-decoration:underline',
+    )
+  }
 }

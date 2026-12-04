@@ -18,7 +18,7 @@
     "dev": "bun scripts/devstack/run.ts",
     "dev:web": "bun scripts/devstack/run.ts --frontend-only",
     "dev:backend": "bun scripts/devstack/run.ts --backend-only",
-    "build": "bun scripts/sync-attribution.ts && vue-tsc --noEmit && vite build",
+    "build": "bun scripts/sync-attribution.ts && vue-tsc --noEmit && vite build && bun scripts/build-version.ts",
     "attribution:sync": "bun scripts/sync-attribution.ts",
     "attribution:check": "bun scripts/sync-attribution.ts --check",
     "preview": "vite preview",

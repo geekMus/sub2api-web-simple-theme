@@ -230,7 +230,9 @@ function main(): void {
     '',
     '/* SITE */',
     '  项目: ' + pkg.name + '（' + TITLE + '）',
-    '  版本: ' + pkg.version,
+    '  前端版本: ' + pkg.version,
+    '  上游版本: ' + lock.version,
+    '  上游 ref: ' + lock.ref,
     '  版权: ' + projectCopyright,
     '  许可证: ' + license,
     '  技术栈: Vue 3 / Vite 7 / TypeScript / Pinia / Tailwind',
@@ -269,13 +271,21 @@ function main(): void {
     '    <meta name="license" content="' + license + '" />',
     '    <meta name="source" content="' + repo + '" />',
     '    <meta name="generator" content="Vite" />',
+    '    <meta name="version" content="' + pkg.version + '" />',
+    '    <meta name="upstream-version" content="' + lock.version + '" />',
     '    <link rel="author" href="/humans.txt" type="text/plain" />',
     '    <link rel="license" href="' + licenseUrl + '" />',
     '    <script type="application/ld+json">',
     indent(JSON.stringify(ld, null, 2), 6),
     '    </script>',
   ].join('\n')
-  const bodyContent = '  <body data-app="' + pkg.name + '" data-source="' + repo + '" data-license="' + license + '">'
+  const bodyContent =
+    '  <body data-app="' + pkg.name +
+    '" data-version="' + pkg.version +
+    '" data-upstream-version="' + lock.version +
+    '" data-upstream-ref="' + lock.ref +
+    '" data-source="' + repo +
+    '" data-license="' + license + '">'
 
   let index = readText('index.html')
   index = replaceBetween(index, HEAD_START, HEAD_END, headContent)

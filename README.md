@@ -153,7 +153,11 @@ bun run attribution:check   # 校验是否过期（CI 会跑，过期即失败�
 | `/humans.txt` | 团队、感谢与站点信息（`<link rel="author">` 指向） |
 | 浏览器控制台 | 启动 banner；输入 `__SIMPLE_THEME_ATTRIBUTION__` 查看结构化对象 |
 | 生产构建产物 | JS 中的归属字符串（控制台 banner，可搜索 `sub2api-web-simple-theme`）；HTML 注释与 meta 保留在 `dist/index.html` |
+| `/version.json` | 部署版本快照（构建时生成）：`frontendVersion`、`upstreamVersion`、`upstreamRef`、`upstreamSyncedAt`、`license`、`repository`、`commit`、`branch`、`buildTime` |
+| `dist/index.html` 构建字段 | `meta[name=version|upstream-version|build-commit|build-time]`、`<script id="app-version-info">`、`<body data-version data-upstream-version data-upstream-ref>` |
 | 仓库 | `NOTICE`、`LICENSE` |
+
+部署后查版本：`curl https://站点/version.json`，或看 `meta[name=version]` / `meta[build-commit]`；源码目录里的版本在控制台 `__SIMPLE_THEME_ATTRIBUTION__`（前端版本、上游版本/ref）。
 
 ## 许可证
 
