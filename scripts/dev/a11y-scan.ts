@@ -33,7 +33,7 @@ function findBrowser(): string {
   for (const candidate of candidates) {
     try {
       if (existsSync(candidate)) return candidate
-    } catch {}
+    } catch { /* ignore */ }
   }
   throw new Error('找不到 Chromium 内核浏览器，请用 --browser 指定')
 }
@@ -57,7 +57,7 @@ async function openPage(port: number, base: string, path: string, theme: string)
       const list = (await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()) as Array<{ type: string; webSocketDebuggerUrl: string }>
       const page = list.find((item) => item.type === 'page')
       if (page) { wsUrl = page.webSocketDebuggerUrl; break }
-    } catch {}
+    } catch { /* ignore */ }
     await sleep(150)
   }
   if (!wsUrl) throw new Error('无头浏览器未就绪')

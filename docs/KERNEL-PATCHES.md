@@ -18,6 +18,8 @@
 | `i18n/locales/en/landing.ts` | 新增 `keyUsage.errors` | 密钥用量查询失败提示 |
 | `i18n/locales/en/misc.ts` | 新增 `announcements.detail` | 公告详情按钮 |
 | `i18n/locales/zh/admin/settings.ts` | 补全 CC Switch 导入开关文案 | 与用户端快捷导入名称一致 |
+| `i18n/locales/zh/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案 | 批量任务行选择框需要可访问名称 |
+| `i18n/locales/en/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案 | 批量任务行选择框需要可访问名称 |
 | `i18n/locales/zh/channelMonitorV2.ts` | 新增 V2 渠道卡片、列表、详情和图表快捷键文案 | 用户端渠道状态需要中文 |
 | `i18n/locales/zh/common.ts` | 同步 `auth.errors` 中文错误表 | 与英文 key 对应 |
 | `i18n/locales/zh/dashboard.ts` | 同步密钥、兑换、订阅、活动、快捷导入等用户端 key | 与英文 key 对应 |
