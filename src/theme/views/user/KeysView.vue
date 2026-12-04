@@ -149,7 +149,7 @@
             v-for="row in apiKeys"
             :key="row.id"
             class="st-card st-card--pad st-card--lift keys__card"
-            :class="{ 'keys__card--off': row.status !== 'active' }"
+            :class="{ 'keys__card--off': row.status !== 'active', 'keys__card--group-open': groupSelectorKeyId === row.id }"
             data-test="key-card"
             role="listitem"
             :data-key-id="row.id"
@@ -976,14 +976,6 @@
 
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
-      <!-- 打开分组浮层时轻微模糊页面其他区域，把焦点收在浮层上 -->
-      <Transition name="keys-groups-fade">
-        <div
-          v-if="groupSelectorKeyId !== null && dropdownPosition"
-          class="keys-groups-backdrop"
-          aria-hidden="true"
-        />
-      </Transition>
       <Transition name="keys-groups-pop">
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
@@ -2814,17 +2806,9 @@ onUnmounted(() => {
 .keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .keys-pager-note { color: var(--st-ink-3); }
 
-/* 分组浮层遮罩：轻微模糊 + 淡色，弹层之外的内容不再抢焦点 */
-.keys-groups-backdrop {
-  position: fixed; inset: 0; z-index: 100000019;
-  background: color-mix(in srgb, var(--st-bg) 24%, transparent);
-  -webkit-backdrop-filter: blur(3px) saturate(0.92);
-  backdrop-filter: blur(3px) saturate(0.92);
-}
-.keys-groups-backdrop.keys-groups-fade-enter-active,
-.keys-groups-backdrop.keys-groups-fade-leave-active { transition: opacity 150ms var(--st-ease); }
-.keys-groups-backdrop.keys-groups-fade-enter-from,
-.keys-groups-backdrop.keys-groups-fade-leave-to { opacity: 0; }
+/* 打开分组浮层时只模糊当前这张密钥卡片，页面其他区域保持清晰 */
+.keys__card { transition: filter 160ms var(--st-ease); }
+.keys__card--group-open { filter: blur(2px) saturate(0.95); pointer-events: none; }
 
 /* 分组浮层进出场：位移方向跟随向上/向下弹出 */
 .keys-groups-pop-enter-active,
@@ -2832,7 +2816,7 @@ onUnmounted(() => {
 .keys-groups-pop-enter-from,
 .keys-groups-pop-leave-to { opacity: 0; transform: translateY(var(--keys-groups-y, -6px)) scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
-  .keys-groups-backdrop,
+  .keys__card,
   .keys-groups-pop-enter-active,
   .keys-groups-pop-leave-active { transition: none; }
 }
