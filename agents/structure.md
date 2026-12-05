@@ -54,7 +54,7 @@ bun scripts/sync-upstream.ts --dry-run
 bun scripts/sync-upstream.ts --ref <sha>
 ```
 
-范围：上游 `frontend/src/{views/admin,views/setup,components,features,assets}` → `src/upstream/`，并按脚本里的 `EXCLUDED_SOURCE_PATHS` 裁掉主题已接管、界面无引用的上游文件。同步后检查 diff，再跑 typecheck、`check:boundaries`、`check:kernel`；不要手工复制上游文件。
+范围：上游 `frontend/src/{views/admin,views/setup,components,features,assets}` → `src/upstream/`。同步后检查 diff，再跑 typecheck、`check:boundaries`、`check:kernel`；不要手工复制上游文件。
 
 ## 6. 底色与高度
 
