@@ -161,33 +161,31 @@
             <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
               {{ t('common.reset') }}
             </button>
-            <div class="st-colset" ref="columnDropdownRef">
-              <button
-                type="button"
-                data-testid="usage-column-settings"
-                class="st-btn st-btn--quiet st-btn--sm"
-                :aria-expanded="showColumnDropdown"
-                :aria-controls="showColumnDropdown ? 'usage-column-menu' : undefined"
-                @keydown.esc.stop="showColumnDropdown = false"
-                @click="showColumnDropdown = !showColumnDropdown"
-              >
-                <Icon name="grid" size="sm" />
-                {{ c('usage.logs.colSettings') }}
-              </button>
-              <div v-if="showColumnDropdown" id="usage-column-menu" class="st-colset__menu" @keydown.esc.stop="showColumnDropdown = false">
-                <button
-                  v-for="col in currentToggleableColumns"
-                  :key="col.key"
-                  type="button"
-                  :data-testid="'usage-column-toggle-' + col.key"
-                  class="st-colset__item"
-                  :aria-pressed="isCurrentColumnVisible(col.key)"
-                  @click="toggleCurrentColumn(col.key)"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
-                </button>
-              </div>
+            <div class="st-colset">
+              <PopoverRoot v-model:open="showColumnDropdown">
+                <PopoverTrigger as-child>
+                  <button type="button" data-testid="usage-column-settings" class="st-btn st-btn--quiet st-btn--sm">
+                    <Icon name="grid" size="sm" />
+                    {{ c('usage.logs.colSettings') }}
+                  </button>
+                </PopoverTrigger>
+                <PopoverPortal>
+                  <PopoverContent class="st-colset__menu" align="end" :side-offset="6" :collision-padding="12">
+                    <button
+                      v-for="col in currentToggleableColumns"
+                      :key="col.key"
+                      type="button"
+                      :data-testid="'usage-column-toggle-' + col.key"
+                      class="st-colset__item"
+                      :aria-pressed="isCurrentColumnVisible(col.key)"
+                      @click="toggleCurrentColumn(col.key)"
+                    >
+                      <span>{{ col.label }}</span>
+                      <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
+                    </button>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
             </div>
             <button
               v-if="activeTab === 'usage'"
@@ -314,6 +312,7 @@
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -1065,12 +1064,6 @@ const toggleCurrentColumn = (key: string) => {
 }
 
 const showColumnDropdown = ref(false)
-const columnDropdownRef = ref<HTMLElement | null>(null)
-const handleColumnClickOutside = (event: MouseEvent) => {
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(event.target as HTMLElement)) {
-    showColumnDropdown.value = false
-  }
-}
 
 const loadApiKeys = async () => {
   const firstPage = await keysAPI.list(1, 100)
@@ -1162,14 +1155,12 @@ const switchToErrors = () => {
 onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
-  document.addEventListener('click', handleColumnClickOutside)
   void loadFilterOptions()
   refreshData()
 })
 
 onUnmounted(() => {
   abortController?.abort()
-  document.removeEventListener('click', handleColumnClickOutside)
 })
 </script>
 
@@ -1330,13 +1321,9 @@ onUnmounted(() => {
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
-.st-colset__menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 30;
-  min-width: 190px;
-  /* 12 个选项在手机上会超出视口：给个上限并在菜单内滚动 */
+/* 浮层根节点 Teleport 到 body，结构样式需要全局选择器；Reka 负责视口避让 */
+:global(.st-colset__menu) {
+  width: min(240px, calc(100vw - 24px));
   max-height: min(60dvh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1346,7 +1333,8 @@ onUnmounted(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
 }
-.st-colset__item {
+:global([data-reka-popper-content-wrapper]:has(> .st-colset__menu)) { z-index: 100000020 !important; }
+:global(.st-colset__item) {
   display: flex;
   width: 100%;
   align-items: center;
@@ -1364,7 +1352,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease);
 }
-.st-colset__item:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+:global(.st-colset__item:hover) { background: var(--st-bg-soft); color: var(--st-ink); }
 
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
 .filters__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); flex: 1 1 720px; min-width: 0; gap: 12px; }
@@ -1415,7 +1403,7 @@ onUnmounted(() => {
   }
   .filters__actions { width: 100%; }
   .filters__actions .st-colset { position: static; }
-  .filters__grid :deep(.select-trigger), :deep(.st-seg__item), .st-btn, .st-colset__item { min-height: 44px; }
+  .filters__grid :deep(.select-trigger), :deep(.st-seg__item), .st-btn, :global(.st-colset__item) { min-height: 44px; }
   .logs__pager :deep(button), .logs__pager :deep(select) { min-height: 44px; }
 }
 </style>
