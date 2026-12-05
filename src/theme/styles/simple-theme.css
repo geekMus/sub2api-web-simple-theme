@@ -566,7 +566,11 @@ body:has(.st-root) {
 :root[data-theme-updating] *::after {
   transition: none !important;
 }
-:root[data-theme-transition]::view-transition { pointer-events: none; }
+:root[data-theme-transition]::view-transition {
+  pointer-events: none;
+  /* 用切换前的页面底色兜住快照建立/交接的空档，避免露出新主题形成白闪 */
+  background-color: var(--theme-canvas-fallback, transparent);
+}
 :root[data-theme-transition] .st-marquee__track,
 :root[data-theme-transition] .st-skeleton { animation-play-state: paused; }
 :root[data-theme-transition]::view-transition-group(root),
@@ -576,14 +580,23 @@ body:has(.st-root) {
   animation: none;
   mix-blend-mode: normal;
 }
-:root[data-theme-transition='expand']::view-transition-new(root),
-:root[data-theme-transition='contract']::view-transition-old(root) {
+/* 每个方向只声明一个动画名，避免 shorthand 与 animation-name 分开时
+   在首帧短暂套用另一组 keyframes，造成「先闪一下对侧主题」。 */
+:root[data-theme-transition='expand']::view-transition-old(root),
+:root[data-theme-transition='contract']::view-transition-new(root) {
+  z-index: 0;
+}
+:root[data-theme-transition='expand']::view-transition-new(root) {
   z-index: 1;
+  clip-path: var(--theme-clip-small);
   will-change: clip-path;
   animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
 }
 :root[data-theme-transition='contract']::view-transition-old(root) {
-  animation-name: st-theme-radius-out;
+  z-index: 1;
+  clip-path: var(--theme-clip-large);
+  will-change: clip-path;
+  animation: st-theme-radius-out 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
 }
 @keyframes st-theme-radius {
   from { clip-path: var(--theme-clip-small); }

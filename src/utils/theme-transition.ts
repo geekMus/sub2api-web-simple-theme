@@ -119,6 +119,9 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
   const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)))
   root.style.setProperty('--theme-clip-small', 'circle(0px at ' + x + 'px ' + y + 'px)')
   root.style.setProperty('--theme-clip-large', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)')
+  // 快照接管前记录旧主题底色，作为过渡层兜底，避免首帧/末帧漏出新主题
+  const bodyCanvas = getComputedStyle(document.body).backgroundColor
+  root.style.setProperty('--theme-canvas-fallback', bodyCanvas === 'rgba(0, 0, 0, 0)' ? getComputedStyle(root).backgroundColor : bodyCanvas)
   root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
   const clickRelay = new AbortController()
   const previousPreference = preference.value
@@ -173,6 +176,7 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
     delete root.dataset.themeTransition
     root.style.removeProperty('--theme-clip-small')
     root.style.removeProperty('--theme-clip-large')
+    root.style.removeProperty('--theme-canvas-fallback')
   }
 }
 
