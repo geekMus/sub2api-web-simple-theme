@@ -1303,11 +1303,7 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  .charts { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .charts__distribution { grid-template-columns: minmax(0, 1fr); }
-  .chart--distribution :deep(.distribution-layout) { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
-  .chart--distribution :deep(.distribution-ring) { justify-self: start; }
-  /* 趋势图固定高度，不再被右侧两个分布面板撑高 */
+  /* 趋势图独占一行、固定高度；两个分布面板并排在下一行 */
   .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 280px; }
 }
 .logs__head { margin-bottom: 12px; }
