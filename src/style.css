@@ -21,6 +21,18 @@
     @apply min-h-screen;
   }
 
+  /* 首屏在 .st-root 挂载前也使用主题画布色，
+     避免 body 先露出 Tailwind 的深蓝 dark-950，挂载后才跳回中性灰黑。 */
+  html,
+  body {
+    background-color: #f4f4f6;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #101010;
+  }
+
   /* 自定义滚动条 - 仅针对 Firefox，避免 Chrome 取消 webkit 的全局定制 */
   @supports (-moz-appearance:none) {
     * {
