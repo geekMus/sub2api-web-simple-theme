@@ -29,6 +29,7 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="t('admin.dashboard.groupDistribution')"
       >
+        <div class="distribution-table-scroll">
         <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
@@ -88,6 +89,7 @@
             </template>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
     <div

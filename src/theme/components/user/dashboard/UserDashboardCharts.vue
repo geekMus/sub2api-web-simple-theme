@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
@@ -22,9 +21,8 @@ const emit = defineEmits<{ refresh: [] }>()
 const { t, locale } = useI18n()
 const { c } = useUserCoreCopy()
 
-// 面板在桌面端更高：多给几行，行数多时在表格内部滚动
-const isWide = useMediaQuery('(min-width: 1024px)')
-const visibleRows = computed(() => (isWide.value ? 8 : 4))
+// 最多显示 5 行，更多数据在表格内容区里滚动
+const visibleRows = 5
 
 const rangeOptions = [
   { value: 'today', label: 'dates.today' },
