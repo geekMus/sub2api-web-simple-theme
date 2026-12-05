@@ -309,6 +309,16 @@
 
 .keys-groups[data-side='bottom'] { transform-origin: top center; }
 
+@keyframes keys-groups-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes keys-groups-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-4px) scale(0.99); }
+}
+
 .keys-groups[data-state='open'] { animation: keys-groups-in 150ms var(--st-ease); }
 
 .keys-groups[data-state='closed'] { animation: keys-groups-out 120ms ease both; }

@@ -146,14 +146,6 @@
 .keys-note__value { color: var(--st-ink); font-weight: 500; }
 .keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .keys-pager-note { color: var(--st-ink-3); }
-@keyframes keys-groups-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes keys-groups-out {
-  from { opacity: 1; }
-  to { opacity: 0; transform: translateY(-4px) scale(0.99); }
-}
 
 /* 创建/编辑弹窗里的分组下拉（Select 的 option 插槽）：
    下拉项是 flex + justify-between，插槽内容必须能收缩，否则长组名会撑破左列、
