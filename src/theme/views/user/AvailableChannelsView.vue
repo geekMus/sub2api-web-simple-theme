@@ -75,14 +75,16 @@
                         </button>
                       </PopoverClose>
                     </div>
-                    <ChannelFilterFields
-                      v-model:platform-filter="platformFilter"
-                      v-model:group-filter="groupFilter"
-                      :platform-all-count="platformAllCount"
-                      :group-all-count="groupAllCount"
-                      :platform-options="platformOptions"
-                      :group-options="groupOptions"
-                    />
+                    <div class="ch-filter-popover__body">
+                      <ChannelFilterFields
+                        v-model:platform-filter="platformFilter"
+                        v-model:group-filter="groupFilter"
+                        :platform-all-count="platformAllCount"
+                        :group-all-count="groupAllCount"
+                        :platform-options="platformOptions"
+                        :group-options="groupOptions"
+                      />
+                    </div>
                     <div v-if="hasActiveFilters" class="ch-filter-popover__foot">
                       <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
                         <Icon name="refresh" size="xs" aria-hidden="true" />
@@ -649,7 +651,7 @@ onMounted(loadChannels)
   gap: 15px;
   width: min(340px, calc(100vw - 24px));
   max-height: min(70dvh, 520px);
-  overflow-y: auto;
+  overflow: hidden;
   padding: 14px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);

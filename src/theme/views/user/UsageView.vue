@@ -46,16 +46,26 @@
     <section class="st-section--tight usage-charts">
       <div class="st-shell">
         <div class="charts">
-          <article class="st-card st-card--pad chart chart--trend">
-            <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
-          </article>
+          <div class="charts__trend">
+            <article class="st-card st-card--pad chart chart--trend">
+              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+            </article>
+
+            <article class="st-card st-card--pad chart chart--endpoint">
+              <EndpointDistributionChart
+                :endpoint-stats="inboundEndpointStats"
+                :loading="endpointStatsLoading"
+                :visible-rows="2"
+              />
+            </article>
+          </div>
 
           <div class="charts__distribution">
             <article class="st-card st-card--pad chart chart--distribution">
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
-                :visible-rows="3"
+                :visible-rows="distributionVisibleRows"
                 show-series-markers
                 :loading="modelStatsLoading"
                 :show-source-toggle="false"
@@ -71,7 +81,7 @@
               <GroupDistributionChart
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
-                :visible-rows="3"
+                :visible-rows="distributionVisibleRows"
                 :loading="chartsLoading"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
@@ -171,18 +181,20 @@
                 </PopoverTrigger>
                 <PopoverPortal>
                   <PopoverContent class="st-colset__menu" align="end" :side-offset="6" :collision-padding="12">
-                    <button
-                      v-for="col in currentToggleableColumns"
-                      :key="col.key"
-                      type="button"
-                      :data-testid="'usage-column-toggle-' + col.key"
-                      class="st-colset__item"
-                      :aria-pressed="isCurrentColumnVisible(col.key)"
-                      @click="toggleCurrentColumn(col.key)"
-                    >
-                      <span>{{ col.label }}</span>
-                      <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
-                    </button>
+                    <div class="st-colset__list">
+                      <button
+                        v-for="col in currentToggleableColumns"
+                        :key="col.key"
+                        type="button"
+                        :data-testid="'usage-column-toggle-' + col.key"
+                        class="st-colset__item"
+                        :aria-pressed="isCurrentColumnVisible(col.key)"
+                        @click="toggleCurrentColumn(col.key)"
+                      >
+                        <span>{{ col.label }}</span>
+                        <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
+                      </button>
+                    </div>
                   </PopoverContent>
                 </PopoverPortal>
               </PopoverRoot>
@@ -326,6 +338,7 @@ import UserDateRangePicker from '@/theme/components/user/usage/UserDateRangePick
 import { clampUsageDateRange, getUsagePresetDates, isUsagePresetAvailable, type UsageDatePreset, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/theme/components/charts/GroupDistributionChart.vue'
+import EndpointDistributionChart from '@/theme/components/charts/EndpointDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/theme/components/user/UserErrorRequestsTable.vue'
@@ -1065,6 +1078,9 @@ const toggleCurrentColumn = (key: string) => {
 
 const showColumnDropdown = ref(false)
 
+// 分布表格最多显示 3 行，更多数据在表格内容区里滚动
+const distributionVisibleRows = 3
+
 const loadApiKeys = async () => {
   const firstPage = await keysAPI.list(1, 100)
   const keys = [...firstPage.items]
@@ -1289,49 +1305,48 @@ onUnmounted(() => {
 }
 
 .charts,
-.charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; }
+.charts__trend,
+.charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
+/* 趋势行：两张卡片等高，趋势图随高度伸缩 */
+.charts__trend { align-items: stretch; }
+/* 端点分布做得更紧凑，让这一行和下一行分布面板高度接近 */
+.chart--endpoint :deep(.distribution-layout) { --distribution-ring: clamp(96px, 26cqi, 120px); }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
 .chart :deep(.chart-box) { gap: 8px; }
-.chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 200px; min-height: 0; }
-.chart--distribution :deep(:is(.chart-skeleton, .chart-empty)) { height: 124px; min-height: 0; }
-.chart--distribution :deep(.distribution-layout) { --distribution-ring: clamp(82px, 22cqi, 108px); column-gap: 8px; }
-@container usage-charts (max-width: 999px) {
-  .chart--distribution :deep(.chart-box:has(.distribution-layout)) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    align-items: center;
-  }
-  .chart--distribution :deep(.distribution-layout) {
-    --distribution-ring: clamp(70px, 18cqi, 92px);
-    display: contents;
-  }
-  .chart--distribution :deep(.distribution-table-wrap) { grid-column: 1 / -1; }
-}
+.chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
+/* 分布面板与仪表盘保持同一套布局：环形图在上、表格在下，行数按屏宽自适应 */
 @container usage-charts (min-width: 680px) {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  .charts { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .charts__distribution { grid-template-columns: minmax(0, 1fr); }
-  .chart--distribution :deep(.distribution-layout) { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
-  .chart--distribution :deep(.distribution-ring) { justify-self: start; }
-  .chart--trend :deep(.chart-box) { height: 100%; }
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 200px; }
+  /* 趋势图与端点分布同一行：趋势图更宽；两者等高，趋势图随行高伸缩 */
+  .charts__trend { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .chart--trend { display: flex; flex-direction: column; }
+  .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: auto; min-height: 200px; }
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 /* 浮层根节点 Teleport 到 body，结构样式需要全局选择器；Reka 负责视口避让 */
+/* 根节点不滚动，只有内容区滚动，滚动条留在内容区内 */
 :global(.st-colset__menu) {
+  display: flex;
+  flex-direction: column;
   width: min(240px, calc(100vw - 24px));
   max-height: min(60dvh, 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 6px;
   border-radius: var(--st-r-md);
   border: 1px solid var(--st-line);
   background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
+}
+:global(.st-colset__list) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
 }
 :global([data-reka-popper-content-wrapper]:has(> .st-colset__menu)) { z-index: 100000020 !important; }
 :global(.st-colset__item) {

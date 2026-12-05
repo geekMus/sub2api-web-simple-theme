@@ -44,6 +44,7 @@
               <Icon v-if="modelValue.length === 0" name="check" size="sm" class="text-primary-500" />
             </button>
 
+            <div class="filter-dropdown__list">
             <button
               v-for="option in options"
               :key="option.value"
@@ -66,6 +67,7 @@
               <small v-if="option.count != null" class="text-xs text-gray-400">{{ formatCount(option.count) }}</small>
             </button>
             <p v-if="options.length === 0" class="px-4 py-3 text-center text-xs text-gray-400">{{ t('channelMonitorV2.filters.empty') }}</p>
+            </div>
           </div>
         </PopoverContent>
       </PopoverPortal>
@@ -154,7 +156,11 @@ function formatCount(value: number) {
 }
 
 .filter-dropdown {
-  @apply w-max min-w-[200px] max-h-[min(50vh,360px)] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800;
+  @apply flex w-max min-w-[200px] max-h-[min(50vh,360px)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800;
+}
+.filter-dropdown__list {
+  @apply min-h-0 flex-1 overflow-y-auto;
+  overscroll-behavior: contain;
 }
 
 .dropdown-item {

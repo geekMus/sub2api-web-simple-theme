@@ -29,6 +29,7 @@ const zh: Dict = {
   'auth.login.submitting': '正在登录…',
   'auth.login.passkey': '用通行密钥登录',
   'auth.login.passkeyBusy': '正在验证…',
+  'auth.login.rememberAccount': '记住账号',
 
   // 注册
   'auth.register.eyebrow': '开通 API 密钥',
@@ -97,6 +98,7 @@ const en: Dict = {
   'auth.login.submitting': 'Signing in…',
   'auth.login.passkey': 'Sign in with a passkey',
   'auth.login.passkeyBusy': 'Verifying…',
+  'auth.login.rememberAccount': 'Remember account',
 
   'auth.register.eyebrow': 'GET A KEY',
   'auth.register.title': 'Create your key',

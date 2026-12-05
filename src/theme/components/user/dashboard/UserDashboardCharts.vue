@@ -21,6 +21,9 @@ const emit = defineEmits<{ refresh: [] }>()
 const { t, locale } = useI18n()
 const { c } = useUserCoreCopy()
 
+// 最多显示 4 行，更多数据在表格内容区里滚动
+const visibleRows = 4
+
 const rangeOptions = [
   { value: 'today', label: 'dates.today' },
   { value: 'yesterday', label: 'dates.yesterday' },
@@ -53,7 +56,7 @@ const trendForChart = computed(() => {
     <article class="st-card st-card--pad dash-charts__panel dash-charts__models" :aria-busy="loading">
       <ModelDistributionChart
         :model-stats="failed ? [] : models"
-        :visible-rows="4"
+        :visible-rows="visibleRows"
         :loading="loading"
         :show-account-cost="false"
         :enable-breakdown="false"
@@ -88,7 +91,7 @@ const trendForChart = computed(() => {
 }
 .dash-charts__panel { min-width: 0; padding: 14px 16px; }
 .dash-charts__panel :deep(.chart-box) { gap: 8px; }
-.dash-charts__panel :deep(.chart-line) { height: 176px; }
+.dash-charts__panel :deep(.chart-line) { height: 212px; }
 .dash-charts__panel :deep(.chart-doughnut) { width: 150px; max-width: 150px; height: 150px; }
 .dash-charts__panel :deep(.chart-body) { gap: 14px; }
 .dash-charts__panel :deep(.chart-tablewrap) { max-height: 180px; }
