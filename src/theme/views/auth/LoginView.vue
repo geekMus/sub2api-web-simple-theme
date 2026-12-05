@@ -53,7 +53,12 @@
           </div>
         </div>
 
-        <div v-if="captchaEnabled" class="auth-captcha st-reveal" style="--i: 3">
+        <label class="auth-remember st-reveal" style="--i: 3">
+          <input v-model="rememberAccount" type="checkbox" :disabled="authActionDisabled" />
+          <span class="auth-remember__text">{{ c('auth.login.rememberAccount') }}</span>
+        </label>
+
+        <div v-if="captchaEnabled" class="auth-captcha st-reveal" style="--i: 4">
           <TurnstileWidget
             ref="turnstileRef"
             :turnstile-enabled="turnstileEnabled"
@@ -75,7 +80,7 @@
           type="submit"
           :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
           class="st-btn st-btn--primary st-btn--lg auth-form__submit st-reveal"
-          style="--i: 4"
+          style="--i: 5"
         >
           <svg v-if="isLoading" class="auth-spinner" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -104,7 +109,7 @@
         />
       </form>
 
-      <section v-if="showPasskeyLogin || showOAuthLogin" class="auth-alt st-reveal" style="--i: 5">
+      <section v-if="showPasskeyLogin || showOAuthLogin" class="auth-alt st-reveal" style="--i: 6">
         <p class="st-rule-title auth-alt__rule">{{ c('auth.login.or') }}</p>
         <div class="auth-alt__list">
           <button
@@ -284,6 +289,40 @@ const formData = reactive({
   password: ''
 })
 
+/** 记住账号：只存邮箱，绝不存密码；默认不勾选。 */
+const REMEMBER_EMAIL_KEY = 'st-login-remember-email'
+const rememberAccount = ref(false)
+
+function loadRememberedEmail(): void {
+  try {
+    const stored = localStorage.getItem(REMEMBER_EMAIL_KEY)
+    if (stored) {
+      formData.email = stored
+      rememberAccount.value = true
+    }
+  } catch {
+    // 隐私模式等场景下 localStorage 不可用，忽略即可
+  }
+}
+
+function persistRememberedEmail(): void {
+  try {
+    if (rememberAccount.value && formData.email.trim()) {
+      localStorage.setItem(REMEMBER_EMAIL_KEY, formData.email.trim())
+    } else {
+      localStorage.removeItem(REMEMBER_EMAIL_KEY)
+    }
+  } catch {
+    // 同上，存不了就当作没勾选
+  }
+}
+
+watch(rememberAccount, (checked) => {
+  if (!checked) {
+    try { localStorage.removeItem(REMEMBER_EMAIL_KEY) } catch { /* ignore */ }
+  }
+})
+
 const errors = reactive({
   email: '',
   password: '',
@@ -326,6 +365,8 @@ watch(validationToastMessage, (value, previousValue) => {
 // ==================== Lifecycle ====================
 
 onMounted(async () => {
+  loadRememberedEmail()
+
   const expiredFlag = sessionStorage.getItem('auth_expired')
   if (expiredFlag) {
     sessionStorage.removeItem('auth_expired')
@@ -552,6 +593,9 @@ async function handleLogin(): Promise<void> {
       return
     }
 
+    // 登录成功后再落盘邮箱：失败或需要 2FA 时不保存
+    persistRememberedEmail()
+
     // Show success toast
     clearAllAffiliateReferralCodes()
     appStore.showSuccess(t('auth.loginSuccess'))
@@ -687,6 +731,49 @@ function handle2FACancel(): void {
 </script>
 
 <style scoped>
+.auth-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  color: var(--st-ink-2);
+  font-size: 0.82rem;
+  cursor: pointer;
+  user-select: none;
+}
+.auth-remember:hover { color: var(--st-ink); }
+.auth-remember input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--st-line-2);
+  border-radius: 5px;
+  background: var(--st-bg);
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+}
+.auth-remember input:hover { border-color: var(--st-ink-3); }
+.auth-remember input:checked {
+  border-color: var(--st-brand);
+  background: var(--st-brand);
+}
+.auth-remember input:checked::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--st-brand-ink, #fff);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.auth-remember input:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
+.auth-remember input:disabled { opacity: 0.5; cursor: not-allowed; }
 .fade-enter-active,
 .fade-leave-active {
   transition: all 0.3s ease;
