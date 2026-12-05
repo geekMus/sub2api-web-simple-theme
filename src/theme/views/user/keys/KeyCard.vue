@@ -111,7 +111,10 @@
         </div>
         <div v-if="vm.isColumnVisible('current_concurrency')" class="keys__metric">
           <dt>{{ vm.c('usercore.keys.concurrency') }}</dt>
-          <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
+          <dd>
+            <span v-if="row.current_concurrency" data-test="current-concurrency" class="st-num">{{ row.current_concurrency }}</span>
+            <span v-else data-test="current-concurrency" class="st-num keys__fact-muted">{{ vm.lc('不限制', 'Unlimited') }}</span>
+          </dd>
         </div>
         <div v-if="vm.isColumnVisible('expires_at')" class="keys__metric">
           <dt>{{ vm.c('usercore.keys.expires') }}</dt>
