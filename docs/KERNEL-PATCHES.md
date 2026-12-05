@@ -31,6 +31,7 @@
 | `utils/keyGroupProviders.ts` | 增加 `groupMatchesKeyProvider`，`composite` 匹配所有厂商 | 创建密钥时可选混合平台分组 |
 | `utils/proxyExpiry.ts` | 注释措辞调整 | 项目不写单元测试 |
 | `utils/siteBillingMode.ts` | 计费能力支持 `purchase_subscription_enabled`，关闭时返回 `recharge_only` | 与后台开关保持一致 |
+| `style.css` | `html` / `body` 首屏底色改为主题画布色（亮 `#f4f4f6`、暗 `#101010`） | 消除 `.st-root` 挂载前露出的 Tailwind 深蓝 `dark-950` 闪屏 |
 
 ## 本地新增文件
 
