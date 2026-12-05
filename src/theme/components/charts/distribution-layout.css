@@ -1,7 +1,7 @@
 /* Model and group distributions share the same panel-width layout. */
 .distribution-panel { container: distribution / inline-size; }
 .distribution-layout {
-  --distribution-ring: clamp(104px, 25cqi, 176px);
+  --distribution-ring: clamp(140px, 32cqi, 176px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;

@@ -173,7 +173,8 @@ const chartOption = computed(() => {
     tooltip: {
       trigger: 'axis',
       triggerOn: 'mousemove|click',
-      appendToBody: true,
+      appendToBody: false,
+      confine: true,
       className: 'chart-echarts-tooltip',
       backgroundColor: 'transparent',
       borderWidth: 0,

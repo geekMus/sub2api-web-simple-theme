@@ -7,13 +7,29 @@
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0" class="chart-line">
-      <VChart
-        class="chart-echart-line"
-        :option="lineOption"
-        autoresize
-        role="img"
-        :aria-label="t('dashboard.tokenUsageTrend')"
-      />
+      <div class="chart-line__legend" role="group" :aria-label="t('dashboard.tokenUsageTrend')">
+        <button
+          v-for="item in legendItems"
+          :key="item.key"
+          type="button"
+          class="chart-line__legend-item"
+          :class="{ 'chart-line__legend-item--off': !selectedSeries[item.key] }"
+          :aria-pressed="selectedSeries[item.key]"
+          @click="toggleSeries(item.key)"
+        >
+          <span class="chart-line__legend-dot" :style="{ backgroundColor: item.color }" aria-hidden="true"></span>
+          <span class="chart-line__legend-label">{{ item.label }}</span>
+        </button>
+      </div>
+      <div class="chart-line__chart">
+        <VChart
+          class="chart-echart-line"
+          :option="lineOption"
+          autoresize
+          role="img"
+          :aria-label="t('dashboard.tokenUsageTrend')"
+        />
+      </div>
     </div>
     <div
       v-else
@@ -25,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
@@ -95,9 +111,33 @@ const chartColors = computed(() => ({
   cacheHitRate: chartTokens.value.cacheHitRate
 }))
 
+type SeriesKey = 'input' | 'output' | 'cacheCreation' | 'cacheRead' | 'hitRate'
+
+const selectedSeries = reactive<Record<SeriesKey, boolean>>({
+  input: true,
+  output: true,
+  cacheCreation: true,
+  cacheRead: true,
+  hitRate: true,
+})
+
+const legendItems = computed(() => [
+  { key: 'input' as const, label: t('dashboard.input'), color: chartColors.value.input },
+  { key: 'output' as const, label: t('dashboard.output'), color: chartColors.value.output },
+  { key: 'cacheCreation' as const, label: t('usage.cacheCreationTokensLabel'), color: chartColors.value.cacheCreation },
+  { key: 'cacheRead' as const, label: t('usage.cacheReadTokensLabel'), color: chartColors.value.cacheRead },
+  { key: 'hitRate' as const, label: t('usage.cacheHitRate'), color: chartColors.value.cacheHitRate },
+])
+
+function toggleSeries(key: SeriesKey): void {
+  selectedSeries[key] = !selectedSeries[key]
+}
+
+const toPairs = (values: number[]): Array<[number, number]> => values.map((value, index) => [index, value])
+
 const lineSeries = (
   name: string,
-  data: Array<number | null>,
+  data: Array<number | null | [number, number]>,
   color: string,
   area = false,
   yAxisIndex = 0,
@@ -107,9 +147,10 @@ const lineSeries = (
   yAxisIndex,
   data,
   smooth: 0.35,
-  showSymbol: data.length <= 2,
+  showSymbol: true,
   symbol: 'circle' as const,
   symbolSize: 4,
+  emphasis: { scale: 1.35 },
   lineStyle: { width: 2, color },
   itemStyle: { color },
   ...(area ? { areaStyle: { color, opacity: 0.1 } } : {}),
@@ -135,51 +176,54 @@ const lineOption = computed(() => {
   const hitColor = chartColors.value.cacheHitRate
   return {
     animation: !themeUpdating.value,
-    grid: { left: 4, right: 8, top: 48, bottom: 2, containLabel: true },
-    legend: {
-      top: 0,
-      left: 'center',
-      icon: 'circle',
-      itemWidth: 8,
-      itemHeight: 8,
-      itemGap: 12,
-      textStyle: { color: text, fontSize: 11 },
-      data: [names.input, names.output, names.cacheCreation, names.cacheRead, names.hitRate],
-    },
+    grid: { left: 4, right: 8, top: 8, bottom: 2, containLabel: true },
     tooltip: {
-      trigger: 'axis',
+      trigger: 'item',
       triggerOn: 'mousemove|click',
-      appendToBody: true,
+      appendToBody: false,
+      confine: false,
+      position: 'top',
       className: 'chart-echarts-tooltip',
-      backgroundColor: 'transparent',
-      borderWidth: 0,
-      padding: 0,
-      extraCssText: 'box-shadow:none;padding:0;background:transparent;max-width:calc(100vw - 40px);white-space:normal;',
-      axisPointer: { type: 'line', lineStyle: { color: chartTokens.value.border, width: 1 } },
+      backgroundColor: chartTokens.value.ink,
+      borderColor: chartTokens.value.border,
+      borderWidth: 1,
+      padding: 9,
+      borderRadius: 8,
+      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
       formatter: (params: any) => {
-        const items = Array.isArray(params) ? params : [params]
-        const index = items[0]?.dataIndex ?? 0
+        const index = Array.isArray(params.value) ? Number(params.value[0]) : (params.dataIndex ?? 0)
         const point = points[index]
-        const rows = items.map((item: any) => {
-          const value = Number(item.value)
-          const formatted = item.seriesName === names.hitRate
-            ? formatPercent(value, 1)
-            : formatTokens(value)
-          return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.seriesName)}: ${escapeHtml(formatted)}</span></div>`
-        }).join('')
+        const rows = legendItems.value
+          .filter((item) => selectedSeries[item.key])
+          .map((item) => {
+            const value = item.key === 'input' ? point.input_tokens
+              : item.key === 'output' ? point.output_tokens
+              : item.key === 'cacheCreation' ? point.cache_creation_tokens
+              : item.key === 'cacheRead' ? point.cache_read_tokens
+              : hitRate[index]
+            const formatted = item.key === 'hitRate' ? formatPercent(value, 1) : formatTokens(value)
+            return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.label)}: ${escapeHtml(formatted)}</span></div>`
+          }).join('')
         const footer = point
           ? `<div class="chart-echarts-tip__footer">${escapeHtml(t('dashboard.actual'))}: $${escapeHtml(formatCost(point.actual_cost))} | ${escapeHtml(t('dashboard.standard'))}: $${escapeHtml(formatCost(point.cost))}</div>`
           : ''
-        return `<div class="chart-echarts-tip"><p class="chart-echarts-tip__title">${escapeHtml(items[0]?.axisValueLabel ?? labels[index])}</p>${rows}${footer}</div>`
+        return `<div class="chart-echarts-body"><p class="chart-echarts-tip__title">${escapeHtml(labels[Math.round(index)] ?? '')}</p>${rows}${footer}</div>`
       },
     },
     xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: labels,
+      type: 'value',
+      min: 0,
+      max: Math.max(1, labels.length - 1),
+      minInterval: 1,
       axisTick: { show: false },
       axisLine: { lineStyle: { color: grid } },
-      axisLabel: { color: text, fontSize: 10, hideOverlap: true },
+      axisLabel: {
+        color: text,
+        fontSize: 10,
+        hideOverlap: true,
+        formatter: (value: number) => labels[Math.round(value)] ?? '',
+      },
       splitLine: { show: false },
     },
     yAxis: [
@@ -202,15 +246,20 @@ const lineOption = computed(() => {
       },
     ],
     series: [
-      lineSeries(names.input, points.map((point) => point.input_tokens), chartColors.value.input, true),
-      lineSeries(names.output, points.map((point) => point.output_tokens), chartColors.value.output, true),
-      lineSeries(names.cacheCreation, points.map((point) => point.cache_creation_tokens), chartColors.value.cacheCreation, true),
-      lineSeries(names.cacheRead, points.map((point) => point.cache_read_tokens), chartColors.value.cacheRead, true),
+      { key: 'input' as const, series: lineSeries(names.input, toPairs(points.map((point) => point.input_tokens)), chartColors.value.input, true) },
+      { key: 'output' as const, series: lineSeries(names.output, toPairs(points.map((point) => point.output_tokens)), chartColors.value.output, true) },
+      { key: 'cacheCreation' as const, series: lineSeries(names.cacheCreation, toPairs(points.map((point) => point.cache_creation_tokens)), chartColors.value.cacheCreation, true) },
+      { key: 'cacheRead' as const, series: lineSeries(names.cacheRead, toPairs(points.map((point) => point.cache_read_tokens)), chartColors.value.cacheRead, true) },
       {
-        ...lineSeries(names.hitRate, hitRate, hitColor, false, 1),
-        lineStyle: { width: 2, type: 'dashed', color: hitColor },
+        key: 'hitRate' as const,
+        series: {
+          ...lineSeries(names.hitRate, toPairs(hitRate), hitColor, false, 1),
+          lineStyle: { width: 2, type: 'dashed', color: hitColor },
+        },
       },
-    ],
+    ]
+      .filter((item) => selectedSeries[item.key])
+      .map((item) => item.series),
   }
 })
 function formatTokens(value: number): string {
@@ -257,8 +306,16 @@ function formatCost(value: number): string {
 .chart-link { color: var(--st-brand-text); }
 .chart-link:hover { text-decoration: underline; }
 .chart-state, .chart-empty { display: flex; align-items: center; justify-content: center; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
-.chart-line { position: relative; height: 220px; min-width: 0; }
-.chart-echart-line { width: 100%; height: 100%; }
+.chart-line { display: flex; flex-direction: column; gap: 8px; position: relative; height: 240px; min-width: 0; }
+.chart-line__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.chart-line__legend-item { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 11px; color: var(--st-ink-2); cursor: pointer; }
+.chart-line__legend-item:hover { color: var(--st-ink); }
+.chart-line__legend-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.chart-line__legend-label { text-decoration: none; }
+.chart-line__legend-item--off .chart-line__legend-label { color: var(--st-ink-3); text-decoration: line-through; }
+.chart-line__legend-item--off .chart-line__legend-dot { opacity: 0.35; }
+.chart-line__chart { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: visible; }
+.chart-echart-line { width: 100%; height: 100%; overflow: visible; }
 @media (min-width: 640px) {
   .chart-body { flex-direction: row; gap: 22px; }
   .chart-doughnut { width: 190px; }
