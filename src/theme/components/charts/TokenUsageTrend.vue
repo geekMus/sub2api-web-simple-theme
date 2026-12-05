@@ -152,7 +152,7 @@ const lineSeries = (
   showSymbol: true,
   symbol: 'circle' as const,
   symbolSize: 4,
-  emphasis: { scale: 1.35 },
+  emphasis: { scale: 1.8 },
   lineStyle: { width: 2, color },
   itemStyle: { color },
   ...(area ? { areaStyle: { color, opacity: 0.1 } } : {}),
@@ -193,7 +193,7 @@ const lineOption = computed(() => {
       borderRadius: 8,
       textStyle: { color: chartTokens.value.bg, fontSize: 12 },
       extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
-      axisPointer: { type: 'line', lineStyle: { color: chartTokens.value.border, width: 1 } },
+      axisPointer: { type: 'line', snap: true, lineStyle: { color: chartTokens.value.border, width: 1 } },
       formatter: (params: any) => {
         const items = Array.isArray(params) ? params : [params]
         const index = Math.round(Number(items[0]?.dataIndex ?? 0))

@@ -90,28 +90,13 @@ async function bootstrap() {
     })
   }
 
-  // 提示一旦隐藏，扇区/数据点高亮必须同步撤掉（ECharts 默认不会）。
+  // 提示一旦隐藏（ECharts 自己收起也算），用原生 action 撤掉高亮，保证两者同生同灭。
   const syncChartFeedback = (): void => {
     document.querySelectorAll<HTMLElement>(CHART_SELECTOR).forEach((node) => {
       const chart = chartOf(node)
       if (!chart || syncedCharts.has(chart)) return
       syncedCharts.add(chart)
       chart.on('hideTip', () => { chart.dispatchAction({ type: 'downplay' }) })
-      let pending = 0
-      const observer = new MutationObserver(() => {
-        if (pending) return
-        pending = requestAnimationFrame(() => {
-          pending = 0
-          const tip = node.querySelector<HTMLElement>('.chart-echarts-tooltip')
-          if (!tip) return
-          // ECharts 隐藏 tooltip 时可能用 visibility/opacity 而不是 display:none
-          const style = getComputedStyle(tip)
-          if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
-            chart.dispatchAction({ type: 'downplay' })
-          }
-        })
-      })
-      observer.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
     })
   }
 
