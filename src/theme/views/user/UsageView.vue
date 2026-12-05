@@ -1070,7 +1070,7 @@ const showColumnDropdown = ref(false)
 
 // 桌面端面板更高：分布表格多给几行，行数多时在表格内部滚动
 const isWideDistribution = useMediaQuery('(min-width: 1024px)')
-const distributionVisibleRows = computed(() => (isWideDistribution.value ? 6 : 3))
+const distributionVisibleRows = computed(() => (isWideDistribution.value ? 6 : 4))
 
 const loadApiKeys = async () => {
   const firstPage = await keysAPI.list(1, 100)
@@ -1300,21 +1300,7 @@ onUnmounted(() => {
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
 .chart :deep(.chart-box) { gap: 8px; }
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
-.chart--distribution :deep(:is(.chart-skeleton, .chart-empty)) { height: 124px; min-height: 0; }
-.chart--distribution :deep(.distribution-layout) { --distribution-ring: clamp(82px, 22cqi, 108px); column-gap: 8px; }
-@container usage-charts (max-width: 999px) {
-  .chart--distribution :deep(.chart-box:has(.distribution-layout)) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    align-items: center;
-  }
-  .chart--distribution :deep(.distribution-layout) {
-    --distribution-ring: clamp(70px, 18cqi, 92px);
-    display: contents;
-  }
-  .chart--distribution :deep(.distribution-table-wrap) { grid-column: 1 / -1; }
-}
+/* 分布面板与仪表盘保持同一套布局：环形图在上、表格在下，行数按屏宽自适应 */
 @container usage-charts (min-width: 680px) {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
