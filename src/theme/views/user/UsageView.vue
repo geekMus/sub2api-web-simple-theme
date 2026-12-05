@@ -1294,7 +1294,7 @@ onUnmounted(() => {
 }
 
 .charts,
-.charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; }
+.charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
 .chart :deep(.chart-box) { gap: 8px; }
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
@@ -1307,8 +1307,8 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: minmax(0, 1fr); }
   .chart--distribution :deep(.distribution-layout) { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
   .chart--distribution :deep(.distribution-ring) { justify-self: start; }
-  .chart--trend :deep(.chart-box) { height: 100%; }
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 200px; }
+  /* 趋势图固定高度，不再被右侧两个分布面板撑高 */
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 280px; }
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }

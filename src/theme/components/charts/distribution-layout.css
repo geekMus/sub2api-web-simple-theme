@@ -26,6 +26,8 @@
 .distribution-table-scroll {
   max-height: 246px;
   overflow: auto;
+  /* 行卡片与滚动条之间留一点空隙，避免贴边 */
+  padding-inline-end: 6px;
 }
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
