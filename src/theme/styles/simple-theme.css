@@ -558,78 +558,16 @@ body:has(.st-root) {
 
 /* ------------------------------------------------------------------ 动效 */
 
-/* 亮转暗：暗色新快照从点击点向外展开；暗转亮：暗色旧快照向点击点收回，露出亮色。
-   两个方向都只改 clip-path（合成层完成），不触发布局/整页重绘。 */
+/* 主题动画由 theme-switch-animation 注入；切换期间只冻结页面自身的颜色过渡。 */
 :root[data-theme-updating],
 :root[data-theme-updating] *,
 :root[data-theme-updating] *::before,
 :root[data-theme-updating] *::after {
   transition: none !important;
 }
-:root[data-theme-transition]::view-transition {
-  pointer-events: none;
-  /* 用切换前的页面底色兜住快照建立/交接的空档，避免露出新主题形成白闪 */
-  background-color: var(--theme-canvas-fallback, transparent);
-}
-:root[data-theme-transition] .st-marquee__track,
-:root[data-theme-transition] .st-skeleton { animation-play-state: paused; }
-:root[data-theme-transition]::view-transition-group(root),
-:root[data-theme-transition]::view-transition-image-pair(root),
-:root[data-theme-transition]::view-transition-old(root),
-:root[data-theme-transition]::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* 每个方向只声明一个动画名，避免 shorthand 与 animation-name 分开时
-   在首帧短暂套用另一组 keyframes，造成「先闪一下对侧主题」。 */
-:root[data-theme-transition='expand']::view-transition-old(root),
-:root[data-theme-transition='contract']::view-transition-new(root) {
-  z-index: 0;
-}
-:root[data-theme-transition='expand']::view-transition-new(root) {
-  z-index: 1;
-  clip-path: var(--theme-clip-small);
-  will-change: clip-path;
-  animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
-}
-/* 暗转亮用「新亮色快照上的反向圆形遮罩」实现，而不是裁剪旧快照：
-   旧快照保持完整静态，遮罩中心透明处露出旧暗色，半径从大到小收缩。 */
-@property --theme-hole-radius {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-:root[data-theme-transition='contract']::view-transition {
-  /* 快照交接空档的兜底色，贴近旧暗色页面 */
-  background-color: #1c1c1c;
-}
-:root[data-theme-transition='contract']::view-transition-old(root) {
-  z-index: 0;
-  animation: none;
-}
-:root[data-theme-transition='contract']::view-transition-new(root) {
-  z-index: 1;
-  mask-image: radial-gradient(
-    circle at var(--theme-hole-x, 50%) var(--theme-hole-y, 50%),
-    transparent calc(var(--theme-hole-radius) - 1px),
-    #000 calc(var(--theme-hole-radius) + 1px)
-  );
-  mask-repeat: no-repeat;
-  mask-size: 100% 100%;
-  animation: st-theme-radius-hole 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
-}
-@keyframes st-theme-radius-hole {
-  from { --theme-hole-radius: var(--theme-hole-large, 0px); }
-  to { --theme-hole-radius: 0px; }
-}
-@keyframes st-theme-radius {
-  from { clip-path: var(--theme-clip-small); }
-  to { clip-path: var(--theme-clip-large); }
-}
-@keyframes st-theme-radius-out {
-  from { clip-path: var(--theme-clip-large); }
-  to { clip-path: var(--theme-clip-small); }
-}
+:root[data-theme-updating]::view-transition { pointer-events: none; }
+:root[data-theme-updating] .st-marquee__track,
+:root[data-theme-updating] .st-skeleton { animation-play-state: paused; }
 
 /**
  * 入场动画必须「失败也可见」：
