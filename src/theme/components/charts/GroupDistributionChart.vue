@@ -42,7 +42,7 @@
             </tr>
           </thead>
           <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
-            <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
+            <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t chart-tr distribution-row"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer chart-tr--click' : ''"
@@ -56,7 +56,7 @@
                   <span class="distribution-series">
                     <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span class="distribution-series__dot" :style="{ backgroundColor: seriesColor(group.group_name || String(group.group_id)) }" aria-hidden="true"></span>
                     <span class="distribution-series__name">{{ group.group_name || t('admin.dashboard.noGroup') }}</span>
                   </span>
                 </td>
@@ -109,6 +109,7 @@ import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
+import { createSeriesColorMap } from './seriesColors'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -216,24 +217,15 @@ const toggleBreakdown = async (type: string, id: number | string) => {
   }
 }
 
-const chartColors = computed(() => [
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.danger,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3,
-  chartTokens.value.brandText,
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3
-])
+const seriesColorMap = computed(() =>
+  createSeriesColorMap(
+    displayGroupStats.value.map((group) => group.group_name || String(group.group_id)),
+    chartTokens.value,
+  ),
+)
 
-function seriesColor(index: number) {
-  const colors = chartColors.value
-  return colors[index % colors.length]
+function seriesColor(name: string) {
+  return seriesColorMap.value.get(name) ?? chartTokens.value.ink3
 }
 
 const displayGroupStats = computed(() => {
@@ -256,7 +248,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: displayGroupStats.value.map((_, index) => seriesColor(index)),
+        backgroundColor: displayGroupStats.value.map((group) => seriesColor(group.group_name || String(group.group_id))),
         borderWidth: 0
       }
     ]

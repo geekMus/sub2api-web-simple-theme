@@ -57,7 +57,7 @@
             </tr>
           </thead>
           <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
-            <template v-for="(model, index) in displayModelStats" :key="model.model">
+            <template v-for="model in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr distribution-row"
                 :class="enableBreakdown ? 'cursor-pointer chart-tr--click' : ''"
@@ -71,7 +71,7 @@
                   <span class="distribution-series">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(model.model) }" aria-hidden="true"></span>
                     <span class="distribution-series__name">{{ model.model }}</span>
                   </span>
                 </td>
@@ -198,6 +198,7 @@ import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
+import { createSeriesColorMap } from './seriesColors'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -336,24 +337,12 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = computed(() => [
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.danger,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3,
-  chartTokens.value.brandText,
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3
-])
+const seriesColorMap = computed(() =>
+  createSeriesColorMap(displayModelStats.value.map((model) => model.model), chartTokens.value),
+)
 
-function seriesColor(index: number) {
-  const colors = chartColors.value
-  return colors[index % colors.length]
+function seriesColor(name: string) {
+  return seriesColorMap.value.get(name) ?? chartTokens.value.ink3
 }
 
 const displayModelStats = computed(() => {
@@ -381,7 +370,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: displayModelStats.value.map((_, index) => seriesColor(index)),
+        backgroundColor: displayModelStats.value.map((model) => seriesColor(model.model)),
         borderWidth: 0
       }
     ]
@@ -393,13 +382,14 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.value.slice(0, props.rankingItems.length)
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
     data.push(otherRankingItem.value.actual_cost)
-    backgroundColor.push(chartTokens.value.ink3)
   }
+
+  const rankingColors = createSeriesColorMap(labels, chartTokens.value)
+  const backgroundColor = labels.map((label) => rankingColors.get(label) ?? chartTokens.value.ink3)
 
   return {
     labels,
