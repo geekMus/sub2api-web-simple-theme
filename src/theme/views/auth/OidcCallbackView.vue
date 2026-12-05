@@ -252,7 +252,6 @@ import PendingOAuthCreateAccountForm, {
   type PendingOAuthCreateAccountPayload
 } from '@/theme/components/auth/PendingOAuthCreateAccountForm.vue'
 import { apiClient } from '@/api/client'
-import { consumeOAuthPending } from '@/theme/utils/oauthPending'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   completeOIDCOAuthRegistration,
@@ -776,12 +775,6 @@ onMounted(async () => {
   void loadProviderName()
 
   const params = parseFragmentParams()
-  // 防登录 CSRF：拒绝不是本标签页发起的 legacy fragment 登录
-  if (params.get('access_token') && !consumeOAuthPending('oidc')) {
-    appStore.showError(t('auth.oauth.invalidCallbackHint'))
-    await router.replace('/login')
-    return
-  }
   const legacyLogin = readLegacyFragmentLogin(params)
   const legacyPendingToken = params.get('pending_oauth_token')?.trim() || ''
   const error = params.get('error')

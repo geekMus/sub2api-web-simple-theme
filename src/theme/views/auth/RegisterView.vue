@@ -326,7 +326,6 @@ import WechatOAuthSection from '@/theme/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/theme/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementPrompt from '@/theme/components/auth/LoginAgreementPrompt.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
-import { markOAuthPending } from '@/theme/utils/oauthPending'
 import TurnstileWidget from '@/theme/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -828,8 +827,6 @@ async function acquireActionProof(): Promise<boolean> {
 
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   if (registrationActionDisabled.value) return
-  // 记录发起标记：回调页只接受本标签页发起的 OAuth 结果
-  markOAuthPending(request.provider)
 
   if (!actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)
