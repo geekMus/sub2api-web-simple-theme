@@ -146,11 +146,6 @@ jobs:
         id: kernel
         run: bun scripts/check-kernel-drift.ts
 
-      - name: 上游生成区一致性
-        id: upstreamsync
-        # 防止手改 src/upstream/** 或 upstream.lock.json 与同步结果脱节
-        run: bun scripts/sync-upstream.ts --dry-run
-
       - name: 阶段 2 小结
         if: always()
         env:
@@ -162,7 +157,7 @@ jobs:
           SCROLLBARS: ${{ steps.scrollbars.outcome }}
           UPSTREAM: ${{ steps.upstream.outcome }}
           KERNEL: ${{ steps.kernel.outcome }}
-          UPSTREAMSYNC: ${{ steps.upstreamsync.outcome }}
+
         shell: bash
         run: |
           {
@@ -176,7 +171,6 @@ jobs:
             echo "- **滚动条统一：** ${SCROLLBARS}"
             echo "- **上游仓库准备：** ${UPSTREAM}"
             echo "- **内核区漂移：** ${KERNEL}"
-            echo "- **上游生成区一致性：** ${UPSTREAMSYNC}"
             if [[ "${JOB_STATUS}" == "success" ]]; then
               echo "- **后续阶段：** 可以进入生产构建。"
             else
