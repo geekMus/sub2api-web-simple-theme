@@ -106,6 +106,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
+import { sideTooltipPosition } from './positionTooltip'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -290,7 +291,7 @@ const doughnutOption = computed(() => {
       triggerOn: 'mousemove|click',
       appendToBody: false,
       confine: false,
-      position: 'top',
+      position: sideTooltipPosition,
       className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
       borderColor: chartTokens.value.border,
@@ -310,6 +311,8 @@ const doughnutOption = computed(() => {
         label: { show: false },
         labelLine: { show: false },
         emphasis: { scale: false },
+        selectedMode: 'single',
+        selectedOffset: 8,
         data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
       },
     ],

@@ -70,6 +70,14 @@ async function bootstrap() {
   // 等待路由器完成初始导航后再挂载，避免竞态条件导致的空白渲染
   await router.isReady()
   app.mount('#app')
+
+  // ECharts 的 HTML tooltip 在触摸滚动/页面滚动时不会自动收起，
+  // 这里在滚动时隐藏所有图表 tooltip；下一次触发时 ECharts 会重新写出样式。
+  window.addEventListener('scroll', () => {
+    document.querySelectorAll<HTMLElement>('.chart-echarts-tooltip').forEach((node) => {
+      if (node.style.display !== 'none') node.style.display = 'none'
+    })
+  }, { capture: true, passive: true })
 }
 
 /** 启动失败时的最小兜底页：避免 #app 空白导致白屏且用户拿不到任何信息。 */

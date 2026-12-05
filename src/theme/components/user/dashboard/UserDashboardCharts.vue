@@ -88,7 +88,7 @@ const trendForChart = computed(() => {
 }
 .dash-charts__panel { min-width: 0; padding: 14px 16px; }
 .dash-charts__panel :deep(.chart-box) { gap: 8px; }
-.dash-charts__panel :deep(.chart-line) { height: 176px; }
+.dash-charts__panel :deep(.chart-line) { height: 212px; }
 .dash-charts__panel :deep(.chart-doughnut) { width: 150px; max-width: 150px; height: 150px; }
 .dash-charts__panel :deep(.chart-body) { gap: 14px; }
 .dash-charts__panel :deep(.chart-tablewrap) { max-height: 180px; }

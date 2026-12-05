@@ -169,7 +169,7 @@ const chartOption = computed(() => {
   })
   return {
     animation: true,
-    grid: { left: 4, right: 4, top: 8, bottom: 2, containLabel: true },
+    grid: { left: 4, right: 4, top: 8, bottom: 2, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
     tooltip: {
       trigger: 'axis',
       triggerOn: 'mousemove|click',

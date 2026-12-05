@@ -195,6 +195,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
+import { sideTooltipPosition } from './positionTooltip'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -471,7 +472,7 @@ const doughnutOption = computed(() => {
       triggerOn: 'mousemove|click',
       appendToBody: false,
       confine: false,
-      position: 'top',
+      position: sideTooltipPosition,
       className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
       borderColor: chartTokens.value.border,
@@ -479,7 +480,7 @@ const doughnutOption = computed(() => {
       padding: 9,
       borderRadius: 8,
       textStyle: { color: chartTokens.value.bg, fontSize: 12 },
-      extraCssText: 'box-shadow:var(--st-shadow-3);max-width:calc(100vw - 40px);white-space:normal;',
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
       formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, asCost),
     },
     series: [
@@ -491,6 +492,8 @@ const doughnutOption = computed(() => {
         label: { show: false },
         labelLine: { show: false },
         emphasis: { scale: false },
+        selectedMode: 'single',
+        selectedOffset: 8,
         data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
       },
     ],
@@ -512,7 +515,7 @@ const rankingDoughnutOption = computed(() => {
       triggerOn: 'mousemove|click',
       appendToBody: false,
       confine: false,
-      position: 'top',
+      position: sideTooltipPosition,
       className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
       borderColor: chartTokens.value.border,
@@ -520,7 +523,7 @@ const rankingDoughnutOption = computed(() => {
       padding: 9,
       borderRadius: 8,
       textStyle: { color: chartTokens.value.bg, fontSize: 12 },
-      extraCssText: 'box-shadow:var(--st-shadow-3);max-width:calc(100vw - 40px);white-space:normal;',
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
       formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, true),
     },
     series: [
@@ -532,6 +535,8 @@ const rankingDoughnutOption = computed(() => {
         label: { show: false },
         labelLine: { show: false },
         emphasis: { scale: false },
+        selectedMode: 'single',
+        selectedOffset: 8,
         data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
       },
     ],

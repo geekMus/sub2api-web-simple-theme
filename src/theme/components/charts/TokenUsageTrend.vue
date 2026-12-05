@@ -45,6 +45,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
+import { sideTooltipPosition } from './positionTooltip'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -100,6 +101,7 @@ const props = defineProps<{
   trendData: TrendDataPoint[]
   loading?: boolean
 }>()
+
 
 const chartColors = computed(() => ({
   text: chartTokens.value.ink2,
@@ -176,13 +178,13 @@ const lineOption = computed(() => {
   const hitColor = chartColors.value.cacheHitRate
   return {
     animation: !themeUpdating.value,
-    grid: { left: 4, right: 8, top: 8, bottom: 2, containLabel: true },
+    grid: { left: 4, right: 8, top: 8, bottom: 2, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
     tooltip: {
-      trigger: 'item',
+      trigger: 'axis',
       triggerOn: 'mousemove|click',
       appendToBody: false,
       confine: false,
-      position: 'top',
+      position: sideTooltipPosition,
       className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
       borderColor: chartTokens.value.border,
@@ -191,24 +193,23 @@ const lineOption = computed(() => {
       borderRadius: 8,
       textStyle: { color: chartTokens.value.bg, fontSize: 12 },
       extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
+      axisPointer: { type: 'line', lineStyle: { color: chartTokens.value.border, width: 1 } },
       formatter: (params: any) => {
-        const index = Array.isArray(params.value) ? Number(params.value[0]) : (params.dataIndex ?? 0)
+        const items = Array.isArray(params) ? params : [params]
+        const index = Math.round(Number(items[0]?.dataIndex ?? 0))
         const point = points[index]
-        const rows = legendItems.value
-          .filter((item) => selectedSeries[item.key])
-          .map((item) => {
-            const value = item.key === 'input' ? point.input_tokens
-              : item.key === 'output' ? point.output_tokens
-              : item.key === 'cacheCreation' ? point.cache_creation_tokens
-              : item.key === 'cacheRead' ? point.cache_read_tokens
-              : hitRate[index]
-            const formatted = item.key === 'hitRate' ? formatPercent(value, 1) : formatTokens(value)
-            return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.label)}: ${escapeHtml(formatted)}</span></div>`
-          }).join('')
+        const rows = items.map((item: any) => {
+          const raw = Array.isArray(item.value) ? item.value[1] : item.value
+          const value = Number(raw)
+          const formatted = item.seriesName === t('usage.cacheHitRate')
+            ? formatPercent(value, 1)
+            : formatTokens(value)
+          return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.seriesName)}: ${escapeHtml(formatted)}</span></div>`
+        }).join('')
         const footer = point
           ? `<div class="chart-echarts-tip__footer">${escapeHtml(t('dashboard.actual'))}: $${escapeHtml(formatCost(point.actual_cost))} | ${escapeHtml(t('dashboard.standard'))}: $${escapeHtml(formatCost(point.cost))}</div>`
           : ''
-        return `<div class="chart-echarts-body"><p class="chart-echarts-tip__title">${escapeHtml(labels[Math.round(index)] ?? '')}</p>${rows}${footer}</div>`
+        return `<div class="chart-echarts-body"><p class="chart-echarts-tip__title">${escapeHtml(labels[index] ?? '')}</p>${rows}${footer}</div>`
       },
     },
     xAxis: {
