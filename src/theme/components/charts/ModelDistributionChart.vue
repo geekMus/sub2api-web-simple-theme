@@ -209,6 +209,17 @@ import { getUserBreakdown } from '@/api/admin/dashboard'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
+// Chart.js 在配置 external 后仍会绘制 canvas 原生 tooltip，
+// 导致 hover 时出现「DOM tooltip + canvas tooltip」两份。
+// 这里用 beforeTooltipDraw 钩子取消原生绘制，只保留 DOM 浮层。
+const externalTooltipOnly = {
+  id: 'external-tooltip-only',
+  beforeTooltipDraw(chart: any) {
+    return chart?.options?.plugins?.tooltip?.external ? false : undefined
+  },
+}
+ChartJS.register(externalTooltipOnly)
+
 const { t } = useI18n()
 
 interface ChartTooltipState {
