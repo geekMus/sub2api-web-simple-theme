@@ -8,6 +8,7 @@ import { updateFavicon } from '@/utils/branding'
 import { installAttribution } from '@/utils/attribution'
 import { isIOSDevice } from '@/utils/device'
 import { initializeTheme, syncStoredThemePreference } from '@/utils/theme-transition'
+import { getInstanceByDom } from 'echarts/core'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
@@ -71,21 +72,54 @@ async function bootstrap() {
   await router.isReady()
   app.mount('#app')
 
-  // ECharts 的 tooltip 与扇区高亮在滚动/点空白处时不会一起收起，
-  // 这里统一派发 mouseout，让提示和反馈态同时消失。
+  // ECharts 的 tooltip 与扇区高亮必须同生同灭：
+  // 直接对实例派发 hideTip + downplay，避免只藏了 DOM 浮层、反馈态还留着。
+  const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
+  const syncedCharts = new WeakSet<object>()
+
+  // vue-echarts 把实例挂在内部 .echarts-host 上，根节点上没有实例属性
+  const chartOf = (node: HTMLElement) =>
+    getInstanceByDom(node) ?? getInstanceByDom(node.querySelector<HTMLElement>('.echarts-host') as HTMLElement)
+
   const dismissChartTooltips = (): void => {
-    document.querySelectorAll<HTMLElement>('.chart-echarts-tooltip').forEach((node) => {
-      if (node.style.display !== 'none') node.style.display = 'none'
-    })
-    document.querySelectorAll<HTMLElement>(
-      '.distribution-echart canvas, .chart-echart-line canvas, .monitor-chart__echart canvas',
-    ).forEach((canvas) => {
-      canvas.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+    document.querySelectorAll<HTMLElement>(CHART_SELECTOR).forEach((node) => {
+      const chart = chartOf(node)
+      if (!chart) return
+      chart.dispatchAction({ type: 'hideTip' })
+      chart.dispatchAction({ type: 'downplay' })
     })
   }
-  const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
-  window.addEventListener('scroll', dismissChartTooltips, { capture: true, passive: true })
-  // 点/按在图表之外：提示和扇区高亮一起收起
+
+  // 提示一旦隐藏，扇区/数据点高亮必须同步撤掉（ECharts 默认不会）。
+  const syncChartFeedback = (): void => {
+    document.querySelectorAll<HTMLElement>(CHART_SELECTOR).forEach((node) => {
+      const chart = chartOf(node)
+      if (!chart || syncedCharts.has(chart)) return
+      syncedCharts.add(chart)
+      chart.on('hideTip', () => { chart.dispatchAction({ type: 'downplay' }) })
+      let pending = 0
+      const observer = new MutationObserver(() => {
+        if (pending) return
+        pending = requestAnimationFrame(() => {
+          pending = 0
+          const tip = node.querySelector<HTMLElement>('.chart-echarts-tooltip')
+          if (!tip) return
+          // ECharts 隐藏 tooltip 时可能用 visibility/opacity 而不是 display:none
+          const style = getComputedStyle(tip)
+          if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+            chart.dispatchAction({ type: 'downplay' })
+          }
+        })
+      })
+      observer.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
+    })
+  }
+
+  syncChartFeedback()
+  document.addEventListener('pointerdown', syncChartFeedback, { capture: true, passive: true })
+  document.addEventListener('pointermove', syncChartFeedback, { capture: true, passive: true })
+  window.addEventListener('scroll', () => { syncChartFeedback(); dismissChartTooltips() }, { capture: true, passive: true })
+  // 点/按在图表之外：提示和反馈态一起收起
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Element | null
     if (target?.closest(CHART_SELECTOR)) return
