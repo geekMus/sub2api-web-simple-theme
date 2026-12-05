@@ -21,8 +21,8 @@ const emit = defineEmits<{ refresh: [] }>()
 const { t, locale } = useI18n()
 const { c } = useUserCoreCopy()
 
-// 最多显示 5 行，更多数据在表格内容区里滚动
-const visibleRows = 5
+// 最多显示 4 行，更多数据在表格内容区里滚动
+const visibleRows = 4
 
 const rangeOptions = [
   { value: 'today', label: 'dates.today' },
