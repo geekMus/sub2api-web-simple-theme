@@ -240,9 +240,8 @@ onBeforeUnmount(() => {
 .dash {
   display: flex;
   flex-direction: column;
-  /* 填满控制台内容区：顶部偏移（inset + 固定顶栏 + 间距）+ 底部 inset。
-     与外壳的 --cc-desktop-top / .cc__main 底部内边距保持同口径，不再手写重复项。 */
-  min-height: calc(100dvh - var(--cc-desktop-top, 76px) - var(--cc-top-inset, 14px));
+  /* 扣掉外壳上下内边距和固定顶栏，使末行卡片贴住视口底部。 */
+  min-height: calc(100dvh - var(--cc-top-block-height, 0px) - var(--st-console-gap, 16px) - var(--cc-top-inset, 0px) - var(--cc-top-inset, 0px));
   padding-top: clamp(8px, 0.8vw, 12px);
 }
 .dash__inner { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; container-type: inline-size; }
