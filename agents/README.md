@@ -9,6 +9,7 @@
 | [structure.md](./structure.md) | 代码怎么分区、哪些不能改、上游怎么同步 |
 | [tasks.md](./tasks.md) | 想做某件事改哪个文件 |
 | [verify.md](./verify.md) | 改完怎么验证、截图怎么出 |
+| [review.md](./review.md) | 一个改动该不该做、边界在哪、怎么回滚 |
 
 ## 工作流
 
@@ -16,6 +17,7 @@
 2. **确认边界**：[structure.md](./structure.md) 的四区表，跨区 import 先查再写。
 3. **动手**：只改落点文件；需要新字段时登记 [../docs/UI-REQUESTS.md](../docs/UI-REQUESTS.md)。
 4. **跑闸门**：`bun run lint:check`、`bun run typecheck`；按改动追加 `check-boundaries` / `check-kernel-drift`。
+   改动前先过一遍 [review.md](./review.md)：纯美化、等价改写、未验证范围的改动不做。
 5. **出证据**：视觉改动附真实截图（暗/亮 × 中/英），见 [verify.md](./verify.md)。
 6. **同步文档**：行为变了改对应文档，与代码同提交。
 7. **提交并推送**：闸门全绿后 `git commit`（一个提交只做一件事），本次会话的

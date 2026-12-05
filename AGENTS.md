@@ -24,6 +24,9 @@
 **其他不要动**：`package.json` 依赖版本（新增 UI 依赖先说明理由）、`vite.config.ts` 的
 `server.proxy`/`build.outDir`/`injectPublicSettings`、构建产物、`../sub2api/`（只读后端）。
 
+改动是否有必要、要不要回滚，按 [agents/review.md](./agents/review.md) 判断：**不为改而改**，
+不改变原版业务逻辑、不裁剪 `src/upstream/**`、不扩大未验证范围；文档重构不得改变该规范的总体意思。
+
 ## 2. 四区边界
 
 一句话：**theme 不碰 upstream，upstream 不碰 theme，kernel 两边都不碰，组装层可引用所有区。**
