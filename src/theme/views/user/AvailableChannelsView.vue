@@ -55,15 +55,48 @@
               >
                 <Icon name="refresh" size="sm" :class="{ 'ch__spin': loading }" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                class="st-btn st-btn--quiet ch__filters-toggle"
-                :aria-expanded="filtersOpen"
-                @click="filtersOpen = !filtersOpen"
-              >
-                <Icon name="filter" size="sm" aria-hidden="true" />
-                {{ lc('筛选', 'Filters') }}
-              </button>
+              <PopoverRoot v-model:open="filtersOpen">
+                <PopoverTrigger as-child>
+                  <button type="button" class="st-btn st-btn--quiet ch__filters-toggle">
+                    <Icon name="filter" size="sm" aria-hidden="true" />
+                    {{ lc('筛选', 'Filters') }}
+                  </button>
+                </PopoverTrigger>
+                <PopoverPortal>
+                  <PopoverContent class="ch-filter-popover" align="end" :side-offset="8" :collision-padding="12">
+                    <div class="ch-filter-popover__head">
+                      <div class="ch-filter-popover__copy">
+                        <span class="ch-filter-popover__title">{{ lc('筛选', 'Filters') }}</span>
+                        <span class="ch-filter-popover__sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</span>
+                      </div>
+                      <PopoverClose as-child>
+                        <button type="button" class="ch-filter-popover__close" :aria-label="lc('关闭筛选', 'Close filters')">
+                          <Icon name="x" size="sm" aria-hidden="true" />
+                        </button>
+                      </PopoverClose>
+                    </div>
+                    <ChannelFilterFields
+                      v-model:platform-filter="platformFilter"
+                      v-model:group-filter="groupFilter"
+                      :platform-all-count="platformAllCount"
+                      :group-all-count="groupAllCount"
+                      :platform-options="platformOptions"
+                      :group-options="groupOptions"
+                    />
+                    <div class="ch-filter-popover__foot">
+                      <button v-if="hasActiveFilters" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
+                        <Icon name="refresh" size="xs" aria-hidden="true" />
+                        {{ lc('重置', 'Reset') }}
+                      </button>
+                      <PopoverClose as-child>
+                        <button type="button" class="st-btn st-btn--primary st-btn--sm">
+                          {{ lc('查看结果', 'Show results') }}
+                        </button>
+                      </PopoverClose>
+                    </div>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
             </div>
           </header>
 
@@ -193,43 +226,6 @@
       </div>
     </section>
 
-    <!-- 移动端筛选：弹层交给 Reka Dialog，避免内联面板把内容顶下去 -->
-    <DialogRoot :open="filtersOpen" @update:open="filtersOpen = $event">
-      <DialogPortal>
-        <DialogOverlay class="ch-sheet__backdrop" />
-        <DialogContent class="ch-sheet" :aria-describedby="undefined">
-          <div class="ch-sheet__head">
-            <div class="ch-sheet__copy">
-              <DialogTitle as="h2" class="ch-sheet__title">{{ lc('筛选', 'Filters') }}</DialogTitle>
-              <p class="ch-sheet__sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</p>
-            </div>
-            <DialogClose class="ch-sheet__close" :aria-label="lc('关闭筛选', 'Close filters')">
-              <Icon name="x" size="sm" aria-hidden="true" />
-            </DialogClose>
-          </div>
-
-          <ChannelFilterFields
-            v-model:platform-filter="platformFilter"
-            v-model:group-filter="groupFilter"
-            :platform-all-count="platformAllCount"
-            :group-all-count="groupAllCount"
-            :platform-options="platformOptions"
-            :group-options="groupOptions"
-          />
-
-          <div class="ch-sheet__foot">
-            <button v-if="hasActiveFilters" type="button" class="st-btn st-btn--quiet ch-sheet__reset" @click="resetFilters">
-              <Icon name="refresh" size="xs" aria-hidden="true" />
-              {{ lc('重置', 'Reset') }}
-            </button>
-            <DialogClose class="st-btn st-btn--primary ch-sheet__done">
-              {{ lc('查看结果', 'Show results') }}
-            </DialogClose>
-          </div>
-        </DialogContent>
-      </DialogPortal>
-    </DialogRoot>
-
     <!-- 模型费率：hover/focus 时展示，Teleport 避免被卡片裁切 -->
     <Teleport to="body">
       <div
@@ -284,7 +280,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import ChannelFilterFields from '@/theme/components/user/channels/ChannelFilterFields.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
@@ -649,6 +645,42 @@ onMounted(loadChannels)
 }
 .ch__reset:hover { color: var(--st-ink); border-color: var(--st-line-2); }
 .ch__filters-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 17px; min-height: 0; }
+
+/* 移动端筛选菜单：Reka Popover，锚定在「筛选」按钮上 */
+.ch-filter-popover {
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+}
+.ch-filter-popover:focus { outline: none; }
+.ch-filter-popover__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ch-filter-popover__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ch-filter-popover__title { color: var(--st-ink); font-size: 0.92rem; font-weight: 700; }
+.ch-filter-popover__sub { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.45; }
+.ch-filter-popover__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
+}
+.ch-filter-popover__close:hover { color: var(--st-ink); border-color: var(--st-line-2); }
+.ch-filter-popover__close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.ch-filter-popover__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 .ch__filter-block { display: flex; flex-direction: column; gap: 8px; }
 .ch__filter-label {
   color: var(--st-ink-3);
@@ -932,58 +964,9 @@ onMounted(loadChannels)
   .ch__filters { display: none; }
   .ch__filters-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; }
 
-  /* 移动端筛选弹层：底部 sheet，Reka 负责遮罩、焦点和滚动锁 */
-  .ch-sheet__backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    background: var(--st-overlay);
-  }
-  .ch-sheet__backdrop[data-state='open'] { animation: ch-sheet-fade 180ms ease-out; }
-  .ch-sheet {
-    position: fixed;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 81;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    max-height: 82dvh;
-    overflow-y: auto;
-    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
-    border-radius: 18px 18px 0 0;
-    background: var(--st-bg);
-    box-shadow: var(--st-shadow-3);
-  }
-  .ch-sheet[data-state='open'] { animation: ch-sheet-in 220ms var(--st-ease); }
-  .ch-sheet:focus { outline: none; }
-  .ch-sheet__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  .ch-sheet__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .ch-sheet__title { color: var(--st-ink); font-size: 1rem; font-weight: 700; }
-  .ch-sheet__sub { color: var(--st-ink-3); font-size: 0.74rem; line-height: 1.45; }
-  .ch-sheet__close {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--st-line);
-    border-radius: 9px;
-    background: var(--st-bg-soft);
-    color: var(--st-ink-2);
-    cursor: pointer;
-  }
-  .ch-sheet__close:hover { color: var(--st-ink); border-color: var(--st-line-2); }
-  .ch-sheet__close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-  .ch-sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 4px; }
-  .ch-sheet__reset { margin-inline-end: auto; }
-  .ch-sheet__done { min-height: 40px; }
   .ch__search { flex: 1 1 200px; width: auto; }
   .ch__tools { flex: 1 1 100%; }
 }
-
-@keyframes ch-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ch-sheet-in { from { transform: translateY(18px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 
 @media (max-width: 640px) {
   .ch__toolbar { align-items: stretch; }
