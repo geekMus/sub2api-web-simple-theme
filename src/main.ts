@@ -71,13 +71,26 @@ async function bootstrap() {
   await router.isReady()
   app.mount('#app')
 
-  // ECharts 的 HTML tooltip 在触摸滚动/页面滚动时不会自动收起，
-  // 这里在滚动时隐藏所有图表 tooltip；下一次触发时 ECharts 会重新写出样式。
-  window.addEventListener('scroll', () => {
+  // ECharts 的 tooltip 与扇区高亮在滚动/点空白处时不会一起收起，
+  // 这里统一派发 mouseout，让提示和反馈态同时消失。
+  const dismissChartTooltips = (): void => {
     document.querySelectorAll<HTMLElement>('.chart-echarts-tooltip').forEach((node) => {
       if (node.style.display !== 'none') node.style.display = 'none'
     })
-  }, { capture: true, passive: true })
+    document.querySelectorAll<HTMLElement>(
+      '.distribution-echart canvas, .chart-echart-line canvas, .monitor-chart__echart canvas',
+    ).forEach((canvas) => {
+      canvas.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+    })
+  }
+  const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
+  window.addEventListener('scroll', dismissChartTooltips, { capture: true, passive: true })
+  // 点/按在图表之外：提示和扇区高亮一起收起
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Element | null
+    if (target?.closest(CHART_SELECTOR)) return
+    dismissChartTooltips()
+  }, { passive: true })
 }
 
 /** 启动失败时的最小兜底页：避免 #app 空白导致白屏且用户拿不到任何信息。 */

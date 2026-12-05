@@ -594,43 +594,6 @@ body:has(.st-root) {
   overflow-wrap: anywhere;
 }
 .chart-echarts-body { display: block; }
-.chart-echarts-tip[data-arrow]::after,
-.chart-echarts-tooltip[data-arrow]::after {
-  content: '';
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  background: var(--st-ink);
-  z-index: 1;
-}
-.chart-echarts-tooltip[data-arrow='left']::after {
-  left: -6px;
-  top: var(--tip-arrow-y, 50%);
-  border-left: 1px solid var(--st-line-2);
-  border-bottom: 1px solid var(--st-line-2);
-  transform: translateY(-50%) rotate(45deg);
-}
-.chart-echarts-tooltip[data-arrow='right']::after {
-  right: -6px;
-  top: var(--tip-arrow-y, 50%);
-  border-right: 1px solid var(--st-line-2);
-  border-bottom: 1px solid var(--st-line-2);
-  transform: translateY(-50%) rotate(45deg);
-}
-.chart-echarts-tip[data-arrow='left']::after {
-  left: -6px;
-  top: var(--tip-arrow-y, 50%);
-  border-left: 1px solid var(--st-line-2);
-  border-bottom: 1px solid var(--st-line-2);
-  transform: translateY(-50%) rotate(45deg);
-}
-.chart-echarts-tip[data-arrow='right']::after {
-  right: -6px;
-  top: var(--tip-arrow-y, 50%);
-  border-right: 1px solid var(--st-line-2);
-  border-bottom: 1px solid var(--st-line-2);
-  transform: translateY(-50%) rotate(45deg);
-}
 .chart-echarts-tip__title { margin: 0 0 3px; font-size: 12px; font-weight: 600; }
 .chart-echarts-tip__row { display: flex; align-items: flex-start; gap: 6px; }
 .chart-echarts-tip__dot { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 2px; }
