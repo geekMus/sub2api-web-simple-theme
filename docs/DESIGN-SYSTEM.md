@@ -59,7 +59,8 @@
 
 ## 图表
 
-- 仪表盘与使用记录复用 `TokenUsageTrend.vue` 与 `ModelDistributionChart.vue`。
+- 仪表盘与使用记录复用 `TokenUsageTrend.vue`、`ModelDistributionChart.vue`、`GroupDistributionChart.vue`。
+- 模型/分组环形图使用 ECharts（`vue-echarts`），tooltip 使用 HTML 并挂到 body，避免 canvas 边界裁切，鼠标悬停和手机点击都能完整展示；`TokenUsageTrend` 仍使用 Chart.js。
 - 缓存读取、缓存命中率使用 `--st-chart-cache-read` / `--st-chart-cache-hit-rate` 语义色，不按文字灰度推导。
 - 图表颜色同时适配亮暗主题和三套强调色；切换配色时同一帧更新。
 
