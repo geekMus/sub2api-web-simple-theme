@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
@@ -20,6 +21,10 @@ const granularity = defineModel<DashboardChartGranularity>('granularity', { requ
 const emit = defineEmits<{ refresh: [] }>()
 const { t, locale } = useI18n()
 const { c } = useUserCoreCopy()
+
+// 面板在桌面端更高：多给几行，行数多时在表格内部滚动
+const isWide = useMediaQuery('(min-width: 1024px)')
+const visibleRows = computed(() => (isWide.value ? 8 : 4))
 
 const rangeOptions = [
   { value: 'today', label: 'dates.today' },
@@ -53,7 +58,7 @@ const trendForChart = computed(() => {
     <article class="st-card st-card--pad dash-charts__panel dash-charts__models" :aria-busy="loading">
       <ModelDistributionChart
         :model-stats="failed ? [] : models"
-        :visible-rows="4"
+        :visible-rows="visibleRows"
         :loading="loading"
         :show-account-cost="false"
         :enable-breakdown="false"

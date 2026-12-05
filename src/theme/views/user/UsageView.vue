@@ -55,7 +55,7 @@
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
-                :visible-rows="3"
+                :visible-rows="distributionVisibleRows"
                 show-series-markers
                 :loading="modelStatsLoading"
                 :show-source-toggle="false"
@@ -71,7 +71,7 @@
               <GroupDistributionChart
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
-                :visible-rows="3"
+                :visible-rows="distributionVisibleRows"
                 :loading="chartsLoading"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
@@ -316,6 +316,7 @@
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
@@ -1066,6 +1067,10 @@ const toggleCurrentColumn = (key: string) => {
 }
 
 const showColumnDropdown = ref(false)
+
+// 桌面端面板更高：分布表格多给几行，行数多时在表格内部滚动
+const isWideDistribution = useMediaQuery('(min-width: 1024px)')
+const distributionVisibleRows = computed(() => (isWideDistribution.value ? 6 : 3))
 
 const loadApiKeys = async () => {
   const firstPage = await keysAPI.list(1, 100)

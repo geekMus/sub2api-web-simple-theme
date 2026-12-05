@@ -18,10 +18,12 @@ export function useDistributionTableLimit(
         wrap.style.removeProperty('max-height')
         return
       }
-      // 表头 sticky 在同一个滚动容器里：容器高度 = 表头 + 可见行
+      // 表头 sticky 在同一个滚动容器里：容器高度 = 表头 + 可见行 + 行间距（border-spacing）
       const headHeight = table.tHead?.getBoundingClientRect().height ?? 0
       const rowsHeight = visible.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
-      wrap.style.maxHeight = Math.ceil(headHeight + rowsHeight + 2) + 'px'
+      const spacing = parseFloat(getComputedStyle(table).borderSpacing.split(' ')[1] ?? '0') || 0
+      // 预留横向滚动条的高度，避免最后一行被滚动条压住
+      wrap.style.maxHeight = Math.ceil(headHeight + rowsHeight + spacing * (visible.length + 1) + 8) + 'px'
     }
 
     sync()
