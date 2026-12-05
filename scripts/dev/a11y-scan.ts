@@ -82,7 +82,7 @@ async function openPage(port: number, base: string, path: string, theme: string)
   await send('Page.enable')
   await send('Page.navigate', { url: base + '/login' })
   await sleep(1500)
-  await evaluate(`localStorage.setItem('theme', ${JSON.stringify(JSON.stringify(theme))})`)
+  await evaluate(`localStorage.setItem('theme', ${JSON.stringify(theme)})`)
   await send('Page.navigate', { url: base + path })
   await sleep(2200)
   const closeBrowser = (): void => {
