@@ -123,14 +123,10 @@
                     align="end"
                     :side-offset="8"
                     :collision-padding="12"
-                    @pointer-down-outside="keepOpenForPalette"
-                    @focus-outside="keepOpenForPalette"
                   >
                     <div class="cc__user-card">
                       <UserAccountCard
-                        ref="menuRef"
                         :palette="palette"
-                        :palette-name="paletteName"
                         @select-palette="palette = $event"
                         @navigate="menuOpen = false"
                         @logout="signOut"
@@ -466,15 +462,6 @@ watch(railCollapsed, () => {
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
 const palette = useUserPalette()
-const paletteName = computed(() => c('console.palette.' + palette.value))
-const menuRef = ref<InstanceType<typeof UserAccountCard> | null>(null)
-
-/** 配色二级菜单 Teleport 到 body 后会被 Popover 判为「外部」；命中它时保持卡片打开 */
-function keepOpenForPalette(event: Event) {
-  const original = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent
-  const target = original?.target as Node | null
-  if (target && menuRef.value?.containsPaletteTarget(target)) event.preventDefault()
-}
 
 function closeDrawerOnEsc(e: KeyboardEvent) {
   if (e.key === 'Escape') drawerOpen.value = false

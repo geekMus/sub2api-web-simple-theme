@@ -44,69 +44,48 @@
     </div>
 
     <div class="uac__foot">
-      <button
-        v-if="palette !== undefined"
-        class="uac__link uac__palette"
-        :class="{ 'uac__palette--opens-left': paletteOpen && floatingPalette && palettePlacement.startsWith('left') }"
-        type="button"
-        ref="paletteTrigger"
-        aria-haspopup="menu"
-        :aria-expanded="paletteOpen"
-        :aria-controls="paletteOpen ? paletteMenuId : undefined"
-        @click="togglePalette"
-        @keydown="onPaletteTriggerKeydown"
-      >
-        <span class="uac__ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
-            <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9Z" stroke-linejoin="round" />
-            <circle cx="7.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
-            <circle cx="11" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
-            <circle cx="16" cy="9" r="0.8" fill="currentColor" stroke="none" />
-          </svg>
-        </span>
-        <span class="uac__label">{{ c('console.palette.label') }}</span>
-        <span class="uac__palette-name">{{ paletteName }}</span>
-        <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-          <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <Teleport to="body" :disabled="!floatingPalette">
-        <Transition name="st-pop">
-          <RovingFocusGroup v-if="paletteOpen" as-child orientation="vertical" loop>
-          <div
-            :id="paletteMenuId"
-            ref="paletteMenu"
-            class="uac__palette-menu"
-            :class="{ 'uac__palette-menu--floating': floatingPalette }"
-            :style="floatingPalette ? floatingStyles : undefined"
-            role="menu"
-            :aria-label="c('console.palette.label')"
-            @keydown.esc.stop.prevent="closePalette(true)"
-            @keydown.left.stop.prevent="closePalette(true)"
-            @keydown.tab="closePalette(true)"
-          >
-            <RovingFocusItem
-              v-for="option in paletteOptions"
-              :key="option"
-              as-child
-              :active="palette === option"
-            >
+      <PopoverRoot v-if="palette !== undefined" v-model:open="paletteOpen">
+        <PopoverTrigger as-child>
+          <button type="button" class="uac__link uac__palette" :aria-label="c('console.palette.label')">
+            <span class="uac__ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
+                <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9Z" stroke-linejoin="round" />
+                <circle cx="7.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+                <circle cx="11" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+                <circle cx="16" cy="9" r="0.8" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span class="uac__label">{{ c('console.palette.label') }}</span>
+            <span class="uac__palette-current">
+              <span class="uac__palette-dot" :style="{ backgroundColor: `var(--st-palette-${palette})` }" aria-hidden="true"></span>
+              <span class="uac__palette-name">{{ c(`console.palette.${palette}`) }}</span>
+            </span>
+            <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M6 3.5l4 4.5-4 4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </PopoverTrigger>
+        <PopoverPortal>
+          <PopoverContent class="uac__palette-panel" align="end" :side-offset="8" :collision-padding="12">
+            <p class="uac__palette-panel-title">{{ c('console.palette.label') }}</p>
+            <div class="uac__palette-grid" role="radiogroup" :aria-label="c('console.palette.label')">
               <button
-                class="uac__swatch"
+                v-for="option in paletteOptions"
+                :key="option"
                 type="button"
-                role="menuitemradio"
+                class="uac__palette-chip"
+                role="radio"
                 :aria-checked="palette === option"
                 @click="selectPalette(option)"
               >
-                <span class="uac__swatch-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true"></span>
-                <span class="uac__swatch-name">{{ c(`console.palette.${option}`) }}</span>
-                <Icon v-if="palette === option" name="check" size="sm" class="uac__swatch-check" aria-hidden="true" />
+                <span class="uac__palette-chip-dot" :style="{ backgroundColor: `var(--st-palette-${option})` }" aria-hidden="true"></span>
+                <span class="uac__palette-chip-name">{{ c(`console.palette.${option}`) }}</span>
+                <Icon v-if="palette === option" name="check" size="sm" class="uac__palette-chip-check" aria-hidden="true" />
               </button>
-            </RovingFocusItem>
-          </div>
-          </RovingFocusGroup>
-        </Transition>
-      </Teleport>
+            </div>
+          </PopoverContent>
+        </PopoverPortal>
+      </PopoverRoot>
       <button class="uac__logout" type="button" @click="emit('logout')">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
           <path d="M15 4h3a1 1 0 011 1v14a1 1 0 01-1 1h-3" stroke-linecap="round" stroke-linejoin="round" />
@@ -120,10 +99,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
-import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
-import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
-import { onClickOutside, useMediaQuery } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { useAuthStore } from '@/stores'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
@@ -158,26 +135,12 @@ const { c } = useSimpleCopy()
 const { accountMenu } = useNavLinks()
 const { billing } = useConsoleCapabilities()
 
-const paletteOpen = ref(false)
-const paletteTrigger = ref<HTMLButtonElement | null>(null)
-const paletteMenu = ref<HTMLElement | null>(null)
-const paletteMenuId = useId()
-const floatingPalette = useMediaQuery('(min-width: 640px)')
-const { floatingStyles, placement: palettePlacement } = useFloating(paletteTrigger, paletteMenu, {
-  open: paletteOpen,
-  placement: 'left-start',
-  strategy: 'fixed',
-  middleware: [offset(14), flip({ padding: 12 }), shift({ padding: 12 })],
-  whileElementsMounted: autoUpdate,
-})
-
-function containsPaletteTarget(target: Node | null) {
-  return paletteMenu.value?.contains(target) ?? false
+/** 配色改为行内色块，不再有 Teleport 出去的二级菜单；保留该方法兼容外壳调用。 */
+function containsPaletteTarget(_target: Node | null) {
+  return false
 }
 
 defineExpose({ containsPaletteTarget })
-onClickOutside(paletteMenu, () => { paletteOpen.value = false }, { ignore: [paletteTrigger] })
-watch(floatingPalette, () => closePalette(paletteOpen.value))
 
 const user = computed(() => authStore.user)
 const money = computed(() => formatCurrency(user.value?.balance ?? 0))
@@ -189,9 +152,6 @@ const avatarUrl = computed(() =>
   sanitizeUrl(user.value?.avatar_url || '', { allowRelative: true, allowDataUrl: true })
 )
 const palette = computed(() => props.palette)
-const paletteName = computed(() =>
-  props.paletteName ?? (palette.value ? c('console.palette.' + palette.value) : undefined)
-)
 
 /** 个人资料固定第一项，其余来自统一的账户菜单 */
 const menuItems = computed(() => [
@@ -201,36 +161,11 @@ const menuItems = computed(() => [
     .map((item) => ({ key: item.to, to: item.to, label: item.label })),
 ])
 
-function closePalette(restoreFocus = false) {
-  paletteOpen.value = false
-  if (restoreFocus) paletteTrigger.value?.focus({ preventScroll: true })
-}
-
-async function openPalette() {
-  paletteOpen.value = true
-  await nextTick()
-  if (!floatingPalette.value) paletteMenu.value?.scrollIntoView({ block: 'nearest' })
-  paletteMenu.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
-}
-
-function togglePalette() {
-  if (paletteOpen.value) closePalette(true)
-  else void openPalette()
-}
-
-function onPaletteTriggerKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && paletteOpen.value) {
-    event.stopPropagation()
-    closePalette(true)
-  } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    event.preventDefault()
-    void openPalette()
-  }
-}
+const paletteOpen = ref(false)
 
 function selectPalette(option: UserPalette) {
   emit('selectPalette', option)
-  closePalette(true)
+  paletteOpen.value = false
 }
 </script>
 
@@ -338,6 +273,7 @@ function selectPalette(option: UserPalette) {
 .uac__label { flex: 1; }
 .uac__chev { flex: none; color: var(--st-ink-3); }
 .uac__foot { padding-top: 4px; border-top: 1px solid var(--st-line); }
+/* 配色：Reka Popover + 预设色板 */
 .uac__palette {
   border: 0;
   background: none;
@@ -345,6 +281,8 @@ function selectPalette(option: UserPalette) {
   text-align: start;
   cursor: pointer;
 }
+.uac__palette-current { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.uac__palette-dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--st-line-2); border-radius: 50%; }
 .uac__palette-name {
   min-width: 0;
   overflow: hidden;
@@ -353,6 +291,24 @@ function selectPalette(option: UserPalette) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+:global(.uac__palette-panel) {
+  width: min(220px, calc(100vw - 24px));
+  padding: 10px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+  outline: none;
+}
+:global([data-reka-popper-content-wrapper]:has(> .uac__palette-panel)) { z-index: 100000020 !important; }
+.uac__palette-panel-title {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  color: var(--st-ink-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+.uac__palette-grid { display: grid; gap: 2px; }
 .uac__logout {
   display: flex;
   align-items: center;
@@ -372,50 +328,30 @@ function selectPalette(option: UserPalette) {
 }
 .uac__logout:hover { background: var(--st-danger-soft); }
 
-.uac__palette[aria-expanded='true'] { background: var(--st-bg-soft); }
-.uac__palette[aria-expanded='true'] .uac__chev { transform: rotate(90deg); }
-.uac__palette-menu {
-  display: grid;
-  gap: 2px;
-  margin: 3px 0 4px 24px;
-  padding: 4px;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-sm);
-  background: var(--st-bg);
-  color: var(--st-ink);
-  font-family: var(--st-font-body);
-}
-.uac__palette-menu--floating {
-  z-index: 90;
-  width: 176px;
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  margin: 0;
-  box-shadow: var(--st-shadow-3);
-}
-.uac__swatch {
+.uac__palette-chip {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 36px;
+  min-height: 38px;
   padding: 6px 8px;
-  border-radius: var(--st-r-xs);
+  border: 0;
+  border-radius: 9px;
+  background: none;
   color: var(--st-ink-2);
+  font-family: inherit;
+  font-size: 0.84rem;
   text-align: start;
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
-.uac__swatch:hover,
-.uac__swatch[aria-checked='true'] { background: var(--st-bg-soft); color: var(--st-ink); }
-.uac__swatch:focus-visible,
-.uac__palette:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-.uac__swatch-dot { width: 14px; height: 14px; flex: none; border: 1px solid var(--st-line-2); border-radius: 50%; }
-.uac__swatch-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.82rem; }
-.uac__swatch-check { flex: none; color: var(--st-brand-text); }
-@media (min-width: 640px) {
-  .uac__palette[aria-expanded='true'] .uac__chev { transform: none; }
-  .uac__palette--opens-left[aria-expanded='true'] .uac__chev { transform: rotate(180deg); }
-}
+.uac__palette-chip:hover,
+.uac__palette-chip[aria-checked='true'] { background: var(--st-bg-soft); color: var(--st-ink); }
+.uac__palette-chip:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.uac__palette-chip-dot { flex: none; width: 16px; height: 16px; border: 1px solid var(--st-line-2); border-radius: 50%; }
+.uac__palette-chip-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.uac__palette-chip-check { flex: none; color: var(--st-brand-text); }
 @media (max-width: 639px) {
-  .uac__swatch { min-height: 44px; }
+  .uac__palette-chip { min-height: 44px; }
 }
 </style>
