@@ -69,26 +69,32 @@
       @update:model-value="vm.onSortSelect"
     />
     <div class="keys__toolbar-end">
-      <div ref="columnDropdownRef" class="keys__cols">
-        <button type="button" class="st-icon-btn" :title="vm.t('keys.columnSettings')" :aria-label="vm.t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        <div v-if="showColumnDropdown" class="keys__cols-menu">
-          <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
-          <button
-            v-for="col in vm.toggleableColumns"
-            :key="col.key"
-            type="button"
-            class="keys__cols-item"
-            :aria-pressed="vm.isColumnVisible(col.key)"
-            @click="vm.toggleColumn(col.key)"
-          >
-            <span>{{ col.label }}</span>
-            <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
-          </button>
-        </div>
+      <div class="keys__cols">
+        <PopoverRoot v-model:open="showColumnDropdown">
+          <PopoverTrigger as-child>
+            <button type="button" class="st-icon-btn" :title="vm.t('keys.columnSettings')" :aria-label="vm.t('keys.columnSettings')">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </PopoverTrigger>
+          <PopoverPortal>
+            <PopoverContent class="keys__cols-menu" align="start" :side-offset="6" :collision-padding="12">
+              <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
+              <button
+                v-for="col in vm.toggleableColumns"
+                :key="col.key"
+                type="button"
+                class="keys__cols-item"
+                :aria-pressed="vm.isColumnVisible(col.key)"
+                @click="vm.toggleColumn(col.key)"
+              >
+                <span>{{ col.label }}</span>
+                <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
+              </button>
+            </PopoverContent>
+          </PopoverPortal>
+        </PopoverRoot>
       </div>
       <button type="button" class="st-icon-btn" :title="vm.t('common.refresh')" :disabled="vm.loading" @click="vm.refresh">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'keys__spin': vm.loading }" aria-hidden="true">
@@ -114,7 +120,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import SearchInput from '@/theme/components/common/SearchInput.vue'
 import Select from '@/theme/components/common/Select.vue'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
@@ -125,16 +132,7 @@ import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 const props = defineProps<{ vm: Record<string, any> }>()
 const vm = props.vm
 
-const columnDropdownRef = ref<HTMLElement | null>(null)
 const showColumnDropdown = ref(false)
-const closeColumnDropdownOnOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false
-  }
-}
-onMounted(() => document.addEventListener('click', closeColumnDropdownOnOutside))
-onBeforeUnmount(() => document.removeEventListener('click', closeColumnDropdownOnOutside))
 </script>
 
 <style scoped src="./KeysToolbar.css"></style>

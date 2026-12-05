@@ -37,10 +37,9 @@
 
 .keys__cols { position: relative; }
 
-.keys__cols-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
-  min-width: 210px; max-width: calc(100vw - 24px);
-  /* 字段多时在手机上一屏放不下：给上限并在菜单内滚动 */
+/* 浮层根节点被 Teleport 到 body，结构样式必须用全局选择器 */
+:global(.keys__cols-menu) {
+  width: min(240px, calc(100vw - 24px));
   max-height: min(60dvh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -48,19 +47,20 @@
   border-radius: var(--st-r-md); border: 1px solid var(--st-line);
   background: var(--st-bg); box-shadow: var(--st-shadow-2);
 }
+:global([data-reka-popper-content-wrapper]:has(> .keys__cols-menu)) { z-index: 100000020 !important; }
 
-.keys__cols-title { margin: 0 0 4px; padding: 4px 8px 8px; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--st-ink-3); border-bottom: 1px solid var(--st-line); }
+:global(.keys__cols-title) { margin: 0 0 4px; padding: 4px 8px 8px; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--st-ink-3); border-bottom: 1px solid var(--st-line); }
 
-.keys__cols-item {
+:global(.keys__cols-item) {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: 100%; padding: 8px; border: 0; border-radius: 9px; background: none;
   font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
   transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
 
-.keys__cols-item:hover { background: var(--st-brand-soft); color: var(--st-ink); }
+:global(.keys__cols-item:hover) { background: var(--st-brand-soft); color: var(--st-ink); }
 
-.keys__cols-check { color: var(--st-brand-text); }
+:global(.keys__cols-check) { color: var(--st-brand-text); }
 
 .keys__spin { animation: keys-spin 900ms linear infinite; }
 
@@ -142,7 +142,7 @@
 /* 底部动作：图标按钮靠左，创建按钮吃掉剩余宽度，主次分明 */
   .keys__toolbar-end { width: 100%; margin-left: 0; justify-content: flex-start; gap: 6px; }
 .keys__toolbar-end .st-btn--primary { flex: 1 1 auto; margin-left: auto; min-height: 44px; }
-.keys__cols-item { min-height: 44px; }
+:global(.keys__cols-item) { min-height: 44px; }
 }
 
 /* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
