@@ -71,7 +71,8 @@
         </svg>
       </button>
       <Teleport to="body" :disabled="!floatingPalette">
-        <RovingFocusGroup v-if="paletteOpen" as-child orientation="vertical" loop>
+        <Transition name="st-pop">
+          <RovingFocusGroup v-if="paletteOpen" as-child orientation="vertical" loop>
           <div
             :id="paletteMenuId"
             ref="paletteMenu"
@@ -103,7 +104,8 @@
               </button>
             </RovingFocusItem>
           </div>
-        </RovingFocusGroup>
+          </RovingFocusGroup>
+        </Transition>
       </Teleport>
       <button class="uac__logout" type="button" @click="emit('logout')">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">

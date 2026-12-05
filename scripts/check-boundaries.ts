@@ -35,8 +35,11 @@
  *
  * 退出码：
  *   0  没有越界引用
- *   1  存在越界引用
+ *   1  存在越界引用，或有无法静态解析的动态 import
  *   2  脚本自身错误（例如找不到 src/）
+ *
+ * 扫描范围：src 下 .vue / .ts / .tsx / .js / .jsx / .mjs / .cjs / .mts / .cts；
+ * 动态 import 只接受字面量，变量或带插值的模板字符串会被判为无法解析。
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -168,14 +171,16 @@ function isFile(p: string): boolean {
   }
 }
 
-/** 递归收集 src 下的 .vue / .ts 文件 */
+/** 递归收集 src 下的源码文件；扩展名与 ESLint 保持一致，避免 .tsx/.js 未来出现时漏扫 */
+const SOURCE_EXTENSIONS = ['.vue', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']
+
 function walk(dirAbs: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dirAbs, { withFileTypes: true })) {
     const abs = join(dirAbs, entry.name)
     if (entry.isDirectory()) {
       if (entry.name === 'node_modules' || entry.name === '.git') continue
       walk(abs, out)
-    } else if (entry.isFile() && (entry.name.endsWith('.vue') || entry.name.endsWith('.ts'))) {
+    } else if (entry.isFile() && SOURCE_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
       out.push(abs)
     }
   }
@@ -213,6 +218,8 @@ function extractImports(source: string): ImportRef[] {
     /\bimport\s*['"]([^'"\n]+)['"]/g,
     // import('x')
     /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g,
+    // import(`x`)——只收没有 ${} 插值的模板字面量
+    /\bimport\s*\(\s*`([^`$\n]+)`\s*\)/g,
   ]
 
   for (const pattern of patterns) {
@@ -230,6 +237,40 @@ function extractImports(source: string): ImportRef[] {
     seen.add(key)
     return true
   })
+}
+
+/** 去掉行注释与块注释（保留换行），避免注释里的示例代码被当成真实 import。 */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
+/**
+ * 找出非字面量的动态 import：import(变量) / import(`a${b}`)。
+ * 这类写法脚本无法静态判断目标分区，直接当违规处理，避免成为绕过四区检查的后门。
+ */
+function extractUnresolvedDynamicImports(source: string): number[] {
+  const lines: number[] = []
+  const cleaned = stripComments(source)
+  const lineStarts = [0]
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned.charCodeAt(i) === 10) lineStarts.push(i + 1)
+  }
+  const lineOf = (index: number): number => {
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      if (lineStarts[mid] <= index) lo = mid + 1
+      else hi = mid - 1
+    }
+    return hi + 1
+  }
+  const pattern = /\bimport\s*\(\s*(?!['"`])/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(cleaned)) !== null) lines.push(lineOf(match.index))
+  return lines
 }
 
 /**
@@ -304,6 +345,7 @@ function main(): number {
   const files = walk(SRC)
   const zoneFiles: Record<string, number> = { upstream: 0, theme: 0, ext: 0, compose: 0, kernel: 0, unknown: 0 }
   const violations: Violation[] = []
+  const unresolvedDynamicImports: Array<{ file: string; line: number }> = []
   let importCount = 0
 
   for (const absFile of files) {
@@ -313,6 +355,9 @@ function main(): number {
     if (!fromZone) continue // 未分区文件不参与四区判定
 
     const source = readFileSync(absFile, 'utf8')
+    for (const line of extractUnresolvedDynamicImports(source)) {
+      unresolvedDynamicImports.push({ file: fromRel, line })
+    }
     for (const { spec, line } of extractImports(source)) {
       const resolved = resolveSpec(absFile, spec)
       if (!resolved) continue
@@ -345,6 +390,8 @@ function main(): number {
     byType.set(violation.type, (byType.get(violation.type) ?? 0) + 1)
   }
 
+  unresolvedDynamicImports.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+
   if (asJson) {
     console.log(
       JSON.stringify(
@@ -368,16 +415,17 @@ function main(): number {
             kernelToTheme: byType.get('kernel->theme') ?? 0,
           },
           violations,
+          unresolvedDynamicImports,
         },
         null,
         2,
       ),
     )
   } else {
-    printHuman({ files, importCount, zoneFiles, violations, byType })
+    printHuman({ files, importCount, zoneFiles, violations, byType, unresolvedDynamicImports })
   }
 
-  return violations.length > 0 ? 1 : 0
+  return violations.length > 0 || unresolvedDynamicImports.length > 0 ? 1 : 0
 }
 
 // ---------------------------------------------------------------------------
@@ -398,6 +446,7 @@ function printHelp(): void {
       '分区：upstream / theme / upstream-ext / compose / kernel（详见 agents/structure.md）',
       '违规：theme→upstream、upstream→theme、kernel→upstream、kernel→theme；',
       'upstream-ext / compose 允许引用 upstream / theme / kernel，不算违规。',
+      '动态 import 只识别字面量；变量或带 ${} 插值的模板字符串判为无法解析。',
     ].join('\n'),
   )
 }
@@ -408,9 +457,10 @@ interface HumanReport {
   zoneFiles: Record<string, number>
   violations: Violation[]
   byType: Map<string, number>
+  unresolvedDynamicImports: Array<{ file: string; line: number }>
 }
 
-function printHuman({ files, importCount, zoneFiles, violations, byType }: HumanReport): void {
+function printHuman({ files, importCount, zoneFiles, violations, byType, unresolvedDynamicImports }: HumanReport): void {
   const out: string[] = []
   const title = (text: string) => out.push('', text, '-'.repeat(Math.max(8, [...text].length)))
   const fmt = (v: Violation) => {
@@ -421,7 +471,7 @@ function printHuman({ files, importCount, zoneFiles, violations, byType }: Human
   out.push(
     '扫描 ' +
       files.length +
-      ' 个 .vue/.ts 文件（upstream ' +
+      ' 个源码文件（upstream ' +
       zoneFiles.upstream +
       ' / theme ' +
       zoneFiles.theme +
@@ -445,19 +495,27 @@ function printHuman({ files, importCount, zoneFiles, violations, byType }: Human
     for (const row of rows) out.push(fmt(row))
   }
 
+  if (unresolvedDynamicImports.length) {
+    title('无法静态解析的动态 import（共 ' + unresolvedDynamicImports.length + ' 条）')
+    for (const row of unresolvedDynamicImports) {
+      out.push('  ' + row.file + ':' + row.line + '  →  import(<动态表达式>)')
+    }
+  }
+
   title('统计')
   out.push('  违规合计         : ' + violations.length + ' 条')
+  out.push('  动态 import 待定  : ' + unresolvedDynamicImports.length + ' 条')
   for (const type of VIOLATION_TYPES) {
     const count = byType.get(type.key) ?? 0
     out.push('  ' + (type.key + '             ').slice(0, 17) + ': ' + count + ' 条')
   }
 
-  if (!violations.length) {
-    out.push('', '✔ 四区边界干净：没有发现越界 import。')
+  if (!violations.length && !unresolvedDynamicImports.length) {
+    out.push('', '✔ 四区边界干净：没有越界 import，也没有无法静态解析的动态 import。')
   } else {
     out.push(
       '',
-      '✘ 存在越界引用，请按四区规则调整 import 方向；规则见 agents/structure.md。',
+      '✘ 存在越界引用或无法静态解析的动态 import；请按四区规则调整，规则见 agents/structure.md。',
     )
   }
 

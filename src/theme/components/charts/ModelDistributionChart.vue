@@ -29,7 +29,13 @@
       class="distribution-layout"
     >
       <div class="distribution-ring">
-        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
+        <Doughnut
+          :update-mode="themeUpdating ? 'none' : undefined"
+          :data="chartData"
+          :options="doughnutOptions"
+          role="img"
+          :aria-label="t('admin.dashboard.modelDistribution')"
+        />
       </div>
       <div
         class="distribution-table-wrap"
@@ -172,6 +178,20 @@
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
+
+    <!-- Chart.js 的 canvas tooltip 会被画布边界裁切，这里改用 DOM 浮层 -->
+    <div
+      v-if="tooltipState"
+      class="chart-external-tooltip"
+      :style="tooltipStyle"
+      role="tooltip"
+    >
+      <p v-if="tooltipState.title" class="chart-external-tooltip__title">{{ tooltipState.title }}</p>
+      <div v-for="(line, index) in tooltipState.lines" :key="index" class="chart-external-tooltip__row">
+        <span class="chart-external-tooltip__dot" :style="{ backgroundColor: line.color }" aria-hidden="true"></span>
+        <span>{{ line.text }}</span>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -189,7 +209,49 @@ import { getUserBreakdown } from '@/api/admin/dashboard'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
+// Chart.js 在配置 external 后仍会绘制 canvas 原生 tooltip，
+// 导致 hover 时出现「DOM tooltip + canvas tooltip」两份。
+// 这里用 beforeTooltipDraw 钩子取消原生绘制，只保留 DOM 浮层。
+const externalTooltipOnly = {
+  id: 'external-tooltip-only',
+  beforeTooltipDraw(chart: any) {
+    return chart?.options?.plugins?.tooltip?.external ? false : undefined
+  },
+}
+ChartJS.register(externalTooltipOnly)
+
 const { t } = useI18n()
+
+interface ChartTooltipState {
+  title: string
+  lines: Array<{ text: string; color: string }>
+}
+const tooltipState = ref<ChartTooltipState | null>(null)
+const tooltipStyle = ref<Record<string, string>>({})
+
+function externalTooltipHandler(context: any): void {
+  const { chart, tooltip } = context
+  if (!tooltip || tooltip.opacity === 0) {
+    tooltipState.value = null
+    return
+  }
+  const lines: ChartTooltipState['lines'] = []
+  tooltip.body?.forEach((body: { lines?: string[] }, bodyIndex: number) => {
+    const color = tooltip.labelColors?.[bodyIndex]?.backgroundColor
+    for (const text of body.lines ?? []) {
+      lines.push({ text, color: typeof color === 'string' ? color : 'var(--st-brand)' })
+    }
+  })
+  const canvasRect = chart.canvas.getBoundingClientRect()
+  const halfWidth = 130
+  const x = canvasRect.left + tooltip.caretX
+  const y = canvasRect.top + tooltip.caretY
+  tooltipState.value = { title: tooltip.title?.[0] ?? '', lines }
+  tooltipStyle.value = {
+    left: `${Math.round(Math.min(Math.max(x, halfWidth + 8), window.innerWidth - halfWidth - 8))}px`,
+    top: `${Math.round(Math.max(y, 72))}px`,
+  }
+}
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -424,6 +486,7 @@ const doughnutOptions = computed(() => ({
       display: false
     },
     tooltip: {
+      external: externalTooltipHandler,
       backgroundColor: chartTokens.value.ink,
       titleColor: chartTokens.value.bg,
       bodyColor: chartTokens.value.bg,
@@ -439,7 +502,7 @@ const doughnutOptions = computed(() => ({
           const formattedValue = props.metric === 'actual_cost'
             ? `$${formatCost(value)}`
             : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
+          return `${formattedValue} (${percentage}%)`
         }
       }
     }
@@ -454,6 +517,7 @@ const rankingDoughnutOptions = computed(() => ({
       display: false
     },
     tooltip: {
+      external: externalTooltipHandler,
       backgroundColor: chartTokens.value.ink,
       titleColor: chartTokens.value.bg,
       bodyColor: chartTokens.value.bg,
@@ -466,7 +530,7 @@ const rankingDoughnutOptions = computed(() => ({
           const value = context.raw as number
           const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
           const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          return `${context.label}: $${formatCost(value)} (${percentage}%)`
+          return `$${formatCost(value)} (${percentage}%)`
         }
       }
     }
@@ -520,13 +584,36 @@ const formatCost = (value: number | null | undefined): string => {
 <style src="./distribution-layout.css"></style>
 
 <style scoped>
-.chart-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.chart-external-tooltip {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 9px 11px;
+  border: 1px solid var(--st-line-2);
+  border-radius: 8px;
+  background: var(--st-ink);
+  color: var(--st-bg);
+  box-shadow: var(--st-shadow-2);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+.chart-external-tooltip__title { margin: 0 0 2px; font-size: 12px; font-weight: 600; }
+.chart-external-tooltip__row { display: flex; align-items: flex-start; gap: 6px; }
+.chart-external-tooltip__dot { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 2px; }
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .chart-box__title--mb { margin-bottom: 2px; }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
-.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; flex: 1; }
+.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .chart-table th { padding-bottom: 8px; font-weight: 400; white-space: nowrap; color: var(--st-ink-3); }
 .chart-table td { padding: 6px 6px; white-space: nowrap; }

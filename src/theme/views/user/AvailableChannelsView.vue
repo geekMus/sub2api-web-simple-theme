@@ -2,7 +2,7 @@
   <UserShell>
     <section class="st-section--tight ch">
       <div class="st-shell ch__layout">
-        <aside class="ch__filters st-card" :class="{ 'ch__filters--open': filtersOpen }">
+        <aside class="ch__filters st-card">
           <div class="ch__filters-head">
             <div class="ch__filters-copy">
               <span class="ch__filters-title">{{ lc('筛选', 'Filters') }}</span>
@@ -14,68 +14,15 @@
             </button>
           </div>
 
-          <div class="ch__filters-body">
-            <div class="ch__filter-block">
-              <span class="ch__filter-label">{{ lc('平台', 'Platform') }}</span>
-              <div class="ch__filter-options">
-                <button
-                  type="button"
-                  class="ch__filter-chip"
-                  :class="{ 'is-on': platformFilter === 'all' }"
-                  @click="platformFilter = 'all'"
-                >
-                  {{ lc('全部', 'All') }}
-                  <b class="st-num">{{ platformAllCount }}</b>
-                </button>
-                <button
-                  v-for="option in platformOptions"
-                  :key="`platform-${option.value}`"
-                  type="button"
-                  class="ch__filter-chip"
-                  :class="{ 'is-on': platformFilter === option.value }"
-                  :disabled="!option.enabled"
-                  @click="platformFilter = option.value"
-                >
-                  <span v-if="option.value === 'domestic'" class="ch__filter-glyph" aria-hidden="true">国</span>
-                  <PlatformIcon v-else :platform="option.icon" size="xs" />
-                  {{ option.label }}
-                  <b class="st-num">{{ option.count }}</b>
-                </button>
-              </div>
-            </div>
-
-            <div class="ch__filter-block">
-              <span class="ch__filter-label">{{ lc('分组', 'Group') }}</span>
-              <div class="ch__filter-options ch__filter-options--stack">
-                <button
-                  type="button"
-                  class="ch__filter-chip ch__filter-chip--wide"
-                  :class="{ 'is-on': groupFilter === 'all' }"
-                  @click="groupFilter = 'all'"
-                >
-                  <span class="ch__filter-dot ch__filter-dot--all" aria-hidden="true"></span>
-                  {{ lc('全部分组', 'All groups') }}
-                  <b class="st-num">{{ groupAllCount }}</b>
-                </button>
-                <button
-                  v-for="option in groupOptions"
-                  :key="`group-${option.id}`"
-                  type="button"
-                  class="ch__filter-chip ch__filter-chip--wide"
-                  :class="{ 'is-on': groupFilter === option.id }"
-                  :style="{ '--chip-accent': platformAccentColor(option.platform) }"
-                  :disabled="!option.enabled"
-                  :title="option.name"
-                  @click="groupFilter = option.id"
-                >
-                  <span class="ch__filter-dot" aria-hidden="true"></span>
-                  <span class="ch__filter-name">{{ option.name }}</span>
-                  <b class="st-num">{{ option.count }}</b>
-                </button>
-              </div>
-            </div>
-
-          </div>
+          <ChannelFilterFields
+            v-model:platform-filter="platformFilter"
+            v-model:group-filter="groupFilter"
+            class="ch__filters-body"
+            :platform-all-count="platformAllCount"
+            :group-all-count="groupAllCount"
+            :platform-options="platformOptions"
+            :group-options="groupOptions"
+          />
         </aside>
 
         <div class="ch__main">
@@ -108,15 +55,43 @@
               >
                 <Icon name="refresh" size="sm" :class="{ 'ch__spin': loading }" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                class="st-btn st-btn--quiet ch__filters-toggle"
-                :aria-expanded="filtersOpen"
-                @click="filtersOpen = !filtersOpen"
-              >
-                <Icon name="filter" size="sm" aria-hidden="true" />
-                {{ lc('筛选', 'Filters') }}
-              </button>
+              <PopoverRoot v-model:open="filtersOpen">
+                <PopoverTrigger as-child>
+                  <button type="button" class="st-btn st-btn--quiet ch__filters-toggle">
+                    <Icon name="filter" size="sm" aria-hidden="true" />
+                    {{ lc('筛选', 'Filters') }}
+                  </button>
+                </PopoverTrigger>
+                <PopoverPortal>
+                  <PopoverContent class="ch-filter-popover" align="end" :side-offset="8" :collision-padding="12">
+                    <div class="ch-filter-popover__head">
+                      <div class="ch-filter-popover__copy">
+                        <span class="ch-filter-popover__title">{{ lc('筛选', 'Filters') }}</span>
+                        <span class="ch-filter-popover__sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</span>
+                      </div>
+                      <PopoverClose as-child>
+                        <button type="button" class="ch-filter-popover__close" :aria-label="lc('关闭筛选', 'Close filters')">
+                          <Icon name="x" size="sm" aria-hidden="true" />
+                        </button>
+                      </PopoverClose>
+                    </div>
+                    <ChannelFilterFields
+                      v-model:platform-filter="platformFilter"
+                      v-model:group-filter="groupFilter"
+                      :platform-all-count="platformAllCount"
+                      :group-all-count="groupAllCount"
+                      :platform-options="platformOptions"
+                      :group-options="groupOptions"
+                    />
+                    <div v-if="hasActiveFilters" class="ch-filter-popover__foot">
+                      <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
+                        <Icon name="refresh" size="xs" aria-hidden="true" />
+                        {{ lc('重置', 'Reset') }}
+                      </button>
+                    </div>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
             </div>
           </header>
 
@@ -300,7 +275,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import ChannelFilterFields from '@/theme/components/user/channels/ChannelFilterFields.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
 import ModelIcon from '@/theme/components/common/ModelIcon.vue'
@@ -643,7 +620,6 @@ onMounted(loadChannels)
   height: calc(100dvh - var(--ch-filter-top) - var(--cc-top-inset, 14px));
   padding: 16px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .ch__filters-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ch__filters-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -664,6 +640,42 @@ onMounted(loadChannels)
 }
 .ch__reset:hover { color: var(--st-ink); border-color: var(--st-line-2); }
 .ch__filters-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 17px; min-height: 0; }
+
+/* 移动端筛选菜单：Reka Popover，锚定在「筛选」按钮上 */
+.ch-filter-popover {
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-3);
+}
+.ch-filter-popover:focus { outline: none; }
+.ch-filter-popover__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ch-filter-popover__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ch-filter-popover__title { color: var(--st-ink); font-size: 0.92rem; font-weight: 700; }
+.ch-filter-popover__sub { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.45; }
+.ch-filter-popover__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
+}
+.ch-filter-popover__close:hover { color: var(--st-ink); border-color: var(--st-line-2); }
+.ch-filter-popover__close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.ch-filter-popover__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 .ch__filter-block { display: flex; flex-direction: column; gap: 8px; }
 .ch__filter-label {
   color: var(--st-ink-3);
@@ -944,23 +956,14 @@ onMounted(loadChannels)
 
 @media (max-width: 900px) {
   .ch__layout { grid-template-columns: minmax(0, 1fr); }
-  .ch__filters {
-    position: static;
-    height: auto;
-    min-height: 0;
-    display: none;
-    padding: 14px;
-  }
-  .ch__filters--open { display: flex; }
-  .ch__filters-body { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ch__filters { display: none; }
   .ch__filters-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; }
+
   .ch__search { flex: 1 1 200px; width: auto; }
   .ch__tools { flex: 1 1 100%; }
 }
 
 @media (max-width: 640px) {
-  .ch__filters-body { grid-template-columns: minmax(0, 1fr); }
-  .ch__filter-options--stack { max-height: 180px; }
   .ch__toolbar { align-items: stretch; }
   .ch__tools { flex-wrap: wrap; }
   .ch__search { order: -1; flex-basis: 100%; }

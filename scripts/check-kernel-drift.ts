@@ -36,6 +36,8 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const KERNEL_ROOT = join(ROOT, 'src')
 const KERNEL_DIRS = ['api', 'types', 'stores', 'i18n', 'utils', 'composables', 'constants']
+/** 与目录同级、但 agents/structure.md 也算内核区的单文件 */
+const KERNEL_FILES = ['style.css']
 
 /** 命令行选项 */
 interface Options {
@@ -104,7 +106,7 @@ function printHelp(): void {
       '  --source <dir>    已解好的上游源码目录（默认 .devstack/upstream，缺失时先拉取）',
       '  -h, --help        显示本帮助',
       '',
-      '对比范围：src/{' + KERNEL_DIRS.join(',') + '} ↔ <source>/frontend/src',
+      '对比范围：src/{' + KERNEL_DIRS.join(',') + '} + src/{' + KERNEL_FILES.join(',') + '} ↔ <source>/frontend/src',
       '补丁登记：docs/KERNEL-PATCHES.md（未登记的改动会让脚本 exit 1）',
     ].join('\n'),
   )
@@ -159,6 +161,7 @@ function listFiles(dir: string): string[] {
 
 function isKernelFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/')
+  if ((KERNEL_FILES as readonly string[]).includes(normalized)) return true
   return KERNEL_DIRS.some((dir) => normalized.startsWith(dir + '/')) && /\.[A-Za-z0-9]+$/.test(normalized)
 }
 
@@ -242,6 +245,10 @@ function readTree(root: string): Map<string, Buffer> {
       tree.set(dir + '/' + relPath, readFileSync(join(dirRoot, relPath)))
     }
   }
+  for (const file of KERNEL_FILES) {
+    const full = join(root, file)
+    if (existsSync(full)) tree.set(file, readFileSync(full))
+  }
   return tree
 }
 
@@ -299,7 +306,8 @@ async function main(): Promise<void> {
   const unregistered = modified.filter((file) => !registered.has(file))
   const stalePatches = [...registered.keys()].filter((file) => !modifiedSet.has(file))
 
-  const ok = unregistered.length === 0
+  // 过期登记同样失败：docs/KERNEL-PATCHES.md 承诺「未登记改动和过期登记都会失败」。
+  const ok = unregistered.length === 0 && stalePatches.length === 0
   const exitCode = ok ? 0 : 1
 
   const result = {
@@ -309,6 +317,7 @@ async function main(): Promise<void> {
     generatedAt: new Date().toISOString(),
     upstream: relative(ROOT, upstreamRoot).split(sep).join('/'),
     kernelDirs: KERNEL_DIRS,
+    kernelFiles: KERNEL_FILES,
     patchDoc: relative(ROOT, PATCH_DOC).split(sep).join('/'),
     patchDocExists: patchInfo.exists,
     patches: patchInfo.patches,
@@ -323,6 +332,7 @@ async function main(): Promise<void> {
       oursOnly: oursOnly.length,
       patches: patchInfo.patches.length,
       unregistered: unregistered.length,
+      stale: stalePatches.length,
     },
   }
 
@@ -339,7 +349,7 @@ async function main(): Promise<void> {
     lock = null
   }
   if (lock && lock.version) console.log('上游版本：' + lock.version + (lock.commitDate ? '（' + lock.commitDate.slice(0, 10) + '）' : ''))
-  console.log('内核漂移检查：src/{' + KERNEL_DIRS.join(',') + '} ↔ ' + result.upstream)
+  console.log('内核漂移检查：src/{' + KERNEL_DIRS.join(',') + '} + src/{' + KERNEL_FILES.join(',') + '} ↔ ' + result.upstream)
   console.log('补丁登记：' + result.patchDoc + (patchInfo.exists ? '（' + patchInfo.patches.length + ' 条）' : '（文件不存在）'))
 
   console.log('\n我们改过的文件（' + modified.length + '）：')
@@ -374,9 +384,13 @@ async function main(): Promise<void> {
 
   console.log('')
   if (ok) {
-    console.log('✓ 没有未登记的内核漂移（exit 0）')
+    console.log('✓ 没有未登记的内核漂移，也没有过期登记（exit 0）')
   } else {
-    console.log('✗ 有 ' + unregistered.length + ' 个改动未登记：' + unregistered.join(', ') + '（exit 1）')
+    if (unregistered.length > 0) console.log('✗ 有 ' + unregistered.length + ' 个改动未登记：' + unregistered.join(', '))
+    if (stalePatches.length > 0) {
+      console.log('✗ 有 ' + stalePatches.length + ' 条过期登记（文件已与上游一致，请从 docs/KERNEL-PATCHES.md 删除）：' + stalePatches.join(', '))
+    }
+    console.log('（exit 1）')
   }
   process.exitCode = exitCode
 }

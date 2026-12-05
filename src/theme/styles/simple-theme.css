@@ -101,7 +101,7 @@
 
   --st-ink: #f2f2f2;
   --st-ink-2: #b2b2b2;
-  --st-ink-3: #909090;
+  --st-ink-3: #9a9a9a;
   --st-ink-inv: #080808;
 
   --st-line: #303030;
@@ -176,20 +176,7 @@
   --st-selected-text: var(--st-palette-iris-text);
 }
 
-/* 暗色用户页面的画布、卡片和浮层从当前预设取色。 */
-:root.dark:has(.st-root--user-palette) {
-  --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
-  --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
-  --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
-  --st-bg-soft: color-mix(in oklab, #222222 88%, var(--st-brand));
-  --st-line: color-mix(in oklab, #303030 87%, var(--st-brand));
-  --st-line-2: color-mix(in oklab, #414141 84%, var(--st-brand));
-  --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
-  --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
-  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
-  --st-atmos-bg: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
-}
-
+/* 暗色表面保持中性灰黑：强调色只用于按钮/图表/选中态，不参与画布与卡片混色。 */
 /* ------------------------------------------------------------------ 骨架 */
 
 .st-root {
@@ -571,40 +558,89 @@ body:has(.st-root) {
 
 /* ------------------------------------------------------------------ 动效 */
 
-/* Both directions clip the dark snapshot above the light snapshot. */
+/* Reka Popover 的浮层容器需要高于内容卡片，否则筛选菜单会被卡片盖住 */
+[data-reka-popper-content-wrapper]:has(> .ch-filter-popover) {
+  z-index: 100000020 !important;
+}
+.ch-filter-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg) !important;
+  box-shadow: var(--st-shadow-3);
+}
+.ch-filter-popover:focus { outline: none; }
+
+/* ---- 统一 Popover / DropdownMenu 进离场动效 ----
+   Reka 的浮层内容都挂在 [data-reka-popper-content-wrapper] 下；
+   在这里统一加 fade + scale，避免各组件自己写一套、有的有动效有的没有。 */
+@keyframes st-popper-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes st-popper-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.98) translateY(-3px); }
+}
+[data-reka-popper-content-wrapper] > [data-state='open'] {
+  transform-origin: var(--reka-popper-transform-origin, center);
+  animation: st-popper-in 150ms var(--st-ease) !important;
+}
+[data-reka-popper-content-wrapper] > [data-state='closed'] {
+  transform-origin: var(--reka-popper-transform-origin, center);
+  animation: st-popper-out 110ms var(--st-ease) !important;
+}
+/* 统一所有 Reka 浮层的层级、圆角和阴影，避免各组件各写一套 */
+[data-reka-popper-content-wrapper] { z-index: 100000020 !important; }
+[data-reka-popper-content-wrapper] > [data-state] {
+  border-radius: var(--st-r-md) !important;
+  box-shadow: var(--st-shadow-3) !important;
+}
+/* Select / 监控多选仍带上游 Tailwind 色值，改用主题令牌 */
+.select-dropdown-portal {
+  border-color: var(--st-line) !important;
+  background: var(--st-bg) !important;
+  color: var(--st-ink) !important;
+}
+.filter-dropdown {
+  border-color: var(--st-line) !important;
+  background: var(--st-bg) !important;
+  color: var(--st-ink) !important;
+}
+@media (max-width: 640px) {
+  [data-reka-popper-content-wrapper] [role^='menuitem'],
+  [data-reka-popper-content-wrapper] [role='option'],
+  [data-reka-popper-content-wrapper] .select-option,
+  [data-reka-popper-content-wrapper] .filter-dropdown button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reka-popper-content-wrapper] > [data-state] { animation: none !important; }
+}
+/* 自定义浮层统一用这对 Vue Transition 类，和 Reka 浮层保持同一节奏 */
+.st-pop-enter-active { animation: st-popper-in 150ms var(--st-ease); }
+.st-pop-leave-active { animation: st-popper-out 110ms var(--st-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .st-pop-enter-active, .st-pop-leave-active { animation: none !important; }
+}
+
+/* 主题动画由 theme-switch-animation 注入；切换期间只冻结页面自身的颜色过渡。 */
 :root[data-theme-updating],
 :root[data-theme-updating] *,
 :root[data-theme-updating] *::before,
 :root[data-theme-updating] *::after {
   transition: none !important;
 }
-:root[data-theme-transition]::view-transition { pointer-events: none; }
-:root[data-theme-transition] .st-marquee__track,
-:root[data-theme-transition] .st-skeleton { animation-play-state: paused; }
-:root[data-theme-transition]::view-transition-group(root),
-:root[data-theme-transition]::view-transition-image-pair(root),
-:root[data-theme-transition]::view-transition-old(root),
-:root[data-theme-transition]::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* Keep the snapshots mounted until the live theme matches the visible frame. */
-:root[data-theme-transition]::view-transition-group(root) {
-  animation: st-theme-hold 1ms paused both;
-}
-@keyframes st-theme-hold { from, to { opacity: 1; } }
-:root[data-theme-transition='expand']::view-transition-new(root),
-:root[data-theme-transition='contract']::view-transition-old(root) {
-  z-index: 1;
-  animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
-}
-:root[data-theme-transition='contract']::view-transition-old(root) {
-  animation-direction: reverse;
-}
-@keyframes st-theme-radius {
-  from { clip-path: var(--theme-clip-small); }
-  to { clip-path: var(--theme-clip-large); }
-}
+:root[data-theme-updating]::view-transition { pointer-events: none; }
+:root[data-theme-updating] .st-marquee__track,
+:root[data-theme-updating] .st-skeleton { animation-play-state: paused; }
 
 /**
  * 入场动画必须「失败也可见」：

@@ -1,4 +1,5 @@
 import { nextTick, readonly, shallowRef } from 'vue'
+import { runThemeTransition, ThemeAnimationType } from 'theme-switch-animation'
 
 export type ThemeName = 'dark' | 'light'
 export type ThemePreference = 'system' | ThemeName
@@ -17,7 +18,22 @@ let pending: ThemeRequest | undefined
 let switching = false
 let requestedPreference: ThemePreference = 'system'
 let pendingPaints = 0
-let activeReveal: { from: ThemeName; animation: Animation; reversed: boolean } | undefined
+
+/** 主题动画统一交给 theme-switch-animation：CIRCLE + reverse:'auto' 即亮转暗展开、暗转亮收拢。 */
+const animationOptions = {
+  animationType: ThemeAnimationType.CIRCLE,
+  darkClassName: 'dark',
+  duration: 300,
+  easing: 'cubic-bezier(0.35, 0, 0.35, 1)',
+  reverse: 'auto' as const,
+}
+
+/** 键盘切换没有点击坐标时，用 0 尺寸矩形把圆心锚在按钮中心。 */
+function pointTrigger(origin: ThemeOrigin) {
+  return {
+    getBoundingClientRect: () => ({ left: origin.x, top: origin.y, width: 0, height: 0 }),
+  }
+}
 
 function readPreference(fallback: ThemePreference): ThemePreference {
   try {
@@ -93,97 +109,15 @@ function preserveThemeControlClicks(control: HTMLElement | null, signal: AbortSi
   }, { capture: true, signal })
 }
 
-function steerReveal() {
-  if (!activeReveal || !pending) return
-  const { from, animation } = activeReveal
-  if (animation.playState === 'finished') return
-  const reverse = resolveTheme(pending.preference) === from
-  if (reverse === activeReveal.reversed) return
-  activeReveal.reversed = reverse
-  if (reverse && animation.currentTime === 0) {
-    // Avoid rewinding a not-yet-started animation to its far edge.
-    animation.playbackRate = -1
-    animation.finish()
-    return
-  }
-  // Keep the current timeline position even when another click arrives before
-  // Chromium applies the requested playback rate on the next frame.
-  animation.updatePlaybackRate(reverse ? -1 : 1)
-  if (animation.playState === 'paused') animation.play()
-}
-
-async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeName, update: () => Promise<void>) {
-  const root = document.documentElement
-  const x = Math.min(window.innerWidth, Math.max(0, origin.x))
-  const y = Math.min(window.innerHeight, Math.max(0, origin.y))
-  const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)))
-  root.style.setProperty('--theme-clip-small', 'circle(0px at ' + x + 'px ' + y + 'px)')
-  root.style.setProperty('--theme-clip-large', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)')
-  root.dataset.themeTransition = theme === 'dark' ? 'expand' : 'contract'
-  const clickRelay = new AbortController()
-  const previousPreference = preference.value
-  try {
-    preserveThemeControlClicks(origin.control, clickRelay.signal)
-    const transition = document.startViewTransition(async () => {
-      if (pending && resolveTheme(pending.preference) === from) {
-        // The opposite choice arrived before the old snapshot was painted.
-        const { preference: next } = pending
-        pending = undefined
-        commitTheme(next, from)
-        transition.skipTransition()
-        await nextTick()
-        return
-      }
-      await update()
-    })
-    void transition.updateCallbackDone.catch(() => undefined)
-    void transition.finished.catch(() => undefined)
-    try {
-      await transition.ready
-      const animation = document.getAnimations().find(
-        item => 'animationName' in item && item.animationName === 'st-theme-radius',
-      )
-      if (animation) {
-        const reveal = { from, animation, reversed: false }
-        activeReveal = reveal
-        steerReveal()
-        await animation.finished
-        activeReveal = undefined
-        const visibleTheme = reveal.reversed ? from : theme
-        let settledPreference = reveal.reversed ? previousPreference : preference.value
-        if (pending && resolveTheme(pending.preference) === visibleTheme) {
-          settledPreference = pending.preference
-          pending = undefined
-        }
-        if (reveal.reversed || settledPreference !== preference.value) {
-          commitTheme(settledPreference, visibleTheme)
-          await nextTick()
-          await afterPaint()
-        }
-      }
-    } catch {
-      // The browser may skip capture when the document becomes hidden.
-    }
-    // Release the paused snapshot group once the reveal and any reversed commit settle.
-    transition.skipTransition()
-    await transition.finished
-  } finally {
-    activeReveal = undefined
-    clickRelay.abort()
-    delete root.dataset.themeTransition
-    root.style.removeProperty('--theme-clip-small')
-    root.style.removeProperty('--theme-clip-large')
-  }
-}
-
 async function applyRequest({ preference: value, origin }: ThemeRequest) {
   const theme = resolveTheme(value)
-  const from = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-  if (from === theme) {
+  if ((document.documentElement.classList.contains('dark') ? 'dark' : 'light') === theme) {
     commitTheme(value, theme)
     return
   }
+
   const release = suppressColorTransitions()
+  const clickRelay = new AbortController()
   let committed = false
   const update = async () => {
     commitTheme(value, theme)
@@ -192,19 +126,27 @@ async function applyRequest({ preference: value, origin }: ThemeRequest) {
     // Chart wrappers schedule their canvas updates after the Vue flush.
     await nextTick()
   }
+
   try {
-    if (origin && document.visibilityState === 'visible' && typeof document.startViewTransition === 'function' &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      try {
-        await animateTheme(origin, from, theme, update)
-        return
-      } catch {
-        // A failed capture falls back to applying the same theme directly.
-      }
+    if (origin) {
+      preserveThemeControlClicks(origin.control, clickRelay.signal)
+      const { finished } = runThemeTransition({
+        domUpdate: update,
+        trigger: origin.control ?? pointTrigger(origin),
+        nextIsDark: theme === 'dark',
+        options: animationOptions,
+      })
+      await finished
+      return
     }
+    await update()
+    await afterPaint()
+  } catch {
+    // A failed capture falls back to applying the same theme directly.
     if (!committed) await update()
     await afterPaint()
   } finally {
+    clickRelay.abort()
     release()
   }
 }
@@ -225,8 +167,7 @@ async function flushRequests() {
 function requestTheme(value: ThemePreference, origin?: ThemeOrigin) {
   requestedPreference = value
   pending = { preference: value, origin }
-  if (switching) steerReveal()
-  else void flushRequests()
+  if (!switching) void flushRequests()
 }
 
 export function getRequestedThemePreference(): ThemePreference {

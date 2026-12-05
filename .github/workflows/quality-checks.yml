@@ -64,6 +64,10 @@ jobs:
         id: typecheck
         run: bun run typecheck
 
+      - name: i18n 语言包检查
+        id: i18n
+        run: bun run check:i18n
+
       - name: 阶段 1 小结
         if: always()
         env:
@@ -74,6 +78,7 @@ jobs:
           INSTALL: ${{ steps.install.outcome }}
           LINT: ${{ steps.lint.outcome }}
           TYPECHECK: ${{ steps.typecheck.outcome }}
+          I18N: ${{ steps.i18n.outcome }}
         shell: bash
         run: |
           {
@@ -86,6 +91,7 @@ jobs:
             echo "- **依赖安装：** ${INSTALL}"
             echo "- **ESLint：** ${LINT}"
             echo "- **TypeScript 类型检查：** ${TYPECHECK}"
+            echo "- **i18n 语言包：** ${I18N}"
             if [[ "${JOB_STATUS}" == "success" ]]; then
               echo "- **后续阶段：** 可以进入边界与规范守卫。"
             else

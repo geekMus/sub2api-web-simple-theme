@@ -98,6 +98,7 @@
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="allVisibleSelected"
               :indeterminate="someVisibleSelected"
+              :aria-label="t('common.selectAll')"
               @change="toggleAllVisible(($event.target as HTMLInputElement).checked)"
             />
           </template>
@@ -107,6 +108,7 @@
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="selectedJobIds.has(row.id)"
+              :aria-label="t('batchImage.list.selectJob', { name: row.task_name || defaultTaskName(row.created_at) })"
               @change="toggleJobSelection(row.id, ($event.target as HTMLInputElement).checked)"
               @click.stop
             />
@@ -215,7 +217,7 @@
                 <button
                   type="button"
                   class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
-                  :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': openMoreJobId === row.id }"
+                  :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': moreMenuOpen && moreMenuJob?.id === row.id }"
                   :title="t('batchImage.actions.moreActions')"
                   @click.stop="toggleMoreMenu(row, $event)"
                 >
@@ -295,47 +297,48 @@
     </section>
 
     <Teleport to="body">
-      <div
-        v-if="openMoreJobId"
-        class="fixed z-[9999] w-44 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
-        :style="moreMenuStyle"
-        @click.stop
-      >
-        <template v-for="job in batchJobs" :key="job.id">
-          <template v-if="job.id === openMoreJobId">
+      <Transition name="st-pop" @after-leave="resetMoreMenu">
+        <div
+          v-if="moreMenuOpen"
+          class="fixed z-[9999] w-44 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
+          :style="moreMenuStyle"
+          @click.stop
+        >
+          <template v-if="moreMenuJob">
             <button
-              v-if="canRetry(job)"
+              v-if="canRetry(moreMenuJob)"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-gray-700 transition-colors hover:bg-amber-50 hover:text-amber-700 disabled:opacity-60 dark:text-gray-200 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
-              :disabled="retryingBatchId === job.id"
-              @click="retryFailedJob(job)"
+              :disabled="retryingBatchId === moreMenuJob.id"
+              @click="retryFailedJob(moreMenuJob)"
             >
-              <Icon name="refresh" size="sm" :class="retryingBatchId === job.id ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="sm" :class="retryingBatchId === moreMenuJob.id ? 'animate-spin' : ''" />
               {{ t('batchImage.actions.retryFailedItems') }}
             </button>
             <button
-              v-if="canDeleteRecord(job)"
+              v-if="canDeleteRecord(moreMenuJob)"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-900/20"
-              :disabled="deletingBatchId === job.id"
-              @click="deleteJob(job)"
+              :disabled="deletingBatchId === moreMenuJob.id"
+              @click="deleteJob(moreMenuJob)"
             >
-              <Icon :name="deletingBatchId === job.id ? 'refresh' : 'trash'" size="sm" :class="deletingBatchId === job.id ? 'animate-spin' : ''" />
+              <Icon :name="deletingBatchId === moreMenuJob.id ? 'refresh' : 'trash'" size="sm" :class="deletingBatchId === moreMenuJob.id ? 'animate-spin' : ''" />
               {{ t('batchImage.actions.deleteRecords') }}
             </button>
           </template>
-        </template>
-      </div>
+        </div>
+      </Transition>
     </Teleport>
 
     <Teleport to="body">
-      <div
-        v-if="promptPopover.visible"
-        class="batch-prompt-popover fixed z-[9999] rounded-lg border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-xl ring-1 ring-black/5 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-100 dark:ring-white/10"
-        :style="promptPopover.style"
-        @mouseenter="cancelPromptPopoverClose"
-        @mouseleave="schedulePromptPopoverClose"
-      >
+      <Transition name="st-pop" @after-leave="resetPromptPopover">
+        <div
+          v-if="promptPopover.visible"
+          class="batch-prompt-popover fixed z-[9999] rounded-lg border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-xl ring-1 ring-black/5 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-100 dark:ring-white/10"
+          :style="promptPopover.style"
+          @mouseenter="cancelPromptPopoverClose"
+          @mouseleave="schedulePromptPopoverClose"
+        >
         <div class="mb-2 flex items-center justify-between gap-3">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('batchImage.promptPopover.title') }}</span>
           <button
@@ -346,422 +349,30 @@
             {{ t('common.copy') }}
           </button>
         </div>
-        <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
-          {{ promptPopover.text }}
-        </p>
-      </div>
+          <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
+            {{ promptPopover.text }}
+          </p>
+        </div>
+      </Transition>
     </Teleport>
 
-    <BaseDialog :show="!!currentJob" :title="t('batchImage.detail.title')" width="extra-wide" @close="closeDetail">
-      <div v-if="currentJob" class="space-y-4">
-        <div class="rounded-lg border border-gray-200 bg-gray-50/70 px-4 py-3 dark:border-dark-700 dark:bg-dark-900/40">
-          <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="min-w-0 text-center">
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('common.status') }}</p>
-              <div class="mt-1 flex justify-center">
-                <span :class="statusBadgeClass(currentDisplayJob || currentJob)" class="badge whitespace-nowrap">
-                  {{ statusLabel(currentDisplayJob || currentJob) }}
-                </span>
-              </div>
-            </div>
-            <div class="min-w-0 text-center">
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ hasChildJobs(currentJob.id) ? t('batchImage.detail.aggregatedResult') : t('batchImage.detail.result') }}</p>
-              <p class="mt-1 flex items-center justify-center gap-2 font-medium tabular-nums">
-              <span class="text-emerald-600 dark:text-emerald-300">{{ (currentDisplayJob || currentJob).success_count }}</span>
-              <span class="text-gray-300 dark:text-dark-500">/</span>
-              <span :class="(currentDisplayJob || currentJob).fail_count > 0 ? 'text-red-600 dark:text-red-300' : 'text-gray-400 dark:text-gray-500'">{{ (currentDisplayJob || currentJob).fail_count }}</span>
-            </p>
-            </div>
-            <div class="min-w-0 text-center">
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('batchImage.detail.cost') }}</p>
-              <p class="mt-1 truncate font-medium text-gray-900 dark:text-white">{{ costLabel(currentDisplayJob || currentJob) }}</p>
-            </div>
-            <div class="min-w-0 text-center">
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('batchImage.detail.downloadStatus') }}</p>
-              <p class="mt-1 truncate font-medium text-gray-900 dark:text-white">
-              {{ currentJob.downloaded_at ? formatDate(currentJob.downloaded_at) : t('batchImage.list.notDownloaded') }}
-            </p>
-            </div>
-          </div>
-        </div>
+    <JobDetailDialog :vm="detailDialogVm" />
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('batchImage.detail.items') }}</h3>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="refreshing || loadingItems" @click="refreshDetail">
-            <Icon name="refresh" size="sm" class="mr-1.5" :class="refreshing || loadingItems ? 'animate-spin' : ''" />
-            {{ t('common.refresh') }}
-          </button>
-        </div>
+    <ImagePreviewDialog
+      :show="!!previewImageItem"
+      :title="previewImageItem?.custom_id || ''"
+      :url="previewImageUrl"
+      @close="closeImagePreview"
+    />
 
-        <div v-if="items.length" class="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
-          <table class="w-full min-w-[860px] table-fixed divide-y divide-gray-200 text-sm dark:divide-dark-700">
-            <colgroup>
-              <col class="w-[18%]" />
-              <col class="w-[34%]" />
-              <col class="w-[12%]" />
-              <col class="w-[10%]" />
-              <col class="w-[26%]" />
-            </colgroup>
-            <thead class="bg-gray-50 dark:bg-dark-800/80">
-              <tr>
-                <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">Custom ID</th>
-                <th class="px-3 py-3 text-left text-sm font-medium text-gray-500 dark:text-gray-400">Prompt</th>
-                <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
-                <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('batchImage.detail.preview') }}</th>
-                <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('batchImage.detail.result') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
-              <tr
-                v-for="item in items"
-                :key="itemPreviewKey(item)"
-                class="align-middle"
-                :class="detailItemRowClass(item)"
-              >
-                <td class="px-3 py-2.5 text-center">
-                  <span
-                    class="block min-w-0 truncate font-mono text-sm"
-                    :class="isRecoveredOriginalFailure(item) ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-white'"
-                    :title="item.custom_id"
-                  >
-                    {{ item.custom_id }}
-                  </span>
-                </td>
-                <td class="px-3 py-2.5 text-left" :class="isRecoveredOriginalFailure(item) ? 'text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'">
-                  <div
-                    class="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-none"
-                    tabindex="0"
-                    @pointerenter="schedulePromptPopoverOpen($event, item.prompt_preview || '-')"
-                    @pointerleave="schedulePromptPopoverClose"
-                    @mouseenter="schedulePromptPopoverOpen($event, item.prompt_preview || '-')"
-                    @mouseleave="schedulePromptPopoverClose"
-                    @click="showPromptPopover($event, item.prompt_preview || '-')"
-                    @focus="showPromptPopover($event, item.prompt_preview || '-')"
-                    @focusin="showPromptPopover($event, item.prompt_preview || '-')"
-                    @blur="schedulePromptPopoverClose"
-                  >
-                    {{ item.prompt_preview || '-' }}
-                  </div>
-                </td>
-                <td class="px-3 py-2.5 text-center">
-                  <span :class="itemDisplayStatusBadgeClass(item)" class="badge max-w-full truncate whitespace-nowrap" :title="itemDisplayStatusLabel(item)">
-                    {{ itemDisplayStatusLabel(item) }}
-                  </span>
-                </td>
-                <td class="px-3 py-2.5 text-center">
-                  <div class="mx-auto h-12 w-12 overflow-hidden rounded-md border border-gray-200 bg-gray-50 dark:border-dark-700 dark:bg-dark-800">
-                    <button
-                      v-if="itemPreviewUrls[itemPreviewKey(item)] && !previewErrorIds.has(itemPreviewKey(item))"
-                      type="button"
-                      class="block h-full w-full overflow-hidden"
-                      :title="t('batchImage.detail.previewZoom', { id: item.custom_id })"
-                      @click="openImagePreview(item)"
-                    >
-                      <img
-                        :src="itemPreviewUrls[itemPreviewKey(item)]"
-                        class="h-full w-full object-cover"
-                        alt=""
-                        @error="handlePreviewError(itemPreviewKey(item))"
-                      />
-                    </button>
-                    <button
-                      v-else-if="canLoadItemPreview(item)"
-                      type="button"
-                      class="flex h-full w-full items-center justify-center text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 dark:text-gray-400 dark:hover:bg-dark-700"
-                      :disabled="previewLoadingIds.has(itemPreviewKey(item))"
-                      :title="previewErrorIds.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')"
-                      @click="loadItemPreview(item)"
-                    >
-                      <Icon :name="previewLoadingIds.has(itemPreviewKey(item)) ? 'refresh' : 'eye'" size="sm" :class="previewLoadingIds.has(itemPreviewKey(item)) ? 'animate-spin' : ''" />
-                    </button>
-                    <div v-else class="flex h-full w-full items-center justify-center text-gray-400" :title="item.image_count > 0 ? t('batchImage.detail.previewUnavailable') : t('batchImage.detail.noImage')">
-                      <Icon name="document" size="sm" />
-                    </div>
-                  </div>
-                </td>
-                <td class="px-3 py-2.5 text-center">
-                  <span
-                    class="inline-flex max-w-full items-center justify-center truncate rounded-md px-2.5 py-1 text-xs font-medium leading-5 ring-1 ring-inset"
-                    :class="itemResultClass(item)"
-                    :title="itemResultLabel(item)"
-                  >
-                    {{ itemResultLabel(item) }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-else class="rounded-lg border border-dashed border-gray-200 py-10 text-center dark:border-dark-700">
-          <Icon name="refresh" size="lg" class="mx-auto mb-3 text-gray-400" :class="loadingItems ? 'animate-spin' : ''" />
-          <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {{ loadingItems ? t('batchImage.detail.loadingItems') : t('batchImage.detail.noItems') }}
-          </p>
-          <p v-if="!loadingItems" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {{ t('batchImage.detail.noItemsHint') }}
-          </p>
-        </div>
-      </div>
+    <CreateJobDialog :vm="createDialogVm" />
 
-      <template #footer>
-        <div class="flex justify-end gap-3">
-	          <button type="button" class="btn btn-secondary" :disabled="!currentJob || !canCancel(currentJob) || cancelling" @click="cancelSelected">
-	            <Icon v-if="cancelling" name="refresh" size="sm" class="mr-2 animate-spin" />
-	            {{ t('batchImage.actions.cancelJob') }}
-	          </button>
-	          <button
-	            v-if="currentJob && currentDisplayJob && canRetry(currentDisplayJob)"
-	            type="button"
-	            class="btn btn-secondary inline-flex min-w-[116px] items-center justify-center"
-	            :disabled="retryingBatchId === currentJob.id"
-	            @click="retrySelected"
-	          >
-	            <Icon name="refresh" size="sm" class="mr-2" :class="currentJob && retryingBatchId === currentJob.id ? 'animate-spin' : ''" />
-	            {{ t('batchImage.actions.retryFailedItems') }}
-	          </button>
-	          <button
-            type="button"
-            class="btn btn-primary inline-flex min-w-[112px] items-center justify-center"
-            :disabled="!currentJob || !canDownload(currentJob) || downloading"
-            @click="downloadSelected"
-          >
-            <Icon
-              :name="currentJob && isDownloadingJob(currentJob.id) ? 'refresh' : 'download'"
-              size="sm"
-              class="mr-2"
-              :class="currentJob && isDownloadingJob(currentJob.id) ? 'animate-spin' : ''"
-            />
-            {{ t('batchImage.actions.downloadZip') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <BaseDialog :show="!!previewImageItem" :title="previewImageItem?.custom_id || t('batchImage.imagePreview.title')" width="extra-wide" :z-index="60" @close="closeImagePreview">
-      <div class="space-y-3">
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-          {{ t('batchImage.imagePreview.notice') }}
-        </div>
-        <div class="flex min-h-[420px] items-center justify-center rounded-lg bg-gray-50 p-4 dark:bg-dark-900">
-          <img
-            v-if="previewImageUrl"
-            :src="previewImageUrl"
-            class="max-h-[70vh] max-w-full rounded-md object-contain"
-            :alt="previewImageItem?.custom_id || ''"
-          />
-        </div>
-      </div>
-    </BaseDialog>
-
-    <BaseDialog :show="showCreateModal" :title="t('batchImage.create.title')" width="wide" @close="closeCreateModal">
-      <form class="space-y-5" @submit.prevent="submitJob">
-        <div class="grid gap-4 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="input-label">{{ t('batchImage.create.taskName') }}</label>
-            <input
-              v-model="form.taskName"
-              type="text"
-              maxlength="255"
-              class="input"
-              :placeholder="t('batchImage.create.taskNamePlaceholder')"
-            />
-          </div>
-
-          <div class="md:col-span-2">
-            <label class="input-label">API Key</label>
-            <Select
-              :model-value="form.apiKeyId"
-              :options="formApiKeyOptions"
-              :disabled="loadingKeys"
-              class="form-select w-full"
-              @update:model-value="setFormApiKey"
-            />
-            <p v-if="!loadingKeys && geminiApiKeys.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
-              {{ t('batchImage.create.noKeysHint') }}
-            </p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('batchImage.create.model') }}</label>
-            <Select
-              :model-value="form.model"
-              :options="formModelOptions"
-              :disabled="loadingModels || availableBatchImageModels.length === 0"
-              class="form-select w-full"
-              @update:model-value="setFormModel"
-            />
-            <p v-if="modelLoadError" class="input-hint text-amber-600 dark:text-amber-400">
-              {{ modelLoadError }}
-            </p>
-            <p v-else-if="selectedApiKey && !loadingModels && availableBatchImageModels.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
-              {{ batchImageText('noModelsHint') }}
-            </p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('batchImage.create.imageSize') }}</label>
-            <div class="input flex items-center bg-gray-50 text-gray-600 dark:bg-dark-900 dark:text-gray-300">
-              1K
-            </div>
-            <p class="input-hint">{{ t('batchImage.create.imageSizeHint') }}</p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('batchImage.create.outputFormat') }}</label>
-            <Select
-              :model-value="form.responseMimeType"
-              :options="responseMimeOptions"
-              class="form-select w-full"
-              @update:model-value="setResponseMime"
-            />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('batchImage.create.estimatedOutput') }}</label>
-            <div class="input flex items-center bg-gray-50 text-gray-600 dark:bg-dark-900 dark:text-gray-300">
-              {{ t('batchImage.create.estimatedOutputValue', { images: estimatedOutputCount, prompts: promptRows.length }) }}
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <label class="input-label mb-0">Prompt</label>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('batchImage.create.promptAdded', { count: promptRows.length }) }}</span>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-700">
-            <textarea
-              v-model="promptDraft"
-              rows="3"
-              class="h-[76px] w-full resize-y rounded-md border border-gray-300 px-3 py-2 text-sm leading-5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-100 dark:focus:border-primary-500 dark:focus:ring-primary-900/40"
-              :placeholder="t('batchImage.create.promptPlaceholder')"
-            />
-            <div class="mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_112px_132px_112px] md:items-center">
-              <input
-                v-model="customIdDraft"
-                type="text"
-                maxlength="255"
-                class="input h-9 text-sm"
-                :placeholder="t('batchImage.create.customIdPlaceholder')"
-              />
-              <Select
-                :model-value="outputCountDraft"
-                :options="outputCountSelectOptions"
-                class="batch-output-count-select"
-                :aria-label="t('batchImage.create.outputCountPerPrompt')"
-                @update:model-value="setOutputCountDraft"
-              />
-              <label
-                class="btn btn-secondary h-9 cursor-pointer justify-center text-sm"
-                :class="referenceImageDrafts.length >= selectedModelReferenceLimit ? 'pointer-events-none opacity-60' : ''"
-              >
-                <Icon name="upload" size="sm" class="mr-1.5" />
-                {{ t('batchImage.create.referenceImage') }}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  multiple
-                  class="hidden"
-                  :disabled="referenceImageDrafts.length >= selectedModelReferenceLimit"
-                  @change="handleReferenceImageFiles"
-                />
-              </label>
-              <button type="button" class="btn btn-secondary h-9 justify-center whitespace-nowrap px-4 text-sm" :disabled="!promptDraft.trim()" @click="addPromptRow">
-                <Icon name="plus" size="sm" class="mr-1.5" />
-                {{ t('common.add') }}
-              </button>
-            </div>
-            <div v-if="referenceImageDrafts.length" class="mt-3 flex flex-wrap gap-2">
-              <span
-                v-for="(ref, refIndex) in referenceImageDrafts"
-                :key="`${ref.name}-${refIndex}`"
-                class="inline-flex max-w-full items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-200"
-              >
-                <span class="max-w-[180px] truncate">{{ ref.name }}</span>
-                <button type="button" class="text-gray-400 hover:text-red-600" :title="t('batchImage.create.removeReferenceImage')" @click="removeReferenceImageDraft(refIndex)">
-                  <Icon name="x" size="xs" />
-                </button>
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('batchImage.create.limitsHint', { maxPerItem: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, maxPerJob: BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, refLimit: selectedModelReferenceLimit }) }}
-            </p>
-          </div>
-          <div v-if="promptRows.length" class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-700">
-            <div
-              v-for="(row, index) in promptRows"
-              :key="row.localId"
-              class="flex items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-b-0 dark:border-dark-700"
-            >
-              <span class="w-20 flex-shrink-0 font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.custom_id }}</span>
-              <p class="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">{{ row.prompt }}</p>
-              <span v-if="row.output_count > 1" class="flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
-                x{{ row.output_count }}
-              </span>
-              <span v-if="row.reference_images.length" class="flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
-                {{ t('batchImage.create.referenceCount', { n: row.reference_images.length }, row.reference_images.length) }}
-              </span>
-              <button type="button" class="btn-ghost btn-icon flex-shrink-0 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20" :title="t('common.delete')" @click="removePromptRow(index)">
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
-          </div>
-          <div v-else class="rounded-lg border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400">
-            {{ t('batchImage.create.noPrompts') }}
-          </div>
-        </div>
-
-	        <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-	          {{ t('batchImage.create.cancelNotice') }}
-	        </div>
-	        <div v-if="submitting" class="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm leading-6 text-sky-800 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">
-	          {{ t('batchImage.create.submittingNotice') }}
-	        </div>
-	      </form>
-
-      <template #footer>
-        <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-secondary" :disabled="submitting" @click="closeCreateModal">{{ t('common.cancel') }}</button>
-	          <button type="button" class="btn btn-primary inline-flex min-w-[120px] justify-center" :disabled="submitting || loadingModels || (parsedItems.length === 0 && !promptDraft.trim()) || !selectedApiKey || !form.model" @click="submitJob">
-            <Icon v-if="submitting" name="refresh" size="sm" class="mr-2 animate-spin" />
-            {{ submitting ? t('common.submitting') : t('batchImage.actions.submitJob') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <BaseDialog :show="showGuideModal" :title="t('batchImage.guide.title')" width="wide" @close="showGuideModal = false">
-      <div class="guide">
-        <ol class="guide__steps">
-          <li v-for="step in [1, 2, 3, 4]" :key="step" class="guide__step">
-            <span class="guide__num st-num">{{ step }}</span>
-            <div class="guide__step-copy">
-              <p class="guide__step-title">{{ c(`guide.step${step}Title`) }}</p>
-              <p class="guide__step-body">{{ t(`batchImage.guide.step${step}`).replace(/^\d+\.\s*/, '') }}</p>
-            </div>
-          </li>
-        </ol>
-
-        <section class="guide__skill">
-          <div class="guide__skill-head">
-            <div class="guide__skill-copy">
-              <p class="guide__step-title">{{ t('batchImage.guide.skillTitle') }}</p>
-              <p class="guide__step-body">{{ t('batchImage.guide.skillDesc') }}</p>
-            </div>
-            <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="copyInstruction">
-              <Icon name="copy" size="sm" />
-              {{ t('batchImage.actions.copyInstruction') }}
-            </button>
-          </div>
-          <pre class="st-code guide__code">{{ agentInstruction }}</pre>
-        </section>
-      </div>
-      <template #footer>
-        <div class="guide__foot">
-          <button type="button" class="st-btn st-btn--ghost" @click="showGuideModal = false">{{ t('common.close') }}</button>
-        </div>
-      </template>
-    </BaseDialog>
+    <GuideDialog
+      :show="showGuideModal"
+      :instruction="agentInstruction"
+      @close="showGuideModal = false"
+      @copy="copyInstruction"
+    />
   </UserShell>
 </template>
 
@@ -769,13 +380,16 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import GuideDialog from './batchImage/GuideDialog.vue'
+import CreateJobDialog from './batchImage/CreateJobDialog.vue'
+import JobDetailDialog from './batchImage/JobDetailDialog.vue'
+import ImagePreviewDialog from './batchImage/ImagePreviewDialog.vue'
 import TablePage from '@/theme/components/user/common/TablePage.vue'
 import DataTable from '@/theme/components/common/DataTable.vue'
-import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import SearchInput from '@/theme/components/common/SearchInput.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
-import { useMiscCopy } from '@/composables/copy/misc'
+import { cleanupPreviewCache, createThumbnailBlob, getCachedPreviewBlob, previewCacheKey, previewCacheSupported, putCachedPreviewBlob } from '@/theme/utils/batchImagePreviewCache'
 import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useAppStore } from '@/stores/app'
@@ -826,24 +440,7 @@ type ReferenceImageDraft = BatchImageReferenceImage & {
   size: number
 }
 
-type PreviewCacheRecord = {
-  key: string
-  blob: Blob
-  size: number
-  createdAt: number
-  lastAccessedAt: number
-}
-
-type PreviewImageSource = ImageBitmap | HTMLImageElement
-
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
-const PREVIEW_CACHE_DB_NAME = 'sub2api-batch-image-preview-cache'
-const PREVIEW_CACHE_STORE_NAME = 'thumbnails'
-const PREVIEW_THUMBNAIL_MAX_EDGE = 360
-const PREVIEW_THUMBNAIL_QUALITY = 0.72
-const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
-const PREVIEW_CACHE_MAX_ENTRIES = 120
-const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
 const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
 const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
 const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
@@ -852,7 +449,6 @@ const batchPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value:
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
-const { c } = useMiscCopy()
 
 const columns = computed<Column[]>(() => [
   { key: 'select', label: '', sortable: false, class: 'w-10 text-center' },
@@ -944,7 +540,8 @@ const previewErrorIds = ref(new Set<string>())
 const previewImageItem = ref<BatchImageItem | null>(null)
 const availableBatchImageModels = ref<Array<{ value: string; label: string }>>([])
 const modelLoadError = ref('')
-const openMoreJobId = ref('')
+const moreMenuOpen = ref(false)
+const moreMenuJob = ref<BatchImageJobRow | null>(null)
 const moreMenuStyle = ref<Record<string, string>>({})
 const promptPopover = reactive({
   visible: false,
@@ -953,7 +550,6 @@ const promptPopover = reactive({
 })
 let modelRequestSeq = 0
 let pollTimer: ReturnType<typeof setInterval> | null = null
-let previewCacheDBPromise: Promise<IDBDatabase | null> | null = null
 let previewCacheCleanupTimer: ReturnType<typeof setInterval> | null = null
 let promptPopoverCloseTimer: ReturnType<typeof setTimeout> | null = null
 let promptPopoverOpenTimer: ReturnType<typeof setTimeout> | null = null
@@ -1154,7 +750,7 @@ ${endpointBase.value}
 2. 从用户要求或上下文推断任务名称；没有明确名称时用当前时间生成任务名。
 3. 从用户要求或上下文推断输出目录；如果用户没有说保存到哪里，才询问用户。
 4. 提交前必须先计算 expected_output_count = 所有 item 的 output_count 之和。单个批量任务硬性最多 200 张输出图；超过 200 张必须拆成多组任务，不能提交一个超大任务，也不能把参考图附件上限当成生成张数上限。
-5. 如果用户提供参考图，把参考图按用途绑定到具体 item。参考图只是输入附件，不是输出图数量。模型单条限制必须按模型执行：Gemini 2.5 Flash Image 每条最多 3 张参考图；Gemini 3 Pro Image 每条最多 14 张参考图。不要把后端附件风控理解成 Pro 单条能力：按 output_count 展开后，所有 item 的参考图附件总数还有内部保护阈值 1000 个，inline base64 参考图解码后总量最多 128MB。这个 1000 只是服务器拒绝异常请求的保护阈值，不是推荐规模；参考图很多或总请求体较大时应主动拆分任务。
+5. 如果用户提供参考图，把参考图按用途绑定到具体 item。参考图只是输入附件，不是输出图数量。模型单条限制必须按模型执行：Gemini 2.5 Flash Image 每条最多 3 张参考图；Gemini 3 Pro Image 每条最
 6. 参考图会按 output_count 重复消耗输入 token；大量任务、重复复用同一张参考图或参考图总体积较大时，优先使用 gs:// file_uri 或拆分成多组任务。
 7. 选择 API Key 和模型：先获取当前可用的批量生图 Key/模型；如果用户指定模型且该 Key 支持，则使用用户指定模型；否则使用该 Key 可用模型中的默认/第一个。不要展示或询问内部 provider 名称。
 8. 调用批量生图 API 提交、轮询、下载，不要求用户去页面里手填。
@@ -1466,11 +1062,16 @@ function toggleChildRows(batchId: string) {
 }
 
 function closeMoreMenu() {
-  openMoreJobId.value = ''
+  moreMenuOpen.value = false
+}
+
+function resetMoreMenu() {
+  moreMenuJob.value = null
+  moreMenuStyle.value = {}
 }
 
 function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
-  if (openMoreJobId.value === job.id) {
+  if (moreMenuOpen.value && moreMenuJob.value?.id === job.id) {
     closeMoreMenu()
     return
   }
@@ -1485,7 +1086,8 @@ function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
     left: `${left}px`,
     top: `${Math.max(margin, top)}px`,
   }
-  openMoreJobId.value = job.id
+  moreMenuJob.value = job
+  moreMenuOpen.value = true
 }
 
 function cancelPromptPopoverClose() {
@@ -1504,6 +1106,10 @@ function closePromptPopover() {
   cancelPromptPopoverOpen()
   cancelPromptPopoverClose()
   promptPopover.visible = false
+}
+
+function resetPromptPopover() {
+  if (promptPopover.visible) return
   promptPopover.text = ''
   promptPopover.style = {}
   activePromptPopoverTarget = null
@@ -1657,6 +1263,8 @@ function closeDetail() {
   selectedBatchId.value = ''
   selectedBatchApiKeyId.value = 0
   items.value = []
+  refreshing.value = false
+  loadingItems.value = false
   clearItemPreviews()
 }
 
@@ -1734,20 +1342,30 @@ async function submitJob() {
   }
 }
 
+/** 当前正在查看的任务 id（选中项优先，其次当前任务）；用于丢弃切换任务后迟到的响应。 */
+function currentDetailBatchId(): string {
+  return selectedBatchId.value || currentJob.value?.id || ''
+}
+
 async function refreshSelected() {
-  if (!selectedBatchId.value) return
+  const batchId = selectedBatchId.value
+  if (!batchId) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
   refreshing.value = true
   try {
-    const job = await getBatchImageJob(key.key, selectedBatchId.value)
+    const job = await getBatchImageJob(key.key, batchId)
+    // 用户可能在请求返回前切到别的任务：迟到的结果不能覆盖当前详情。
+    if (batchId !== currentDetailBatchId()) return
     currentJob.value = job
     upsertJob(job)
     if (TERMINAL_STATUSES.has(job.status)) stopPolling()
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+    if (batchId === currentDetailBatchId()) {
+      appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+    }
   } finally {
-    refreshing.value = false
+    if (batchId === currentDetailBatchId()) refreshing.value = false
   }
 }
 
@@ -2068,60 +1686,8 @@ function detailItemRowClass(item: BatchImageDetailItem) {
   return 'hover:bg-gray-50/70 dark:hover:bg-dark-800/60'
 }
 
-function previewCacheSupported() {
-  return typeof window !== 'undefined' && 'indexedDB' in window
-}
-
-function previewCacheKey(batchId: string, customID: string, imageIndex = 0) {
-  return [batchId, customID, imageIndex].map(part => encodeURIComponent(String(part))).join(':')
-}
-
 function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
   return previewCacheKey(item.batch_id || selectedBatchId.value || currentJob.value?.id || '', item.custom_id, 0)
-}
-
-function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-function openPreviewCacheDB(): Promise<IDBDatabase | null> {
-  if (!previewCacheSupported()) return Promise.resolve(null)
-  if (previewCacheDBPromise) return previewCacheDBPromise
-
-  previewCacheDBPromise = new Promise((resolve) => {
-    const request = window.indexedDB.open(PREVIEW_CACHE_DB_NAME, 1)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(PREVIEW_CACHE_STORE_NAME)) {
-        const store = db.createObjectStore(PREVIEW_CACHE_STORE_NAME, { keyPath: 'key' })
-        store.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => resolve(null)
-    request.onblocked = () => resolve(null)
-  })
-  return previewCacheDBPromise
-}
-
-async function getCachedPreviewBlob(cacheKey: string): Promise<Blob | null> {
-  const db = await openPreviewCacheDB()
-  if (!db) return null
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).get(cacheKey),
-  ).catch(() => undefined)
-  if (!record?.blob) return null
-
-  const now = Date.now()
-  if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-    void deleteCachedPreview(cacheKey)
-    return null
-  }
-  void touchCachedPreview(cacheKey, now)
-  return record.blob
 }
 
 async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
@@ -2136,129 +1702,6 @@ async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
     if (!cached || itemPreviewUrls[previewKey]) return
     itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
   }))
-}
-
-async function putCachedPreviewBlob(cacheKey: string, blob: Blob) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const now = Date.now()
-  const record: PreviewCacheRecord = {
-    key: cacheKey,
-    blob,
-    size: blob.size,
-    createdAt: now,
-    lastAccessedAt: now,
-  }
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).put(record)).catch(() => null)
-  void cleanupPreviewCache()
-}
-
-async function touchCachedPreview(cacheKey: string, lastAccessedAt: number) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).get(cacheKey),
-  ).catch(() => undefined)
-  if (!record) return
-  record.lastAccessedAt = lastAccessedAt
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).put(record)).catch(() => null)
-}
-
-async function deleteCachedPreview(cacheKey: string) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  await idbRequest(db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME).delete(cacheKey)).catch(() => null)
-}
-
-async function cleanupPreviewCache() {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const records = await idbRequest<PreviewCacheRecord[]>(
-    db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly').objectStore(PREVIEW_CACHE_STORE_NAME).getAll(),
-  ).catch(() => [])
-  if (!records.length) return
-
-  const now = Date.now()
-  const sorted = [...records].sort((a, b) => a.lastAccessedAt - b.lastAccessedAt)
-  const deleteKeys = new Set<string>()
-  let totalBytes = 0
-  let keptCount = 0
-
-  for (const record of sorted) {
-    if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-      deleteKeys.add(record.key)
-      continue
-    }
-    totalBytes += record.size || record.blob?.size || 0
-    keptCount += 1
-  }
-
-  for (const record of sorted) {
-    if (deleteKeys.has(record.key)) continue
-    if (keptCount <= PREVIEW_CACHE_MAX_ENTRIES && totalBytes <= PREVIEW_CACHE_MAX_BYTES) break
-    deleteKeys.add(record.key)
-    totalBytes -= record.size || record.blob?.size || 0
-    keptCount -= 1
-  }
-
-  if (!deleteKeys.size) return
-  const store = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite').objectStore(PREVIEW_CACHE_STORE_NAME)
-  for (const key of deleteKeys) {
-    store.delete(key)
-  }
-}
-
-async function createThumbnailBlob(blob: Blob): Promise<Blob> {
-  const source = await loadPreviewImageSource(blob)
-  const width = source.width
-  const height = source.height
-  const scale = Math.min(1, PREVIEW_THUMBNAIL_MAX_EDGE / Math.max(width, height))
-  const targetWidth = Math.max(1, Math.round(width * scale))
-  const targetHeight = Math.max(1, Math.round(height * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = targetWidth
-  canvas.height = targetHeight
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas unavailable')
-  ctx.drawImage(source.image, 0, 0, targetWidth, targetHeight)
-  source.close()
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((thumbnail) => {
-      if (thumbnail) resolve(thumbnail)
-      else reject(new Error('thumbnail unavailable'))
-    }, 'image/webp', PREVIEW_THUMBNAIL_QUALITY)
-  })
-}
-
-async function loadPreviewImageSource(blob: Blob): Promise<{ image: PreviewImageSource, width: number, height: number, close: () => void }> {
-  if ('createImageBitmap' in window) {
-    const bitmap = await window.createImageBitmap(blob)
-    return {
-      image: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    }
-  }
-
-  const url = URL.createObjectURL(blob)
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('image unavailable'))
-      img.src = url
-    })
-    return {
-      image,
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
-      close: () => URL.revokeObjectURL(url),
-    }
-  } catch (error) {
-    URL.revokeObjectURL(url)
-    throw error
-  }
 }
 
 async function loadItems() {
@@ -2279,12 +1722,16 @@ async function loadItems() {
       }))
     }))
     const detailItems = results.flat()
+    // 切换任务后旧请求才返回：丢弃，避免详情列表显示成另一个任务的数据。
+    if (batchId !== currentDetailBatchId()) return
     items.value = detailItems
     void hydrateCachedItemPreviews(detailItems)
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+    if (batchId === currentDetailBatchId()) {
+      appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+    }
   } finally {
-    loadingItems.value = false
+    if (batchId === currentDetailBatchId()) loadingItems.value = false
   }
 }
 
@@ -2721,248 +2168,91 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', closePromptPopover)
   window.removeEventListener('scroll', closePromptPopover, true)
 })
+
+const createDialogVm = {
+  get show() { return showCreateModal.value },
+  get form() { return form },
+  t,
+  close: closeCreateModal,
+  submit: submitJob,
+  get formApiKeyOptions() { return formApiKeyOptions.value },
+  get formModelOptions() { return formModelOptions.value },
+  get loadingKeys() { return loadingKeys.value },
+  get loadingModels() { return loadingModels.value },
+  get geminiApiKeys() { return geminiApiKeys.value },
+  get availableBatchImageModels() { return availableBatchImageModels.value },
+  get selectedApiKey() { return selectedApiKey.value },
+  get modelLoadError() { return modelLoadError.value },
+  get responseMimeOptions() { return responseMimeOptions },
+  get estimatedOutputCount() { return estimatedOutputCount.value },
+  get promptRows() { return promptRows.value },
+  get promptDraft() { return promptDraft.value },
+  get customIdDraft() { return customIdDraft.value },
+  onTaskNameInput(event: Event) { form.taskName = (event.target as HTMLInputElement).value },
+  onPromptDraftInput(event: Event) { promptDraft.value = (event.target as HTMLTextAreaElement).value },
+  onCustomIdDraftInput(event: Event) { customIdDraft.value = (event.target as HTMLInputElement).value },
+  get outputCountDraft() { return outputCountDraft.value },
+  get outputCountSelectOptions() { return outputCountSelectOptions.value },
+  get referenceImageDrafts() { return referenceImageDrafts.value },
+  get selectedModelReferenceLimit() { return selectedModelReferenceLimit.value },
+  get submitting() { return submitting.value },
+  get parsedItems() { return parsedItems.value },
+  maxOutputsPerItem: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM,
+  maxOutputsPerJob: BATCH_IMAGE_MAX_OUTPUTS_PER_JOB,
+  setFormApiKey,
+  setFormModel,
+  setResponseMime,
+  setOutputCountDraft,
+  handleReferenceImageFiles,
+  addPromptRow,
+  removeReferenceImageDraft,
+  removePromptRow,
+  batchImageText,
+}
+
+const detailDialogVm = {
+  get show() { return !!currentJob.value },
+  get job() { return currentJob.value },
+  get displayJob() { return currentDisplayJob.value },
+  get items() { return items.value },
+  t,
+  close: closeDetail,
+  get refreshing() { return refreshing.value },
+  get loadingItems() { return loadingItems.value },
+  get itemPreviewUrls() { return itemPreviewUrls.value },
+  get previewErrorIds() { return previewErrorIds.value },
+  get previewLoadingIds() { return previewLoadingIds.value },
+  get cancelling() { return cancelling.value },
+  get retryingBatchId() { return retryingBatchId.value },
+  get downloading() { return downloading.value },
+  statusBadgeClass,
+  statusLabel,
+  hasChildJobs,
+  costLabel,
+  formatDate,
+  refreshDetail,
+  itemPreviewKey,
+  detailItemRowClass,
+  isRecoveredOriginalFailure,
+  schedulePromptPopoverOpen,
+  schedulePromptPopoverClose,
+  showPromptPopover,
+  itemDisplayStatusBadgeClass,
+  itemDisplayStatusLabel,
+  openImagePreview,
+  handlePreviewError,
+  canLoadItemPreview,
+  loadItemPreview,
+  itemResultClass,
+  itemResultLabel,
+  canCancel,
+  cancelSelected,
+  canRetry,
+  retrySelected,
+  canDownload,
+  downloadSelected,
+  isDownloadingJob,
+}
 </script>
 
-<style scoped>
-.batch-row-action {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-width: 42px;
-  line-height: 1;
-  outline: none;
-}
-
-.batch-row-action:focus {
-  outline: none;
-}
-
-.batch-row-action :deep(svg) {
-  margin-right: 0 !important;
-}
-
-.batch-prompt-trigger:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.batch-prompt-popover {
-  user-select: text;
-}
-
-.batch-output-count-select { width: 100%; }
-.batch-output-count-select :deep(.select-trigger) {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 9px;
-  font-size: 0.8rem;
-}
-.form-select :deep(.select-trigger) {
-  width: 100%;
-  min-height: 40px;
-  height: 40px;
-}
-
-/* —— 页面视觉：筛选 / 批量条 / 空态 / 表格适配 —— */
-
-.bi-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.bi-filters__toggle { display: none; }
-.bi-filters__count {
-  display: inline-grid; place-items: center;
-  min-width: 18px; height: 18px; padding-inline: 5px;
-  border-radius: 999px;
-  background: var(--st-brand); color: var(--st-brand-ink);
-  font-size: 0.68rem; font-weight: 600;
-}
-.bi-filters__fields {
-  display: grid;
-  flex: 1 1 520px;
-  min-width: 0;
-  grid-template-columns: minmax(min(100%, 190px), 1.35fr) repeat(3, minmax(min(100%, 118px), 0.75fr));
-  gap: 10px;
-}
-.bi-filters__search { min-width: 0; }
-.bi-filters__actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-left: auto;
-}
-.bi-icon-btn { width: 38px; min-width: 38px; padding: 0; }
-.bi-filters :deep(.select-trigger) { min-height: 40px; }
-.bi-filters :deep(input.input) { height: 40px; padding-left: 2.65rem; }
-
-.bi-bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 14px;
-  border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-}
-.bi-bulk > span { color: var(--st-ink-2); font-size: 0.84rem; }
-.bi-bulk > span > span { color: var(--st-ink); font-weight: 600; }
-
-.bi-empty {
-  display: flex;
-  min-height: 240px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 40px 16px;
-  text-align: center;
-}
-.bi-empty__mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-  color: var(--st-ink-3);
-}
-.bi-empty__title {
-  margin: 0;
-  font-family: var(--st-font-display);
-  font-size: 1.08rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--st-ink);
-}
-.bi-empty__hint { margin: 0 0 12px; font-size: 0.86rem; color: var(--st-ink-3); }
-
-.bi :deep(.table-wrapper) { overflow-x: auto; }
-.bi :deep(table) { min-width: 1020px; }
-.bi :deep(th),
-.bi :deep(td) { padding-left: 14px !important; padding-right: 14px !important; }
-.bi :deep(.table-scroll-container thead th) { color: var(--st-ink-2) !important; }
-.bi :deep(.table-scroll-container tbody td) { color: var(--st-ink-2) !important; background-color: transparent !important; }
-.bi :deep(.table-scroll-container tbody) { background-color: var(--st-bg) !important; }
-
-.bi-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px 0; }
-.bi-pagination__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 0.82rem; color: var(--st-ink-3); }
-
-@media (max-width: 900px) {
-  .bi-filters__fields { grid-template-columns: 1fr 1fr; }
-  .bi-filters__search { grid-column: 1 / -1; }
-}
-@media (max-width: 640px) {
-  /* 手机端：筛选默认收起，先把任务列表露出来 */
-  .bi-filters__toggle { display: inline-flex; width: 100%; justify-content: center; min-height: 42px; }
-  .bi-filters__fields { display: none; grid-template-columns: 1fr; }
-  .bi-filters--open .bi-filters__fields { display: grid; }
-  .bi-filters__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0; gap: 8px; }
-  .bi-filters__actions .st-btn { width: 100%; }
-  .bi-filters__actions .bi-icon-btn { width: 100%; }
-  .bi-filters__actions .st-btn:last-child { grid-column: 1 / -1; }
-  .bi-pagination__meta { gap: 8px; }
-}
-@media (max-width: 1023px) {
-  .bi :deep(.table-scroll-container) { border: 0 !important; box-shadow: none !important; background: transparent !important; margin-bottom: 0; }
-  .bi :deep(.table-scroll-container > .space-y-3 > .rounded-lg) {
-    border-color: var(--st-line) !important;
-    background: var(--st-bg) !important;
-    border-radius: var(--st-r-md) !important;
-  }
-  .bi :deep(.table-scroll-container .text-gray-500) { color: var(--st-ink-3) !important; }
-  .bi :deep(.table-scroll-container .text-gray-900) { color: var(--st-ink) !important; }
-}
-</style>
-
-<style scoped>
-.guide { display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 18px); }
-.guide__steps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.guide__step {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-soft);
-}
-.guide__num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid var(--st-brand-line);
-  background: var(--st-brand-soft);
-  color: var(--st-brand-text);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.guide__step-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.guide__step-title { font-size: 0.85rem; font-weight: 600; color: var(--st-ink); }
-.guide__step-body { font-size: 0.79rem; line-height: 1.65; color: var(--st-ink-2); overflow-wrap: anywhere; }
-.guide__skill { display: flex; flex-direction: column; gap: 10px; padding-top: clamp(16px, 2.4vw, 22px); border-top: 1px solid var(--st-line); }
-.guide__skill-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.guide__skill-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.guide__code {
-  display: block;
-  margin: 0;
-  max-height: min(46vh, 420px);
-  overflow: auto;
-  padding: 14px 16px;
-  border-radius: var(--st-r-md);
-  background: var(--st-bg-sink);
-  border: 1px solid var(--st-line);
-  font-family: var(--st-font-mono);
-  font-size: 0.74rem;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--st-ink-2);
-}
-.guide__foot { display: flex; justify-content: flex-end; }
-@media (max-width: 720px) {
-  .guide__steps { grid-template-columns: 1fr; }
-}
-@media (max-width: 720px) {
-  .guide .st-btn { min-height: 44px; }
-  .guide__step { padding: 14px; }
-  .guide__num { font-size: 12px; }
-  .guide__code { font-size: 0.78rem; }
-}
-
-/* 矮屏手机：把首屏收紧到一屏内 */
-@media (max-width: 719px) and (max-height: 740px) {
-  .bi-filters { gap: 6px; }
-  .bi-filters__toggle { min-height: 34px; }
-  .bi-filters__actions .st-btn { height: 32px; font-size: 0.76rem; padding-inline: 8px; }
-  .bi-filters__actions { gap: 6px; }
-  .bi-empty { padding: 16px 14px; gap: 5px; }
-  .bi-empty__mark { width: 32px; height: 32px; margin-bottom: 2px; }
-  .bi-filters__toggle { min-height: 32px; }
-  .bi-empty__title { font-size: 1rem; }
-  .bi-empty__hint { display: none; }
-  .bi-empty__title { margin: 0; }
-  /* 空态卡片收矮，省掉中间的大片留白 */
-  .table-page-layout--user :deep(.table-scroll-container) { min-height: 0; }
-  .bi-empty { justify-content: flex-start; }
-  .bi-empty__mark { width: 38px; height: 38px; }
-  .table-page-layout--user { gap: 8px; }
-  .table-page-layout--user :deep(.dt-empty-cell) { padding-top: 18px !important; padding-bottom: 18px !important; }
-  .table-page-layout--user :deep(.dt-empty-cell .mb-4) { margin-bottom: 8px; }
-  .table-page-layout--user :deep(.table-scroll-container) { margin-bottom: 0; }
-  .table-page-layout--user :deep(.layout-section-scrollable) { gap: 0; }
-}
-</style>
+<style scoped src="./BatchImageGuideView.css"></style>

@@ -5,19 +5,22 @@
 ## 1. 静态闸门
 
 ```bash
-bun run lint:check     # eslint
-bun run typecheck      # vue-tsc --noEmit
+bun run lint:check     # eslint（含 scripts/）
+bun run typecheck      # vue-tsc + scripts + vite.config
+bun run check:i18n     # zh / en 语言包键集
+bun run attribution:check
 ```
 
 ## 2. 边界守卫
 
 ```bash
 bun scripts/check-boundaries.ts            # 改 import 后必跑
-bun scripts/check-kernel-drift.ts          # 动内核后必跑
-bun scripts/check-theme-surface.ts         # 改用户端样式/高度后必跑
+bun scripts/check-kernel-drift.ts          # 动内核后必跑（未登记 / 过期登记都失败）
+bun scripts/check-theme-surface.ts         # 改用户端样式/高度后必跑（含 upstream-ext）
+bun scripts/check-scrollbars.ts            # 改滚动条后必跑
 ```
 
-三个脚本都支持 `--json`，有违规 exit 1。
+四个脚本都支持 `--json`，有违规 exit 1。
 
 ## 3. 真实渲染截图
 
@@ -77,6 +80,24 @@ bun scripts/dev/verify.ts "/dashboard,/keys,/usage" --themes=dark,light --sizes=
 
 逐页测横向溢出（`scrollWidth > innerWidth`）、正文长度、console 错误，截图写到 `.tmp-shots/verify/`。
 输出里 `bad` 必须为 0。
+
+### 冒烟（登录态关键页）
+
+```bash
+SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun scripts/dev/smoke.ts
+```
+
+无头浏览器注入登录态后依次访问 `/dashboard`、`/keys`、`/batch-image`，断言关键选择器并截图到 `.tmp-shots/smoke/`；失败退出码 1。
+可用 `--base/--api/--out/--browser` 覆盖默认值。
+
+### 无障碍扫描
+
+```bash
+SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun run a11y
+```
+
+用 axe-core 在暗/亮主题下扫描 `/dashboard`、`/keys`、`/batch-image`，输出违规摘要到 `.tmp-shots/a11y/report.json`。
+可用 `--paths/--themes/--fail-on serious` 自定义范围；默认只报告不失败。
 
 ### 存放
 

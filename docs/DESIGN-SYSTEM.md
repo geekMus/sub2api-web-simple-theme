@@ -43,17 +43,18 @@
 ## 交互组件
 
 - `BaseDialog`：封装 Reka Dialog 的焦点、Escape、遮罩、滚动锁与离场快照。
-- `Select`：Reka Popover + Listbox，支持搜索、远程搜索、插槽和自定义选项内容；保留值类型。
+- `Select`：Reka Popover + Listbox，支持搜索、远程搜索、插槽和自定义选项内容；保留值类型。指针（鼠标/触摸）打开时不自动聚焦搜索框，避免移动端弹软键盘；键盘打开时保留聚焦以支持输入过滤。
 - `SegmentedControl`：Reka ToggleGroup；`modelValue` / `update:modelValue` + `options`，支持 `layout="scroll"`、`layout="mobile-stack"` 和 `size="compact"`。
 - `Pagination`、日期选择器、右键菜单、语言/配色/公告浮层同样使用 Reka UI。
-- 图标使用内联 SVG，`stroke="currentColor"`，线宽约 1.6；不引入新图标库。
+- 标准线性图标统一由 Heroicons 24/outline 提供（24px 网格、1.5 描边、圆角端点），经 `Icon.vue` 单一入口按需引入，保持 `stroke="currentColor"`；品牌/专有图标（MCP、模型厂商等）保留内联 SVG。
 
 ## 表面、主题与配色
 
 - 表面为不透明实色，不使用 `backdrop-filter` 或背景模糊。
 - 支持亮色/暗色和三套强调色：默认蓝、柠檬绿、鸢尾紫；用户选择保存在浏览器。
+- 亮色以白色表面为主；暗色表面保持中性灰黑（`#101010` 画布 / `#181818` 卡片），强调色只用于按钮、图表与选中态，不参与底层混色。
 - 亮暗切换使用圆形揭示；快速连续切换以最后一次选择为准；减少动态效果时直接切换。
-- 弹窗遮罩只压暗背景，不模糊页面；弹窗内容始终清晰。
+- 用户端通用弹窗共用一层页面遮罩。只要还有弹窗打开，背景就保持同样的暗度。最后一个关闭时，遮罩短暂停留后渐隐，快速打开另一个弹窗时沿用当前暗度。面板独立进退场。
 - 状态色只表达状态，不参与强调色替换。
 
 ## 图表
@@ -66,6 +67,7 @@
 
 - 用户端滚动条统一由 `src/theme/styles/scrollbar.css` 管理，组件内不要写 `::-webkit-scrollbar` 等私有样式。
 - 视觉隐藏滚动条使用 `.st-scrollbar-none`；页面、侧栏、表格、弹层保持同一套 6px 圆角滑块。
+- 内容区（页面侧栏、筛选栏、表格、图表数据表）的滚动容器不要写 `overscroll-behavior: contain`，否则滚到边界后页面无法继续滚动；只有弹窗、菜单、Popover 等浮层才用 `contain` 锁住背后页面。
 - 正文、表格、日志和输入框可选择复制；导航、按钮、表单标签、表头等界面文本默认 `user-select: none`，需要复制时加 `.st-selectable`。
 
 ## 文案

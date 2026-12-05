@@ -115,16 +115,18 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
             <button
               type="button"
               class="contact-row__id"
-              :title="lc('点击复制', 'Click to copy')"
-              :aria-label="`${lc('复制', 'Copy')} ${idLabel(channel)} ${channel.id}`"
+              :class="{ 'contact-row__id--copied': copiedKey === channel.kind }"
+              :title="copiedKey === channel.kind ? lc('已复制', 'Copied') : lc('点击复制', 'Click to copy')"
+              :aria-label="copiedKey === channel.kind ? lc('已复制', 'Copied') : `${lc('复制', 'Copy')} ${idLabel(channel)} ${channel.id}`"
+              :aria-live="copiedKey === channel.kind ? 'polite' : undefined"
               @click="copyId(channel)"
             >
-              {{ channel.id }}
+              <span class="contact-row__id-text" :class="{ 'contact-row__id-text--hidden': copiedKey === channel.kind }">{{ channel.id }}</span>
+              <span v-if="copiedKey === channel.kind" class="contact-row__id-copied" role="status">
+                <Icon name="check" size="xs" aria-hidden="true" />
+                {{ lc('已复制', 'Copied') }}
+              </span>
             </button>
-            <span v-if="copiedKey === channel.kind" class="contact-row__copied" role="status">
-              <Icon name="check" size="xs" aria-hidden="true" />
-              {{ lc('已复制', 'Copied') }}
-            </span>
           </template>
         </span>
 
@@ -218,7 +220,7 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 8px;
+  gap: 6px 20px;
   min-width: 0;
 }
 /* 窄侧栏：按钮换到第二行并左对齐，不右飘 */
@@ -236,6 +238,10 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 
 /* 号码本身是复制按钮：无边框，悬停给品牌色反馈 */
 .contact-row__id {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex: none;
   min-width: 0;
   max-width: 100%;
@@ -258,15 +264,23 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 }
 .contact-row__id:hover { color: var(--st-brand-text); background: var(--st-brand-soft); }
 .contact-row__id:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
-.contact-row__copied {
+.contact-row__id-text { display: inline-block; }
+.contact-row__id-text--hidden { visibility: hidden; }
+.contact-row__id-copied {
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  flex: none;
+  transform: translateY(-50%);
   color: var(--st-brand-text);
   font-size: 0.72rem;
   font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
 }
+.contact-row__id--copied { color: var(--st-brand-text); background: var(--st-brand-soft); overflow: visible; }
 
 /* 二维码 / 链接：小胶囊按钮，图标 + 文字 */
 .contact-row__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; justify-self: end; }

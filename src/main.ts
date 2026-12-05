@@ -41,6 +41,10 @@ async function bootstrap() {
   initIOSViewportZoomFix()
 
   const app = createApp(App)
+  // 组件树内的未捕获异常：记录日志，不打断已渲染的页面。
+  app.config.errorHandler = (error, _instance, info) => {
+    console.error('[vue] 组件未捕获异常（' + info + '）', error)
+  }
   const pinia = createPinia()
   app.use(pinia)
 
@@ -68,4 +72,35 @@ async function bootstrap() {
   app.mount('#app')
 }
 
-bootstrap()
+/** 启动失败时的最小兜底页：避免 #app 空白导致白屏且用户拿不到任何信息。 */
+function renderBootError(error: unknown): void {
+  const root = document.getElementById('app')
+  const message = error instanceof Error ? error.stack || error.message : String(error)
+  console.error('[bootstrap] 应用初始化失败', error)
+  if (!root) return
+  const zh = (navigator.language || '').toLowerCase().startsWith('zh')
+  const box = document.createElement('div')
+  box.setAttribute('role', 'alert')
+  box.style.cssText =
+    'max-width:640px;margin:12vh auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;font:14px/1.7 system-ui,sans-serif;color:#111827;background:#fff'
+  const title = document.createElement('h1')
+  title.textContent = zh ? '页面加载失败' : 'Page failed to load'
+  title.style.cssText = 'margin:0 0 8px;font-size:18px'
+  const hint = document.createElement('p')
+  hint.textContent = zh
+    ? '请刷新页面重试；若持续失败，请把下面的错误信息反馈给管理员。'
+    : 'Please refresh the page. If it keeps failing, report the error below to the administrator.'
+  const detail = document.createElement('pre')
+  detail.textContent = message
+  detail.style.cssText =
+    'margin:12px 0 0;padding:12px;overflow:auto;border-radius:8px;background:#f3f4f6;font-size:12px;white-space:pre-wrap;word-break:break-all'
+  box.append(title, hint, detail)
+  root.replaceChildren(box)
+}
+
+// 未处理的 Promise 拒绝只记录，不阻止浏览器默认行为，便于排查启动阶段问题。
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('[bootstrap] 未处理的 Promise 拒绝', event.reason)
+})
+
+bootstrap().catch((error) => renderBootError(error))

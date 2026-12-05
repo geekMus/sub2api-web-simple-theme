@@ -97,7 +97,13 @@
               <Icon name="externalLink" size="sm" :stroke-width="2" />
               {{ t('customPage.openInNewTab') }}
             </a>
-            <iframe :src="embeddedUrl" class="custom-embed-frame" allowfullscreen></iframe>
+            <iframe
+              :src="embeddedUrl"
+              class="custom-embed-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+              referrerpolicy="no-referrer"
+              allowfullscreen
+            ></iframe>
           </div>
         </div>
       </div>
@@ -224,12 +230,25 @@ const markdownSlug = computed(() => {
 
 const isMarkdownMode = computed(() => !!markdownSlug.value)
 
+/**
+ * 自定义菜单允许填任意第三方 iframe 地址：登录 token 只允许发给同源页面，
+ * 避免把 JWT 拼进外部 URL（会进入对方访问日志、分析脚本与 Referer）。
+ */
+function isSameOriginUrl(value: string | undefined): boolean {
+  if (!value) return false
+  try {
+    return new URL(value, window.location.origin).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
 const embeddedUrl = computed(() => {
   if (!menuItem.value || isMarkdownMode.value) return ''
   return buildEmbeddedUrl(
     menuItem.value.url,
     authStore.user?.id,
-    authStore.token,
+    isSameOriginUrl(menuItem.value.url) ? authStore.token : null,
     pageTheme.value,
     locale.value,
   )

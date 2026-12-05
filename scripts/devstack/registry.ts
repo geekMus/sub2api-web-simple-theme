@@ -35,20 +35,33 @@ function platformKey(platform: NodeJS.Platform = process.platform, arch: string 
 }
 
 /** 组件下载源：jar+xz（PostgreSQL，多一层包内成员）或普通压缩包 */
+/**
+ * 已知发行包的 sha256（按文件名索引）。
+ * 只在能拿到权威值时填写；缺失时安装流程会打印「跳过完整性校验」，
+ * 不会因为某个平台没补 hash 就完全无法启动。补一个平台只需加一行。
+ */
+const KNOWN_SHA256: Record<string, string> = {
+  'postgres-windows-amd64.jar': 'f6c6499661eb7064d2be60833e0e53621e42a880309ae5b82aa0f93eaed02df2',
+  'redis-win64.zip': '018ea18a35876383cbb5f4cd0258adfc87747cf9d619bce1cf73a2e36f720ccf',
+  'sub2api_0.2.26_windows_amd64.zip': 'd22bb44bde85b2ebb6e19d8396a97604022f74c941ab6d9ef10a0ce59129bae9',
+}
+
 export type ComponentSource =
-  | { version: string; url: string; archive: string; kind: 'jar+xz'; member: string }
-  | { version: string; url: string; archive: string; kind: 'zip' | 'archive'; member?: undefined }
+  | { version: string; url: string; archive: string; kind: 'jar+xz'; member: string; sha256?: string }
+  | { version: string; url: string; archive: string; kind: 'zip' | 'archive'; member?: undefined; sha256?: string }
 
 export function postgresSource(platform: NodeJS.Platform = process.platform, arch: string = process.arch): ComponentSource | null {
   const entry = ZONKY_ARTIFACTS[platformKey(platform, arch)]
   if (!entry) return null
   const jar = 'embedded-postgres-binaries-' + entry.artifact + '-' + PG_VERSION + '.jar'
+  const archive = 'postgres-' + entry.artifact + '.jar'
   return {
     version: PG_VERSION,
     url: ZONKY_BASE + '/embedded-postgres-binaries-' + entry.artifact + '/' + PG_VERSION + '/' + jar,
-    archive: 'postgres-' + entry.artifact + '.jar',
+    archive,
     member: entry.member,
     kind: 'jar+xz',
+    sha256: KNOWN_SHA256[archive],
   }
 }
 
@@ -62,6 +75,7 @@ export function redisSource(platform: NodeJS.Platform = process.platform): Compo
     url: 'https://github.com/tporadowski/redis/releases/download/v' + REDIS_VERSION + '/Redis-x64-' + REDIS_VERSION + '.zip',
     archive: 'redis-win64.zip',
     kind: 'zip',
+    sha256: KNOWN_SHA256['redis-win64.zip'],
   }
 }
 
@@ -89,7 +103,7 @@ export function backendSource(platform: NodeJS.Platform = process.platform, arch
   const key = platform === 'win32' ? 'win32' : platform + '-' + arch
   const asset = BACKEND_RELEASE.assets[key]
   if (!asset) return null
-  return { url: BACKEND_RELEASE.baseUrl + asset, archive: asset, version: BACKEND_RELEASE.version, kind: 'archive' }
+  return { url: BACKEND_RELEASE.baseUrl + asset, archive: asset, version: BACKEND_RELEASE.version, kind: 'archive', sha256: KNOWN_SHA256[asset] }
 }
 
 export function currentPlatform(): string {

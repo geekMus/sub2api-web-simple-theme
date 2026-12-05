@@ -2,422 +2,23 @@
   <UserShell>
     <section class="st-section keys">
       <div class="st-shell keys__inner">
-        <div class="keys__toolbar st-card" role="group" :aria-label="t('nav.apiKeys')">
-          <div class="keys__head-left">
-            <!-- 全选：一个方框 + 一句文案。未选中显示「全选」，选中后同一位置变成「已选 N」，不额外插入色块 -->
-            <label v-if="apiKeys.length" class="keys__selectall">
-              <input
-                type="checkbox"
-                :checked="allSelected"
-                :indeterminate.prop="selectionIndeterminate"
-                :aria-label="lc('全选当前列表', 'Select all')"
-                @change="toggleSelectAll()"
-              />
-              <span class="keys__selectall-text">
-                {{ selectedIds.length ? c('usercore.keys.selected', { count: selectedIds.length }) : lc('全选', 'Select all') }}
-              </span>
-            </label>
+        <KeysToolbar :vm="keysToolbarVm" />
 
-            <template v-if="selectedIds.length">
-              <button
-                ref="bulkMenuBtnRef"
-                type="button"
-                class="st-btn st-btn--quiet st-btn--sm keys__bulk-btn"
-                :disabled="loading || !!bulkBusy"
-                :aria-expanded="bulkMenuOpen"
-                aria-haspopup="menu"
-                data-test="bulk-actions"
-                @click="toggleBulkMenu"
-              >
-                <span v-if="bulkBusy" class="keys__btn-spin" aria-hidden="true"></span>
-                {{ bulkBusy ? lc('处理中…', 'Working…') : lc('操作', 'Actions') }}
-                <svg
-                  class="keys__bulk-caret"
-                  :class="{ 'keys__bulk-caret--open': bulkMenuOpen }"
-                  viewBox="0 0 16 16"
-                  width="11"
-                  height="11"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  aria-hidden="true"
-                >
-                  <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-              <button type="button" class="keys__bulk-cancel" :disabled="!!bulkBusy" @click="selectedIds = []">
-                {{ lc('取消选择', 'Clear') }}
-              </button>
-            </template>
-            <span v-else class="keys__count">{{ c('usercore.keys.countLabel', { count: pagination.total }) }}</span>
-          </div>
-          <div class="keys__search">
-            <SearchInput v-model="filterSearch" :placeholder="c('usercore.keys.search')" @search="onFilterChange" />
-          </div>
-          <div class="keys__filter">
-            <Select :model-value="filterGroupId" :options="groupFilterOptions" @update:model-value="onGroupFilterChange" />
-          </div>
-          <div class="keys__filter">
-            <Select :model-value="filterStatus" :options="statusFilterOptions" @update:model-value="onStatusFilterChange" />
-          </div>
-          <SegmentedControl class="keys__sortseg" :model-value="sortState.sort_by === 'current_concurrency' ? 'concurrency' : sortState.sort_order"
-            :options="[{ value: 'desc', label: c('usercore.keys.sortNewest') }, { value: 'asc', label: c('usercore.keys.sortOldest') }, { value: 'concurrency', label: c('usercore.keys.sortConcurrency') }]"
-            :label="c('usercore.keys.sort')" @update:model-value="value => value === 'concurrency' ? handleSort('current_concurrency', 'asc') : handleSort('created_at', value)" />
-          <div class="keys__toolbar-end">
-            <div ref="columnDropdownRef" class="keys__cols">
-              <button type="button" class="st-icon-btn" :title="t('keys.columnSettings')" :aria-label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown" @click="showColumnDropdown = !showColumnDropdown">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                  <path d="M9 4.5v15M15 4.5v15M4.5 4.5h15v15h-15z" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </button>
-              <div v-if="showColumnDropdown" class="keys__cols-menu">
-                <p class="keys__cols-title">{{ c('usercore.keys.columnSettings') }} · {{ columns.length }}/{{ allColumns.length }}</p>
-                <button
-                  v-for="col in toggleableColumns"
-                  :key="col.key"
-                  type="button"
-                  class="keys__cols-item"
-                  :aria-pressed="isColumnVisible(col.key)"
-                  @click="toggleColumn(col.key)"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon v-if="isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
-                </button>
-              </div>
-            </div>
-            <button type="button" class="st-icon-btn" :title="t('common.refresh')" :disabled="loading" @click="loadApiKeys({ preserveLoaded: true })">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" :class="{ 'keys__spin': loading }" aria-hidden="true">
-                <path d="M4 12a8 8 0 1 1 2.6 5.9M4 17v-4.4h4.4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-            <button type="button" class="st-btn st-btn--primary" data-tour="keys-create-btn" @click="showCreateModal = true">
-              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                <path d="M10 4.5v11M4.5 10h11" stroke-linecap="round" />
-              </svg>
-              {{ c('usercore.keys.create') }}
-            </button>
-          </div>
-        </div>
-
-        <div class="keys__links">
-          <EndpointPopover
-            :api-base-url="endpointBaseUrl"
-            :custom-endpoints="publicSettings?.custom_endpoints || []"
-          />
-          <ContactChannels class="keys__qq-group" />
-        </div>
-
-        <div v-if="loading && !apiKeys.length" class="keys__loading" data-test="keys-loading" role="status">
-          <LoadingSpinner size="sm" class="keys__loading-spinner" aria-hidden="true" />
-          <span>{{ t('common.loading') }}</span>
-        </div>
-
-        <div v-else-if="!apiKeys.length" class="keys__empty" data-test="keys-empty">
-          <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
-            <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
-            <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
-            <circle cx="44" cy="48" r="3" fill="var(--st-line-strong)" />
-            <circle cx="56" cy="48" r="3" fill="var(--st-line-strong)" />
-            <rect x="44" y="76" width="52" height="7" rx="3.5" fill="var(--st-accent-soft)" />
-            <rect x="44" y="90" width="34" height="7" rx="3.5" fill="var(--st-line)" />
-            <circle cx="168" cy="52" r="18" stroke="var(--st-accent-line)" stroke-width="1.5" />
-            <path d="M160 52h16M168 44v16" stroke="var(--st-accent)" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M78 120c10-8 22-8 32 0 10-8 22-8 32 0" stroke="var(--st-line-strong)" stroke-width="1.4" stroke-linecap="round" />
-          </svg>
-          <h2 class="st-display-3 keys__empty-title">
-            {{ filterSearch || filterStatus || filterGroupId !== '' ? c('usercore.keys.emptyFilteredTitle') : c('usercore.keys.emptyTitle') }}
-          </h2>
-          <p class="st-body keys__empty-body">
-            {{ filterSearch || filterStatus || filterGroupId !== '' ? c('usercore.keys.emptyFilteredBody') : c('usercore.keys.emptyBody') }}
-          </p>
-          <button
-            v-if="filterSearch || filterStatus || filterGroupId !== ''"
-            type="button"
-            class="st-btn st-btn--quiet"
-            data-test="clear-filters"
-            @click="filterSearch = ''; filterStatus = ''; filterGroupId = ''; onFilterChange()"
-          >
-            {{ c('usercore.keys.emptyFilteredCta') }}
-          </button>
-          <button v-else type="button" class="st-btn st-btn--primary" data-test="keys-empty-cta" @click="showCreateModal = true">
-            {{ c('usercore.keys.emptyCta') }}
-          </button>
-        </div>
+        <KeysEmptyState
+          v-if="!apiKeys.length"
+          :loading="loading"
+          :filtered="!!(filterSearch || filterStatus || filterGroupId !== '')"
+          @clear="resetEmptyFilters"
+          @create="showCreateModal = true"
+        />
 
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
-          <article
+          <KeyCard
             v-for="row in apiKeys"
             :key="row.id"
-            class="st-card st-card--pad st-card--lift keys__card"
-            :class="{ 'keys__card--off': row.status !== 'active', 'keys__card--group-open': groupSelectorKeyId === row.id }"
-            data-test="key-card"
-            role="listitem"
-            :data-key-id="row.id"
-            @contextmenu.prevent="openKeyContextMenu($event, row)"
-          >
-            <header class="keys__card-head">
-              <label class="keys__select">
-                <input
-                  type="checkbox"
-                  data-test="key-select"
-                  :checked="selectedIds.includes(row.id)"
-                  :aria-label="t('keys.bulkEdit.selectKey', { name: row.name })"
-                  @change="handleSelectionChange(($event.target as HTMLInputElement).checked ? [...selectedIds, row.id] : selectedIds.filter((id) => id !== row.id))"
-                />
-              </label>
-              <span class="keys__name" :title="row.name">{{ row.name }}</span>
-              <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="sm" class="keys__shield" :title="t('keys.ipRestrictionEnabled')" />
-              <span v-if="isColumnVisible('id')" class="keys__id st-num" data-test="key-id">#{{ row.id }}</span>
-              <span v-if="isColumnVisible('status')" class="keys__status" :class="'keys__status--' + row.status">
-                <span class="keys__status-dot" aria-hidden="true"></span>
-                {{ t('keys.status.' + row.status) }}
-              </span>
-            </header>
-
-            <!-- SK：始终展示 -->
-            <div v-if="isColumnVisible('key')" class="keys__sk">
-              <span class="keys__sk-tag">{{ lc('密钥', 'key') }}</span>
-              <code class="keys__sk-code">{{ maskApiKey(row.key) }}</code>
-              <button
-                type="button"
-                class="keys__sk-copy"
-                :class="{ 'keys__sk-copy--done': copiedKeyId === row.id }"
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-                @click="copyToClipboard(row.key, row.id)"
-              >
-                <Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="sm" :stroke-width="2" />
-              </button>
-            </div>
-
-            <div class="keys__details">
-              <dl class="keys__metrics">
-                <div v-if="isColumnVisible('usage')" class="keys__metric keys__metric--wide">
-                  <dt>{{ c('usercore.keys.todaySpend') }}</dt>
-                  <dd class="st-num" data-test="usage">
-                    <template v-if="usageLoading && !usageStats[row.id]">
-                      <LoadingSpinner size="sm" class="keys__loading-spinner keys__loading-spinner--inline" data-test="usage-pending" />
-                    </template>
-                    <template v-else>
-                      ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}<i>/ ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
-                    </template>
-                  </dd>
-                </div>
-                <div class="keys__metric keys__metric--wide">
-                  <dt>{{ lc('限额', 'Limit') }}</dt>
-                  <dd class="st-num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
-                    <template v-if="row.quota > 0">
-                      ${{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i>
-                    </template>
-                    <template v-else>{{ lc('不限', 'Unlimited') }}</template>
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('rate_limit')" class="keys__extras">
-                  <dt class="sr-only">{{ t('keys.rateLimitSection') }}</dt>
-                  <dd
-                    class="keys__ratelimit"
-                    :class="{ 'keys__ratelimit--off': !hasRateLimits(row) }"
-                    :title="hasRateLimits(row) ? undefined : t('keys.rateLimitOffHint')"
-                  >
-                    <div class="keys__rl-head">
-                      <span class="keys__rl-title">{{ t('keys.rateLimitSection') }}</span>
-                      <span class="keys__rl-side">
-                        <button
-                          v-if="hasRateLimits(row) && (row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0)"
-                          type="button"
-                          class="keys__textbtn"
-                          :title="t('keys.resetRateLimitUsage')"
-                          @click.stop="confirmResetRateLimitFromTable(row)"
-                        >
-                          {{ t('keys.resetUsage') }}
-                        </button>
-                        <span
-                          class="keys__rl-state"
-                          :class="hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'"
-                        >
-                          {{ hasRateLimits(row) ? t('keys.rateLimitOn') : t('keys.rateLimitOff') }}
-                        </span>
-                      </span>
-                    </div>
-
-                    <template v-if="hasRateLimits(row)">
-                      <div class="keys__rl-grid">
-                        <div v-for="w in rateWindows(row)" :key="w.key" class="keys__rl-cell">
-                          <span class="keys__rl-w">{{ w.key }}</span>
-                          <span class="keys__rl-amt st-num">
-                            ${{ (w.used ?? 0).toFixed(2) }}<i>/${{ (w.limit ?? 0).toFixed(2) }}</i>
-                          </span>
-                          <span class="keys__bar">
-                            <span
-                              class="keys__bar-fill"
-                              :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"
-                            ></span>
-                          </span>
-                          <span v-if="formatResetTime(w.resetAt)" class="keys__rl-reset">⟳ {{ formatResetTime(w.resetAt) }}</span>
-                        </div>
-                      </div>
-                    </template>
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('current_concurrency')" class="keys__metric">
-                  <dt>{{ c('usercore.keys.concurrency') }}</dt>
-                  <dd><span data-test="current-concurrency" class="st-num">{{ row.current_concurrency ?? 0 }}</span></dd>
-                </div>
-                <div v-if="isColumnVisible('expires_at')" class="keys__metric">
-                  <dt>{{ c('usercore.keys.expires') }}</dt>
-                  <dd class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
-                    {{ row.expires_at ? formatDateTime(row.expires_at) : c('usercore.keys.noExpiry') }}
-                  </dd>
-                </div>
-                <div v-if="isColumnVisible('last_used_at')" class="keys__metric">
-                  <dt>{{ t('keys.lastUsedAt') }}</dt>
-                  <dd class="keys__fact-muted">{{ row.last_used_at ? formatDateTime(row.last_used_at) : '-' }}</dd>
-                </div>
-                <div v-if="isColumnVisible('created_at')" class="keys__metric">
-                  <dt>{{ t('keys.created') }}</dt>
-                  <dd class="keys__fact-muted">{{ formatShortDate(row.created_at) }}</dd>
-                </div>
-                <div v-if="isColumnVisible('last_used_ip')" class="keys__metric">
-                  <dt>{{ t('keys.lastUsedIP') }}</dt>
-                  <dd class="keys__fact-muted st-num" data-test="last-used-ip">{{ row.last_used_ip || '—' }}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <footer class="keys__card-foot">
-              <PopoverRoot
-                :open="groupSelectorKeyId === row.id"
-                @update:open="(open: boolean) => setGroupSelectorOpen(row, open)"
-              >
-                <PopoverTrigger as-child>
-                  <button
-                    v-if="isColumnVisible('group')"
-                    type="button"
-                    class="keys__group-btn"
-                    :class="{ 'keys__group-btn--open': groupSelectorKeyId === row.id }"
-                    :ref="(el) => setGroupButtonRef(row.id, el)"
-                    :title="t('keys.clickToChangeGroup')"
-                    :disabled="isKeyPending(row.id, 'group')"
-                    :aria-busy="isKeyPending(row.id, 'group')"
-                  >
-                    <span v-if="isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <span v-if="row.group" class="keys__group-chip">
-                      <span class="keys__group-dot" aria-hidden="true"></span>
-                      <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
-                    </span>
-                    <span v-else class="keys__group-empty">{{ t('keys.noGroup') }}</span>
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" class="keys__group-caret" aria-hidden="true">
-                      <path d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </button>
-                </PopoverTrigger>
-
-                <PopoverPortal>
-                  <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
-                    <div class="keys-groups" :style="{ width: openDropdownWidth + 'px' }">
-                      <!-- 搜索分组 -->
-                      <div class="keys-groups__head">
-                        <div class="keys-prefixwrap">
-                          <svg class="keys-groups__searchicon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                          </svg>
-                          <input
-                            v-model="groupSearchQuery"
-                            type="text"
-                            class="st-input keys-groups__search"
-                            :placeholder="t('keys.searchGroup')"
-                          />
-                        </div>
-                      </div>
-                      <!-- 分组列表 -->
-                      <div class="keys-groups__list">
-                        <button
-                          v-for="option in filteredGroupOptions"
-                          :key="option.value ?? 'null'"
-                          type="button"
-                          :class="[
-                            'keys-groups__item',
-                            row.group_id === option.value || (!row.group_id && option.value === null)
-                              ? 'keys-groups__item--on'
-                              : ''
-                          ]"
-                          :title="option.description || undefined"
-                          @click="changeGroup(row, option.value)"
-                        >
-                          <GroupOptionItem
-                            :name="option.label"
-                            :platform="option.platform"
-                            :subscription-type="option.subscriptionType"
-                            :rate-multiplier="option.rate"
-                            :user-rate-multiplier="option.userRate"
-                            :peak-rate-enabled="option.peakRateEnabled"
-                            :peak-start="option.peakStart"
-                            :peak-end="option.peakEnd"
-                            :peak-rate-multiplier="option.peakRateMultiplier"
-                            :description="option.description"
-                            :selected="row.group_id === option.value || (!row.group_id && option.value === null)"
-                          />
-                        </button>
-                        <div v-if="filteredGroupOptions.length === 0" class="keys-hint keys-groups__empty">
-                          {{ t('keys.noGroupFound') }}
-                        </div>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </PopoverPortal>
-              </PopoverRoot>
-              <div class="keys__actions">
-                <button
-                  type="button"
-                  class="keys__quick-import"
-                  :title="t('keys.quickImport')"
-                  @click="openQuickImport(row)"
-                >
-                  <Icon name="sparkles" size="sm" aria-hidden="true" />
-                  <span>{{ t('keys.quickImport') }}</span>
-                </button>
-
-                <div class="keys__action-group">
-                  <button
-                    type="button"
-                    class="keys__action"
-                    :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
-                    :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                    :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                    :disabled="isKeyPending(row.id, 'status')"
-                    :aria-busy="isKeyPending(row.id, 'status')"
-                    @click="toggleKeyStatus(row)"
-                  >
-                    <span v-if="isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <template v-else>
-                      <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                      <Icon v-else name="checkCircle" size="sm" />
-                    </template>
-                  </button>
-                  <button
-                    type="button"
-                    class="keys__action"
-                    :title="t('common.edit')"
-                    :aria-label="t('common.edit')"
-                    @click="editKey(row)"
-                  >
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    type="button"
-                    class="keys__action keys__action--danger"
-                    :title="t('common.delete')"
-                    :aria-label="t('common.delete')"
-                    :disabled="isKeyPending(row.id, 'delete')"
-                    :aria-busy="isKeyPending(row.id, 'delete')"
-                    @click="confirmDelete(row)"
-                  >
-                    <span v-if="isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
-                    <Icon v-else name="trash" size="sm" />
-                  </button>
-                </div>
-              </div>
-            </footer>
-          </article>
+            :row="row"
+            :vm="keyCardVm"
+          />
         </div>
 
         <!-- 无限滚动：哨兵滚进视口就自动取下一页 -->
@@ -1031,14 +632,14 @@
 
 
 <script setup lang="ts">
-import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+	import { ref, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useKeyColumns } from '@/theme/composables/useKeyColumns'
+import { formatRemainingTime } from '@/theme/utils/relativeTime'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
 
 const { t, locale } = useI18n()
@@ -1055,21 +656,18 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI, userChannelsAPI } from '@/ap
 import { buildGatewayUrl } from '@/api/url'
 import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
-import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
+import KeysToolbar from './keys/KeysToolbar.vue'
+import KeyCard from './keys/KeyCard.vue'
+import KeysEmptyState from './keys/KeysEmptyState.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
 	import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 	import ContextMenu from '@/theme/components/user/common/ContextMenu.vue'
 	import ConfirmDialog from '@/theme/components/common/ConfirmDialog.vue'
 	import Select from '@/theme/components/common/Select.vue'
-	import SearchInput from '@/theme/components/common/SearchInput.vue'
-	import Icon from '@/theme/components/icons/Icon.vue'
-	import EndpointPopover from '@/theme/components/keys/EndpointPopover.vue'
-	import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 	import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
-import type { Column } from '@/theme/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -1109,109 +707,7 @@ const appStore = useAppStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
-const allColumns = computed<Column[]>(() => [
-  { key: 'name', label: t('common.name'), sortable: true },
-  { key: 'id', label: t('keys.id'), sortable: true },
-  { key: 'key', label: t('keys.apiKey'), sortable: false },
-  { key: 'group', label: t('keys.group'), sortable: true },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
-  { key: 'usage', label: t('keys.usage'), sortable: false },
-  { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
-  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
-  { key: 'status', label: t('common.status'), sortable: true },
-  { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
-  { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
-  { key: 'created_at', label: t('keys.created'), sortable: true },
-  { key: 'actions', label: t('common.actions'), sortable: false }
-])
-
-const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
-/** 默认全部勾选：卡片上所有字段一开始都应可见 */
-const DEFAULT_HIDDEN_COLUMNS: string[] = []
-const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
-const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
-/** v4：把此前版本默认隐藏的 id / rate_limit / last_used_at / last_used_ip 恢复为可见 */
-const COLUMN_SETTINGS_VERSION = 4
-const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
-  2: ['last_used_ip'],
-  3: ['id'],
-  4: [],
-}
-
-const toggleableColumns = computed(() =>
-  allColumns.value.filter((col) => !ALWAYS_VISIBLE_COLUMNS.has(col.key))
-)
-
-const hiddenColumns = reactive<Set<string>>(new Set())
-
-const saveColumnsToStorage = () => {
-  try {
-    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify([...hiddenColumns]))
-    localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
-  } catch (error) {
-    console.error('Failed to save API key table columns:', error)
-  }
-}
-
-const loadSavedColumns = () => {
-  hiddenColumns.clear()
-  try {
-    const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
-    const storedVersionRaw = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
-    if (saved) {
-      const parsed = JSON.parse(saved) as string[]
-      const validColumnKeys = new Set(allColumns.value.map((col) => col.key))
-      // v4：默认全选，老用户的隐藏偏好一次性清空，避免"默认隐藏"遗留
-      if (storedVersionRaw < 4) {
-        hiddenColumns.clear()
-        saveColumnsToStorage()
-        return
-      }
-      parsed
-        .filter((key) =>
-          typeof key === 'string' &&
-          validColumnKeys.has(key) &&
-          !ALWAYS_VISIBLE_COLUMNS.has(key)
-        )
-        .forEach((key) => hiddenColumns.add(key))
-      const storedVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
-      if (storedVersion < COLUMN_SETTINGS_VERSION) {
-        for (let v = storedVersion + 1; v <= COLUMN_SETTINGS_VERSION; v++) {
-          for (const key of VERSION_NEW_HIDDEN_COLUMNS[v] ?? []) {
-            if (validColumnKeys.has(key) && !ALWAYS_VISIBLE_COLUMNS.has(key)) {
-              hiddenColumns.add(key)
-            }
-          }
-        }
-        saveColumnsToStorage()
-      } else {
-        localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
-      }
-    } else {
-      DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
-      localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
-    }
-  } catch (error) {
-    console.error('Failed to load API key table columns:', error)
-    DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
-  }
-}
-
-const toggleColumn = (key: string) => {
-  if (ALWAYS_VISIBLE_COLUMNS.has(key)) return
-  if (hiddenColumns.has(key)) {
-    hiddenColumns.delete(key)
-  } else {
-    hiddenColumns.add(key)
-  }
-  saveColumnsToStorage()
-}
-
-const isColumnVisible = (key: string) => !hiddenColumns.has(key)
-
-const columns = computed<Column[]>(() =>
-  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
-)
+const { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns } = useKeyColumns()
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -1245,18 +741,17 @@ const bulkBusy = ref<'' | 'status' | 'delete'>('')
 const bulkMenuOpen = ref(false)
 const bulkMenuX = ref(0)
 const bulkMenuY = ref(0)
-const bulkMenuBtnRef = ref<HTMLElement | null>(null)
 const bulkMenuItems = computed<CtxItem[]>(() => [
   { key: 'edit', label: lc('编辑', 'Edit'), disabled: !!bulkBusy.value },
   { key: 'status', label: bulkToggleLabel.value, disabled: !!bulkBusy.value },
   { key: 'delete', label: lc('删除', 'Delete'), danger: true, disabled: !!bulkBusy.value }
 ])
-function toggleBulkMenu(): void {
+function toggleBulkMenu(event?: MouseEvent): void {
   if (bulkMenuOpen.value) {
     bulkMenuOpen.value = false
     return
   }
-  const rect = bulkMenuBtnRef.value?.getBoundingClientRect()
+  const rect = (event?.currentTarget as HTMLElement | null)?.getBoundingClientRect()
   if (!rect) return
   bulkMenuX.value = Math.round(rect.left)
   bulkMenuY.value = Math.round(rect.bottom + 6)
@@ -1409,7 +904,6 @@ const showEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const showResetQuotaDialog = ref(false)
 const showResetRateLimitDialog = ref(false)
-const showColumnDropdown = ref(false)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
@@ -1429,7 +923,7 @@ function handleQuickImportCcs(): void {
   quickImportKey.value = null
   if (row) importToCcSwitch(row)
 }
-/** CC-Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
+/** CC Switch 客户端选择：antigravity 分组需要先选 Claude Code / Gemini CLI */
 const ccsClientKey = ref<ApiKey | null>(null)
 function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
   const platform = row.group?.platform
@@ -1455,7 +949,6 @@ function importToCcSwitch(row: ApiKey, clientType?: CcSwitchClientType): void {
     appStore.showError(t('keys.ccSwitchNotInstalled'))
   }
 }
-const columnDropdownRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 let abortController: AbortController | null = null
 
@@ -1536,6 +1029,14 @@ const onFilterChange = () => {
   selectedIds.value = []
   pagination.value.page = 1
   loadApiKeys()
+}
+
+/** 空状态「清除筛选」：清空三个筛选条件后重新加载 */
+const resetEmptyFilters = () => {
+  filterSearch.value = ''
+  filterStatus.value = ''
+  filterGroupId.value = ''
+  onFilterChange()
 }
 
 const onGroupFilterChange = (value: string | number | boolean | null) => {
@@ -2000,13 +1501,6 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   }
 }
 
-const closeColumnDropdownOnOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false
-  }
-}
-
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
   showDeleteDialog.value = true
@@ -2228,15 +1722,7 @@ const resetRateLimitUsage = async () => {
 
 
 function formatResetTime(resetAt: string | null): string {
-  if (!resetAt) return ''
-  const diff = new Date(resetAt).getTime() - now.value.getTime()
-  if (diff <= 0) return t('keys.resetNow')
-  const days = Math.floor(diff / 86400000)
-  const hours = Math.floor((diff % 86400000) / 3600000)
-  const mins = Math.floor((diff % 3600000) / 60000)
-  if (days > 0) return `${days}d ${hours}h`
-  if (hours > 0) return `${hours}h ${mins}m`
-  return `${mins}m`
+  return formatRemainingTime(resetAt, now.value, t('keys.resetNow'))
 }
 
 /** 该密钥是否设置了任意时间窗口的速率限制（卡片展示状态用） */
@@ -2274,7 +1760,6 @@ onMounted(() => {
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
-  document.addEventListener('click', closeColumnDropdownOnOutside)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
   window.addEventListener('scroll', onListScroll, { passive: true })
   window.addEventListener('resize', onListScroll, { passive: true })
@@ -2283,799 +1768,95 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeColumnDropdownOnOutside)
   window.removeEventListener('scroll', onListScroll)
   window.removeEventListener('resize', onListScroll)
   if (scrollRaf) cancelAnimationFrame(scrollRaf)
   if (resetTimer) clearInterval(resetTimer)
 })
+const setFilterSearch = (value: string) => { filterSearch.value = value }
+const clearSelection = () => { selectedIds.value = [] }
+const refreshKeys = () => { loadApiKeys({ preserveLoaded: true }) }
+const openCreate = () => { showCreateModal.value = true }
+const onSortSelect = (value: string | number | boolean | null) => {
+  if (value === 'concurrency') handleSort('current_concurrency', 'asc')
+  else handleSort('created_at', value === 'asc' ? 'asc' : 'desc')
+}
+
+const keysToolbarVm = {
+  t,
+  c,
+  lc,
+  get total() { return pagination.value.total },
+  get hasKeys() { return apiKeys.value.length > 0 },
+  get allSelected() { return allSelected.value },
+  get selectionIndeterminate() { return selectionIndeterminate.value },
+  get selectedCount() { return selectedIds.value.length },
+  get bulkBusy() { return bulkBusy.value },
+  get bulkMenuOpen() { return bulkMenuOpen.value },
+  get loading() { return loading.value },
+  get filterSearch() { return filterSearch.value },
+  setFilterSearch,
+  onFilterChange,
+  get groupFilterOptions() { return groupFilterOptions.value },
+  get filterGroupId() { return filterGroupId.value },
+  onGroupFilterChange,
+  get statusFilterOptions() { return statusFilterOptions.value },
+  get filterStatus() { return filterStatus.value },
+  onStatusFilterChange,
+  get sortValue() { return sortState.value.sort_by === 'current_concurrency' ? 'concurrency' : sortState.value.sort_order },
+  onSortSelect,
+  get columnsCount() { return columns.value.length },
+  get allColumnsCount() { return allColumns.value.length },
+  get toggleableColumns() { return toggleableColumns.value },
+  isColumnVisible,
+  toggleColumn,
+  toggleSelectAll,
+  toggleBulkMenu,
+  clearSelection,
+  refresh: refreshKeys,
+  openCreate,
+  get endpointBaseUrl() { return endpointBaseUrl.value },
+  get customEndpoints() { return publicSettings.value?.custom_endpoints || [] },
+}
+
+const isSelected = (id: number) => selectedIds.value.includes(id)
+const onKeySelectChange = (row: ApiKey, checked: boolean) => {
+  handleSelectionChange(checked ? [...selectedIds.value, row.id] : selectedIds.value.filter((id) => id !== row.id))
+}
+const setGroupSearchQuery = (value: string) => { groupSearchQuery.value = value }
+
+const keyCardVm = {
+  t,
+  lc,
+  c,
+  isColumnVisible,
+  maskApiKey,
+  copyToClipboard,
+  hasRateLimits,
+  rateWindows,
+  formatResetTime,
+  formatDateTime,
+  formatShortDate,
+  setGroupSelectorOpen,
+  setGroupButtonRef,
+  isKeyPending,
+  setGroupSearchQuery,
+  changeGroup,
+  openQuickImport,
+  toggleKeyStatus,
+  editKey,
+  confirmDelete,
+  openKeyContextMenu,
+  confirmResetRateLimitFromTable,
+  onKeySelectChange,
+  isSelected,
+  get copiedKeyId() { return copiedKeyId.value },
+  get usageLoading() { return usageLoading.value },
+  get usageStats() { return usageStats.value },
+  get groupSelectorKeyId() { return groupSelectorKeyId.value },
+  get openDropdownWidth() { return openDropdownWidth.value },
+  get groupSearchQuery() { return groupSearchQuery.value },
+  get filteredGroupOptions() { return filteredGroupOptions.value },
+}
 </script>
-<style scoped>
-.keys { padding-top: clamp(16px, 2vw, 24px); }
-.keys__inner { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
-/* 端点和联系方式共享一行：端点贴左、加群贴右，各自按内容取宽；放不下时自动换行。
-   两张卡片统一高度，避免一边胖一边瘦。 */
-.keys__links {
-  --keys-links-card-h: 48px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--st-console-gap, 16px);
-  min-width: 0;
-}
-.keys__links > :first-child,
-.keys__links > .keys__qq-group { min-height: var(--keys-links-card-h); }
-/* 端点区块多留一点宽度，链接不贴边；联系方式仍在同行右侧 */
-.keys__links > :first-child { flex: 1 1 380px; max-width: 640px; min-width: 0; }
-/* 只剩一个模块时不要被 space-between 推到中间或右侧 */
-.keys__links > :only-child { margin-inline-end: auto; }
-.keys__qq-group { flex: 0 0 auto; }
-@media (max-width: 1023px) {
-  .keys__links { flex-direction: column; align-items: stretch; }
-  .keys__links > :first-child, .keys__qq-group { flex: 1 1 auto; max-width: none; }
-}
-
-.keys__head { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.keys__head-copy { display: flex; flex-direction: column; gap: 10px; max-width: 64ch; min-width: 0; }
-.keys__title { margin-top: 2px; overflow-wrap: anywhere; }
-.keys__lede { font-size: clamp(0.95rem, 1.2vw, 1.05rem); }
-.keys__head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.keys__toolbar { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
-.keys__search { flex: 1 1 150px; max-width: 280px; min-width: 0; }
-.keys__filter { flex: 0 1 120px; min-width: 110px; }
-.keys__sortseg { flex-wrap: wrap; }
-.keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
-.keys__cols { position: relative; }
-.keys__cols-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
-  min-width: 210px; max-width: calc(100vw - 24px);
-  /* 字段多时在手机上一屏放不下：给上限并在菜单内滚动 */
-  max-height: min(60dvh, 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 8px;
-  border-radius: var(--st-r-md); border: 1px solid var(--st-line);
-  background: var(--st-bg); box-shadow: var(--st-shadow-2);
-}
-.keys__cols-title { margin: 0 0 4px; padding: 4px 8px 8px; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--st-ink-3); border-bottom: 1px solid var(--st-line); }
-.keys__cols-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; padding: 8px; border: 0; border-radius: 9px; background: none;
-  font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
-}
-.keys__cols-item:hover { background: var(--st-brand-soft); color: var(--st-ink); }
-.keys__cols-check { color: var(--st-brand-text); }
-.keys__spin { animation: keys-spin 900ms linear infinite; }
-/* 按钮内的加载圈：与文字同色，尺寸跟图标一致 */
-.keys__btn-spin {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1.6px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-top-color: currentColor;
-  animation: keys-spin 900ms linear infinite;
-}
-.keys__action:disabled,
-.keys__group-btn:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-.keys__action:disabled:hover {
-  background: transparent;
-  color: inherit;
-  transform: none;
-}
-
-@keyframes keys-spin { to { transform: rotate(360deg); } }
-
-.keys__bulk {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 10px 14px; border-radius: var(--st-r-md);
-  border: 1px solid var(--st-brand-line); background: var(--st-brand-soft);
-}
-.keys__bulk-count { font-size: 0.84rem; font-weight: 550; color: var(--st-ink); }
-
-/* 按实际内容宽度增减列数：至少 320px，最多四列；窄屏单列。 */
-.keys__grid {
-  --keys-grid-gap: var(--st-console-gap, 16px);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc((100% - 3 * var(--keys-grid-gap)) / 4))), 1fr));
-  gap: var(--keys-grid-gap);
-  min-width: 0;
-}
-.keys__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.keys__details {
-  min-width: 0;
-  overflow-y: auto;
-}
-.keys__card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.keys__select { display: inline-flex; align-items: center; flex: none; }
-
-.keys__name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; color: var(--st-ink); overflow-wrap: anywhere; min-width: 0; }
-.keys__shield { flex: none; color: var(--st-brand-text); }
-.keys__id { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__status { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; font-size: 0.74rem; font-weight: 550; color: var(--st-ink-2); }
-.keys__status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-ink-3); }
-.keys__status--active { color: var(--st-brand-text); }
-.keys__status--active .keys__status-dot { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
-.keys__status--quota_exhausted { color: var(--st-warn); }
-.keys__status--quota_exhausted .keys__status-dot { background: var(--st-warn); }
-.keys__status--expired, .keys__status--inactive { color: var(--st-danger); }
-.keys__status--expired .keys__status-dot, .keys__status--inactive .keys__status-dot { background: var(--st-danger); }
-
-.keys__key {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; min-width: 0; padding: 8px 10px; border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line); background: var(--st-bg-sink); cursor: pointer;
-  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
-}
-.keys__key:hover { border-color: var(--st-brand-line); background: color-mix(in srgb, var(--st-brand) 6%, var(--st-bg-sink)); }
-.keys__key-code { min-width: 0; background: transparent; border: 0; padding: 0; font-size: 0.78rem; color: var(--st-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.keys__copy { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__copy--done { color: var(--st-brand-text); }
-.keys__copy-label { white-space: nowrap; }
-
-/* 指标与限速窗口共用两列；卡片模式中的详情区独立滚动。 */
-.keys__metrics,
-.keys__rl-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.keys__metrics {
-  gap: 1px 14px;
-  margin: 0;
-  border-top: 1px solid var(--st-line);
-}
-.keys__metric {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  padding-block: 7px;
-}
-.keys__extras { padding-block: 6px 2px; }
-.keys__extras { grid-column: 1 / -1; }
-.keys__extras > .keys__ratelimit { min-width: 0; margin: 0; padding: 0; }
-/* 突出显示金额指标。 */
-.keys__metric--wide dd { font-size: 1.05rem; font-weight: 650; }
-.keys__metric dt { font-size: 0.74rem; color: var(--st-ink-2); line-height: 1.35; }
-.keys__metric dd {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--st-ink);
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-}
-.keys__metric dd i { font-style: normal; font-weight: 400; font-size: 0.72rem; color: var(--st-ink-3); margin-left: 2px; }
-.keys__fact-sub { font-size: 0.72rem; color: var(--st-ink-3); }
-.keys__fact-danger { color: var(--st-danger) !important; }
-.keys__fact-warn { color: var(--st-warn) !important; }
-
-.keys__quota, .keys__ratelimit { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-line); }
-.keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
-.keys__rl-reset { font-size: 0.66rem; color: var(--st-ink-3); }
-.keys__rl-grid { gap: 6px; }
-.keys__rl-cell:only-child { grid-column: 1 / -1; }
-.keys__rl-cell {
-  display: flex; flex-direction: column; gap: 4px; min-width: 0;
-  padding: 7px 9px; border-radius: 9px;
-  background: var(--st-bg-soft); border: 1px solid var(--st-line);
-}
-.keys__rl-w { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.keys__rl-amt {
-  font-size: 0.78rem; font-weight: 600; color: var(--st-ink);
-  overflow-wrap: anywhere;
-}
-.keys__rl-amt i { font-style: normal; font-weight: 400; color: var(--st-ink-3); }
-.keys__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.keys__rl-title { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.keys__rl-state { padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; border: 1px solid transparent; }
-.keys__rl-state--on { color: var(--st-brand-text); background: var(--st-brand-soft); border-color: var(--st-brand-line); }
-.keys__rl-state--off { color: var(--st-ink-3); background: var(--st-bg-sink); border-color: var(--st-line); }
-.keys__rl-empty { font-size: 0.72rem; line-height: 1.6; color: var(--st-ink-3); }
-/* 未启用时限成一行：标题 + 状态徽章，不再多占一行空提示 */
-.keys__ratelimit--off { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
-.keys__ratelimit--off .keys__rl-head { flex: 1 1 auto; }
-.keys__rl-side { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
-.keys__rl-head .keys__textbtn { margin-top: 0; padding: 0 6px; }
-.keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
-.keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
-.keys__bar-fill--ok { background: var(--st-chart-1); }
-.keys__bar-fill--warn { background: var(--st-warn); }
-.keys__bar-fill--off { background: var(--st-danger); }
-.keys__textbtn { align-self: flex-start; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; font-family: inherit; font-size: 0.72rem; color: var(--st-ink-3); cursor: pointer; }
-.keys__textbtn:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
-
-/* 卡片页脚：分组切换独占一行（下拉框形态），动作按钮在其下右对齐 */
-.keys__card-foot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--st-line); }
-.keys__group-btn {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--st-line); border-radius: 10px;
-  background: var(--st-bg-soft); cursor: pointer; color: var(--st-ink-2);
-  font-family: inherit; text-align: left;
-  transition: border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
-}
-.keys__group-btn:hover { border-color: var(--st-line-2); background: var(--st-bg); }
-.keys__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.keys__group-empty { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--st-ink-3); }
-.keys__group-caret { margin-left: auto; color: var(--st-ink-3); flex: none; transition: transform var(--st-t-fast) var(--st-ease); }
-.keys__group-btn--open .keys__group-caret { transform: rotate(180deg); }
-.keys__loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 200px;
-  color: var(--st-ink-2);
-}
-.keys__loading-spinner { flex: none; color: var(--st-brand-text); }
-.keys__loading-spinner--inline { width: 12px; height: 12px; }
-@media (prefers-reduced-motion: reduce) {
-  .keys__loading-spinner { animation: none; }
-}
-
-.keys__empty {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: clamp(32px, 6vw, 64px) 20px; text-align: center;
-  border-radius: var(--st-r-xl); border: 1px dashed var(--st-line-2);
-  background: radial-gradient(ellipse 60% 70% at 50% 0%, color-mix(in srgb, var(--st-brand) 7%, transparent), transparent 72%);
-}
-.keys__empty-art { margin-bottom: 4px; max-width: 100%; height: auto; }
-.keys__empty-title { margin-top: 4px; }
-.keys__empty-body { font-size: 0.9rem; max-width: 44ch; }
-
-/* 无限滚动的哨兵与状态提示 */
-.keys__loadmore { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-top: 6px; }
-.keys__loadmore-text {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 0.78rem; color: var(--st-ink-3);
-}
-.keys__loadmore-spin {
-  width: 13px; height: 13px; border-radius: 50%;
-  border: 1.5px solid var(--st-line-2); border-top-color: var(--st-brand-text);
-  animation: keys-loadmore-spin 900ms linear infinite;
-}
-
-
-/* hover 只提亮 1px 描边：卡片是个大容器，整面变亮 + 上浮在这么大的面积上很吵；
-   改描边既能给到「鼠标在这张卡上」的反馈，又不动内容底色。 */
-/* hover 只动描边/阴影，不动底色：否则会把「已停用」卡片的专用色阶冲掉，
-   鼠标一进来就变回普通卡片色（白/黑），看起来像闪烁换色。 */
-.keys__card.st-card--lift:hover {
-  /* 必须显式声明 background：否则 .st-card--lift:hover 的 bg-soft 会盖上来，
-     启用卡片一悬停就整片变浅/变深，看起来像闪色 */
-  background: var(--st-bg);
-  border-color: color-mix(in srgb, var(--st-line-2) 42%, var(--st-ink-2));
-  box-shadow: var(--st-shadow-2);
-  transform: none;
-}
-/* 停用卡片的 hover 只加深中性虚线边，底色保持不动 */
-.keys__card--off.st-card--lift:hover {
-  background: color-mix(in srgb, var(--st-bg-sink) 96%, var(--st-ink-3) 4%);
-  border-color: color-mix(in srgb, var(--st-ink-3) 62%, var(--st-line));
-  box-shadow: var(--st-shadow-1);
-}
-
-
-.keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-/* 标题行：左右两端对齐，整行按主按钮高度垂直居中 */
-.keys__head-actions--bar { justify-content: space-between; align-items: center; min-height: 44px; }
-/* 全选：方框 + 文案，不再是「药丸里塞复选框」 */
-.keys__selectall {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 0; border: 0; background: none;
-  font-size: 0.8rem; color: var(--st-ink-2); cursor: pointer;
-  user-select: none;
-}
-.keys__selectall:hover { color: var(--st-ink); }
-/* 复选框统一外观：表头全选与卡片内选择框同一套方框样式（尺寸按各自上下文） */
-.keys__selectall input,
-.keys__select input {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  flex: none;
-  margin: 0;
-  border: 1.5px solid var(--st-line-2);
-  border-radius: 5px;
-  background: var(--st-bg);
-  cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
-}
-.keys__selectall input { width: 16px; height: 16px; }
-.keys__select input { width: 15px; height: 15px; }
-.keys__selectall input:hover,
-.keys__select input:hover { border-color: var(--st-ink-3); }
-.keys__selectall input:checked,
-.keys__selectall input:indeterminate,
-.keys__select input:checked {
-  background: var(--st-brand);
-  border-color: var(--st-brand);
-}
-.keys__selectall input:checked::after,
-.keys__select input:checked::after {
-  content: "";
-  position: absolute; inset: 0;
-  background: var(--st-brand-ink);
-  clip-path: polygon(21% 51%, 41% 70%, 79% 27%, 88% 37%, 43% 82%, 13% 59%);
-}
-.keys__selectall input:indeterminate::after {
-  content: "";
-  position: absolute; left: 3px; right: 3px; top: 50%;
-  height: 2px; margin-top: -1px; border-radius: 1px;
-  background: var(--st-brand-ink);
-}
-.keys__count { font-size: 0.78rem; color: var(--st-ink-3); }
-
-.keys__grid { align-items: stretch; }
-/* 选中：只加深描边与底色，不额外插入任何元素 */
-.keys__card:has(.keys__select input:checked) {
-  border-color: var(--st-brand-line);
-  box-shadow: var(--st-shadow-2), inset 0 0 0 1px var(--st-brand-line);
-}
-
-/* SK 行 */
-.keys__sk {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  padding: 7px 8px 7px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--st-line);
-  background: var(--st-bg-sink);
-}
-.keys__sk-tag {
-  flex: none;
-  padding: 1px 7px; border-radius: 5px;
-  /* 中文「密钥」和英文 key 混排：字号取中间值，字距不拉太开 */
-  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
-  color: var(--st-brand-text); background: var(--st-brand-soft);
-  border: 1px solid var(--st-brand-line);
-}
-.keys__sk-code {
-  flex: 1 1 auto; min-width: 0;
-  font-family: var(--st-font-mono); font-size: 0.78rem; color: var(--st-ink);
-  overflow-wrap: anywhere;
-}
-.keys__sk-copy {
-  flex: none; display: grid; place-items: center;
-  width: 26px; height: 26px; border-radius: 7px;
-  border: 0; background: transparent; color: var(--st-ink-3); cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
-}
-.keys__sk-copy:hover { background: var(--st-brand-soft); color: var(--st-brand-text); }
-.keys__sk-copy--done { color: var(--st-brand-text); }
-
-/* 速率限制块：与上方指标网格留出呼吸，避免贴在一起 */
-.keys__ratelimit { margin-top: 14px; }
-.keys__expand-btn {
-  flex: none; display: grid; place-items: center;
-  width: 26px; height: 26px; margin-left: auto;
-  border: 1px solid var(--st-line); border-radius: 8px;
-  background: var(--st-bg-soft); color: var(--st-ink-3); cursor: pointer;
-  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
-}
-.keys__expand-btn:hover { color: var(--st-ink); border-color: var(--st-line-2); }
-.keys__expand-btn svg { transition: transform var(--st-t) var(--st-ease); }
-.keys__expand-btn--open svg { transform: rotate(180deg); }
-
-/* ID：改成小号等宽徽章，不再和标题挤在一起 */
-.keys__id {
-  flex: none;
-  padding: 1px 6px; border-radius: 5px;
-  font-family: var(--st-font-mono); font-size: 0.68rem;
-  color: var(--st-ink-3); background: var(--st-bg-sink);
-  border: 1px solid var(--st-line);
-}
-
-@keyframes keys-loadmore-spin { to { transform: rotate(360deg); } }
-
-/* 弹窗内表单 */
-.keys-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.keys-stack--tight { gap: 9px; }
-.keys-stack--loose { gap: 20px; }
-.keys-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.keys-switch {
-  position: relative; display: inline-flex; align-items: center; flex: none;
-  width: 40px; height: 23px; padding: 2px; border-radius: 999px;
-  border: 1px solid var(--st-line-2); background: var(--st-bg-sink); cursor: pointer;
-  transition: background-color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease);
-}
-.keys-switch--on { background: var(--st-brand); border-color: var(--st-brand-text); }
-.keys-switch__knob { display: block; width: 17px; height: 17px; border-radius: 50%; background: var(--st-bg); border: 1px solid var(--st-line-2); transition: transform var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease); }
-.keys-switch--on .keys-switch__knob { transform: translateX(17px); background: var(--st-brand-ink); border-color: transparent; }
-.keys-switch:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.keys-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.keys-provider {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 10px 6px; border-radius: var(--st-r-md); text-align: center; cursor: pointer;
-  border: 1px solid var(--st-line); background: var(--st-bg); min-width: 0;
-  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
-}
-.keys-provider:hover { border-color: var(--st-line-2); }
-.keys-provider--on { border-color: var(--st-brand-text); background: var(--st-brand-soft); }
-.keys-provider--off { opacity: 0.72; cursor: not-allowed; border-style: dashed; }
-.keys-provider--off .keys-provider__label { color: var(--st-ink-3); }
-.keys-provider__empty { font-size: 0.68rem; font-weight: 450; color: var(--st-ink-3); }
-.keys-provider__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.keys-provider__icons { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.keys-provider__ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; }
-.keys-provider__label { font-size: 0.8rem; font-weight: 550; color: var(--st-ink); overflow-wrap: anywhere; }
-.keys-usage__row { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap; }
-.keys__usage-box { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 8px 12px; border-radius: var(--st-r-md); background: var(--st-bg-soft); border: 1px solid var(--st-line); font-size: 0.84rem; color: var(--st-ink); }
-.keys-usage__now { color: var(--st-ink); }
-.keys-usage__now--warn { color: var(--st-warn); }
-.keys-usage__now--danger { color: var(--st-danger); }
-.keys-usage__sep { color: var(--st-ink-3); }
-.keys-usage__max { color: var(--st-ink-3); }
-.keys-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.keys-chip {
-  height: 32px; padding-inline: 13px; border-radius: 999px;
-  border: 1px solid var(--st-line); background: var(--st-bg);
-  font-family: inherit; font-size: 0.8rem; color: var(--st-ink-2); cursor: pointer;
-  transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease);
-}
-.keys-chip:hover { border-color: var(--st-line-2); color: var(--st-ink); }
-.keys-chip--on { background: var(--st-brand-soft); border-color: var(--st-brand-line); color: var(--st-brand-text); }
-.keys-prefixwrap { position: relative; min-width: 0; }
-.keys-prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--st-ink-3); pointer-events: none; }
-.keys__pl { padding-left: 30px; }
-.keys__mono { font-family: var(--st-font-mono); }
-.keys__hint { margin-top: 6px; font-size: 0.74rem; line-height: 1.6; color: var(--st-ink-3); }
-.keys-hint { margin-top: 6px; font-size: 0.74rem; line-height: 1.6; color: var(--st-ink-3); }
-.keys-hint--danger { color: var(--st-danger); }
-.keys__label-inline { margin-bottom: 0; }
-.keys-note { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.8rem; }
-.keys-note__label { color: var(--st-ink-3); }
-.keys-note__value { color: var(--st-ink); font-weight: 500; }
-.keys-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
-.keys-pager-note { color: var(--st-ink-3); }
-
-/* 打开分组浮层时只禁用卡片内的可交互元素，卡片本身仍可接收 hover；
-   否则 pointer-events: none 会让 :hover 失效，悬停描边突然消失。点外部仍会关闭浮层。 */
-.keys__card--group-open :is(button, a, input, select, textarea, label, [role='button']) {
-  pointer-events: none;
-}
-
-/* 分组浮层进出场：定位交给 reka，弹出方向用 data-side 控制原点 */
-.keys-groups[data-side='top'] { transform-origin: bottom center; }
-.keys-groups[data-side='bottom'] { transform-origin: top center; }
-.keys-groups[data-state='open'] { animation: keys-groups-in 150ms var(--st-ease); }
-.keys-groups[data-state='closed'] { animation: keys-groups-out 120ms ease both; }
-@keyframes keys-groups-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes keys-groups-out {
-  from { opacity: 1; }
-  to { opacity: 0; transform: translateY(-4px) scale(0.99); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .keys-groups[data-state] { transition: none; animation: none; }
-}
-
-/* 分组浮层 */
-.keys-groups {
-  z-index: 100000020;
-  /* 宽度由触发按钮决定（见 setGroupSelectorOpen），这里只兜底夹到视口内 */
-  max-width: calc(100vw - 16px);
-  overflow: hidden; border-radius: var(--st-r-md);
-  border: 1px solid var(--st-line); background: var(--st-bg);
-  box-shadow: var(--st-shadow-3);
-}
-.keys-groups__head { border-bottom: 1px solid var(--st-line); padding: 8px; }
-.keys-groups__searchwrap { position: relative; }
-.keys-groups__searchicon { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--st-ink-3); }
-.keys-groups__search { padding-left: 32px; font-size: 0.84rem; }
-.keys-groups__list { max-height: 300px; overflow-y: auto; padding: 6px; }
-.keys-groups__item {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-  width: 100%; min-width: 0; padding: 9px 10px; border: 0; border-radius: 9px; background: none;
-  font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease);
-}
-/* 组名允许换行：超长分组名不再溢出压到右侧倍率徽章 */
-.keys-groups__item :deep(.groupOptionItemBadge) { max-width: 100%; min-width: 0; }
-.keys-groups__item :deep(.truncate) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-}
-.keys-groups__item + .keys-groups__item { border-top: 1px solid var(--st-line); }
-.keys-groups__item:hover { background: var(--st-bg-soft); }
-.keys-groups__item--on { background: var(--st-brand-soft); color: var(--st-ink); }
-.keys-groups__empty { padding: 16px 8px; text-align: center; }
-
-/* 创建/编辑弹窗里的分组下拉（Select 的 option 插槽）：
-   下拉项是 flex + justify-between，插槽内容必须能收缩，否则长组名会撑破左列、
-   压在右侧倍率胶囊上。这里给插槽包一层可收缩容器，并让徽章内部省略号生效。 */
-.keys-group-opt {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-}
-.keys-group-opt :deep(.groupOptionItemBadge) {
-  max-width: 100%;
-  min-width: 0;
-}
-/* 组名允许换行（下拉是选择场景，宁可多一行也要看全名字），
-   换行后徽章仍在左列内，不会压到右侧倍率胶囊 */
-.keys-group-opt :deep(.groupOptionItemBadge > span) {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.45;
-}
-
-@media (min-width: 480px) {
-  .keys-providers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 720px) {
-  .keys__head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
-  .keys__head-actions { padding-bottom: 0; }
-}
-@media (min-width: 1100px) {
-  .keys__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; }
-  .keys__card { min-height: 0; }
-}
-
-/* ---- 第二轮：卡片层级 / 触控目标 ---- */
-.keys__card { gap: 12px; border-color: var(--st-line-2); box-shadow: var(--st-shadow-2); }
-.keys__name { font-size: 1.06rem; letter-spacing: -0.02em; }
-.keys__status {
-  height: 24px; padding-inline: 9px; border-radius: 999px;
-  border: 1px solid var(--st-line); background: var(--st-bg-soft);
-  font-size: 0.72rem; font-weight: 550;
-}
-.keys__status--active { color: var(--st-brand-text); border-color: var(--st-brand-line); background: var(--st-brand-soft); }
-.keys__status--active .keys__status-dot { box-shadow: none; }
-.keys__status--quota_exhausted { color: var(--st-warn); border-color: transparent; background: var(--st-warn-soft); }
-.keys__status--expired, .keys__status--inactive { color: var(--st-danger); border-color: transparent; background: var(--st-danger-soft); }
-.keys__key { padding: 10px 12px; border-color: var(--st-line-2); }
-.keys__key-code { font-size: 0.8rem; }
-.keys__facts { gap: 6px 18px; }
-.keys__fact { min-height: 0; }
-.keys__card-foot { padding-top: 10px; gap: 8px; }
-.keys__quota, .keys__ratelimit { gap: 7px; padding-top: 10px; }
-
-@media (max-width: 719px) {
-  .keys__actions { gap: 6px; }
-  .keys__head-actions .st-btn,
-  .keys__group-btn,
-  .keys__bulk .st-btn,
-
-  .keys__card-head { flex-wrap: wrap; }
-  .keys__toolbar { padding: 12px; }
-  .keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
-  .keys__toolbar .keys__search { order: -1; flex: 1 1 100%; max-width: none; }
-  .keys__toolbar .keys__head-left { flex: 1 1 100%; }
-  .keys__toolbar .keys__filter { flex: 1 1 0; min-width: 0; }
-  /* 排序：移动端整行三等分，避免缩成一条不齐的小胶囊 */
-  .keys__toolbar .keys__sortseg { flex: 1 1 100%; width: 100%; }
-  .keys__toolbar .keys__sortseg :deep(.st-seg__item) { flex: 1 1 0; justify-content: center; }
-  /* 底部动作：图标按钮靠左，创建按钮吃掉剩余宽度，主次分明 */
-  .keys__toolbar-end { width: 100%; margin-left: 0; justify-content: flex-start; gap: 6px; }
-  .keys__toolbar-end .st-btn--primary { flex: 1 1 auto; margin-left: auto; min-height: 44px; }
-  .keys__cols-item { min-height: 44px; }
-  .keys-form-actions .st-btn, .keys-chips .keys-chip { min-height: 44px; }
-  .keys__key { min-height: 44px; }
-}
-
-/* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
-.keys__search :deep(input) { padding-left: 38px; }
-.keys__group-chip { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
-.keys__group-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-brand); flex: none; }
-.keys__group-name {
-  flex: 1 1 auto; min-width: 0; font-size: 0.8rem; color: var(--st-ink-2);
-  overflow-wrap: anywhere;
-}
-/* 卡片底部：左侧快捷导入，右侧紧凑图标操作 */
-.keys__actions {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%;
-}
-.keys__quick-import {
-  display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px;
-  flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px;
-  border: 1px solid var(--st-brand-line); border-radius: 11px;
-  background: var(--st-brand-soft); color: var(--st-brand-text);
-  font-family: inherit; font-size: 0.8rem; font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
-    transform var(--st-t-fast) var(--st-ease);
-}
-.keys__quick-import:hover {
-  border-color: var(--st-brand);
-  background: color-mix(in srgb, var(--st-brand) 16%, var(--st-bg));
-  transform: translateY(-1px);
-}
-.keys__quick-import:active { transform: translateY(0); }
-.keys__quick-import:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.keys__action-group { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.keys__action {
-  display: inline-grid; place-items: center;
-  width: 38px; height: 38px; padding: 0;
-  border: 1px solid var(--st-line-2); border-radius: 11px;
-  background: var(--st-bg-soft); color: var(--st-ink-2);
-  cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
-    color var(--st-t-fast) var(--st-ease), transform var(--st-t-fast) var(--st-ease);
-}
-.keys__action:hover { border-color: var(--st-ink-3); background: var(--st-bg); color: var(--st-ink); transform: translateY(-1px); }
-.keys__action:active { transform: translateY(0); }
-.keys__action:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.keys__action--danger:hover { border-color: var(--st-danger); background: var(--st-danger-soft); color: var(--st-danger); }
-/* 禁用 / 启用：用两种明显不同的色调区分「当前是开启状态」还是「当前是停用状态」 */
-.keys__action--stop {
-  color: var(--st-warn);
-  border-color: color-mix(in srgb, var(--st-warn) 34%, var(--st-line-2));
-  background: color-mix(in srgb, var(--st-warn) 9%, var(--st-bg-soft));
-}
-.keys__action--stop:hover { color: var(--st-danger); border-color: var(--st-danger); background: var(--st-danger-soft); }
-.keys__action--start {
-  color: var(--st-brand-text);
-  border-color: var(--st-brand-line);
-  background: var(--st-brand-soft);
-}
-.keys__action--start:hover { color: var(--st-brand-text); border-color: var(--st-brand-text); background: color-mix(in srgb, var(--st-brand) 20%, var(--st-bg)); }
-.keys__action > :is(svg, .keys__btn-spin) { flex: none; }
-.keys__action:disabled { opacity: 0.6; cursor: default; transform: none; }
-
-/* 已停用的卡片：沿用中性色阶下沉（不引入红色）—— 更沉的灰底 + 虚线边 + 彩色元素去饱和 */
-.keys__card--off {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--st-ink-3) 45%, var(--st-line));
-  background: color-mix(in srgb, var(--st-bg-sink) 96%, var(--st-ink-3) 4%);
-  box-shadow: var(--st-shadow-1);
-}
-.keys__card--off .keys__name { color: var(--st-ink-2); }
-.keys__card--off .keys__key { opacity: 0.62; }
-.keys__card--off .keys__facts,
-.keys__card--off .keys__quota,
-.keys__card--off .keys__ratelimit { opacity: 0.85; }
-/* 停用卡内的品牌色进度条/圆点统一改成中性灰，避免和启用卡混淆 */
-.keys__card--off .keys__bar-fill { background: var(--st-ink-3); }
-.keys__card--off .keys__group-dot { background: var(--st-ink-3); }
-.keys__card--off .keys__group-btn { background: color-mix(in srgb, var(--st-bg) 60%, transparent); }
-@media (max-width: 899px) {
-  .keys__action { min-height: 44px; padding-inline: 4px; }
-}
-
-/* ---- 卡片信息区排版重整：标签在上、数值在下，窄卡不再硬挤两列 ---- */
-.keys__grid { align-items: start; }
-.keys__card { gap: 12px; padding: clamp(14px, 1.4vw, 18px); }
-.keys__card-head { gap: 9px; }
-.keys__name { font-size: 1.02rem; letter-spacing: -0.015em; }
-.keys__key { padding: 10px 12px; }
-.keys__facts {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px 24px;
-  margin: 0;
-  padding: 0;
-}
-@media (min-width: 1100px) {
-  .keys__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.keys__fact { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; }
-.keys__fact dt { margin: 0; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
-.keys__fact dd { margin: 0; font-size: 0.86rem; font-weight: 550; line-height: 1.45; color: var(--st-ink); overflow-wrap: anywhere; }
-.keys__metric dd.keys__fact-muted { color: var(--st-ink-2); font-size: 0.84rem; font-weight: 500; }
-.keys__fact-sub { margin-left: 3px; }
-/* 不再用一条横线把「速率限制」和上面的指标区隔开：那条线正好压在最后一行指标
-   （最近使用 IP）下面，看着像多画了一条。改用间距分组，块与块之间靠留白区分。 */
-.keys__quota, .keys__ratelimit { gap: 9px; padding-top: 16px; border-top: 0; }
-.keys__rl-head { padding-bottom: 2px; }
-.keys__card-foot { gap: 8px; padding-top: 10px; }
-
-/* 卡片的标题、密钥和操作固定在中央滚动区之外。详情内容不足时自然收缩。 */
-.keys__grid { align-items: stretch; }
-.keys__grid .keys__card-head,
-.keys__grid .keys__sk,
-.keys__grid .keys__card-foot { flex: none; }
-.keys__grid .keys__card { gap: 8px; padding: 12px; }
-.keys__grid .keys__sk { padding-block: 3px; }
-.keys__grid .keys__card-head { gap: 7px; }
-.keys__grid .keys__name {
-  flex: 1 1 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  line-height: 1.4;
-}
-/* 滚动区内容自身的内边距：上方留出与密钥行的呼吸，下方留出滚到底时的余量 */
-.keys__grid .keys__details .keys__metrics {
-  padding-block: 8px 6px;
-}
-.keys__grid .keys__metrics {
-  gap: 1px 16px;
-  border-top: 0;
-  /* 两侧内边距比密钥框的边框再收进 12px，和上面密钥框的内边距对齐，
-     详情内容不再贴卡片边缘，左右留白一致。 */
-  padding-inline: 12px;
-}
-.keys__grid .keys__metric { gap: 1px; padding-block: 3px; }
-.keys__grid .keys__metric dd { line-height: 1.3; }
-.keys__grid .keys__extras { padding-block: 6px; }
-.keys__grid .keys__ratelimit { gap: 3px; }
-.keys__grid .keys__rl-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.keys__grid .keys__rl-cell {
-  display: grid;
-  grid-template-columns: 2.2em minmax(0, 1fr) auto;
-  gap: 2px 6px;
-  align-items: baseline;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.keys__grid .keys__rl-w { grid-area: 1 / 1; color: var(--st-ink-2); font-weight: 600; }
-.keys__grid .keys__rl-amt { grid-area: 1 / 2; font-size: 0.74rem; }
-.keys__grid .keys__rl-reset { grid-area: 1 / 3; white-space: nowrap; }
-.keys__grid .keys__rl-cell .keys__bar {
-  grid-area: 2 / 2 / 3 / -1;
-  height: 3px;
-  background: var(--st-bg-soft);
-}
-.keys__grid .keys__card-foot { gap: 5px; padding-top: 6px; }
-.keys__grid .keys__actions { gap: 5px; }
-@media (min-width: 900px) {
-  .keys__grid .keys__action { min-height: 32px; padding: 3px; gap: 3px; }
-  .keys__grid .keys__group-btn { padding-block: 5px; }
-}
-.keys__grid .keys__metric:has([data-test="last-used-ip"]) {
-  grid-column: 1 / -1;
-}
-/* 详情区：卡片内部独立滚动。速率限制启用时内容更多，用上限 + 内部滚动控制卡片高度；
-   未启用（或隐藏该列）时按内容撑开，不再出现"明明很短却有滚动条"的情况。 */
-.keys__grid .keys__details {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: clamp(170px, 24dvh, 215px);
-}
-.keys__card:not(:has(.keys__rl-grid)) .keys__details { max-height: none; }
-
-/* Keep touch panning on the document, including gestures started on key details. */
-@media (any-pointer: coarse) {
-  .keys__grid .keys__details {
-    max-height: none;
-    overflow: visible;
-  }
-}
-
-/* 速率限制未启用时，标题靠左、状态徽章靠右，只占一行。 */
-.keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
-/* ---- 批量选择：一个「操作」下拉 + 清空按钮，避免工具栏排满按钮 ---- */
-.keys__bulk-actions { display: inline-flex; align-items: center; gap: 6px; }
-/* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
-.keys__bulk-btn {
-  gap: 5px;
-  border: 1px solid var(--st-line-2);
-  background: var(--st-bg);
-  color: var(--st-ink);
-}
-.keys__bulk-btn:hover { background: var(--st-bg-soft); border-color: var(--st-ink-3); }
-.keys__bulk-caret { transition: transform var(--st-t-fast) var(--st-ease); }
-.keys__bulk-caret--open { transform: rotate(180deg); }
-/* 清空选择：文字按钮，替代原来那个没有提示的小叉 */
-.keys__bulk-cancel {
-  padding: 0 4px;
-  border: 0; background: none;
-  font-family: inherit; font-size: 0.78rem;
-  color: var(--st-ink-3);
-  cursor: pointer;
-  transition: color var(--st-t-fast) var(--st-ease);
-}
-.keys__bulk-cancel:hover { color: var(--st-ink); }
-.keys__bulk-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
-</style>
+<style scoped src="./KeysView.css"></style>

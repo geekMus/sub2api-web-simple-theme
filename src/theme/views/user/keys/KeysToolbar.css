@@ -1,0 +1,177 @@
+/* 端点和联系方式共享一行：端点贴左、加群贴右，各自按内容取宽；放不下时自动换行。
+   两张卡片统一高度，避免一边胖一边瘦。 */
+.keys__links {
+  --keys-links-card-h: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--st-console-gap, 16px);
+  min-width: 0;
+}
+
+.keys__links > :first-child, .keys__links > .keys__qq-group { min-height: var(--keys-links-card-h); }
+
+/* 端点区块多留一点宽度，链接不贴边；联系方式仍在同行右侧 */
+.keys__links > :first-child { flex: 1 1 380px; max-width: 640px; min-width: 0; }
+
+/* 只剩一个模块时不要被 space-between 推到中间或右侧 */
+.keys__links > :only-child { margin-inline-end: auto; }
+
+.keys__qq-group { flex: 0 0 auto; }
+
+@media (max-width: 1023px) {
+.keys__links { flex-direction: column; align-items: stretch; }
+.keys__links > :first-child, .keys__qq-group { flex: 1 1 auto; max-width: none; }
+}
+
+.keys__toolbar { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+
+.keys__search { flex: 1 1 150px; max-width: 280px; min-width: 0; }
+
+.keys__filter { flex: 0 1 120px; min-width: 110px; }
+
+.keys__sortseg { flex-wrap: wrap; }
+
+.keys__toolbar-end { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+
+.keys__cols { position: relative; }
+
+/* 浮层根节点被 Teleport 到 body，结构样式必须用全局选择器 */
+:global(.keys__cols-menu) {
+  width: min(240px, calc(100vw - 24px));
+  max-height: min(60dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border-radius: var(--st-r-md); border: 1px solid var(--st-line);
+  background: var(--st-bg); box-shadow: var(--st-shadow-2);
+}
+:global([data-reka-popper-content-wrapper]:has(> .keys__cols-menu)) { z-index: 100000020 !important; }
+
+:global(.keys__cols-title) { margin: 0 0 4px; padding: 4px 8px 8px; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--st-ink-3); border-bottom: 1px solid var(--st-line); }
+
+:global(.keys__cols-item) {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 8px; border: 0; border-radius: 9px; background: none;
+  font-family: inherit; font-size: 0.84rem; color: var(--st-ink-2); text-align: left; cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
+}
+
+:global(.keys__cols-item:hover) { background: var(--st-brand-soft); color: var(--st-ink); }
+
+:global(.keys__cols-check) { color: var(--st-brand-text); }
+
+.keys__spin { animation: keys-spin 900ms linear infinite; }
+
+/* 按钮内的加载圈：与文字同色，尺寸跟图标一致 */
+.keys__btn-spin {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.6px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: keys-spin 900ms linear infinite;
+}
+
+
+
+@keyframes keys-spin { to { transform: rotate(360deg); } }
+
+.keys__head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+
+/* 全选：方框 + 文案，不再是「药丸里塞复选框」 */
+.keys__selectall {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none;
+  font-size: 0.8rem; color: var(--st-ink-2); cursor: pointer;
+  user-select: none;
+}
+
+.keys__selectall:hover { color: var(--st-ink); }
+
+/* 复选框统一外观：表头全选与卡片内选择框同一套方框样式（尺寸按各自上下文） */
+.keys__selectall input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  margin: 0;
+  border: 1.5px solid var(--st-line-2);
+  border-radius: 5px;
+  background: var(--st-bg);
+  cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+}
+
+.keys__selectall input { width: 16px; height: 16px; }
+
+.keys__selectall input:hover { border-color: var(--st-ink-3); }
+
+.keys__selectall input:checked, .keys__selectall input:indeterminate {
+  background: var(--st-brand);
+  border-color: var(--st-brand);
+}
+
+.keys__selectall input:checked::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: var(--st-brand-ink);
+  clip-path: polygon(21% 51%, 41% 70%, 79% 27%, 88% 37%, 43% 82%, 13% 59%);
+}
+
+.keys__selectall input:indeterminate::after {
+  content: "";
+  position: absolute; left: 3px; right: 3px; top: 50%;
+  height: 2px; margin-top: -1px; border-radius: 1px;
+  background: var(--st-brand-ink);
+}
+
+.keys__count { font-size: 0.78rem; color: var(--st-ink-3); }
+
+@media (max-width: 719px) {
+.keys__toolbar { padding: 12px; }
+.keys__toolbar .st-icon-btn { width: 44px; height: 44px; }
+.keys__toolbar .keys__search { order: -1; flex: 1 1 100%; max-width: none; }
+.keys__toolbar .keys__head-left { flex: 1 1 100%; }
+.keys__toolbar .keys__filter { flex: 1 1 0; min-width: 0; }
+/* 排序：移动端整行三等分，避免缩成一条不齐的小胶囊 */
+  .keys__toolbar .keys__sortseg { flex: 1 1 100%; width: 100%; }
+.keys__toolbar .keys__sortseg :deep(.st-seg__item) { flex: 1 1 0; justify-content: center; }
+/* 底部动作：图标按钮靠左，创建按钮吃掉剩余宽度，主次分明 */
+  .keys__toolbar-end { width: 100%; margin-left: 0; justify-content: flex-start; gap: 6px; }
+.keys__toolbar-end .st-btn--primary { flex: 1 1 auto; margin-left: auto; min-height: 44px; }
+:global(.keys__cols-item) { min-height: 44px; }
+}
+
+/* ---- 巡检修复：搜索图标留位 / 分组中性点 / 带文字动作 ---- */
+.keys__search :deep(input) { padding-left: 38px; }
+
+/* 批量「操作」用描边次级样式：不和右侧主按钮抢视觉重心 */
+.keys__bulk-btn {
+  gap: 5px;
+  border: 1px solid var(--st-line-2);
+  background: var(--st-bg);
+  color: var(--st-ink);
+}
+
+.keys__bulk-btn:hover { background: var(--st-bg-soft); border-color: var(--st-ink-3); }
+
+.keys__bulk-caret { transition: transform var(--st-t-fast) var(--st-ease); }
+
+.keys__bulk-caret--open { transform: rotate(180deg); }
+
+/* 清空选择：文字按钮，替代原来那个没有提示的小叉 */
+.keys__bulk-cancel {
+  padding: 0 4px;
+  border: 0; background: none;
+  font-family: inherit; font-size: 0.78rem;
+  color: var(--st-ink-3);
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease);
+}
+
+.keys__bulk-cancel:hover { color: var(--st-ink); }
+
+.keys__bulk-cancel:disabled { opacity: 0.5; cursor: not-allowed; }

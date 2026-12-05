@@ -421,21 +421,21 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-/* Scrollbar Styling —— 仅管理员分支的原始 div 使用 */
-.overflow-y-auto::-webkit-scrollbar {
+/* Scrollbar Styling —— 仅管理端（页面无 .st-root）分支的原始 div 使用 */
+html:not(:has(.st-root)) .overflow-y-auto::-webkit-scrollbar {
   width: 8px;
 }
 
-.overflow-y-auto::-webkit-scrollbar-track {
+html:not(:has(.st-root)) .overflow-y-auto::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.overflow-y-auto::-webkit-scrollbar-thumb {
+html:not(:has(.st-root)) .overflow-y-auto::-webkit-scrollbar-thumb {
   background: linear-gradient(to bottom, #cbd5e1, #94a3b8);
   border-radius: 4px;
 }
 
-.dark .overflow-y-auto::-webkit-scrollbar-thumb {
+html:not(:has(.st-root)) .dark .overflow-y-auto::-webkit-scrollbar-thumb {
   background: linear-gradient(to bottom, #4b5563, #374151);
 }
 </style>

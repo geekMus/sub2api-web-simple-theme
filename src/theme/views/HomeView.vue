@@ -1,8 +1,16 @@
 <template>
   <div v-if="hasHomeContent" class="st-root st-root--user-palette">
     <!-- 高度用 dvh：h-screen 写死 100vh，移动端地址栏收放时会比可视区高，底部被工具栏挡住 -->
-    <iframe v-if="isHomeContentUrl" :src="homeContent.trim()" class="home-frame w-full border-0" title="home" />
-    <div v-else v-html="homeContent"></div>
+    <iframe
+      v-if="isHomeContentUrl"
+      :src="homeContent.trim()"
+      class="home-frame w-full border-0"
+      title="home"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+      referrerpolicy="no-referrer"
+    />
+    <!-- 后台可配置富文本首页：与全站其它 Markdown 出口一致，先净化再注入 -->
+    <div v-else v-html="homeContentHtml"></div>
   </div>
 
   <UserShell v-else>
@@ -52,6 +60,7 @@ import { useUserPalette } from '@/theme/components/shell/userPalette'
 import TerminalArt from '@/theme/components/shell/art/TerminalArt.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
+import DOMPurify from 'dompurify'
 
 useUserPalette()
 const appStore = useAppStore()
@@ -59,7 +68,9 @@ const authStore = useAuthStore()
 const { c } = useSimpleCopy()
 
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
+const homeContentHtml = computed(() => DOMPurify.sanitize(homeContent.value, { USE_PROFILES: { html: true } }))
 const hasHomeContent = computed(() => homeContent.value.trim().length > 0)
+// 自托管/内网场景常用 http 首页地址，这里不做协议限制；嵌入风险由 iframe sandbox 收敛
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
   return content.startsWith('http://') || content.startsWith('https://')

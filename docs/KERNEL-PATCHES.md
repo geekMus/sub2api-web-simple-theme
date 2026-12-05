@@ -1,6 +1,6 @@
 # 内核补丁登记
 
-内核区：`src/{api,types,stores,i18n,utils,composables,constants}/`。来自上游 sub2api 的 `frontend/src`（默认快照在 `.devstack/upstream`），只允许登记过的本地改动；`src/api/**`、`src/types/**` 仍视为冻结契约。
+内核区：`src/{api,types,stores,i18n,utils,composables,constants}/` 与 `src/style.css`。来自上游 sub2api 的 `frontend/src`（默认快照在 `.devstack/upstream`），只允许登记过的本地改动；`src/api/**`、`src/types/**` 仍视为冻结契约。
 
 改内核文件后：修改代码 → 在下表补登记 → 运行 `bun run check:kernel`。未登记或登记过期都会失败。
 
@@ -18,17 +18,20 @@
 | `i18n/locales/en/landing.ts` | 新增 `keyUsage.errors` | 密钥用量查询失败提示 |
 | `i18n/locales/en/misc.ts` | 新增 `announcements.detail` | 公告详情按钮 |
 | `i18n/locales/zh/admin/settings.ts` | 补全 CC Switch 导入开关文案 | 与用户端快捷导入名称一致 |
+| `i18n/locales/zh/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案 | 批量任务行选择框需要可访问名称 |
+| `i18n/locales/en/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案 | 批量任务行选择框需要可访问名称 |
 | `i18n/locales/zh/channelMonitorV2.ts` | 新增 V2 渠道卡片、列表、详情和图表快捷键文案 | 用户端渠道状态需要中文 |
 | `i18n/locales/zh/common.ts` | 同步 `auth.errors` 中文错误表 | 与英文 key 对应 |
 | `i18n/locales/zh/dashboard.ts` | 同步密钥、兑换、订阅、活动、快捷导入等用户端 key | 与英文 key 对应 |
 | `i18n/locales/zh/landing.ts` | 同步 `keyUsage.errors` | 与英文 key 对应 |
 | `i18n/locales/zh/misc.ts` | 同步 `announcements.detail` | 与英文 key 对应 |
 | `stores/announcements.ts` | 移除弹窗队列，只取最新一条未读公告 | 避免旧公告重复弹出 |
-| `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口 |
+| `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口；字段由后端提供，需求登记见 `docs/UI-REQUESTS.md` |
 | `utils/format.ts` | `formatCurrency` 使用 `narrowSymbol` | 中文环境统一显示 `$` |
 | `utils/keyGroupProviders.ts` | 增加 `groupMatchesKeyProvider`，`composite` 匹配所有厂商 | 创建密钥时可选混合平台分组 |
 | `utils/proxyExpiry.ts` | 注释措辞调整 | 项目不写单元测试 |
 | `utils/siteBillingMode.ts` | 计费能力支持 `purchase_subscription_enabled`，关闭时返回 `recharge_only` | 与后台开关保持一致 |
+| `style.css` | `html` / `body` 首屏底色改为主题画布色（亮 `#f4f4f6`、暗 `#101010`） | 消除 `.st-root` 挂载前露出的 Tailwind 深蓝 `dark-950` 闪屏 |
 
 ## 本地新增文件
 
@@ -37,7 +40,7 @@
 - `composables/copy/{auth,billing,misc,userCore}.ts`
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`
 - `constants/onboardingSteps.ts`、`i18n/syncDocumentTitle.ts`
-- `utils/{agentImport,attribution,attribution.generated,theme-transition,osTheme}.ts`
+- `utils/{agentImport,attribution,attribution.generated,theme-transition}.ts`
 
 ## 校验
 

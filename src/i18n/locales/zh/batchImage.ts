@@ -60,6 +60,7 @@ export default {
       notDownloaded: '未下载',
       empty: '暂无批量任务',
       emptyHint: '点击右上角创建批量任务。',
+      selectJob: '选择任务 {name}',
     },
     pagination: {
       pageNumber: '第 {page} 页',

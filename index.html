@@ -46,6 +46,20 @@
     <!-- @attribution:end -->
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      html, body { background-color: #f4f4f6; }
+      html.dark, html.dark body { background-color: #101010; }
+    </style>
+    <script>
+      // Mount 前先按已保存偏好/系统主题挂上 dark（仅用于首屏底色），
+      // 真正的主题状态仍由 src/utils/theme-transition.ts 统一管理。
+      try {
+        const stored = localStorage.getItem('theme')
+        const dark = stored === 'dark' ||
+          (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+      } catch {}
+    </script>
     <title>Sub2API - AI API Gateway</title>
   </head>
   <!-- @attribution:body-start -->

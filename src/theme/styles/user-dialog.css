@@ -18,6 +18,19 @@ body:has(.st-root) .modal-overlay {
   backdrop-filter: none;
 }
 
+/* BaseDialog overlays start at 50. Keep one scrim behind their panels. */
+body:has(.st-root)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: var(--st-overlay);
+  opacity: 0;
+  pointer-events: none;
+}
+body:has(.st-root):has(> .st-dialog-overlay--simple[data-state='open'])::before { opacity: 1; }
+body:has(.st-root) .st-dialog-overlay--simple { background: transparent; }
+
 body:has(.st-root) .modal-content--simple {
   position: relative;
   border-radius: 22px;
@@ -27,18 +40,15 @@ body:has(.st-root) .modal-content--simple {
   overflow: hidden;
 }
 
-/* Fade the scrim color independently so it never multiplies panel opacity.
-   Reka Presence uses the exit animation to retain each element and the scroll lock. */
+/* Hold the dimming briefly for a handoff before fading out. Reka retains
+   the interaction overlay and scroll lock until the full exit finishes. */
 @media (prefers-reduced-motion: no-preference) {
-  body:has(.st-root) .st-dialog-overlay[data-state] {
-    transition: background-color 260ms cubic-bezier(0.3, 0, 0.2, 1);
-    animation: none;
+  body:has(.st-root)::before { transition: opacity 150ms ease-in-out 70ms; }
+  body:has(.st-root):has(> .st-dialog-overlay--simple[data-state='open'])::before {
+    transition: opacity 260ms cubic-bezier(0.3, 0, 0.2, 1);
   }
-  body:has(.st-root) .st-dialog-overlay[data-state='closed'] {
-    background-color: transparent;
-    transition-duration: 220ms;
-    animation: st-dialog-exit 220ms;
-  }
+  body:has(.st-root) .st-dialog-overlay--simple[data-state] { animation: none; }
+  body:has(.st-root) .st-dialog-overlay--simple[data-state='closed'] { animation: st-dialog-exit 220ms; }
   body:has(.st-root) .modal-content--simple[data-state] {
     opacity: 1;
     scale: 1;
@@ -52,7 +62,6 @@ body:has(.st-root) .modal-content--simple {
     animation: st-dialog-exit 180ms;
   }
   @starting-style {
-    body:has(.st-root) .st-dialog-overlay[data-state='open'] { background-color: transparent; }
     body:has(.st-root) .modal-content--simple[data-state='open'] { opacity: 0; scale: 0.985; }
   }
 }
