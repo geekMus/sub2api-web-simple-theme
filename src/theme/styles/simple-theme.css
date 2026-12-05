@@ -596,6 +596,31 @@ body:has(.st-root) {
   transform-origin: var(--reka-popper-transform-origin, center);
   animation: st-popper-out 110ms var(--st-ease) !important;
 }
+/* 统一所有 Reka 浮层的层级、圆角和阴影，避免各组件各写一套 */
+[data-reka-popper-content-wrapper] { z-index: 100000020 !important; }
+[data-reka-popper-content-wrapper] > [data-state] {
+  border-radius: var(--st-r-md) !important;
+  box-shadow: var(--st-shadow-3) !important;
+}
+/* Select / 监控多选仍带上游 Tailwind 色值，改用主题令牌 */
+.select-dropdown-portal {
+  border-color: var(--st-line) !important;
+  background: var(--st-bg) !important;
+  color: var(--st-ink) !important;
+}
+.filter-dropdown {
+  border-color: var(--st-line) !important;
+  background: var(--st-bg) !important;
+  color: var(--st-ink) !important;
+}
+@media (max-width: 640px) {
+  [data-reka-popper-content-wrapper] [role^='menuitem'],
+  [data-reka-popper-content-wrapper] [role='option'],
+  [data-reka-popper-content-wrapper] .select-option,
+  [data-reka-popper-content-wrapper] .filter-dropdown button {
+    min-height: 44px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   [data-reka-popper-content-wrapper] > [data-state] { animation: none !important; }
 }
