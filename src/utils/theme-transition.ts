@@ -62,6 +62,17 @@ function afterPaint() {
   })
 }
 
+/** Wait for the next rendered frame (short fallback for hidden tabs). */
+function nextFrame() {
+  return new Promise<void>(resolve => {
+    const fallback = window.setTimeout(resolve, 50)
+    requestAnimationFrame(() => {
+      window.clearTimeout(fallback)
+      resolve()
+    })
+  })
+}
+
 /** Apply palette tokens and Vue updates in a single paint. */
 export function applyPaletteChange(update: () => void): void {
   const release = suppressColorTransitions()
@@ -190,6 +201,9 @@ async function applyRequest({ preference: value, origin }: ThemeRequest) {
   const release = suppressColorTransitions()
   let committed = false
   const update = async () => {
+    // 暗转亮时先让旧暗色快照接管两帧再提交亮色：
+    // 否则刚提交的亮色页面会抢在快照之前露出来，形成一次亮色闪屏。
+    if (from === 'dark' && theme === 'light') await nextFrame()
     commitTheme(value, theme)
     committed = true
     await nextTick()
