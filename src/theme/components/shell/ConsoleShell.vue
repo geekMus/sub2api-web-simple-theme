@@ -857,7 +857,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 2px;
   overflow: hidden auto;
-  overscroll-behavior: contain;
   transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
 }
 .cc__rail-group,

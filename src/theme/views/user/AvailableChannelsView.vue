@@ -643,7 +643,6 @@ onMounted(loadChannels)
   height: calc(100dvh - var(--ch-filter-top) - var(--cc-top-inset, 14px));
   padding: 16px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .ch__filters-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ch__filters-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

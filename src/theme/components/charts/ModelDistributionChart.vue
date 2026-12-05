@@ -532,7 +532,7 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-box__title--mb { margin-bottom: 2px; }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
-.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; flex: 1; }
+.chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .chart-table th { padding-bottom: 8px; font-weight: 400; white-space: nowrap; color: var(--st-ink-3); }
 .chart-table td { padding: 6px 6px; white-space: nowrap; }

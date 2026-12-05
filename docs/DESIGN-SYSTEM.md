@@ -67,6 +67,7 @@
 
 - 用户端滚动条统一由 `src/theme/styles/scrollbar.css` 管理，组件内不要写 `::-webkit-scrollbar` 等私有样式。
 - 视觉隐藏滚动条使用 `.st-scrollbar-none`；页面、侧栏、表格、弹层保持同一套 6px 圆角滑块。
+- 内容区（页面侧栏、筛选栏、表格、图表数据表）的滚动容器不要写 `overscroll-behavior: contain`，否则滚到边界后页面无法继续滚动；只有弹窗、菜单、Popover 等浮层才用 `contain` 锁住背后页面。
 - 正文、表格、日志和输入框可选择复制；导航、按钮、表单标签、表头等界面文本默认 `user-select: none`，需要复制时加 `.st-selectable`。
 
 ## 文案
