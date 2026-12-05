@@ -558,6 +558,70 @@ body:has(.st-root) {
 
 /* ------------------------------------------------------------------ 动效 */
 
+/* ---- 移动端下拉选择：统一改成底部弹层，避免浮层被键盘/卡片裁切 ---- */
+@media (max-width: 640px) {
+  [data-reka-popper-content-wrapper]:has(> .select-popover) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    transform: none !important;
+    z-index: 100000020 !important;
+    display: flex !important;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  [data-reka-popper-content-wrapper]:has(> .select-popover)::before,
+  [data-reka-popper-content-wrapper]:has(> .keys-groups)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--st-overlay);
+    pointer-events: none;
+  }
+  [data-reka-popper-content-wrapper]:has(> .keys-groups) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    transform: none !important;
+    z-index: 100000020 !important;
+    display: flex !important;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .keys-groups {
+    position: relative !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: 82dvh;
+    border-radius: 18px 18px 0 0 !important;
+    pointer-events: auto;
+    animation: select-sheet-in 220ms var(--st-ease);
+  }
+  .keys-groups__list { max-height: 62dvh; }
+  .select-popover {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: 78dvh;
+    margin: 0 !important;
+    border-radius: 18px 18px 0 0 !important;
+    pointer-events: auto;
+    animation: select-sheet-in 220ms var(--st-ease);
+  }
+}
+@keyframes select-sheet-in {
+  from { transform: translateY(18px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+
 /* 主题动画由 theme-switch-animation 注入；切换期间只冻结页面自身的颜色过渡。 */
 :root[data-theme-updating],
 :root[data-theme-updating] *,
