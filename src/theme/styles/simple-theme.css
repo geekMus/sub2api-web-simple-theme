@@ -92,20 +92,20 @@
  * 这里改成「深灰画布 + 抬起一层的卡片 + 更亮的悬停」，用明度差而不是描边来表达层级。
  */
 .dark {
-  /* 参考北辰式暗色：深 slate 画布 + 微青抬升卡片，强调色只用于按钮/图表/选中态。 */
-  --st-canvas: #020617;
-  --st-bg: #0a1a24;
-  --st-bg-soft: #122630;
-  --st-bg-sink: #04101a;
-  --st-overlay: rgb(2 6 23 / 78%);
+  /* 表面、描边和文字使用中性灰阶，靠明度区分层级。 */
+  --st-canvas: #101010;
+  --st-bg: #181818;
+  --st-bg-soft: #232323;
+  --st-bg-sink: #131313;
+  --st-overlay: rgb(0 0 0 / 72%);
 
-  --st-ink: #f1f5f9;
-  --st-ink-2: #cbd5e1;
-  --st-ink-3: #94a3b8;
-  --st-ink-inv: #031820;
+  --st-ink: #f2f2f2;
+  --st-ink-2: #b2b2b2;
+  --st-ink-3: #909090;
+  --st-ink-inv: #080808;
 
-  --st-line: #223b46;
-  --st-line-2: #33525f;
+  --st-line: #303030;
+  --st-line-2: #414141;
 
   --st-brand: var(--st-palette-lime);
   --st-brand-ink: #0a0a0a;
@@ -150,11 +150,11 @@
 }
 
 :root.dark {
-  --st-palette-blue: #4aeef0;
+  --st-palette-blue: #36b9ff;
   --st-palette-iris: #b8a2ef;
-  --st-palette-blue-text: #8ff6f7;
+  --st-palette-blue-text: #75d2ff;
   --st-palette-iris-text: #cbb8ff;
-  --st-palette-blue-ink: #031820;
+  --st-palette-blue-ink: #061a29;
   --st-palette-iris-ink: #21163b;
   --st-palette-soft-strength: 10%;
   --st-palette-line-strength: 32%;
@@ -178,15 +178,15 @@
 
 /* 暗色用户页面的画布、卡片和浮层从当前预设取色。 */
 :root.dark:has(.st-root--user-palette) {
-  --st-canvas: color-mix(in oklab, #020617 94%, var(--st-brand));
-  --st-bg-sink: color-mix(in oklab, #04101a 92%, var(--st-brand));
-  --st-bg: color-mix(in oklab, #0a1a24 90%, var(--st-brand));
-  --st-bg-soft: color-mix(in oklab, #122630 88%, var(--st-brand));
-  --st-line: color-mix(in oklab, #223b46 88%, var(--st-brand));
-  --st-line-2: color-mix(in oklab, #33525f 85%, var(--st-brand));
-  --st-ink-2: color-mix(in oklab, #cbd5e1 92%, var(--st-brand-text));
-  --st-ink-3: color-mix(in oklab, #94a3b8 94%, var(--st-brand-text));
-  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 18%, transparent);
+  --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
+  --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
+  --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
+  --st-bg-soft: color-mix(in oklab, #222222 88%, var(--st-brand));
+  --st-line: color-mix(in oklab, #303030 87%, var(--st-brand));
+  --st-line-2: color-mix(in oklab, #414141 84%, var(--st-brand));
+  --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
+  --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
+  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
   --st-atmos-bg: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
 }
 
