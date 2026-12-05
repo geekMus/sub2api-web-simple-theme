@@ -592,17 +592,20 @@ body:has(.st-root) {
   will-change: clip-path;
   animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
 }
+:root[data-theme-transition='contract']::view-transition {
+  /* 兜底配色贴近旧暗色页面，缩短快照交接空档的观感 */
+  background-color: #1c1c1c;
+}
 :root[data-theme-transition='contract']::view-transition-new(root) {
   /* 首帧先把亮色新快照藏住，避免它在旧暗色快照接管前露出造成白闪 */
   opacity: 0;
-  animation: st-theme-new-show 1ms linear 32ms both;
+  animation: st-theme-new-show 1ms linear 16ms both;
 }
 :root[data-theme-transition='contract']::view-transition-old(root) {
   z-index: 1;
   clip-path: var(--theme-clip-large);
-  will-change: clip-path;
-  /* 留 40ms 给旧快照先完成接管，再开始收缩 */
-  animation: st-theme-radius-out 300ms cubic-bezier(0.35, 0, 0.35, 1) 32ms both;
+  /* 立即开始收缩：延迟会让旧快照在空档期不被合成，出现整屏空白暗帧 */
+  animation: st-theme-radius-out 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
 }
 @keyframes st-theme-new-show {
   from { opacity: 0; }
