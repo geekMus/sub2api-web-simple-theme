@@ -157,7 +157,6 @@ jobs:
           SCROLLBARS: ${{ steps.scrollbars.outcome }}
           UPSTREAM: ${{ steps.upstream.outcome }}
           KERNEL: ${{ steps.kernel.outcome }}
-
         shell: bash
         run: |
           {
