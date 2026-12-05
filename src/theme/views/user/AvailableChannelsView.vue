@@ -8,10 +8,20 @@
               <span class="ch__filters-title">{{ lc('筛选', 'Filters') }}</span>
               <span class="ch__filters-sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</span>
             </div>
-            <button v-if="hasActiveFilters" type="button" class="ch__reset" @click="resetFilters">
-              <Icon name="refresh" size="xs" aria-hidden="true" />
-              {{ lc('重置', 'Reset') }}
-            </button>
+            <div class="ch__filters-head-actions">
+              <button v-if="hasActiveFilters" type="button" class="ch__reset" @click="resetFilters">
+                <Icon name="refresh" size="xs" aria-hidden="true" />
+                {{ lc('重置', 'Reset') }}
+              </button>
+              <button
+                type="button"
+                class="ch__filters-close"
+                :aria-label="lc('收起筛选', 'Close filters')"
+                @click="filtersOpen = false"
+              >
+                <Icon name="x" size="sm" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div class="ch__filters-body">
@@ -645,6 +655,22 @@ onMounted(loadChannels)
   overflow-y: auto;
 }
 .ch__filters-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ch__filters-head-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.ch__filters-close {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  cursor: pointer;
+}
+.ch__filters-close:hover { color: var(--st-ink); border-color: var(--st-line-2); }
+.ch__filters-close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .ch__filters-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ch__filters-title { color: var(--st-ink); font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; }
 .ch__filters-sub { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.45; }
@@ -950,7 +976,8 @@ onMounted(loadChannels)
     display: none;
     padding: 14px;
   }
-  .ch__filters--open { display: flex; }
+  .ch__filters--open { display: flex; max-height: 70dvh; }
+  .ch__filters-close { display: inline-flex; }
   .ch__filters-body { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .ch__filters-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; }
   .ch__search { flex: 1 1 200px; width: auto; }
