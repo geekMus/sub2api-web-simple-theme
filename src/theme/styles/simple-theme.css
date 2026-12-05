@@ -577,6 +577,29 @@ body:has(.st-root) {
 }
 .ch-filter-popover:focus { outline: none; }
 
+/* ---- 统一 Popover / DropdownMenu 进离场动效 ----
+   Reka 的浮层内容都挂在 [data-reka-popper-content-wrapper] 下；
+   在这里统一加 fade + scale，避免各组件自己写一套、有的有动效有的没有。 */
+@keyframes st-popper-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes st-popper-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.98) translateY(-3px); }
+}
+[data-reka-popper-content-wrapper] > [data-state='open'] {
+  transform-origin: var(--reka-popper-transform-origin, center);
+  animation: st-popper-in 150ms var(--st-ease) !important;
+}
+[data-reka-popper-content-wrapper] > [data-state='closed'] {
+  transform-origin: var(--reka-popper-transform-origin, center);
+  animation: st-popper-out 110ms var(--st-ease) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reka-popper-content-wrapper] > [data-state] { animation: none !important; }
+}
+
 /* 主题动画由 theme-switch-animation 注入；切换期间只冻结页面自身的颜色过渡。 */
 :root[data-theme-updating],
 :root[data-theme-updating] *,
