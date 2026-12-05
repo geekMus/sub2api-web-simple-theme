@@ -126,6 +126,14 @@
 }
 .keys-chip:hover { border-color: var(--st-line-2); color: var(--st-ink); }
 .keys-chip--on { background: var(--st-brand-soft); border-color: var(--st-brand-line); color: var(--st-brand-text); }
+/* 表单与卡片/工具栏共用的规则：组件拆分后各 scoped 文件各保留一份，避免拆走样式 */
+.keys-prefixwrap { position: relative; min-width: 0; }
+.keys__bar { height: 4px; border-radius: 999px; background: var(--st-bg-sink); overflow: hidden; }
+.keys__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-chart-1); transition: width var(--st-t) var(--st-ease); }
+.keys__bar-fill--ok { background: var(--st-chart-1); }
+.keys__bar-fill--warn { background: var(--st-warn); }
+.keys__bar-fill--off { background: var(--st-danger); }
+
 .keys-prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--st-ink-3); pointer-events: none; }
 .keys__pl { padding-left: 30px; }
 .keys__mono { font-family: var(--st-font-mono); }
