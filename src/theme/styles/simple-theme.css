@@ -101,7 +101,7 @@
 
   --st-ink: #f2f2f2;
   --st-ink-2: #b2b2b2;
-  --st-ink-3: #909090;
+  --st-ink-3: #9a9a9a;
   --st-ink-inv: #080808;
 
   --st-line: #303030;
@@ -176,20 +176,7 @@
   --st-selected-text: var(--st-palette-iris-text);
 }
 
-/* 暗色用户页面的画布、卡片和浮层从当前预设取色。 */
-:root.dark:has(.st-root--user-palette) {
-  --st-canvas: color-mix(in oklab, #0d0d0d 90%, var(--st-brand));
-  --st-bg-sink: color-mix(in oklab, #121212 91%, var(--st-brand));
-  --st-bg: color-mix(in oklab, #181818 90%, var(--st-brand));
-  --st-bg-soft: color-mix(in oklab, #222222 88%, var(--st-brand));
-  --st-line: color-mix(in oklab, #303030 87%, var(--st-brand));
-  --st-line-2: color-mix(in oklab, #414141 84%, var(--st-brand));
-  --st-ink-2: color-mix(in oklab, #b8b8b8 90%, var(--st-brand-text));
-  --st-ink-3: color-mix(in oklab, #a0a0a0 92%, var(--st-brand-text));
-  --st-atmos-brand: color-mix(in srgb, var(--st-brand) 24%, transparent);
-  --st-atmos-bg: radial-gradient(clamp(30rem, 85vw, 75rem) 40rem at 88% -8%, var(--st-atmos-brand), transparent 68%);
-}
-
+/* 暗色表面保持中性灰黑：强调色只用于按钮/图表/选中态，不参与画布与卡片混色。 */
 /* ------------------------------------------------------------------ 骨架 */
 
 .st-root {
