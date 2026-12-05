@@ -46,7 +46,7 @@
 - `Select`：Reka Popover + Listbox，支持搜索、远程搜索、插槽和自定义选项内容；保留值类型。指针（鼠标/触摸）打开时不自动聚焦搜索框，避免移动端弹软键盘；键盘打开时保留聚焦以支持输入过滤。
 - `SegmentedControl`：Reka ToggleGroup；`modelValue` / `update:modelValue` + `options`，支持 `layout="scroll"`、`layout="mobile-stack"` 和 `size="compact"`。
 - `Pagination`、日期选择器、右键菜单、语言/配色/公告浮层同样使用 Reka UI。
-- 图标使用内联 SVG，`stroke="currentColor"`，线宽约 1.6；不引入新图标库。
+- 标准线性图标统一由 Heroicons 24/outline 提供（24px 网格、1.5 描边、圆角端点），经 `Icon.vue` 单一入口按需引入，保持 `stroke="currentColor"`；品牌/专有图标（MCP、模型厂商等）保留内联 SVG。
 
 ## 表面、主题与配色
 
