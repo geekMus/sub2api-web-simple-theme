@@ -16,13 +16,13 @@
       </div>
       <div class="monitor-chart__sub flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs sm:w-auto">
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-red-500"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: 'var(--st-danger)' }"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
         </span>
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: 'var(--st-ok)' }"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
         </span>
         <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-sky-500"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
+          <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: 'var(--st-chart-cache-read)' }"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
         </span>
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <span class="hidden text-[11px] sm:inline">{{ t('channelMonitorV2.wheelZoomModifier') }}</span>
@@ -41,12 +41,12 @@
         <div class="monitor-chart__sub animate-pulse text-sm">{{ t('common.loading') }}</div>
       </div>
       <div
-        v-else-if="chartData"
+        v-else-if="visibleTrend.length > 0"
         ref="chartRef"
         class="h-[280px] sm:h-[300px]"
         @wheel="onChartWheel"
       >
-        <Line :data="chartData" :options="chartOptions" />
+        <VChart class="monitor-chart__echart" :option="chartOption" autoresize role="img" :aria-label="t('channelMonitorV2.chart.title')" />
       </div>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <EmptyState
@@ -60,19 +60,12 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, ref, watch } from 'vue'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { use as useECharts } from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import VChart from 'vue-echarts'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'
@@ -86,8 +79,17 @@ import {
   type ZoomState,
 } from '@/theme/components/monitor/monitorZoom'
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
+useECharts([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 const { t, locale } = useI18n()
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 const props = defineProps<{
   trend: Array<{ bucket_start: string; metrics: MonitorMetric; health: MonitorHealth }>
@@ -99,9 +101,29 @@ const chartRef = ref<HTMLElement | null>(null)
 const zoom = ref<ZoomState>(resetZoom())
 const zoomed = computed(() => isZoomed(zoom.value))
 
-const isDark = computed(() =>
-  typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-)
+const themeTick = ref(0)
+let themeObserver: MutationObserver | null = null
+onMounted(() => {
+  if (typeof MutationObserver === 'undefined') return
+  themeObserver = new MutationObserver(() => { themeTick.value++ })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+})
+onUnmounted(() => { themeObserver?.disconnect() })
+
+const readToken = (name: string, fallback: string): string => {
+  void themeTick.value
+  if (typeof document === 'undefined') return fallback
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
+}
+
+const chartPalette = computed(() => ({
+  text: readToken('--st-ink-2', '#55565c'),
+  grid: readToken('--st-line', '#e6e6e8'),
+  border: readToken('--st-line-2', '#d2d2d6'),
+  danger: readToken('--st-danger', '#dc2626'),
+  ok: readToken('--st-ok', '#16a34a'),
+  ttft: readToken('--st-chart-cache-read', '#06b6d4'),
+}))
 
 const bucketLabel = computed(() => {
   const seconds = props.coverage?.bucket_seconds || 60
@@ -112,66 +134,100 @@ const bucketLabel = computed(() => {
   return t('channelMonitorV2.bucket.days', { count: hours / 24 })
 })
 
-const chartData = computed(() => {
+const chartOption = computed(() => {
   const points = visibleTrend.value
-  if (!points.length) return null
-  const labels = points.map((p) =>
+  if (!points.length) return {}
+  const labels = points.map((point) =>
     new Intl.DateTimeFormat(locale.value || undefined, {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-    }).format(new Date(p.bucket_start))
+    }).format(new Date(point.bucket_start))
   )
-  const errorRates = smoothTrend(points.map((p) => (p.metrics.error_rate || 0) * 100))
-  const cacheRates = smoothTrend(points.map((p) => (p.metrics.cache_rate || 0) * 100))
-  const ttftP50 = smoothTrend(points.map((p) => p.metrics.ttft?.p50_ms ?? null))
+  const palette = chartPalette.value
+  const names = {
+    error: t('channelMonitorV2.chart.errorDataset'),
+    cache: t('channelMonitorV2.chart.cacheDataset'),
+    ttft: t('channelMonitorV2.chart.ttftDataset'),
+  }
+  const errorRates = smoothTrend(points.map((point) => (point.metrics.error_rate || 0) * 100))
+  const cacheRates = smoothTrend(points.map((point) => (point.metrics.cache_rate || 0) * 100))
+  const ttftP50 = smoothTrend(points.map((point) => point.metrics.ttft?.p50_ms ?? null))
+  const line = (name: string, data: Array<number | null>, color: string, area = false) => ({
+    name,
+    type: 'line' as const,
+    data,
+    smooth: 0.4,
+    showSymbol: false,
+    symbol: 'circle' as const,
+    symbolSize: 4,
+    lineStyle: { width: 2, color },
+    itemStyle: { color },
+    connectNulls: true,
+    ...(area ? { areaStyle: { color, opacity: 0.1 } } : {}),
+  })
   return {
-    labels,
-    datasets: [
+    animation: true,
+    grid: { left: 4, right: 4, top: 8, bottom: 2, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      triggerOn: 'mousemove|click',
+      appendToBody: true,
+      className: 'chart-echarts-tooltip',
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      padding: 0,
+      extraCssText: 'box-shadow:none;padding:0;background:transparent;max-width:calc(100vw - 40px);white-space:normal;',
+      axisPointer: { type: 'line', lineStyle: { color: palette.border, width: 1 } },
+      formatter: (params: any) => {
+        const items = Array.isArray(params) ? params : [params]
+        const rows = items.map((item: any) => {
+          const value = Number(item.value)
+          const formatted = item.seriesName === names.error || item.seriesName === names.cache
+            ? formatMonitorPercent(value / 100)
+            : formatMonitorMs(value)
+          return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.seriesName)}: ${escapeHtml(formatted)}</span></div>`
+        }).join('')
+        return `<div class="chart-echarts-tip"><p class="chart-echarts-tip__title">${escapeHtml(items[0]?.axisValueLabel ?? '')}</p>${rows}</div>`
+      },
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: labels,
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: palette.grid } },
+      axisLabel: { color: palette.text, fontSize: 10, hideOverlap: true },
+      splitLine: { show: false },
+    },
+    yAxis: [
       {
-        label: t('channelMonitorV2.chart.errorDataset'),
-        data: errorRates,
-        borderColor: '#ef4444',
-        backgroundColor: 'rgba(239, 67, 67, 0.10)',
-        yAxisID: 'yPct',
-        tension: 0.4,
-        cubicInterpolationMode: 'monotone' as const,
-        fill: 'origin' as const,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        pointHitRadius: 10,
-        borderWidth: 2,
+        type: 'value',
+        name: t('channelMonitorV2.chart.percentAxis'),
+        min: 0,
+        max: 100,
+        nameTextStyle: { color: palette.text, fontSize: 10 },
+        axisLabel: { color: palette.text, fontSize: 10, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } },
+        axisLine: { show: false },
+        axisTick: { show: false },
       },
       {
-        label: t('channelMonitorV2.chart.cacheDataset'),
-        data: cacheRates,
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
-        yAxisID: 'yPct',
-        tension: 0.4,
-        cubicInterpolationMode: 'monotone' as const,
-        fill: false,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        pointHitRadius: 10,
-        borderWidth: 2,
+        type: 'value',
+        name: t('channelMonitorV2.metrics.ttftP50'),
+        position: 'right',
+        nameTextStyle: { color: palette.ttft, fontSize: 10 },
+        axisLabel: { color: palette.ttft, fontSize: 10, formatter: (value: number) => formatMonitorMs(Number(value)) },
+        splitLine: { show: false },
+        axisLine: { show: false },
+        axisTick: { show: false },
       },
-      {
-        label: t('channelMonitorV2.chart.ttftDataset'),
-        data: ttftP50,
-        borderColor: '#0ea5e9',
-        backgroundColor: 'rgba(14, 165, 233, 0.08)',
-        yAxisID: 'yTtft',
-        tension: 0.4,
-        cubicInterpolationMode: 'monotone' as const,
-        fill: false,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        pointHitRadius: 10,
-        borderWidth: 2,
-        spanGaps: true,
-      },
+    ],
+    series: [
+      line(names.error, errorRates, palette.danger, true),
+      line(names.cache, cacheRates, palette.ok),
+      line(names.ttft, ttftP50, palette.ttft),
     ],
   }
 })
@@ -205,72 +261,6 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
   })
 }
 
-const chartOptions = computed(() => {
-  const text = isDark.value ? '#9ca3af' : '#6b7280'
-  const grid = isDark.value ? '#374151' : '#f3f4f6'
-  const tooltipBg = isDark.value ? '#1f2937' : '#ffffff'
-  const tooltipTitle = isDark.value ? '#f3f4f6' : '#111827'
-  const tooltipBody = isDark.value ? '#d1d5db' : '#4b5563'
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index' as const, intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: tooltipBg,
-        titleColor: tooltipTitle,
-        bodyColor: tooltipBody,
-        borderColor: grid,
-        borderWidth: 1,
-        padding: 10,
-        displayColors: true,
-        callbacks: {
-          label(ctx: { dataset: { label?: string }; parsed: { y: number | null } }) {
-            const label = ctx.dataset.label || ''
-            const y = ctx.parsed.y
-            if (y == null) return `${label}: -`
-            if (label === t('channelMonitorV2.chart.errorDataset') || label === t('channelMonitorV2.chart.cacheDataset')) {
-              return `${label}: ${formatMonitorPercent(y / 100)}`
-            }
-            return `${label}: ${formatMonitorMs(y)}`
-          },
-        },
-      },
-    },
-    scales: {
-      x: {
-        ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, autoSkipPadding: 10, font: { size: 10 } },
-        grid: { display: false },
-      },
-      yPct: {
-        type: 'linear' as const,
-        position: 'left' as const,
-        min: 0,
-        suggestedMax: 100,
-        ticks: {
-          color: text,
-          font: { size: 10 },
-          callback: (v: string | number) => `${v}%`,
-        },
-        grid: { color: grid, borderDash: [4, 4] },
-        title: { display: true, text: t('channelMonitorV2.chart.percentAxis'), color: text, font: { size: 11 } },
-      },
-      yTtft: {
-        type: 'linear' as const,
-        position: 'right' as const,
-        min: 0,
-        ticks: {
-          color: '#0ea5e9',
-          font: { size: 10 },
-          callback: (v: string | number) => formatMonitorMs(Number(v)),
-        },
-        grid: { display: false },
-        title: { display: true, text: t('channelMonitorV2.metrics.ttftP50'), color: '#0ea5e9', font: { size: 11 } },
-      },
-    },
-  }
-})
 </script>
 
 <style scoped>
@@ -288,4 +278,5 @@ const chartOptions = computed(() => {
   color: var(--st-ink-2);
 }
 .monitor-chart__reset:hover { border-color: var(--st-line-2); color: var(--st-ink); }
+.monitor-chart__echart { width: 100%; height: 100%; }
 </style>

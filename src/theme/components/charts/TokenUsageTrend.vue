@@ -6,12 +6,11 @@
     <div v-if="loading" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="chart-line">
-      <Line
-        :update-mode="themeUpdating ? 'none' : undefined"
-        :data="chartData"
-        :options="lineOptions"
-        dataset-id-key="id"
+    <div v-else-if="trendData.length > 0" class="chart-line">
+      <VChart
+        class="chart-echart-line"
+        :option="lineOption"
+        autoresize
         role="img"
         :aria-label="t('dashboard.tokenUsageTrend')"
       />
@@ -29,33 +28,25 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-  type TooltipItem
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { use as useECharts } from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import VChart from 'vue-echarts'
 import type { TrendDataPoint } from '@/types'
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-)
+useECharts([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
-const { t, n, locale } = useI18n()
+const { t, n } = useI18n()
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -89,19 +80,6 @@ const chartTokens = computed(() => ({
   cacheHitRate: readToken('--st-chart-cache-hit-rate', '#8b5cf6'),
 }))
 
-const withAlpha = (color: string, alpha: number): string => {
-  const hex = color.trim().replace('#', '')
-  const parse = (pair: string) => parseInt(pair, 16)
-  if (/^[0-9a-f]{3}$/i.test(hex)) {
-    return `rgba(${parse(hex[0] + hex[0])}, ${parse(hex[1] + hex[1])}, ${parse(hex[2] + hex[2])}, ${alpha})`
-  }
-  if (/^[0-9a-f]{6}$/i.test(hex)) {
-    return `rgba(${parse(hex.slice(0, 2))}, ${parse(hex.slice(2, 4))}, ${parse(hex.slice(4, 6))}, ${alpha})`
-  }
-  // 暗色与预设令牌可能是 color-mix()/rgb()；不能原样返回，否则填充会变成不透明。
-  return `color-mix(in srgb, ${color} ${alpha * 100}%, transparent)`
-}
-
 const props = defineProps<{
   trendData: TrendDataPoint[]
   loading?: boolean
@@ -117,168 +95,124 @@ const chartColors = computed(() => ({
   cacheHitRate: chartTokens.value.cacheHitRate
 }))
 
-const chartData = computed(() => {
-  if (!props.trendData?.length) return null
-
-  return {
-    labels: props.trendData.map((d) => d.date),
-    datasets: [
-      {
-        id: 'input',
-        label: t('dashboard.input'),
-        data: props.trendData.map((d) => d.input_tokens),
-        borderColor: chartColors.value.input,
-        backgroundColor: withAlpha(chartColors.value.input, 0.12),
-        fill: true,
-        tension: 0.3
-      },
-      {
-        id: 'output',
-        label: t('dashboard.output'),
-        data: props.trendData.map((d) => d.output_tokens),
-        borderColor: chartColors.value.output,
-        backgroundColor: withAlpha(chartColors.value.output, 0.12),
-        fill: true,
-        tension: 0.3
-      },
-      {
-        id: 'cacheCreation',
-        label: t('usage.cacheCreationTokensLabel'),
-        data: props.trendData.map((d) => d.cache_creation_tokens),
-        borderColor: chartColors.value.cacheCreation,
-        backgroundColor: withAlpha(chartColors.value.cacheCreation, 0.12),
-        fill: true,
-        tension: 0.3
-      },
-      {
-        id: 'cacheRead',
-        label: t('usage.cacheReadTokensLabel'),
-        data: props.trendData.map((d) => d.cache_read_tokens),
-        borderColor: chartColors.value.cacheRead,
-        backgroundColor: withAlpha(chartColors.value.cacheRead, 32 / 255),
-        fill: true,
-        tension: 0.3
-      },
-      {
-        id: 'cacheHitRate',
-        label: t('usage.cacheHitRate'),
-        data: props.trendData.map((d) => {
-          const totalPromptTokens = d.input_tokens + d.cache_read_tokens + d.cache_creation_tokens
-          return totalPromptTokens > 0 ? (d.cache_read_tokens / totalPromptTokens) * 100 : 0
-        }),
-        borderColor: chartColors.value.cacheHitRate,
-        backgroundColor: withAlpha(chartColors.value.cacheHitRate, 32 / 255),
-        borderDash: [5, 5],
-        fill: false,
-        tension: 0.3,
-        yAxisID: 'yPercent'
-      }
-    ]
-  }
+const lineSeries = (
+  name: string,
+  data: Array<number | null>,
+  color: string,
+  area = false,
+  yAxisIndex = 0,
+) => ({
+  name,
+  type: 'line' as const,
+  yAxisIndex,
+  data,
+  smooth: 0.35,
+  showSymbol: data.length <= 2,
+  symbol: 'circle' as const,
+  symbolSize: 4,
+  lineStyle: { width: 2, color },
+  itemStyle: { color },
+  ...(area ? { areaStyle: { color, opacity: 0.1 } } : {}),
 })
 
-const lineOptions = computed(() => ({
-  locale: locale.value,
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
+const lineOption = computed(() => {
+  const points = props.trendData
+  if (!points.length) return {}
+  const labels = points.map((point) => point.date)
+  const names = {
+    input: t('dashboard.input'),
+    output: t('dashboard.output'),
+    cacheCreation: t('usage.cacheCreationTokensLabel'),
+    cacheRead: t('usage.cacheReadTokensLabel'),
+    hitRate: t('usage.cacheHitRate'),
+  }
+  const hitRate = points.map((point) => {
+    const total = point.input_tokens + point.cache_read_tokens + point.cache_creation_tokens
+    return total > 0 ? (point.cache_read_tokens / total) * 100 : 0
+  })
+  const text = chartColors.value.text
+  const grid = chartColors.value.grid
+  const hitColor = chartColors.value.cacheHitRate
+  return {
+    animation: !themeUpdating.value,
+    grid: { left: 4, right: 8, top: 48, bottom: 2, containLabel: true },
     legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
+      top: 0,
+      left: 'center',
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 12,
+      textStyle: { color: text, fontSize: 11 },
+      data: [names.input, names.output, names.cacheCreation, names.cacheRead, names.hitRate],
     },
     tooltip: {
-      backgroundColor: chartTokens.value.ink,
-      titleColor: chartTokens.value.bg,
-      bodyColor: chartTokens.value.bg,
-      footerColor: chartTokens.value.bg,
-      borderColor: chartTokens.value.border,
-      borderWidth: 1,
-      padding: 10,
-      cornerRadius: 8,
-      callbacks: {
-        label: (context: TooltipItem<'line'>) => {
-          const value = context.parsed.y
-          if (value == null) return ''
-          const formatted = context.dataset.yAxisID === 'yPercent'
+      trigger: 'axis',
+      triggerOn: 'mousemove|click',
+      appendToBody: true,
+      className: 'chart-echarts-tooltip',
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      padding: 0,
+      extraCssText: 'box-shadow:none;padding:0;background:transparent;max-width:calc(100vw - 40px);white-space:normal;',
+      axisPointer: { type: 'line', lineStyle: { color: chartTokens.value.border, width: 1 } },
+      formatter: (params: any) => {
+        const items = Array.isArray(params) ? params : [params]
+        const index = items[0]?.dataIndex ?? 0
+        const point = points[index]
+        const rows = items.map((item: any) => {
+          const value = Number(item.value)
+          const formatted = item.seriesName === names.hitRate
             ? formatPercent(value, 1)
             : formatTokens(value)
-          return context.dataset.label + ': ' + formatted
-        },
-        footer: (tooltipItems: TooltipItem<'line'>[]) => {
-          const dataIndex = tooltipItems[0]?.dataIndex
-          if (dataIndex !== undefined && props.trendData[dataIndex]) {
-            const data = props.trendData[dataIndex]
-            return t('dashboard.actual') + ': $' + formatCost(data.actual_cost)
-              + ' | ' + t('dashboard.standard') + ': $' + formatCost(data.cost)
-          }
-          return ''
-        }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
+          return `<div class="chart-echarts-tip__row"><span class="chart-echarts-tip__dot" style="background:${item.color}"></span><span>${escapeHtml(item.seriesName)}: ${escapeHtml(formatted)}</span></div>`
+        }).join('')
+        const footer = point
+          ? `<div class="chart-echarts-tip__footer">${escapeHtml(t('dashboard.actual'))}: $${escapeHtml(formatCost(point.actual_cost))} | ${escapeHtml(t('dashboard.standard'))}: $${escapeHtml(formatCost(point.cost))}</div>`
+          : ''
+        return `<div class="chart-echarts-tip"><p class="chart-echarts-tip__title">${escapeHtml(items[0]?.axisValueLabel ?? labels[index])}</p>${rows}${footer}</div>`
       },
-      border: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        maxTicksLimit: 8,
-        maxRotation: 0,
-        autoSkip: true,
-        font: {
-          size: 10
-        }
-      }
     },
-    y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      border: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatTokens(Number(value))
-      }
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: labels,
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: grid } },
+      axisLabel: { color: text, fontSize: 10, hideOverlap: true },
+      splitLine: { show: false },
     },
-    yPercent: {
-      position: 'right' as const,
-      min: 0,
-      max: 100,
-      grid: {
-        drawOnChartArea: false
+    yAxis: [
+      {
+        type: 'value',
+        axisLabel: { color: text, fontSize: 10, formatter: (value: number) => formatTokens(Number(value)) },
+        splitLine: { lineStyle: { color: grid } },
+        axisLine: { show: false },
+        axisTick: { show: false },
       },
-      ticks: {
-        color: chartColors.value.cacheHitRate,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatPercent(Number(value), 0)
-      }
-    }
+      {
+        type: 'value',
+        min: 0,
+        max: 100,
+        position: 'right',
+        axisLabel: { color: hitColor, fontSize: 10, formatter: (value: number) => formatPercent(Number(value), 0) },
+        splitLine: { show: false },
+        axisLine: { show: false },
+        axisTick: { show: false },
+      },
+    ],
+    series: [
+      lineSeries(names.input, points.map((point) => point.input_tokens), chartColors.value.input, true),
+      lineSeries(names.output, points.map((point) => point.output_tokens), chartColors.value.output, true),
+      lineSeries(names.cacheCreation, points.map((point) => point.cache_creation_tokens), chartColors.value.cacheCreation, true),
+      lineSeries(names.cacheRead, points.map((point) => point.cache_read_tokens), chartColors.value.cacheRead, true),
+      {
+        ...lineSeries(names.hitRate, hitRate, hitColor, false, 1),
+        lineStyle: { width: 2, type: 'dashed', color: hitColor },
+      },
+    ],
   }
-}))
-
+})
 function formatTokens(value: number): string {
   return n(value, { notation: 'compact', maximumFractionDigits: 2 })
 }
@@ -324,6 +258,7 @@ function formatCost(value: number): string {
 .chart-link:hover { text-decoration: underline; }
 .chart-state, .chart-empty { display: flex; align-items: center; justify-content: center; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
 .chart-line { position: relative; height: 220px; min-width: 0; }
+.chart-echart-line { width: 100%; height: 100%; }
 @media (min-width: 640px) {
   .chart-body { flex-direction: row; gap: 22px; }
   .chart-doughnut { width: 190px; }

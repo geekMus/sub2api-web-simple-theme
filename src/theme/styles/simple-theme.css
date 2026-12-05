@@ -577,6 +577,26 @@ body:has(.st-root) {
 }
 .ch-filter-popover:focus { outline: none; }
 
+/* ---- ECharts 图表 tooltip：挂到 body，避免 canvas/面板裁切 ---- */
+.chart-echarts-tip {
+  box-sizing: border-box;
+  max-width: min(280px, calc(100vw - 40px));
+  padding: 9px 11px;
+  border: 1px solid var(--st-line-2);
+  border-radius: 8px;
+  background: var(--st-bg);
+  color: var(--st-ink);
+  box-shadow: var(--st-shadow-3);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chart-echarts-tip__title { margin: 0 0 3px; font-size: 12px; font-weight: 600; }
+.chart-echarts-tip__row { display: flex; align-items: flex-start; gap: 6px; }
+.chart-echarts-tip__dot { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 2px; }
+.chart-echarts-tip__footer { margin-top: 5px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; opacity: 0.8; }
+
 /* ---- 统一 Popover / DropdownMenu 进离场动效 ----
    Reka 的浮层内容都挂在 [data-reka-popper-content-wrapper] 下；
    在这里统一加 fade + scale，避免各组件自己写一套、有的有动效有的没有。 */
