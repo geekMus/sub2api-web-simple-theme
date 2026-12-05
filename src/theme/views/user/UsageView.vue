@@ -46,9 +46,19 @@
     <section class="st-section--tight usage-charts">
       <div class="st-shell">
         <div class="charts">
-          <article class="st-card st-card--pad chart chart--trend">
-            <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
-          </article>
+          <div class="charts__trend">
+            <article class="st-card st-card--pad chart chart--trend">
+              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+            </article>
+
+            <article class="st-card st-card--pad chart chart--endpoint">
+              <EndpointDistributionChart
+                :endpoint-stats="inboundEndpointStats"
+                :loading="endpointStatsLoading"
+                :visible-rows="2"
+              />
+            </article>
+          </div>
 
           <div class="charts__distribution">
             <article class="st-card st-card--pad chart chart--distribution">
@@ -328,6 +338,7 @@ import UserDateRangePicker from '@/theme/components/user/usage/UserDateRangePick
 import { clampUsageDateRange, getUsagePresetDates, isUsagePresetAvailable, type UsageDatePreset, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'
 import ModelDistributionChart from '@/theme/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/theme/components/charts/GroupDistributionChart.vue'
+import EndpointDistributionChart from '@/theme/components/charts/EndpointDistributionChart.vue'
 import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/theme/components/user/UserErrorRequestsTable.vue'
@@ -1294,7 +1305,12 @@ onUnmounted(() => {
 }
 
 .charts,
+.charts__trend,
 .charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
+/* 趋势行：两张卡片等高，趋势图随高度伸缩 */
+.charts__trend { align-items: stretch; }
+/* 端点分布做得更紧凑，让这一行和下一行分布面板高度接近 */
+.chart--endpoint :deep(.distribution-layout) { --distribution-ring: clamp(96px, 26cqi, 120px); }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
 .chart :deep(.chart-box) { gap: 8px; }
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
@@ -1303,8 +1319,11 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  /* 趋势图独占一行、固定高度；两个分布面板并排在下一行 */
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 280px; }
+  /* 趋势图与端点分布同一行：趋势图更宽；两者等高，趋势图随行高伸缩 */
+  .charts__trend { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .chart--trend { display: flex; flex-direction: column; }
+  .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: auto; min-height: 200px; }
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
