@@ -81,17 +81,19 @@
           <PopoverPortal>
             <PopoverContent class="keys__cols-menu" align="start" :side-offset="6" :collision-padding="12">
               <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
-              <button
-                v-for="col in vm.toggleableColumns"
-                :key="col.key"
-                type="button"
-                class="keys__cols-item"
-                :aria-pressed="vm.isColumnVisible(col.key)"
-                @click="vm.toggleColumn(col.key)"
-              >
-                <span>{{ col.label }}</span>
-                <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
-              </button>
+              <div class="keys__cols-list">
+                <button
+                  v-for="col in vm.toggleableColumns"
+                  :key="col.key"
+                  type="button"
+                  class="keys__cols-item"
+                  :aria-pressed="vm.isColumnVisible(col.key)"
+                  @click="vm.toggleColumn(col.key)"
+                >
+                  <span>{{ col.label }}</span>
+                  <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
+                </button>
+              </div>
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>

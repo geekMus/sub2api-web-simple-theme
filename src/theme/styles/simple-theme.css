@@ -562,18 +562,27 @@ body:has(.st-root) {
 [data-reka-popper-content-wrapper]:has(> .ch-filter-popover) {
   z-index: 100000020 !important;
 }
+/* 根节点不滚动：头部/底部固定，只有内容区滚动 */
 .ch-filter-popover {
   display: flex;
   flex-direction: column;
   gap: 15px;
   width: min(340px, calc(100vw - 24px));
   max-height: min(70dvh, 520px);
-  overflow-y: auto;
+  overflow: hidden;
   padding: 14px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
   background: var(--st-bg) !important;
   box-shadow: var(--st-shadow-3);
+}
+.ch-filter-popover__head, .ch-filter-popover__foot { flex: none; }
+.ch-filter-popover__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
 }
 .ch-filter-popover:focus { outline: none; }
 

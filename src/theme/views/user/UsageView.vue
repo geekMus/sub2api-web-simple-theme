@@ -171,18 +171,20 @@
                 </PopoverTrigger>
                 <PopoverPortal>
                   <PopoverContent class="st-colset__menu" align="end" :side-offset="6" :collision-padding="12">
-                    <button
-                      v-for="col in currentToggleableColumns"
-                      :key="col.key"
-                      type="button"
-                      :data-testid="'usage-column-toggle-' + col.key"
-                      class="st-colset__item"
-                      :aria-pressed="isCurrentColumnVisible(col.key)"
-                      @click="toggleCurrentColumn(col.key)"
-                    >
-                      <span>{{ col.label }}</span>
-                      <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
-                    </button>
+                    <div class="st-colset__list">
+                      <button
+                        v-for="col in currentToggleableColumns"
+                        :key="col.key"
+                        type="button"
+                        :data-testid="'usage-column-toggle-' + col.key"
+                        class="st-colset__item"
+                        :aria-pressed="isCurrentColumnVisible(col.key)"
+                        @click="toggleCurrentColumn(col.key)"
+                      >
+                        <span>{{ col.label }}</span>
+                        <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="st-accent" />
+                      </button>
+                    </div>
                   </PopoverContent>
                 </PopoverPortal>
               </PopoverRoot>
@@ -1322,16 +1324,25 @@ onUnmounted(() => {
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 /* 浮层根节点 Teleport 到 body，结构样式需要全局选择器；Reka 负责视口避让 */
+/* 根节点不滚动，只有内容区滚动，滚动条留在内容区内 */
 :global(.st-colset__menu) {
+  display: flex;
+  flex-direction: column;
   width: min(240px, calc(100vw - 24px));
   max-height: min(60dvh, 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 6px;
   border-radius: var(--st-r-md);
   border: 1px solid var(--st-line);
   background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
+}
+:global(.st-colset__list) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
 }
 :global([data-reka-popper-content-wrapper]:has(> .st-colset__menu)) { z-index: 100000020 !important; }
 :global(.st-colset__item) {
