@@ -217,7 +217,7 @@
                 <button
                   type="button"
                   class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
-                  :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': openMoreJobId === row.id }"
+                  :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': moreMenuOpen && moreMenuJob?.id === row.id }"
                   :title="t('batchImage.actions.moreActions')"
                   @click.stop="toggleMoreMenu(row, $event)"
                 >
@@ -297,47 +297,48 @@
     </section>
 
     <Teleport to="body">
-      <div
-        v-if="openMoreJobId"
-        class="fixed z-[9999] w-44 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
-        :style="moreMenuStyle"
-        @click.stop
-      >
-        <template v-for="job in batchJobs" :key="job.id">
-          <template v-if="job.id === openMoreJobId">
+      <Transition name="st-pop" @after-leave="resetMoreMenu">
+        <div
+          v-if="moreMenuOpen"
+          class="fixed z-[9999] w-44 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
+          :style="moreMenuStyle"
+          @click.stop
+        >
+          <template v-if="moreMenuJob">
             <button
-              v-if="canRetry(job)"
+              v-if="canRetry(moreMenuJob)"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-gray-700 transition-colors hover:bg-amber-50 hover:text-amber-700 disabled:opacity-60 dark:text-gray-200 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
-              :disabled="retryingBatchId === job.id"
-              @click="retryFailedJob(job)"
+              :disabled="retryingBatchId === moreMenuJob.id"
+              @click="retryFailedJob(moreMenuJob)"
             >
-              <Icon name="refresh" size="sm" :class="retryingBatchId === job.id ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="sm" :class="retryingBatchId === moreMenuJob.id ? 'animate-spin' : ''" />
               {{ t('batchImage.actions.retryFailedItems') }}
             </button>
             <button
-              v-if="canDeleteRecord(job)"
+              v-if="canDeleteRecord(moreMenuJob)"
               type="button"
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-900/20"
-              :disabled="deletingBatchId === job.id"
-              @click="deleteJob(job)"
+              :disabled="deletingBatchId === moreMenuJob.id"
+              @click="deleteJob(moreMenuJob)"
             >
-              <Icon :name="deletingBatchId === job.id ? 'refresh' : 'trash'" size="sm" :class="deletingBatchId === job.id ? 'animate-spin' : ''" />
+              <Icon :name="deletingBatchId === moreMenuJob.id ? 'refresh' : 'trash'" size="sm" :class="deletingBatchId === moreMenuJob.id ? 'animate-spin' : ''" />
               {{ t('batchImage.actions.deleteRecords') }}
             </button>
           </template>
-        </template>
-      </div>
+        </div>
+      </Transition>
     </Teleport>
 
     <Teleport to="body">
-      <div
-        v-if="promptPopover.visible"
-        class="batch-prompt-popover fixed z-[9999] rounded-lg border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-xl ring-1 ring-black/5 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-100 dark:ring-white/10"
-        :style="promptPopover.style"
-        @mouseenter="cancelPromptPopoverClose"
-        @mouseleave="schedulePromptPopoverClose"
-      >
+      <Transition name="st-pop" @after-leave="resetPromptPopover">
+        <div
+          v-if="promptPopover.visible"
+          class="batch-prompt-popover fixed z-[9999] rounded-lg border border-gray-200 bg-white p-3 text-sm text-gray-800 shadow-xl ring-1 ring-black/5 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-100 dark:ring-white/10"
+          :style="promptPopover.style"
+          @mouseenter="cancelPromptPopoverClose"
+          @mouseleave="schedulePromptPopoverClose"
+        >
         <div class="mb-2 flex items-center justify-between gap-3">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('batchImage.promptPopover.title') }}</span>
           <button
@@ -348,10 +349,11 @@
             {{ t('common.copy') }}
           </button>
         </div>
-        <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
-          {{ promptPopover.text }}
-        </p>
-      </div>
+          <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
+            {{ promptPopover.text }}
+          </p>
+        </div>
+      </Transition>
     </Teleport>
 
     <JobDetailDialog :vm="detailDialogVm" />
@@ -538,7 +540,8 @@ const previewErrorIds = ref(new Set<string>())
 const previewImageItem = ref<BatchImageItem | null>(null)
 const availableBatchImageModels = ref<Array<{ value: string; label: string }>>([])
 const modelLoadError = ref('')
-const openMoreJobId = ref('')
+const moreMenuOpen = ref(false)
+const moreMenuJob = ref<BatchImageJobRow | null>(null)
 const moreMenuStyle = ref<Record<string, string>>({})
 const promptPopover = reactive({
   visible: false,
@@ -1059,11 +1062,16 @@ function toggleChildRows(batchId: string) {
 }
 
 function closeMoreMenu() {
-  openMoreJobId.value = ''
+  moreMenuOpen.value = false
+}
+
+function resetMoreMenu() {
+  moreMenuJob.value = null
+  moreMenuStyle.value = {}
 }
 
 function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
-  if (openMoreJobId.value === job.id) {
+  if (moreMenuOpen.value && moreMenuJob.value?.id === job.id) {
     closeMoreMenu()
     return
   }
@@ -1078,7 +1086,8 @@ function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
     left: `${left}px`,
     top: `${Math.max(margin, top)}px`,
   }
-  openMoreJobId.value = job.id
+  moreMenuJob.value = job
+  moreMenuOpen.value = true
 }
 
 function cancelPromptPopoverClose() {
@@ -1097,6 +1106,10 @@ function closePromptPopover() {
   cancelPromptPopoverOpen()
   cancelPromptPopoverClose()
   promptPopover.visible = false
+}
+
+function resetPromptPopover() {
+  if (promptPopover.visible) return
   promptPopover.text = ''
   promptPopover.style = {}
   activePromptPopoverTarget = null

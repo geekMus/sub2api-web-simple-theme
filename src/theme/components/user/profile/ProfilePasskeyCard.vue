@@ -90,11 +90,12 @@
       </div>
     </div>
 
-    <div v-if="deleteTarget" class="profile-sheet" role="dialog" aria-modal="true">
-      <div class="profile-sheet__scrim" @click="closeDeleteDialog"></div>
+    <Transition name="st-pop" @after-leave="resetDeleteDialog">
+      <div v-if="deleteOpen" class="profile-sheet" role="dialog" aria-modal="true">
+        <div class="profile-sheet__scrim" @click="closeDeleteDialog"></div>
       <div class="st-card st-card--pad profile-sheet__panel">
         <h3 class="st-display-3">{{ t('profile.passkey.deleteTitle') }}</h3>
-        <p class="st-body profile-sheet__body">{{ t('profile.passkey.deleteConfirm', { name: deleteTarget.name }) }}</p>
+        <p class="st-body profile-sheet__body">{{ t('profile.passkey.deleteConfirm', { name: deleteTarget?.name ?? '' }) }}</p>
         <form class="profile-form" @submit.prevent="confirmDelete">
           <div>
             <label for="passkey-delete-password" class="st-label">{{ t('profile.currentPassword') }}</label>
@@ -118,7 +119,8 @@
           </div>
         </form>
       </div>
-    </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -140,6 +142,7 @@ const showAddForm = ref(false)
 const newName = ref('')
 const newPassword = ref('')
 const deleteTarget = ref<PasskeyCredentialSummary | null>(null)
+const deleteOpen = ref(false)
 const deletePassword = ref('')
 const credentials = ref<PasskeyCredentialSummary[]>([])
 
@@ -211,9 +214,14 @@ async function renamePasskey(credential: PasskeyCredentialSummary): Promise<void
 function deletePasskey(credential: PasskeyCredentialSummary): void {
   deleteTarget.value = credential
   deletePassword.value = ''
+  deleteOpen.value = true
 }
 
 function closeDeleteDialog(): void {
+  deleteOpen.value = false
+}
+
+function resetDeleteDialog(): void {
   deleteTarget.value = null
   deletePassword.value = ''
 }

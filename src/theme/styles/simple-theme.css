@@ -624,6 +624,12 @@ body:has(.st-root) {
 @media (prefers-reduced-motion: reduce) {
   [data-reka-popper-content-wrapper] > [data-state] { animation: none !important; }
 }
+/* 自定义浮层统一用这对 Vue Transition 类，和 Reka 浮层保持同一节奏 */
+.st-pop-enter-active { animation: st-popper-in 150ms var(--st-ease); }
+.st-pop-leave-active { animation: st-popper-out 110ms var(--st-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .st-pop-enter-active, .st-pop-leave-active { animation: none !important; }
+}
 
 /* 主题动画由 theme-switch-animation 注入；切换期间只冻结页面自身的颜色过渡。 */
 :root[data-theme-updating],
