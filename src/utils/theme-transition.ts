@@ -23,8 +23,8 @@ let pendingPaints = 0
 const animationOptions = {
   animationType: ThemeAnimationType.CIRCLE,
   darkClassName: 'dark',
-  duration: 300,
-  easing: 'cubic-bezier(0.35, 0, 0.35, 1)',
+  duration: 280,
+  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   reverse: 'auto' as const,
 }
 

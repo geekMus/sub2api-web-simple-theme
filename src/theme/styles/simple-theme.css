@@ -568,6 +568,12 @@ body:has(.st-root) {
 :root[data-theme-updating]::view-transition { pointer-events: none; }
 :root[data-theme-updating] .st-marquee__track,
 :root[data-theme-updating] .st-skeleton { animation-play-state: paused; }
+/* 主题库用 mask 动画；提前固定合成层，减少逐帧重新光栅化导致的掉帧 */
+:root[data-theme-updating]::view-transition-old(root),
+:root[data-theme-updating]::view-transition-new(root) {
+  will-change: mask-image, mask-size, mask-position;
+  backface-visibility: hidden;
+}
 
 /**
  * 入场动画必须「失败也可见」：
