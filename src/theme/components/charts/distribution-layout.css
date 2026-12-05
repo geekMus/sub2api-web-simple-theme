@@ -30,8 +30,7 @@
 
 .st-root .distribution-table {
   width: 100%;
-  /* 窄屏下不再压缩列宽：超出部分横向滚动 */
-  min-width: 480px;
+  min-width: 0;
   table-layout: fixed;
   border-collapse: separate;
   /* 行与行之间留空隙，用行卡片代替分割线 */
@@ -42,12 +41,16 @@
 .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) {
   /* 覆盖 compat 里的单元格下边框：行卡片之间靠间距区分，不再画线 */
   border: 0;
-  padding: 8px 10px;
+  padding: 7px 8px;
   text-align: end;
   white-space: normal;
   overflow-wrap: anywhere;
   vertical-align: middle;
   font-size: inherit;
+}
+/* 数值列不换行：宁可横向滚动，也不要把金额拆成两行 */
+.st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td):not(:first-child) {
+  white-space: nowrap;
 }
 .st-root .distribution-table > thead > tr > th {
   position: sticky;
@@ -82,7 +85,7 @@
 }
 .st-root .distribution-table > thead > tr > :first-child { z-index: 4; background: var(--st-bg); }
 .distribution-table > thead > tr > :first-child,
-.distribution-table > tbody > tr.distribution-row > :first-child { width: var(--distribution-name-width, 30%); min-width: 168px; }
+.distribution-table > tbody > tr.distribution-row > :first-child { width: var(--distribution-name-width, 30%); min-width: 132px; }
 .distribution-table > thead > tr > :nth-child(2),
 .distribution-table > tbody > tr.distribution-row > :nth-child(2) { width: var(--distribution-requests-width, 13%); }
 .distribution-table > thead > tr > :nth-child(3),
@@ -102,6 +105,10 @@
 /* 名称完整换行显示，不再省略号截断 */
 .distribution-series__name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .distribution-series__dot { width: 6px; height: 6px; flex: none; margin-top: 5px; border-radius: 50%; }
+@container distribution (max-width: 520px) {
+  /* 窄屏不压缩列宽：超出部分横向滚动，名称列吸左 */
+  .st-root .distribution-table { min-width: 480px; }
+}
 @container distribution (max-width: 360px) {
   .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 6px; }
 }
