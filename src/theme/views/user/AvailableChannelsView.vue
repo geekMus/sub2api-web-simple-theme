@@ -83,16 +83,11 @@
                       :platform-options="platformOptions"
                       :group-options="groupOptions"
                     />
-                    <div class="ch-filter-popover__foot">
-                      <button v-if="hasActiveFilters" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
+                    <div v-if="hasActiveFilters" class="ch-filter-popover__foot">
+                      <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
                         <Icon name="refresh" size="xs" aria-hidden="true" />
                         {{ lc('重置', 'Reset') }}
                       </button>
-                      <PopoverClose as-child>
-                        <button type="button" class="st-btn st-btn--primary st-btn--sm">
-                          {{ lc('查看结果', 'Show results') }}
-                        </button>
-                      </PopoverClose>
                     </div>
                   </PopoverContent>
                 </PopoverPortal>
