@@ -592,24 +592,35 @@ body:has(.st-root) {
   will-change: clip-path;
   animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
 }
+/* 暗转亮用「新亮色快照上的反向圆形遮罩」实现，而不是裁剪旧快照：
+   旧快照保持完整静态，遮罩中心透明处露出旧暗色，半径从大到小收缩。 */
+@property --theme-hole-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 :root[data-theme-transition='contract']::view-transition {
-  /* 兜底配色贴近旧暗色页面，缩短快照交接空档的观感 */
+  /* 快照交接空档的兜底色，贴近旧暗色页面 */
   background-color: #1c1c1c;
 }
-:root[data-theme-transition='contract']::view-transition-new(root) {
-  /* 首帧先把亮色新快照藏住，避免它在旧暗色快照接管前露出造成白闪 */
-  opacity: 0;
-  animation: st-theme-new-show 1ms linear 16ms both;
-}
 :root[data-theme-transition='contract']::view-transition-old(root) {
-  z-index: 1;
-  clip-path: var(--theme-clip-large);
-  /* 立即开始收缩：延迟会让旧快照在空档期不被合成，出现整屏空白暗帧 */
-  animation: st-theme-radius-out 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
+  z-index: 0;
+  animation: none;
 }
-@keyframes st-theme-new-show {
-  from { opacity: 0; }
-  to { opacity: 1; }
+:root[data-theme-transition='contract']::view-transition-new(root) {
+  z-index: 1;
+  mask-image: radial-gradient(
+    circle at var(--theme-hole-x, 50%) var(--theme-hole-y, 50%),
+    transparent calc(var(--theme-hole-radius) - 1px),
+    #000 calc(var(--theme-hole-radius) + 1px)
+  );
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  animation: st-theme-radius-hole 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
+}
+@keyframes st-theme-radius-hole {
+  from { --theme-hole-radius: var(--theme-hole-large, 0px); }
+  to { --theme-hole-radius: 0px; }
 }
 @keyframes st-theme-radius {
   from { clip-path: var(--theme-clip-small); }
