@@ -141,7 +141,7 @@ async function animateTheme(origin: ThemeOrigin, from: ThemeName, theme: ThemeNa
     try {
       await transition.ready
       const animation = document.getAnimations().find(
-        item => 'animationName' in item && item.animationName === 'st-theme-radius',
+        item => 'animationName' in item && String(item.animationName).startsWith('st-theme-radius'),
       )
       if (animation) {
         const reveal = { from, animation, reversed: false }

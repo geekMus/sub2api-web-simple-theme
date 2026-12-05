@@ -558,7 +558,8 @@ body:has(.st-root) {
 
 /* ------------------------------------------------------------------ 动效 */
 
-/* Both directions reveal the new snapshot from the click point over a static old snapshot. */
+/* 亮转暗：暗色新快照从点击点向外展开；暗转亮：暗色旧快照向点击点收回，露出亮色。
+   两个方向都只改 clip-path（合成层完成），不触发布局/整页重绘。 */
 :root[data-theme-updating],
 :root[data-theme-updating] *,
 :root[data-theme-updating] *::before,
@@ -575,16 +576,22 @@ body:has(.st-root) {
   animation: none;
   mix-blend-mode: normal;
 }
-/* 明暗两个方向都由「新主题快照」从点击位置长出圆点：
-   旧快照铺满整屏作静态底图。早期在切到亮色时反向收缩旧快照，
-   会先整屏变暗再收拢，看起来就是一次闪烁。 */
-:root[data-theme-transition]::view-transition-new(root) {
+:root[data-theme-transition='expand']::view-transition-new(root),
+:root[data-theme-transition='contract']::view-transition-old(root) {
   z-index: 1;
+  will-change: clip-path;
   animation: st-theme-radius 300ms cubic-bezier(0.35, 0, 0.35, 1) both;
+}
+:root[data-theme-transition='contract']::view-transition-old(root) {
+  animation-name: st-theme-radius-out;
 }
 @keyframes st-theme-radius {
   from { clip-path: var(--theme-clip-small); }
   to { clip-path: var(--theme-clip-large); }
+}
+@keyframes st-theme-radius-out {
+  from { clip-path: var(--theme-clip-large); }
+  to { clip-path: var(--theme-clip-small); }
 }
 
 /**
