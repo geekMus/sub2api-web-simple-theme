@@ -66,6 +66,8 @@ const emit = defineEmits<Emits>()
 
 const isOpen = shallowRef(false)
 const searchQuery = shallowRef('')
+/** 指针打开时不自动聚焦搜索框（移动端会弹软键盘），键盘打开时保留聚焦。 */
+let openedByKeyboard = false
 const container = useTemplateRef<HTMLElement>('container')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const listId = useId()
@@ -154,6 +156,24 @@ watch(() => props.options, () => {
   if (isOpen.value) listbox.value?.highlightFirstItem()
 }, { flush: 'post' })
 
+function markPointerOpen(): void {
+  openedByKeyboard = false
+}
+
+function markKeyboardOpen(event: KeyboardEvent): void {
+  if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) openedByKeyboard = true
+}
+
+function onPopoverOpenChange(open: boolean): void {
+  if (!open) openedByKeyboard = false
+  setOpen(open)
+}
+
+function onOpenAutoFocus(event: Event): void {
+  if (!openedByKeyboard) event.preventDefault()
+  openedByKeyboard = false
+}
+
 watch([searchQuery, isOpen], ([query, open], [previousQuery], onCleanup) => {
   if (!props.remote || !open || query === previousQuery) return
   const timer = setTimeout(() => {
@@ -188,7 +208,7 @@ function closeOnTab(event: KeyboardEvent) {
 
 <template>
   <div ref="container" class="relative">
-    <PopoverRoot :open="isOpen" @update:open="setOpen">
+    <PopoverRoot :open="isOpen" @update:open="onPopoverOpenChange">
       <PopoverTrigger as-child>
         <button
           :id="id"
@@ -203,6 +223,8 @@ function closeOnTab(event: KeyboardEvent) {
             error && 'select-trigger-error',
             disabled && 'select-trigger-disabled',
           ]"
+          @pointerdown.capture="markPointerOpen"
+          @keydown.capture="markKeyboardOpen"
           @keydown.down.up.prevent="setOpen(true)"
         >
           <span class="select-value">
@@ -234,6 +256,7 @@ function closeOnTab(event: KeyboardEvent) {
           :side-offset="4"
           :collision-padding="8"
           :style="{ '--select-dialog-width': dialogAvailableWidth === undefined ? undefined : dialogAvailableWidth + 'px' }"
+          @open-auto-focus="onOpenAutoFocus"
           @click.stop
           @mousedown.stop
           @keydown.tab.capture="closeOnTab"

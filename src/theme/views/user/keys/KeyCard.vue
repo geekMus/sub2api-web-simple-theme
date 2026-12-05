@@ -149,6 +149,8 @@
             :title="vm.t('keys.clickToChangeGroup')"
             :disabled="vm.isKeyPending(row.id, 'group')"
             :aria-busy="vm.isKeyPending(row.id, 'group')"
+            @pointerdown.capture="onGroupPointerDown"
+            @keydown.capture="onGroupKeydown"
           >
             <span v-if="vm.isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
             <span v-if="row.group" class="keys__group-chip">
@@ -163,7 +165,7 @@
         </PopoverTrigger>
 
         <PopoverPortal>
-          <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
+          <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8" @open-auto-focus="onGroupOpenAutoFocus">
             <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
               <div class="keys-groups__head">
                 <div class="keys-prefixwrap">
@@ -277,6 +279,19 @@ import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 
 defineProps<{ row: Record<string, any>; vm: Record<string, any> }>()
+
+/** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
+let groupOpenedByKeyboard = false
+function onGroupPointerDown(): void {
+  groupOpenedByKeyboard = false
+}
+function onGroupKeydown(event: KeyboardEvent): void {
+  if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) groupOpenedByKeyboard = true
+}
+function onGroupOpenAutoFocus(event: Event): void {
+  if (!groupOpenedByKeyboard) event.preventDefault()
+  groupOpenedByKeyboard = false
+}
 </script>
 
 <style scoped src="./KeyCard.css"></style>
