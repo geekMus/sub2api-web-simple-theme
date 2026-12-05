@@ -15,40 +15,25 @@
   height: var(--distribution-ring);
 }
 .distribution-echart { width: 100%; height: 100%; }
-/* A single native table grid keeps columns aligned as its wrapper scrolls. */
+
+/* 表格容器：纵向 + 横向都能滚，模型名再长也不会被截断 */
 .distribution-table-wrap {
   min-width: 0;
   max-height: 246px;
   overflow: auto;
+  /* 横向滚动时首列（模型/分组名）吸左 */
+  --distribution-sticky-bg: var(--st-bg);
 }
-.distribution-table-wrap:focus-visible,
+.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* Row-limited tables keep the header outside the native scroll container. */
-.distribution-table-wrap--limited {
-  max-height: none;
-  overflow: visible;
-}
-.st-root .distribution-table-wrap--limited .distribution-table,
-.st-root .distribution-table-wrap--limited .distribution-table > tbody {
-  display: block;
-}
-.st-root .distribution-table-wrap--limited .distribution-table > tbody {
-  overflow: auto;
-}
-.st-root .distribution-table-wrap--limited .distribution-table > thead,
-.st-root .distribution-table-wrap--limited .distribution-table > tbody > tr {
-  display: table;
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-.st-root .distribution-table-wrap--limited .distribution-table > thead {
-  width: calc(100% - var(--distribution-scrollbar, 0px));
-}
+/* 行数受限的表格同样在同一个容器里滚（表头 sticky），高度由 useDistributionTableLimit 写入 */
+.distribution-table-wrap--limited { max-height: none; }
+
 .st-root .distribution-table {
   width: 100%;
+  /* 窄屏下不再压缩列宽：超出部分横向滚动 */
+  min-width: 480px;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -63,20 +48,26 @@
   vertical-align: middle;
   font-size: inherit;
 }
-.st-root .distribution-table-wrap:not(.distribution-table-wrap--limited) .distribution-table > thead > tr > th {
+.st-root .distribution-table > thead > tr > th {
   position: sticky;
   top: 0;
-  z-index: 1;
-}
-.st-root .distribution-table > thead > tr > th {
+  z-index: 2;
   background: var(--st-bg);
   letter-spacing: normal;
   text-transform: none;
   font-weight: 500;
 }
-.st-root .distribution-table > :is(thead, tbody) > tr > :first-child { text-align: start; }
+.st-root .distribution-table > :is(thead, tbody) > tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  text-align: start;
+  background: var(--distribution-sticky-bg);
+  box-shadow: 1px 0 0 var(--st-line);
+}
+.st-root .distribution-table > thead > tr > :first-child { z-index: 4; }
 .distribution-table > thead > tr > :first-child,
-.distribution-table > tbody > tr.distribution-row > :first-child { width: var(--distribution-name-width, 30%); }
+.distribution-table > tbody > tr.distribution-row > :first-child { width: var(--distribution-name-width, 30%); min-width: 168px; }
 .distribution-table > thead > tr > :nth-child(2),
 .distribution-table > tbody > tr.distribution-row > :nth-child(2) { width: var(--distribution-requests-width, 13%); }
 .distribution-table > thead > tr > :nth-child(3),
@@ -92,9 +83,10 @@
 .st-root .distribution-table .chart-dim { color: var(--st-ink-3); }
 .st-root .distribution-table .chart-strong { color: var(--st-ink); }
 .st-root .distribution-table .chart-link { color: var(--st-brand-text); }
-.distribution-series { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.distribution-series__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.distribution-series__dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
+.distribution-series { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+/* 名称完整换行显示，不再省略号截断 */
+.distribution-series__name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.distribution-series__dot { width: 6px; height: 6px; flex: none; margin-top: 5px; border-radius: 50%; }
 @container distribution (max-width: 360px) {
   .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 2px; }
 }
