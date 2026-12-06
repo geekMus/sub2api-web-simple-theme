@@ -5,19 +5,19 @@
         <thead>
           <tr>
             <th class="keys-table__th--select" scope="col"><span class="sr-only">{{ vm.lc('选择', 'Select') }}</span></th>
-            <th scope="col">{{ vm.t('keys.nameLabel') }}</th>
-            <th v-if="vm.isColumnVisible('key')" scope="col">{{ vm.lc('密钥', 'Key') }}</th>
-            <th v-if="vm.isColumnVisible('group')" scope="col">{{ vm.t('keys.group') }}</th>
-            <th v-if="vm.isColumnVisible('status')" scope="col">{{ vm.lc('状态', 'Status') }}</th>
-            <th v-if="vm.isColumnVisible('usage')" scope="col" class="keys-table__th--num">{{ vm.c('usercore.keys.todaySpend') }}</th>
-            <th scope="col" class="keys-table__th--num">{{ vm.lc('限额', 'Limit') }}</th>
-            <th v-if="vm.isColumnVisible('rate_limit')" scope="col">{{ vm.t('keys.rateLimitSection') }}</th>
-            <th v-if="vm.isColumnVisible('current_concurrency')" scope="col" class="keys-table__th--num">{{ vm.t('keys.currentConcurrency') }}</th>
-            <th v-if="vm.isColumnVisible('expires_at')" scope="col">{{ vm.c('usercore.keys.expires') }}</th>
-            <th v-if="vm.isColumnVisible('last_used_at')" scope="col">{{ vm.t('keys.lastUsedAt') }}</th>
-            <th v-if="vm.isColumnVisible('created_at')" scope="col">{{ vm.t('keys.created') }}</th>
-            <th v-if="vm.isColumnVisible('last_used_ip')" scope="col">{{ vm.t('keys.lastUsedIP') }}</th>
-            <th class="keys-table__th--actions" scope="col">{{ vm.lc('操作', 'Actions') }}</th>
+            <th v-for="col in vm.columns" :key="col.key" scope="col" :class="headerClass(col.key)">
+              <button
+                v-if="col.sortable"
+                type="button"
+                class="keys-table__sort"
+                :class="{ 'keys-table__sort--active': vm.sortState.sort_by === col.key }"
+                @click="vm.handleSort(col.key, vm.sortState.sort_by === col.key && vm.sortState.sort_order === 'asc' ? 'desc' : 'asc')"
+              >
+                <span>{{ col.label }}</span>
+                <Icon :name="sortIcon(col.key)" size="xs" aria-hidden="true" />
+              </button>
+              <span v-else>{{ col.label }}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -39,103 +39,248 @@
                 />
               </label>
             </td>
-            <td class="keys-table__td--name">
-              <span class="keys-table__cell-inline">
-                <span class="keys-table__name" :title="row.name">{{ row.name }}</span>
-                <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="xs" class="keys__shield" :title="vm.t('keys.ipRestrictionEnabled')" />
-                <span v-if="vm.isColumnVisible('id')" class="keys__id st-num">#{{ row.id }}</span>
-              </span>
-            </td>
-            <td v-if="vm.isColumnVisible('key')" class="keys-table__td--key">
-              <span class="keys-table__cell-inline">
-              <code class="keys__sk-code">{{ vm.maskApiKey(row.key) }}</code>
-              <button
-                type="button"
-                class="keys__sk-copy"
-                :class="{ 'keys__sk-copy--done': vm.copiedKeyId === row.id }"
-                :title="vm.copiedKeyId === row.id ? vm.t('keys.copied') : vm.t('keys.copyToClipboard')"
-                @click="vm.copyToClipboard(row.key, row.id)"
-              >
-                <Icon :name="vm.copiedKeyId === row.id ? 'check' : 'clipboard'" size="xs" :stroke-width="2" />
-              </button>
-              </span>
-            </td>
-            <td v-if="vm.isColumnVisible('group')">
-              <span v-if="row.group" class="keys__group-chip">
-                <span class="keys__group-dot" aria-hidden="true"></span>
-                <span class="keys__group-name" :title="row.group.name">{{ row.group.name }}</span>
-              </span>
-              <span v-else class="keys__group-empty">{{ vm.t('keys.noGroup') }}</span>
-            </td>
-            <td v-if="vm.isColumnVisible('status')">
-              <span class="keys__status" :class="'keys__status--' + row.status">
-                <span class="keys__status-dot" aria-hidden="true"></span>
-                {{ vm.t('keys.status.' + row.status) }}
-              </span>
-            </td>
-            <td v-if="vm.isColumnVisible('usage')" class="keys-table__td--num">
-              <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
-              <template v-else>
-                $ {{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}
-                <i>/ ${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</i>
-              </template>
-            </td>
-            <td class="keys-table__td--num" :class="{ 'keys__fact-danger': row.quota > 0 && row.quota_used >= row.quota }">
-              <template v-if="row.quota > 0">$ {{ row.quota_used?.toFixed(2) || '0.00' }}<i>/ ${{ row.quota.toFixed(2) }}</i></template>
-              <template v-else>{{ vm.lc('不限', 'Unlimited') }}</template>
-            </td>
-            <td v-if="vm.isColumnVisible('rate_limit')">
-              <span class="keys__rl-state" :class="vm.hasRateLimits(row) ? 'keys__rl-state--on' : 'keys__rl-state--off'">
-                {{ vm.hasRateLimits(row) ? vm.t('keys.rateLimitOn') : vm.t('keys.rateLimitOff') }}
-              </span>
-              <span v-if="vm.hasRateLimits(row)" class="keys-table__rl">
-                <span v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__rl-item st-num">
-                  {{ w.key }} ${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}
+            <td v-for="col in vm.columns" :key="col.key" :class="cellClass(col.key)">
+              <!-- 名称 -->
+              <template v-if="col.key === 'name'">
+                <span class="keys-table__cell-inline">
+                  <span class="keys-table__name" :title="row.name">{{ row.name }}</span>
+                  <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="xs" class="keys-table__shield" :title="vm.t('keys.ipRestrictionEnabled')" />
                 </span>
-              </span>
-            </td>
-            <td v-if="vm.isColumnVisible('current_concurrency')" class="keys-table__td--num">{{ row.current_concurrency ?? 0 }}</td>
-            <td v-if="vm.isColumnVisible('expires_at')" class="keys__fact-muted" :class="{ 'keys__fact-danger': row.expires_at && new Date(row.expires_at) < new Date() }">
-              {{ row.expires_at ? vm.formatDateTime(row.expires_at) : vm.c('usercore.keys.noExpiry') }}
-            </td>
-            <td v-if="vm.isColumnVisible('last_used_at')" class="keys__fact-muted">{{ row.last_used_at ? vm.formatDateTime(row.last_used_at) : '-' }}</td>
-            <td v-if="vm.isColumnVisible('created_at')" class="keys__fact-muted">{{ vm.formatShortDate(row.created_at) }}</td>
-            <td v-if="vm.isColumnVisible('last_used_ip')" class="keys__fact-muted">{{ row.last_used_ip || '—' }}</td>
-            <td class="keys-table__td--actions">
-              <div class="keys__action-group">
-                <button type="button" class="keys__action" :title="vm.t('keys.quickImport')" :aria-label="vm.t('keys.quickImport')" @click="vm.openQuickImport(row)">
-                  <Icon name="sparkles" size="sm" />
-                </button>
-                <button
-                  type="button"
-                  class="keys__action"
-                  :class="row.status === 'active' ? 'keys__action--stop' : 'keys__action--start'"
-                  :title="row.status === 'active' ? vm.t('keys.disable') : vm.t('keys.enable')"
-                  :aria-label="row.status === 'active' ? vm.t('keys.disable') : vm.t('keys.enable')"
-                  :disabled="vm.isKeyPending(row.id, 'status')"
-                  @click="vm.toggleKeyStatus(row)"
-                >
-                  <span v-if="vm.isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
-                  <template v-else>
-                    <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                    <Icon v-else name="checkCircle" size="sm" />
-                  </template>
-                </button>
-                <button type="button" class="keys__action" :title="vm.t('common.edit')" :aria-label="vm.t('common.edit')" @click="vm.editKey(row)">
-                  <Icon name="edit" size="sm" />
-                </button>
-                <button
-                  type="button"
-                  class="keys__action keys__action--danger"
-                  :title="vm.t('common.delete')"
-                  :aria-label="vm.t('common.delete')"
-                  :disabled="vm.isKeyPending(row.id, 'delete')"
-                  @click="vm.confirmDelete(row)"
-                >
-                  <span v-if="vm.isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
-                  <Icon v-else name="trash" size="sm" />
-                </button>
-              </div>
+              </template>
+
+              <!-- ID -->
+              <template v-else-if="col.key === 'id'">
+                <span class="keys-table__id">#{{ row.id }}</span>
+              </template>
+
+              <!-- 密钥 -->
+              <template v-else-if="col.key === 'key'">
+                <span class="keys-table__cell-inline">
+                  <code class="keys-table__code">{{ vm.maskApiKey(row.key) }}</code>
+                  <button
+                    type="button"
+                    class="keys-table__icon-btn"
+                    :class="{ 'keys-table__icon-btn--done': vm.copiedKeyId === row.id }"
+                    :title="vm.copiedKeyId === row.id ? vm.t('keys.copied') : vm.t('keys.copyToClipboard')"
+                    @click="vm.copyToClipboard(row.key, row.id)"
+                  >
+                    <Icon :name="vm.copiedKeyId === row.id ? 'check' : 'clipboard'" size="xs" :stroke-width="2" />
+                  </button>
+                </span>
+              </template>
+
+              <!-- 分组：点击可切换 -->
+              <template v-else-if="col.key === 'group'">
+                <PopoverRoot :open="vm.groupSelectorKeyId === row.id" @update:open="(open: boolean) => vm.setGroupSelectorOpen(row, open)">
+                  <PopoverTrigger as-child>
+                    <button
+                      type="button"
+                      class="keys-table__group-btn"
+                      :ref="(el: any) => vm.setGroupButtonRef(row.id, el)"
+                      :title="vm.t('keys.clickToChangeGroup')"
+                      :disabled="vm.isKeyPending(row.id, 'group')"
+                    >
+                      <span v-if="vm.isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
+                      <GroupBadge
+                        v-else-if="row.group"
+                        :name="row.group.name"
+                        :platform="row.group.platform"
+                        :subscription-type="row.group.subscription_type"
+                        :rate-multiplier="row.group.rate_multiplier"
+                        :user-rate-multiplier="vm.userGroupRates[row.group.id] ?? null"
+                        :peak-rate-enabled="row.group.peak_rate_enabled"
+                        :peak-start="row.group.peak_start"
+                        :peak-end="row.group.peak_end"
+                        :peak-rate-multiplier="row.group.peak_rate_multiplier"
+                      />
+                      <span v-else class="keys-table__muted">{{ vm.t('keys.noGroup') }}</span>
+                      <span class="keys-table__group-hint">{{ vm.t('keys.selectGroup') }}</span>
+                      <Icon name="chevronDown" size="xs" class="keys-table__group-caret" aria-hidden="true" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverPortal>
+                    <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
+                      <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
+                        <div class="keys-groups__head">
+                          <div class="keys-prefixwrap">
+                            <Icon name="search" size="xs" class="keys-groups__searchicon" aria-hidden="true" />
+                            <input
+                              :value="vm.groupSearchQuery"
+                              type="text"
+                              class="st-input keys-groups__search"
+                              :placeholder="vm.t('keys.searchGroup')"
+                              @input="vm.setGroupSearchQuery(($event.target as HTMLInputElement).value)"
+                            />
+                          </div>
+                        </div>
+                        <div class="keys-groups__list">
+                          <button
+                            v-for="option in vm.filteredGroupOptions"
+                            :key="option.value ?? 'null'"
+                            type="button"
+                            :class="['keys-groups__item', row.group_id === option.value || (!row.group_id && option.value === null) ? 'keys-groups__item--on' : '']"
+                            :title="option.description || undefined"
+                            @click="vm.changeGroup(row, option.value)"
+                          >
+                            <GroupOptionItem
+                              :name="option.label"
+                              :platform="option.platform"
+                              :subscription-type="option.subscriptionType"
+                              :rate-multiplier="option.rate"
+                              :user-rate-multiplier="option.userRate"
+                              :peak-rate-enabled="option.peakRateEnabled"
+                              :peak-start="option.peakStart"
+                              :peak-end="option.peakEnd"
+                              :peak-rate-multiplier="option.peakRateMultiplier"
+                              :description="option.description"
+                              :selected="row.group_id === option.value || (!row.group_id && option.value === null)"
+                            />
+                          </button>
+                          <div v-if="vm.filteredGroupOptions.length === 0" class="keys-hint keys-groups__empty">
+                            {{ vm.t('keys.noGroupFound') }}
+                          </div>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </PopoverPortal>
+                </PopoverRoot>
+              </template>
+
+              <!-- 当前并发 -->
+              <template v-else-if="col.key === 'current_concurrency'">
+                <span class="keys-table__pill" :class="{ 'keys-table__pill--on': (row.current_concurrency ?? 0) > 0 }">
+                  {{ row.current_concurrency ?? 0 }}
+                </span>
+              </template>
+
+              <!-- 用量：今日 / 累计 / 限额进度 -->
+              <template v-else-if="col.key === 'usage'">
+                <div class="keys-table__usage">
+                  <div class="keys-table__usage-line">
+                    <span class="keys-table__muted">{{ vm.t('keys.today') }}:</span>
+                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                  </div>
+                  <div class="keys-table__usage-line">
+                    <span class="keys-table__muted">{{ vm.t('keys.total') }}:</span>
+                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                  </div>
+                  <div v-if="row.quota > 0" class="keys-table__quota">
+                    <div class="keys-table__usage-line">
+                      <span class="keys-table__muted">{{ vm.t('keys.quota') }}:</span>
+                      <span :class="['keys-table__strong', quotaClass(row)]">${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}</span>
+                    </div>
+                    <span class="keys-table__bar">
+                      <span class="keys-table__bar-fill" :class="quotaClass(row)" :style="{ width: Math.min(((row.quota_used ?? 0) / row.quota) * 100, 100) + '%' }"></span>
+                    </span>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 速率限制：各窗口用量 + 重置 -->
+              <template v-else-if="col.key === 'rate_limit'">
+                <div v-if="vm.hasRateLimits(row)" class="keys-table__rl">
+                  <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__rl-row">
+                    <span class="keys-table__rl-head">
+                      <span class="keys-table__muted">{{ w.key }}</span>
+                      <span :class="['keys-table__strong', limitClass(w)]">${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}</span>
+                    </span>
+                    <span class="keys-table__bar">
+                      <span class="keys-table__bar-fill" :class="limitClass(w)" :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"></span>
+                    </span>
+                    <span v-if="vm.formatResetTime(w.resetAt)" class="keys-table__rl-reset">⟳ {{ vm.formatResetTime(w.resetAt) }}</span>
+                  </div>
+                  <button
+                    v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
+                    type="button"
+                    class="keys-table__textbtn"
+                    :title="vm.t('keys.resetRateLimitUsage')"
+                    @click="vm.confirmResetRateLimitFromTable(row)"
+                  >
+                    <Icon name="refresh" size="xs" aria-hidden="true" />
+                    {{ vm.t('keys.resetUsage') }}
+                  </button>
+                </div>
+                <span v-else class="keys-table__muted">-</span>
+              </template>
+
+              <!-- 到期 -->
+              <template v-else-if="col.key === 'expires_at'">
+                <span v-if="row.expires_at" :class="['keys-table__muted', { 'keys-table__danger': new Date(row.expires_at) < new Date() }]">
+                  {{ vm.formatDateTime(row.expires_at) }}
+                </span>
+                <span v-else class="keys-table__muted">{{ vm.t('keys.noExpiration') }}</span>
+              </template>
+
+              <!-- 状态 -->
+              <template v-else-if="col.key === 'status'">
+                <span class="keys-table__badge" :class="'keys-table__badge--' + row.status">
+                  <span class="keys-table__badge-dot" aria-hidden="true"></span>
+                  {{ vm.t('keys.status.' + row.status) }}
+                </span>
+              </template>
+
+              <!-- 最近使用 / IP / 创建 -->
+              <template v-else-if="col.key === 'last_used_at'">
+                <span class="keys-table__muted">{{ row.last_used_at ? vm.formatDateTime(row.last_used_at) : '-' }}</span>
+              </template>
+              <template v-else-if="col.key === 'last_used_ip'">
+                <span class="keys-table__muted">{{ row.last_used_ip || '-' }}</span>
+              </template>
+              <template v-else-if="col.key === 'created_at'">
+                <span class="keys-table__muted">{{ vm.formatDateTime(row.created_at) }}</span>
+              </template>
+
+              <!-- 操作 -->
+              <template v-else-if="col.key === 'actions'">
+                <div class="keys-table__actions">
+                  <button type="button" class="keys-table__action" :title="vm.t('keys.quickImport')" @click="vm.openQuickImport(row)">
+                    <Icon name="sparkles" size="sm" aria-hidden="true" />
+                    <span>{{ vm.t('keys.quickImport') }}</span>
+                  </button>
+                  <button
+                    v-if="!vm.hideCcsImport"
+                    type="button"
+                    class="keys-table__action"
+                    :title="vm.t('keys.importToCcSwitch')"
+                    @click="vm.importToCcSwitch(row)"
+                  >
+                    <Icon name="upload" size="sm" aria-hidden="true" />
+                    <span>{{ vm.t('keys.importToCcSwitch') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="keys-table__action"
+                    :title="row.status === 'active' ? vm.t('keys.disable') : vm.t('keys.enable')"
+                    :disabled="vm.isKeyPending(row.id, 'status')"
+                    @click="vm.toggleKeyStatus(row)"
+                  >
+                    <span v-if="vm.isKeyPending(row.id, 'status')" class="keys__btn-spin" aria-hidden="true"></span>
+                    <template v-else>
+                      <Icon :name="row.status === 'active' ? 'ban' : 'checkCircle'" size="sm" aria-hidden="true" />
+                      <span>{{ row.status === 'active' ? vm.t('keys.disable') : vm.t('keys.enable') }}</span>
+                    </template>
+                  </button>
+                  <button type="button" class="keys-table__action" :title="vm.t('common.edit')" @click="vm.editKey(row)">
+                    <Icon name="edit" size="sm" aria-hidden="true" />
+                    <span>{{ vm.t('common.edit') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="keys-table__action keys-table__action--danger"
+                    :title="vm.t('common.delete')"
+                    :disabled="vm.isKeyPending(row.id, 'delete')"
+                    @click="vm.confirmDelete(row)"
+                  >
+                    <span v-if="vm.isKeyPending(row.id, 'delete')" class="keys__btn-spin" aria-hidden="true"></span>
+                    <template v-else>
+                      <Icon name="trash" size="sm" aria-hidden="true" />
+                      <span>{{ vm.t('common.delete') }}</span>
+                    </template>
+                  </button>
+                </div>
+              </template>
             </td>
           </tr>
         </tbody>
@@ -146,10 +291,35 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
+import GroupBadge from '@/theme/components/common/GroupBadge.vue'
+import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 
-defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+const props = defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+
+const NUMERIC_KEYS = new Set(['current_concurrency', 'usage'])
+
+const headerClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__th--num' : '')
+const cellClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__td--num' : '')
+
+function sortIcon(key: string): 'chevronUp' | 'chevronDown' {
+  if (props.vm.sortState.sort_by !== key) return 'chevronDown'
+  return props.vm.sortState.sort_order === 'asc' ? 'chevronUp' : 'chevronDown'
+}
+
+function quotaClass(row: Record<string, any>): string {
+  if ((row.quota_used ?? 0) >= row.quota) return 'keys-table__level--danger'
+  if ((row.quota_used ?? 0) >= row.quota * 0.8) return 'keys-table__level--warn'
+  return 'keys-table__level--ok'
+}
+
+function limitClass(w: Record<string, any>): string {
+  if ((w.used ?? 0) >= (w.limit ?? 0)) return 'keys-table__level--danger'
+  if ((w.used ?? 0) >= (w.limit ?? 0) * 0.8) return 'keys-table__level--warn'
+  return 'keys-table__level--ok'
+}
 
 const wrapRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)

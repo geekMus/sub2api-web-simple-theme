@@ -12,7 +12,7 @@
           @create="showCreateModal = true"
         />
 
-        <KeysTable v-else-if="viewMode === 'table'" :rows="apiKeys" :vm="keyCardVm" />
+        <KeysTable v-else-if="viewMode === 'table'" :rows="apiKeys" :vm="keysTableVm" />
 
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <KeyCard
@@ -1877,6 +1877,17 @@ const keyCardVm = {
   get openDropdownWidth() { return openDropdownWidth.value },
   get groupSearchQuery() { return groupSearchQuery.value },
   get filteredGroupOptions() { return filteredGroupOptions.value },
+}
+
+/** 表格视图：在卡片 vm 基础上补上列定义、排序与表格专用动作 */
+const keysTableVm = {
+  ...keyCardVm,
+  get columns() { return columns.value },
+  get sortState() { return sortState.value },
+  handleSort,
+  importToCcSwitch,
+  get hideCcsImport() { return publicSettings.value?.hide_ccs_import_button === true },
+  get userGroupRates() { return userGroupRates.value },
 }
 </script>
 <style scoped src="./KeysView.css"></style>

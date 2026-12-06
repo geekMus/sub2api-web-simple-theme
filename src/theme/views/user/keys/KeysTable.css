@@ -1,4 +1,4 @@
-/* 表格视图：沿用项目表格基线（表头浅底 + 行分隔线），表头吸顶、内容区滚动 */
+/* 表格视图：结构对齐原版（列顺序、单元格内容），样式用项目自己的令牌 */
 .keys-table {
   position: relative;
   padding: 0;
@@ -16,7 +16,7 @@
   min-width: max-content;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.875rem;
+  font-size: 0.82rem;
   color: var(--st-ink-2);
 }
 .keys-table__table > thead > tr > th {
@@ -25,16 +25,16 @@
   z-index: 2;
   padding: 9px 12px;
   background: var(--st-bg-soft);
-  color: var(--st-ink-2);
+  color: var(--st-ink-3);
   font-size: 0.73rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-align: start;
   white-space: nowrap;
   border-bottom: 1px solid var(--st-line);
 }
 .keys-table__table > tbody > tr > td {
-  padding: 11px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--st-line);
   vertical-align: middle;
   white-space: nowrap;
@@ -44,28 +44,131 @@
 .keys-table__row--off > td { color: var(--st-ink-3); }
 .keys-table__th--select, .keys-table__td--select { width: 40px; padding-inline: 12px 4px !important; }
 .keys-table__th--num, .keys-table__td--num { text-align: end; }
-.keys-table__td--name { max-width: 260px; }
-.keys-table__name {
-  display: inline-block;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--st-ink);
-  font-weight: 550;
+
+/* 表头排序按钮 */
+.keys-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
+.keys-table__sort:hover { color: var(--st-ink); }
+.keys-table__sort--active { color: var(--st-brand-text); }
+
+/* 单元格通用件 */
 .keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-.keys-table__rl { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; margin-inline-start: 8px; }
-.keys-table__rl-item { color: var(--st-ink-3); font-size: 0.72rem; }
-/* 操作列吸右：横向滚动时始终可见 */
-.keys-table__th--actions, .keys-table__td--actions {
-  position: sticky;
-  right: 0;
-  text-align: end;
-  background: var(--st-bg);
-  box-shadow: -1px 0 0 var(--st-line);
+.keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 550; }
+.keys-table__id { color: var(--st-ink-3); font-size: 0.74rem; }
+.keys-table__code { font-family: var(--st-font-mono); font-size: 0.76rem; color: var(--st-ink-2); }
+.keys-table__muted { color: var(--st-ink-3); }
+.keys-table__strong { color: var(--st-ink); font-weight: 550; }
+.keys-table__danger { color: var(--st-danger); }
+.keys-table__shield { color: var(--st-brand-text); }
+.keys-table__icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--st-r-xs);
+  background: none;
+  color: var(--st-ink-3);
+  cursor: pointer;
 }
-.keys-table__table > thead > tr > th.keys-table__th--actions { background: var(--st-bg-soft); z-index: 3; }
-.keys-table__table > tbody > tr:hover > td.keys-table__td--actions { background: var(--st-bg-soft); }
+.keys-table__icon-btn:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.keys-table__icon-btn--done { color: var(--st-ok); }
+
+/* 分组：徽标 + 提示 + 箭头 */
+.keys-table__group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  margin-inline-start: -8px;
+  border: 0;
+  border-radius: var(--st-r-sm);
+  background: none;
+  color: var(--st-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.keys-table__group-btn:hover { background: var(--st-bg-soft); }
+.keys-table__group-hint { color: var(--st-ink-3); font-size: 0.72rem; }
+.keys-table__group-caret { color: var(--st-ink-3); }
+
+/* 并发 / 状态 */
+.keys-table__pill {
+  display: inline-flex;
+  min-width: 32px;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: var(--st-r-xs);
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+  font-weight: 600;
+}
+.keys-table__pill--on { background: var(--st-ok-soft); color: var(--st-ok); }
+.keys-table__badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: var(--st-bg-soft); color: var(--st-ink-2); font-size: 0.76rem; }
+.keys-table__badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-ink-3); }
+.keys-table__badge--active .keys-table__badge-dot { background: var(--st-ok); }
+.keys-table__badge--quota_exhausted .keys-table__badge-dot { background: var(--st-warn); }
+.keys-table__badge--expired .keys-table__badge-dot { background: var(--st-danger); }
+
+/* 用量 / 限额 / 速率限制 */
+.keys-table__usage { display: grid; gap: 2px; }
+.keys-table__usage-line { display: flex; align-items: center; gap: 6px; }
+.keys-table__quota { display: grid; gap: 3px; margin-top: 4px; }
+.keys-table__bar { display: block; height: 4px; width: 100%; min-width: 96px; overflow: hidden; border-radius: 999px; background: var(--st-line); }
+.keys-table__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-brand); }
+.keys-table__level--warn { color: var(--st-warn); }
+.keys-table__bar-fill.keys-table__level--warn { background: var(--st-warn); }
+.keys-table__level--danger { color: var(--st-danger); }
+.keys-table__bar-fill.keys-table__level--danger { background: var(--st-danger); }
+.keys-table__rl { display: grid; gap: 6px; min-width: 150px; }
+.keys-table__rl-row { display: grid; gap: 2px; }
+.keys-table__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
+.keys-table__rl-reset { color: var(--st-ink-3); font-size: 0.68rem; }
+.keys-table__textbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--st-r-xs);
+  background: none;
+  color: var(--st-ink-3);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.keys-table__textbtn:hover { background: var(--st-bg-soft); color: var(--st-brand-text); }
+
+/* 操作：图标 + 文字竖排，与原版一致 */
+.keys-table__actions { display: inline-flex; align-items: center; gap: 2px; }
+.keys-table__action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: var(--st-r-sm);
+  background: none;
+  color: var(--st-ink-3);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.keys-table__action:hover { background: var(--st-bg-soft); color: var(--st-ink); }
+.keys-table__action--danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
+.keys-table__action:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* 滚动条只露在内容区：盖住表头那一段 */
 .keys-table::after {
   content: '';
@@ -80,6 +183,7 @@
 }
 @media (max-width: 719px) {
   .keys-table__table > thead > tr > th,
-  .keys-table__table > tbody > tr > td { padding: 9px 10px; }
+  .keys-table__table > tbody > tr > td { padding: 8px 10px; }
   .keys-table__scroll { max-height: min(70dvh, 560px); }
+  .keys-table__action span { display: none; }
 }
