@@ -198,6 +198,8 @@
 @media (prefers-reduced-motion: reduce) { .keys-groups[data-state] { transition: none; animation: none; } }
 .keys-groups {
   z-index: 100000020;
+  /* 宽度跟随触发按钮（Reka 提供的 --reka-popover-trigger-width），夹在 260px 与视口之间 */
+  width: clamp(260px, var(--reka-popover-trigger-width, 260px), calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   overflow: hidden;
   border-radius: var(--st-r-md);

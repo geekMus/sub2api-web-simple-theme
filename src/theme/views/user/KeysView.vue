@@ -989,7 +989,6 @@ const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
 /** 浮层宽度：打开时按触发按钮的实际宽度计算，与 Select 下拉保持一致 */
-const openDropdownWidth = ref(260)
 const fetchedPublicSettings = ref<PublicSettings | null>(null)
 const publicSettings = computed(() => fetchedPublicSettings.value ?? appStore.cachedPublicSettings)
 const endpointBaseUrl = computed(() =>
@@ -1608,10 +1607,6 @@ const setGroupSelectorOpen = (row: ApiKey, open: boolean) => {
   if (open) {
     groupSelectorKeyId.value = row.id
     groupSearchQuery.value = ''
-    const rect = groupButtonRefs.value.get(row.id)?.getBoundingClientRect()
-    openDropdownWidth.value = rect
-      ? Math.min(Math.max(Math.round(rect.width), 260), window.innerWidth - 16)
-      : 260
   } else if (groupSelectorKeyId.value === row.id) {
     groupSelectorKeyId.value = null
   }
@@ -2022,7 +2017,6 @@ const keyCardVm = {
   get usageLoading() { return usageLoading.value },
   get usageStats() { return usageStats.value },
   get groupSelectorKeyId() { return groupSelectorKeyId.value },
-  get openDropdownWidth() { return openDropdownWidth.value },
   get groupSearchQuery() { return groupSearchQuery.value },
   get filteredGroupOptions() { return filteredGroupOptions.value },
 }

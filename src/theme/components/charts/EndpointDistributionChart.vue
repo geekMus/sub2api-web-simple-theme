@@ -20,6 +20,7 @@
       <div
         class="distribution-table-wrap"
         :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        :style="visibleRows ? { '--distribution-rows': visibleRows } : undefined"
         role="region"
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="title || t('usage.endpointDistribution')"
@@ -125,10 +126,7 @@ const displayStats = computed(() => {
   return [...props.endpointStats].sort((a, b) => toFiniteNumber(b.total_tokens) - toFiniteNumber(a.total_tokens))
 })
 
-const distributionBody = useDistributionTableLimit(
-  () => props.visibleRows,
-  () => displayStats.value,
-)
+const distributionBody = useDistributionTableLimit()
 
 const seriesColorMap = computed(() =>
   createSeriesColorMap(displayStats.value.map((item) => item.endpoint), chartTokens.value),

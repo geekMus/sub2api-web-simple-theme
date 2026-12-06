@@ -90,7 +90,7 @@
                   </PopoverTrigger>
                   <PopoverPortal>
                     <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8" @open-auto-focus="onGroupOpenAutoFocus">
-                      <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
+                      <div class="keys-groups">
                         <div class="keys-groups__head">
                           <div class="keys-prefixwrap">
                             <Icon name="search" size="xs" class="keys-groups__searchicon" aria-hidden="true" />

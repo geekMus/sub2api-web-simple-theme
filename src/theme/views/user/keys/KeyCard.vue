@@ -166,7 +166,7 @@
 
         <PopoverPortal>
           <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8" @open-auto-focus="onGroupOpenAutoFocus">
-            <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
+            <div class="keys-groups">
               <div class="keys-groups__head">
                 <div class="keys-prefixwrap">
                   <svg class="keys-groups__searchicon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">

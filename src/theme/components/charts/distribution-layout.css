@@ -20,7 +20,11 @@
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
-  --distribution-head-h: 30px;
+  /* 与表格同字号，行高相关尺寸才能用 lh 推导 */
+  font-size: 0.76rem;
+  --distribution-head-h: calc(1lh + 6px);
+  --distribution-row-h: calc(1lh + 12px);
+  --distribution-gap: 6px;
   --distribution-scrollbar: 0px;
 }
 .distribution-table-scroll {
@@ -32,8 +36,15 @@
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* 行数受限的表格高度由 useDistributionTableLimit 写入 */
-.distribution-table-wrap--limited .distribution-table-scroll { max-height: none; }
+/* 行数受限：表头 + N 行 + 行间距 + 横向滚动条预留，全部由 CSS 推导（--distribution-rows 由组件传入） */
+.distribution-table-wrap--limited .distribution-table-scroll {
+  max-height: calc(
+    var(--distribution-head-h)
+    + var(--distribution-rows, 3) * (var(--distribution-row-h) + var(--distribution-gap))
+    + var(--distribution-gap)
+    + 8px
+  );
+}
 
 /* 把表头那一段的滚动条盖住：滚动条只露在行卡片区域 */
 .distribution-table-wrap::after {
