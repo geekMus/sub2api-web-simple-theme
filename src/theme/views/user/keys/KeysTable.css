@@ -85,26 +85,45 @@
 .keys-table__icon-btn:hover { background: var(--st-bg-soft); color: var(--st-ink); }
 .keys-table__icon-btn--done { color: var(--st-ok); }
 
-/* 分组：徽标 + 提示 + 箭头 */
+/* 分组：徽标 + 箭头，四态反馈（常态 / hover / 打开 / 键盘聚焦） */
 .keys-table__group-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
   margin-inline-start: -8px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--st-r-sm);
   background: none;
   color: var(--st-ink-2);
   font: inherit;
   cursor: pointer;
+  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    box-shadow var(--st-t-fast) var(--st-ease);
 }
-.keys-table__group-btn:hover { background: var(--st-bg-soft); }
-.keys-table__group-btn--open { background: var(--st-bg-soft); }
-/* 只留一个弱化的箭头表示可点开，hover 时提亮；不再写「选择分组」文案 */
-.keys-table__group-caret { color: var(--st-ink-3); opacity: 0.45; transition: opacity var(--st-t-fast) var(--st-ease); }
-.keys-table__group-btn:hover .keys-table__group-caret,
-.keys-table__group-btn--open .keys-table__group-caret { opacity: 1; color: var(--st-ink-2); }
+.keys-table__group-btn:hover { background: var(--st-bg-soft); border-color: var(--st-line); }
+/* 打开：描边 + 浅底 + 箭头翻转，和常态一眼能区分 */
+.keys-table__group-btn--open {
+  background: var(--st-bg-soft);
+  border-color: var(--st-line-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-brand) 18%, transparent);
+}
+.keys-table__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+.keys-table__group-btn:disabled { cursor: default; opacity: 0.7; }
+/* 箭头：常态弱化，hover 提亮，打开时翻上去并换成品牌色 */
+.keys-table__group-caret {
+  color: var(--st-ink-3);
+  opacity: 0.45;
+  transition: transform var(--st-t-fast) var(--st-ease), opacity var(--st-t-fast) var(--st-ease),
+    color var(--st-t-fast) var(--st-ease);
+}
+.keys-table__group-btn:hover .keys-table__group-caret { opacity: 1; color: var(--st-ink-2); }
+/* 打开态要压过 hover（同为 hover 时仍显示品牌色） */
+.keys-table__group-btn--open .keys-table__group-caret,
+.keys-table__group-btn--open:hover .keys-table__group-caret { opacity: 1; color: var(--st-brand-text); transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .keys-table__group-btn, .keys-table__group-caret { transition: none; }
+}
 
 /* 并发 / 状态 */
 .keys-table__pill {
