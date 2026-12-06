@@ -129,18 +129,16 @@
 .keys-table__badge--expired .keys-table__badge-dot { background: var(--st-danger); }
 
 /* 用量 / 限额 / 速率限制 */
-.keys-table__usage { display: grid; gap: 2px; }
-.keys-table__usage-line { display: flex; align-items: center; gap: 6px; }
-.keys-table__quota { display: grid; gap: 3px; margin-top: 4px; }
+/* 用量 / 额度 / 速率限制共用同一套「标签 + 数值 + 进度条」小表 */
+.keys-table__meters { display: grid; gap: 6px; min-width: 150px; }
+.keys-table__meter { display: grid; gap: 2px; }
+.keys-table__meter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
 .keys-table__bar { display: block; height: 4px; width: 100%; min-width: 96px; overflow: hidden; border-radius: 999px; background: var(--st-line); }
 .keys-table__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-brand); }
 .keys-table__level--warn { color: var(--st-warn); }
 .keys-table__bar-fill.keys-table__level--warn { background: var(--st-warn); }
 .keys-table__level--danger { color: var(--st-danger); }
 .keys-table__bar-fill.keys-table__level--danger { background: var(--st-danger); }
-.keys-table__rl { display: grid; gap: 6px; min-width: 150px; }
-.keys-table__rl-row { display: grid; gap: 2px; }
-.keys-table__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
 .keys-table__rl-reset { color: var(--st-ink-3); font-size: 0.68rem; }
 .keys-table__textbtn {
   display: inline-flex;

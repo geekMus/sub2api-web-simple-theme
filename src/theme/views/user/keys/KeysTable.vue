@@ -145,31 +145,39 @@
 
               <!-- 用量：今日 / 累计 / 限额进度 -->
               <template v-else-if="col.key === 'usage'">
-                <div class="keys-table__usage">
-                  <div class="keys-table__usage-line">
-                    <span class="keys-table__muted">{{ vm.t('keys.today') }}:</span>
-                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
-                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                <div class="keys-table__meters">
+                  <div class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.today') }}</span>
+                      <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                      <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                    </span>
                   </div>
-                  <div class="keys-table__usage-line">
-                    <span class="keys-table__muted">{{ vm.t('keys.total') }}:</span>
-                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
-                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                  <div class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.total') }}</span>
+                      <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                      <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                    </span>
                   </div>
-                  <div v-if="row.quota > 0" class="keys-table__quota">
-                    <div class="keys-table__usage-line">
-                      <span class="keys-table__muted">{{ vm.t('keys.quota') }}:</span>
+                  <!-- 额度：与速率限制同一套「标签 + 数值 + 进度条」 -->
+                  <div v-if="row.quota > 0" class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.quota') }}</span>
                       <span :class="['keys-table__strong', quotaClass(row)]">${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}</span>
-                    </div>
+                    </span>
+                    <span class="keys-table__bar">
+                      <span class="keys-table__bar-fill" :class="quotaClass(row)" :style="{ width: Math.min(((row.quota_used ?? 0) / row.quota) * 100, 100) + '%' }"></span>
+                    </span>
                   </div>
                 </div>
               </template>
 
               <!-- 速率限制：各窗口用量 + 重置 -->
               <template v-else-if="col.key === 'rate_limit'">
-                <div v-if="vm.hasRateLimits(row)" class="keys-table__rl">
-                  <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__rl-row">
-                    <span class="keys-table__rl-head">
+                <div v-if="vm.hasRateLimits(row)" class="keys-table__meters">
+                  <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__meter">
+                    <span class="keys-table__meter-head">
                       <span class="keys-table__muted">{{ w.key }}</span>
                       <span :class="['keys-table__strong', limitClass(w)]">${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}</span>
                     </span>
