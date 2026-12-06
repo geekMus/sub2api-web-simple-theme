@@ -50,10 +50,10 @@
 .home-seq__scrim { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 52% at 50% 50%, color-mix(in srgb, #05070a 78%, transparent) 0%, color-mix(in srgb, #05070a 42%, transparent) 58%, transparent 100%), linear-gradient(to top, color-mix(in srgb, #05070a 72%, transparent) 0%, transparent 46%, color-mix(in srgb, #05070a 42%, transparent) 100%); }
 .home-seq__copy { position: relative; z-index: 1; display: grid; place-items: center; text-align: center; min-height: 40vh; min-height: 40dvh; }
 .home-seq__step { grid-area: 1 / 1; max-width: 42ch; }
-.home-seq .home-h2, .home-seq .home-lead, .home-seq .home-eyebrow, .home-seq__title { color: #f4f6f8; }
+.home-seq .home-h2, .home-seq .home-lead, .home-seq .home-eyebrow, .home-seq .home-seq__title { color: #f4f6f8; }
 .home-seq .home-lead { color: color-mix(in srgb, #f4f6f8 74%, transparent); }
 .home-seq .home-eyebrow { color: color-mix(in srgb, #f4f6f8 56%, transparent); }
-.home-seq__title { margin: 0; font-family: var(--st-font-display); font-size: clamp(1.8rem, 3.6vw, 3rem); line-height: 1.1; letter-spacing: -0.03em; }
+.home .home-seq__title { margin: 0; font-family: var(--st-font-display); font-size: clamp(1.8rem, 3.6vw, 3rem); line-height: 1.1; letter-spacing: -0.03em; }
 .home-seq__step--2, .home-seq__step--3 { opacity: 0; }
 
 /* 三段文案由 section 的 view-timeline 驱动：同一时刻只有一段不透明，不会叠字 */
@@ -101,6 +101,8 @@
 .home-pipeline { position: relative; }
 .home-pipeline__bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 .home-pipeline__bg img { width: 100%; height: 100%; object-fit: cover; opacity: 0.34; }
+/* 浅色主题下不用暗色素材打底，避免整段压灰 */
+html:not(.dark) .home-pipeline__bg { display: none; }
 .home-pipeline__sticky { position: relative; z-index: 1; display: grid; gap: 28px; align-content: center; padding-block: clamp(56px, 10vh, 120px); }
 .home-pipeline__bar { height: 4px; margin-block: 28px 20px; border-radius: 999px; background: var(--st-line); overflow: hidden; }
 .home-pipeline__bar-fill { height: 100%; border-radius: 999px; background: var(--st-brand); transform-origin: left center; }
