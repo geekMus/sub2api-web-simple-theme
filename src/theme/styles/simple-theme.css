@@ -586,7 +586,7 @@ body:has(.st-root) {
 }
 .ch-filter-popover:focus { outline: none; }
 
-/* ---- ECharts 图表 tooltip：挂到 body，避免 canvas/面板裁切 ---- */
+/* ---- ECharts 图表 tooltip：留在图表容器内，用自定义 position 夹取避免被裁切 ---- */
 .chart-echarts-tip {
   position: relative;
   box-sizing: border-box;

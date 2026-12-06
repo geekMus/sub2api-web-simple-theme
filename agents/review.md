@@ -43,6 +43,7 @@
 2. **浮层必须做视口避让**：下拉、菜单、Popover 一律用 Reka 的碰撞检测，不要手写 `position: absolute` 定位。
 3. **提示与反馈态同生同灭**：图表 tooltip 与高亮/选中态必须同时出现、同时消失。
 4. **视觉改动必须给真实截图**：暗/亮 × 桌面/移动至少各看一眼（见 `agents/verify.md`）。
+5. **弹层里有输入框必须用聚焦守卫**：统一用 `src/theme/composables/usePopoverFocusGuard.ts`，指针打开不抢焦点、键盘打开保留聚焦；禁止在组件里各写一份。
 
 ## 5. 文档重构约束
 
