@@ -2,7 +2,8 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--hidden': navHidden }"
+    @focusin="revealNav"
   >
     <div class="st-shell nv__in">
       <BrandMark class="nv__brand" :to="user ? '/dashboard' : '/home'" />
@@ -87,6 +88,7 @@ import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
 import { sanitizeUrl } from '@/utils/url'
+import { useHideOnScroll } from '@/theme/composables/useHideOnScroll'
 
 let router: ReturnType<typeof useRouter> | null = null
 let route: ReturnType<typeof useRoute> | null = null
@@ -185,6 +187,8 @@ watch(() => route?.fullPath, () => { sheetOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) sheetOpen.value = false })
 
 const scrolled = ref(false)
+/** 下滑隐藏、上滑出现（焦点进入导航时强制出现） */
+const { hidden: navHidden, reveal: revealNav } = useHideOnScroll()
 function onScroll() { scrolled.value = window.scrollY > 8 }
 
 async function signOut() {
@@ -223,8 +227,12 @@ onBeforeUnmount(() => {
   /* 顶部透明：让首屏渐变直接透上来 */
   background: transparent;
   border-bottom: 1px solid transparent;
-  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease);
+  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease), transform 320ms var(--st-ease);
+  will-change: transform;
 }
+/* 向下滚动时整条导航收起，向上滚动再滑回来 */
+.nv--hidden { transform: translateY(-100%); }
+@media (prefers-reduced-motion: reduce) { .nv { transition: none; } .nv--hidden { transform: none; } }
 /* 滚动后才出现底色与描边 */
 .nv--stuck {
   background: var(--st-bg);

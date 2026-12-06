@@ -64,7 +64,7 @@
     </div>
 
     <div class="cc__body">
-      <header ref="topRef" class="cc__top" :class="{ 'cc__top--scrolled': hasScrolled }">
+      <header ref="topRef" class="cc__top" :class="{ 'cc__top--scrolled': hasScrolled, 'cc__top--hidden': navHidden }" @focusin="revealNav">
         <div ref="topContentRef" class="cc__top-content">
           <div class="cc__top-inner">
             <div class="cc__page-head">
@@ -207,6 +207,7 @@ import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
+import { useHideOnScroll } from '@/theme/composables/useHideOnScroll'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
 import UserContextMenu from './UserContextMenu.vue'
@@ -219,6 +220,8 @@ import { parseContactInfo } from '@/theme/utils/contactChannels'
 provide('consoleShellActive', true)
 // 同时声明本子树属于用户端外壳（共享组件判断外观用，见 composables/useUserShell）
 provideUserShell()
+
+const { hidden: navHidden, reveal: revealNav } = useHideOnScroll()
 
 const { c } = useSimpleCopy()
 const { t, locale } = useI18n()
@@ -992,8 +995,12 @@ onBeforeUnmount(() => {
   padding-block: var(--cc-top-inset) var(--cc-top-frame-padding);
   padding-inline: var(--cc-top-frame-padding);
   pointer-events: none;
-  transition: inset-inline-start var(--cc-rail-duration) var(--cc-rail-ease);
+  transition: inset-inline-start var(--cc-rail-duration) var(--cc-rail-ease), transform 320ms var(--st-ease), opacity 220ms var(--st-ease);
+  will-change: transform;
 }
+/* 下滑隐藏、上滑出现 */
+.cc__top--hidden { transform: translateY(calc(-100% + 4px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cc__top { transition: none; } .cc__top--hidden { transform: none; opacity: 1; } }
 .cc__top-content {
   position: relative;
   pointer-events: auto;
