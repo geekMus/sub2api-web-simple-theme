@@ -109,7 +109,7 @@
 @keyframes home-pipeline-step { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @supports (animation-timeline: view()) {
   @media (min-width: 720px) {
-  .home-pipeline { height: 300vh; view-timeline: --home-pipeline block; }
+  .home-pipeline { height: 300vh; height: 300dvh; view-timeline: --home-pipeline block; }
   .home-pipeline__sticky { position: sticky; top: 0; height: 100dvh; }
   .home-pipeline__bar-fill { animation: home-pipeline-progress linear both; animation-timeline: --home-pipeline; animation-range: contain 0% contain 100%; }
   .home-step { animation: home-pipeline-step linear both; animation-timeline: --home-pipeline; }
