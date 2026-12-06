@@ -37,6 +37,9 @@
 
 .keys__cols { position: relative; }
 
+/* 视图切换：图标 + 文字，移动端加大触控高度 */
+.keys__viewseg-item { display: inline-flex; align-items: center; gap: 6px; }
+
 /* 浮层根节点被 Teleport 到 body，结构样式必须用全局选择器 */
 /* 根节点不滚动：标题固定，只有内容区滚动，滚动条留在内容区内 */
 :global(.keys__cols-menu) {

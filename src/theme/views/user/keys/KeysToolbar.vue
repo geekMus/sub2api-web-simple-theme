@@ -76,7 +76,14 @@
         :options="[{ value: 'cards', label: vm.lc('卡片', 'Cards') }, { value: 'table', label: vm.lc('表格', 'Table') }]"
         :label="vm.lc('视图模式', 'View mode')"
         @update:model-value="vm.setViewMode"
-      />
+      >
+        <template #option="{ option }">
+          <span class="keys__viewseg-item">
+            <Icon :name="option.value === 'table' ? 'table' : 'cards'" size="xs" aria-hidden="true" />
+            <span>{{ option.label }}</span>
+          </span>
+        </template>
+      </SegmentedControl>
       <div class="keys__cols">
         <PopoverRoot v-model:open="showColumnDropdown">
           <PopoverTrigger as-child>

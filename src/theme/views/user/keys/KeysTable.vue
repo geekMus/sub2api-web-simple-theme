@@ -1,6 +1,6 @@
 <template>
-  <div class="keys-table st-card" role="region" :aria-label="vm.t('nav.apiKeys')">
-    <div class="keys-table__scroll">
+  <div ref="wrapRef" class="keys-table st-card" role="region" :aria-label="vm.t('nav.apiKeys')">
+    <div ref="scrollRef" class="keys-table__scroll">
       <table class="keys-table__table st-num">
         <thead>
           <tr>
@@ -145,10 +145,36 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 
 defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+
+const wrapRef = ref<HTMLElement | null>(null)
+const scrollRef = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | null = null
+
+/** 把表头高度与滚动条宽度写给外层，用来把滚动条遮在表头之外（只露在内容区）。 */
+function syncScrollMask(): void {
+  const wrap = wrapRef.value
+  const scroller = scrollRef.value
+  if (!wrap || !scroller) return
+  const head = scroller.querySelector('thead')
+  wrap.style.setProperty('--keys-head-h', Math.ceil(head?.getBoundingClientRect().height ?? 0) + 'px')
+  wrap.style.setProperty('--keys-scrollbar', Math.max(0, scroller.offsetWidth - scroller.clientWidth) + 'px')
+}
+
+onMounted(() => {
+  syncScrollMask()
+  observer = new ResizeObserver(syncScrollMask)
+  if (wrapRef.value) observer.observe(wrapRef.value)
+  if (scrollRef.value) observer.observe(scrollRef.value)
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
+})
 </script>
 
 <style scoped src="./KeysTable.css"></style>
