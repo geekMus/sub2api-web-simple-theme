@@ -5,19 +5,7 @@
         <thead>
           <tr>
             <th class="keys-table__th--select" scope="col"><span class="sr-only">{{ vm.lc('选择', 'Select') }}</span></th>
-            <th v-for="col in vm.columns" :key="col.key" scope="col" :class="headerClass(col.key)">
-              <button
-                v-if="col.sortable"
-                type="button"
-                class="keys-table__sort"
-                :class="{ 'keys-table__sort--active': vm.sortState.sort_by === col.key }"
-                @click="vm.handleSort(col.key, vm.sortState.sort_by === col.key && vm.sortState.sort_order === 'asc' ? 'desc' : 'asc')"
-              >
-                <span>{{ col.label }}</span>
-                <Icon :name="sortIcon(col.key)" size="xs" aria-hidden="true" />
-              </button>
-              <span v-else>{{ col.label }}</span>
-            </th>
+            <th v-for="col in vm.columns" :key="col.key" scope="col" :class="headerClass(col.key)">{{ col.label }}</th>
           </tr>
         </thead>
         <tbody>
@@ -287,17 +275,12 @@ import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 
-const props = defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
 
 const NUMERIC_KEYS = new Set(['current_concurrency', 'usage'])
 
 const headerClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__th--num' : '')
 const cellClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__td--num' : '')
-
-function sortIcon(key: string): 'chevronUp' | 'chevronDown' {
-  if (props.vm.sortState.sort_by !== key) return 'chevronDown'
-  return props.vm.sortState.sort_order === 'asc' ? 'chevronUp' : 'chevronDown'
-}
 
 function quotaClass(row: Record<string, any>): string {
   if ((row.quota_used ?? 0) >= row.quota) return 'keys-table__level--danger'

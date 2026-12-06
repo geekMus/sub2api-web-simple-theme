@@ -64,7 +64,7 @@
     <SegmentedControl
       class="keys__sortseg"
       :model-value="vm.sortValue"
-      :options="[{ value: 'desc', label: vm.c('usercore.keys.sortNewest') }, { value: 'asc', label: vm.c('usercore.keys.sortOldest') }, { value: 'concurrency', label: vm.c('usercore.keys.sortConcurrency') }]"
+      :options="[{ value: 'desc', label: vm.c('usercore.keys.sortNewest') }, { value: 'asc', label: vm.c('usercore.keys.sortOldest') }, { value: 'concurrency', label: vm.c('usercore.keys.sortConcurrency') }, { value: 'id', label: vm.lc('按 ID', 'By ID') }]"
       :label="vm.c('usercore.keys.sort')"
       @update:model-value="vm.onSortSelect"
     />
