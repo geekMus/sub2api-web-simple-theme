@@ -45,22 +45,6 @@
 .keys-table__th--select, .keys-table__td--select { width: 40px; padding-inline: 12px 4px !important; }
 .keys-table__th--num, .keys-table__td--num { text-align: end; }
 
-/* 表头排序按钮 */
-.keys-table__sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-.keys-table__sort:hover { color: var(--st-ink); }
-.keys-table__sort--active { color: var(--st-brand-text); }
-
 /* 单元格通用件 */
 .keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 550; }
@@ -256,4 +240,10 @@
   .keys-table__table > tbody > tr > td { padding: 8px 10px; }
   .keys-table__scroll { max-height: min(70dvh, 560px); }
   .keys-table__action span { display: none; }
+  /* 触控目标不小于 44px */
+  .keys-table__icon-btn { width: 44px; height: 44px; }
+  .keys-table__action { min-width: 44px; min-height: 44px; justify-content: center; }
+  .keys-table__group-btn { min-height: 44px; }
+  .keys-table__textbtn { min-height: 44px; }
+  .keys-groups__item { min-height: 44px; align-items: center; }
 }

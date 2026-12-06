@@ -118,7 +118,6 @@ import { paletteOptions, type UserPalette } from './userPalette'
  */
 const props = defineProps<{
   palette?: UserPalette
-  paletteName?: string
 }>()
 
 const emit = defineEmits<{
@@ -134,13 +133,6 @@ const authStore = useAuthStore()
 const { c } = useSimpleCopy()
 const { accountMenu } = useNavLinks()
 const { billing } = useConsoleCapabilities()
-
-/** 配色改为行内色块，不再有 Teleport 出去的二级菜单；保留该方法兼容外壳调用。 */
-function containsPaletteTarget(_target: Node | null) {
-  return false
-}
-
-defineExpose({ containsPaletteTarget })
 
 const user = computed(() => authStore.user)
 const money = computed(() => formatCurrency(user.value?.balance ?? 0))

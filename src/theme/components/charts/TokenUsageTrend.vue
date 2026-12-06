@@ -47,12 +47,12 @@ import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
 import { LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import VChart from 'vue-echarts'
 import type { TrendDataPoint } from '@/types'
 
-useECharts([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+useECharts([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 const { t, n } = useI18n()
 
