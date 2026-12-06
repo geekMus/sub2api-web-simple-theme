@@ -13,14 +13,13 @@
     <div v-else v-html="homeContentHtml"></div>
   </div>
 
-  <!-- 默认首页：沿用原顶栏与外壳，只把内容换成滚动叙事 -->
+  <!-- 默认首页：沿用原顶栏与外壳，正文按编辑式排版 + 滚动绑定 -->
   <UserShell v-else>
     <div ref="rootRef" class="home">
       <HomeHero :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
-      <HomeSequence />
-      <HomePipeline />
-      <HomeCapabilities />
-      <HomeMetrics />
+      <HomeMarquee />
+      <HomeBento />
+      <HomeTour />
       <HomeCta :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
     </div>
   </UserShell>
@@ -35,10 +34,9 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useScrollReveal } from '@/theme/composables/useScrollReveal'
 import { sanitizeUrl } from '@/utils/url'
 import HomeHero from './home/HomeHero.vue'
-import HomeSequence from './home/HomeSequence.vue'
-import HomePipeline from './home/HomePipeline.vue'
-import HomeCapabilities from './home/HomeCapabilities.vue'
-import HomeMetrics from './home/HomeMetrics.vue'
+import HomeMarquee from './home/HomeMarquee.vue'
+import HomeBento from './home/HomeBento.vue'
+import HomeTour from './home/HomeTour.vue'
 import HomeCta from './home/HomeCta.vue'
 import DOMPurify from 'dompurify'
 
@@ -53,7 +51,6 @@ useScrollReveal(rootRef)
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
 const homeContentHtml = computed(() => DOMPurify.sanitize(homeContent.value, { USE_PROFILES: { html: true } }))
 const hasHomeContent = computed(() => homeContent.value.trim().length > 0)
-// 自托管/内网场景常用 http 首页地址，这里不做协议限制；嵌入风险由 iframe sandbox 收敛
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
   return content.startsWith('http://') || content.startsWith('https://')
