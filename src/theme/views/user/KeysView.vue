@@ -710,7 +710,7 @@ const appStore = useAppStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
-const { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns } = useKeyColumns()
+const { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns, resetColumns, isDefaultColumns } = useKeyColumns()
 
 /**
  * 表格视图的字段显隐与卡片分开：
@@ -756,6 +756,18 @@ const tableToggleableColumns = computed(() =>
 )
 
 const isTableColumnVisible = (key: string) => !tableHiddenColumns.value.has(key)
+
+/** 表格恢复默认显示字段 */
+function resetTableColumns(): void {
+  tableHiddenColumns.value = new Set(TABLE_DEFAULT_HIDDEN)
+  saveTableColumns()
+}
+
+const isTableColumnsDefault = computed(
+  () =>
+    tableHiddenColumns.value.size === TABLE_DEFAULT_HIDDEN.length &&
+    TABLE_DEFAULT_HIDDEN.every((key) => tableHiddenColumns.value.has(key)),
+)
 
 function toggleTableColumn(key: string): void {
   if (TABLE_LOCKED_COLUMNS.has(key)) return
@@ -1897,6 +1909,8 @@ const keysToolbarVm = {
   get toggleableColumns() { return viewMode.value === 'table' ? tableToggleableColumns.value : toggleableColumns.value },
   isColumnVisible: (key: string) => (viewMode.value === 'table' ? isTableColumnVisible(key) : isColumnVisible(key)),
   toggleColumn: (key: string) => (viewMode.value === 'table' ? toggleTableColumn(key) : toggleColumn(key)),
+  resetColumns: () => (viewMode.value === 'table' ? resetTableColumns() : resetColumns()),
+  get columnsIsDefault() { return viewMode.value === 'table' ? isTableColumnsDefault.value : isDefaultColumns.value },
   toggleSelectAll,
   toggleBulkMenu,
   clearSelection,

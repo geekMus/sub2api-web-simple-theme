@@ -95,7 +95,17 @@
           </PopoverTrigger>
           <PopoverPortal>
             <PopoverContent class="keys__cols-menu" align="start" :side-offset="6" :collision-padding="12">
-              <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
+              <div class="keys__cols-head">
+                <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
+                <button
+                  type="button"
+                  class="keys__cols-reset"
+                  :disabled="vm.columnsIsDefault"
+                  @click="vm.resetColumns()"
+                >
+                  {{ vm.lc('重置', 'Reset') }}
+                </button>
+              </div>
               <div class="keys__cols-list">
                 <button
                   v-for="col in vm.toggleableColumns"
