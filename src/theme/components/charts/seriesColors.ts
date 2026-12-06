@@ -36,7 +36,8 @@ export function createSeriesColorMap(names: string[], tokens: SeriesColorTokens)
   let step = 0
   while (palette.length < unique.length) {
     const hue = (step * 47 + 200) % 360
-    palette.push(`hsl(${hue} 62% 52%)`)
+    // 必须用逗号语法：zrender 解析 hsl 时会先去掉空格再按逗号拆分，空格写法会被判为非法色（渲染成黑）
+    palette.push(`hsl(${hue}, 62%, 52%)`)
     step += 1
   }
 
