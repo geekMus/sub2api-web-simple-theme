@@ -240,16 +240,6 @@
                     <span>{{ vm.t('keys.quickImport') }}</span>
                   </button>
                   <button
-                    v-if="!vm.hideCcsImport"
-                    type="button"
-                    class="keys-table__action"
-                    :title="vm.t('keys.importToCcSwitch')"
-                    @click="vm.importToCcSwitch(row)"
-                  >
-                    <Icon name="upload" size="sm" aria-hidden="true" />
-                    <span>{{ vm.t('keys.importToCcSwitch') }}</span>
-                  </button>
-                  <button
                     type="button"
                     class="keys-table__action"
                     :title="row.status === 'active' ? vm.t('keys.disable') : vm.t('keys.enable')"
