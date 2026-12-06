@@ -1,6 +1,6 @@
 <template>
   <div ref="wrapRef" class="keys-table st-card" role="region" :aria-label="vm.t('nav.apiKeys')">
-    <div ref="scrollRef" class="keys-table__scroll" :class="{ 'st-scrollbar-none-x': isNarrow }">
+    <div ref="scrollRef" class="keys-table__scroll">
       <table class="keys-table__table st-num">
         <thead>
           <tr>
@@ -269,7 +269,6 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
@@ -294,9 +293,6 @@ function limitClass(w: Record<string, any>): string {
   if ((w.used ?? 0) >= (w.limit ?? 0) * 0.8) return 'keys-table__level--warn'
   return 'keys-table__level--ok'
 }
-
-/** 窄屏/触屏：横向靠滑动，不显示横向滚动条（纵向仍保留） */
-const isNarrow = useMediaQuery('(max-width: 719px)')
 
 const wrapRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)

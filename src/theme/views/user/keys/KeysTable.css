@@ -125,13 +125,13 @@
 .keys-table__usage { display: grid; gap: 2px; }
 .keys-table__usage-line { display: flex; align-items: center; gap: 6px; }
 .keys-table__quota { display: grid; gap: 3px; margin-top: 4px; }
-.keys-table__bar { display: block; height: 4px; width: 100%; min-width: 72px; overflow: hidden; border-radius: 999px; background: var(--st-line); }
+.keys-table__bar { display: block; height: 4px; width: 100%; min-width: 96px; overflow: hidden; border-radius: 999px; background: var(--st-line); }
 .keys-table__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-brand); }
 .keys-table__level--warn { color: var(--st-warn); }
 .keys-table__bar-fill.keys-table__level--warn { background: var(--st-warn); }
 .keys-table__level--danger { color: var(--st-danger); }
 .keys-table__bar-fill.keys-table__level--danger { background: var(--st-danger); }
-.keys-table__rl { display: grid; gap: 6px; min-width: 120px; }
+.keys-table__rl { display: grid; gap: 6px; min-width: 150px; }
 .keys-table__rl-row { display: grid; gap: 2px; }
 .keys-table__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
 .keys-table__rl-reset { color: var(--st-ink-3); font-size: 0.68rem; }
