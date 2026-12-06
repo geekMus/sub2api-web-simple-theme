@@ -68,6 +68,8 @@
                       :ref="(el: any) => vm.setGroupButtonRef(row.id, el)"
                       :title="vm.t('keys.clickToChangeGroup')"
                       :disabled="vm.isKeyPending(row.id, 'group')"
+                      @pointerdown.capture="onGroupPointerDown"
+                      @keydown.capture="onGroupKeydown"
                     >
                       <span v-if="vm.isKeyPending(row.id, 'group')" class="keys__btn-spin" aria-hidden="true"></span>
                       <GroupBadge
@@ -87,7 +89,7 @@
                     </button>
                   </PopoverTrigger>
                   <PopoverPortal>
-                    <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8">
+                    <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8" @open-auto-focus="onGroupOpenAutoFocus">
                       <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
                         <div class="keys-groups__head">
                           <div class="keys-prefixwrap">
@@ -271,8 +273,12 @@ import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
+import { usePopoverFocusGuard } from '@/theme/composables/usePopoverFocusGuard'
 
 defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+
+/** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
+const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
 
 const NUMERIC_KEYS = new Set(['current_concurrency', 'usage'])
 

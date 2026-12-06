@@ -277,21 +277,12 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
+import { usePopoverFocusGuard } from '@/theme/composables/usePopoverFocusGuard'
 
 defineProps<{ row: Record<string, any>; vm: Record<string, any> }>()
 
 /** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
-let groupOpenedByKeyboard = false
-function onGroupPointerDown(): void {
-  groupOpenedByKeyboard = false
-}
-function onGroupKeydown(event: KeyboardEvent): void {
-  if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) groupOpenedByKeyboard = true
-}
-function onGroupOpenAutoFocus(event: Event): void {
-  if (!groupOpenedByKeyboard) event.preventDefault()
-  groupOpenedByKeyboard = false
-}
+const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
 </script>
 
 <style scoped src="./KeyCard.css"></style>
