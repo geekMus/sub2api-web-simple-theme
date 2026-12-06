@@ -181,6 +181,17 @@
                 </PopoverTrigger>
                 <PopoverPortal>
                   <PopoverContent class="st-colset__menu" align="end" :side-offset="6" :collision-padding="12">
+                    <div class="st-colset__head">
+                      <p class="st-colset__title">{{ c('usage.logs.colSettings') }} · {{ currentVisibleColumnsCount }}/{{ currentAllColumnsCount }}</p>
+                      <button
+                        type="button"
+                        class="st-colset__reset"
+                        :disabled="isCurrentColumnsDefault"
+                        @click="resetCurrentColumns"
+                      >
+                        {{ t('common.reset') }}
+                      </button>
+                    </div>
                     <div class="st-colset__list">
                       <button
                         v-for="col in currentToggleableColumns"
@@ -1076,6 +1087,31 @@ const toggleCurrentColumn = (key: string) => {
   else toggleColumn(key)
 }
 
+/** 重置当前 tab 的列显示为默认值 */
+const currentHiddenColumns = computed(() => (activeTab.value === 'errors' ? errHiddenColumns : hiddenColumns))
+const currentDefaultHidden = computed(() =>
+  activeTab.value === 'errors' ? ERR_DEFAULT_HIDDEN_COLUMNS : DEFAULT_HIDDEN_COLUMNS,
+)
+const currentAllColumnsCount = computed(() =>
+  activeTab.value === 'errors' ? errAllColumns.value.length : allColumns.value.length,
+)
+const currentVisibleColumnsCount = computed(
+  () => currentAllColumnsCount.value - currentHiddenColumns.value.size,
+)
+const isCurrentColumnsDefault = computed(() => {
+  const hidden = currentHiddenColumns.value
+  const defaults = currentDefaultHidden.value
+  return hidden.size === defaults.length && defaults.every((key) => hidden.has(key))
+})
+const resetCurrentColumns = () => {
+  const hidden = currentHiddenColumns.value
+  const defaults = currentDefaultHidden.value
+  hidden.clear()
+  defaults.forEach((key) => hidden.add(key))
+  const storageKey = activeTab.value === 'errors' ? ERR_HIDDEN_COLUMNS_KEY : HIDDEN_COLUMNS_KEY
+  localStorage.setItem(storageKey, JSON.stringify([...hidden]))
+}
+
 const showColumnDropdown = ref(false)
 
 // 分布表格最多显示 3 行，更多数据在表格内容区里滚动
@@ -1341,6 +1377,21 @@ onUnmounted(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-2);
 }
+:global(.st-colset__head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 2px 6px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--st-line); }
+:global(.st-colset__title) { margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--st-ink-3); }
+:global(.st-colset__reset) {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--st-line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--st-ink-2);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease);
+}
+:global(.st-colset__reset:hover:not(:disabled)) { color: var(--st-ink); border-color: var(--st-ink-3); }
+:global(.st-colset__reset:disabled) { opacity: 0.45; cursor: not-allowed; }
 :global(.st-colset__list) {
   flex: 1 1 auto;
   min-height: 0;
