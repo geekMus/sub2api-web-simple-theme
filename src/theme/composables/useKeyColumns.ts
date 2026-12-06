@@ -115,5 +115,13 @@ export function useKeyColumns() {
     allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
   )
 
-  return { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns }
+  /** 恢复默认显示字段（卡片默认全部显示） */
+  const resetColumns = () => {
+    hiddenColumns.clear()
+    saveColumnsToStorage()
+  }
+
+  const isDefaultColumns = computed(() => hiddenColumns.size === 0)
+
+  return { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns, resetColumns, isDefaultColumns }
 }

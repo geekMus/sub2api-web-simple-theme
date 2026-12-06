@@ -14,7 +14,13 @@
     </div>
     <div v-else-if="displayGroupStats.length > 0 && chartData" class="distribution-layout">
       <div class="distribution-ring">
-        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="chartData" :options="doughnutOptions" />
+        <VChart
+          class="distribution-echart"
+          :option="doughnutOption"
+          autoresize
+          role="img"
+          :aria-label="t('admin.dashboard.groupDistribution')"
+        />
       </div>
       <div
         class="distribution-table-wrap"
@@ -23,6 +29,7 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="t('admin.dashboard.groupDistribution')"
       >
+        <div class="distribution-table-scroll">
         <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
@@ -35,7 +42,7 @@
             </tr>
           </thead>
           <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
-            <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
+            <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t chart-tr distribution-row"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer chart-tr--click' : ''"
@@ -49,7 +56,7 @@
                   <span class="distribution-series">
                     <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span class="distribution-series__dot" :style="{ backgroundColor: seriesColor(group.group_name || String(group.group_id)) }" aria-hidden="true"></span>
                     <span class="distribution-series__name">{{ group.group_name || t('admin.dashboard.noGroup') }}</span>
                   </span>
                 </td>
@@ -82,6 +89,7 @@
             </template>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
     <div
@@ -99,15 +107,29 @@ import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { use as useECharts } from 'echarts/core'
+import { sideTooltipPosition } from './positionTooltip'
+import { createSeriesColorMap } from './seriesColors'
+import { PieChart } from 'echarts/charts'
+import { TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import VChart from 'vue-echarts'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 
-ChartJS.register(ArcElement, Tooltip, Legend)
+useECharts([PieChart, TooltipComponent, CanvasRenderer])
 
 const { t } = useI18n()
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -195,24 +217,15 @@ const toggleBreakdown = async (type: string, id: number | string) => {
   }
 }
 
-const chartColors = computed(() => [
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.danger,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3,
-  chartTokens.value.brandText,
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3
-])
+const seriesColorMap = computed(() =>
+  createSeriesColorMap(
+    displayGroupStats.value.map((group) => group.group_name || String(group.group_id)),
+    chartTokens.value,
+  ),
+)
 
-function seriesColor(index: number) {
-  const colors = chartColors.value
-  return colors[index % colors.length]
+function seriesColor(name: string) {
+  return seriesColorMap.value.get(name) ?? chartTokens.value.ink3
 }
 
 const displayGroupStats = computed(() => {
@@ -235,43 +248,69 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: displayGroupStats.value.map((_, index) => seriesColor(index)),
+        backgroundColor: displayGroupStats.value.map((group) => seriesColor(group.group_name || String(group.group_id))),
         borderWidth: 0
       }
     ]
   }
 })
 
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
+function tooltipHtml(title: string, color: string, value: number, total: number, asCost: boolean): string {
+  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
+  const formatted = asCost ? `$${formatCost(value)}` : formatTokens(value)
+  return [
+    '<div class="chart-echarts-body">',
+    `<p class="chart-echarts-tip__title">${escapeHtml(title)}</p>`,
+    '<div class="chart-echarts-tip__row">',
+    `<span class="chart-echarts-tip__dot" style="background:${color}"></span>`,
+    `<span>${escapeHtml(formatted)} (${percentage}%)</span>`,
+    '</div>',
+    '</div>',
+  ].join('')
+}
+
+const doughnutOption = computed(() => {
+  const data = chartData.value
+  if (!data) return {}
+  const labels = data.labels
+  const values = data.datasets[0].data as number[]
+  const colors = data.datasets[0].backgroundColor as string[]
+  const total = values.reduce((sum, value) => sum + value, 0)
+  const asCost = props.metric === 'actual_cost'
+  return {
+    animation: !themeUpdating.value,
+    color: colors,
     tooltip: {
+      trigger: 'item',
+      triggerOn: 'mousemove|click',
+      appendToBody: false,
+      confine: false,
+      position: sideTooltipPosition,
+      className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
-      titleColor: chartTokens.value.bg,
-      bodyColor: chartTokens.value.bg,
       borderColor: chartTokens.value.border,
       borderWidth: 1,
-      padding: 10,
-      cornerRadius: 8,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
-        }
-      }
-    }
+      padding: 9,
+      borderRadius: 8,
+      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
+      formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, asCost),
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ['54%', '82%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 8, focus: 'self' },
+        blur: { itemStyle: { opacity: 0.45 } },
+        data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
+      },
+    ],
   }
-}))
-
+})
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(2)}B`

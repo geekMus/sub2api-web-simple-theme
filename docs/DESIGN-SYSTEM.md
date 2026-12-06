@@ -59,7 +59,8 @@
 
 ## 图表
 
-- 仪表盘与使用记录复用 `TokenUsageTrend.vue` 与 `ModelDistributionChart.vue`。
+- 仪表盘与使用记录复用 `TokenUsageTrend.vue`、`ModelDistributionChart.vue`、`GroupDistributionChart.vue`。
+- 用户端图表统一使用 ECharts（`vue-echarts`）：Token 趋势、模型/分组分布、渠道状态趋势都走同一套主题令牌和 HTML tooltip（图表容器内 + `confine`），避免 canvas 边界裁切，鼠标悬停和手机点击都能完整展示。
 - 缓存读取、缓存命中率使用 `--st-chart-cache-read` / `--st-chart-cache-hit-rate` 语义色，不按文字灰度推导。
 - 图表颜色同时适配亮暗主题和三套强调色；切换配色时同一帧更新。
 
@@ -68,6 +69,8 @@
 - 用户端滚动条统一由 `src/theme/styles/scrollbar.css` 管理，组件内不要写 `::-webkit-scrollbar` 等私有样式。
 - 视觉隐藏滚动条使用 `.st-scrollbar-none`；页面、侧栏、表格、弹层保持同一套 6px 圆角滑块。
 - 内容区（页面侧栏、筛选栏、表格、图表数据表）的滚动容器不要写 `overscroll-behavior: contain`，否则滚到边界后页面无法继续滚动；只有弹窗、菜单、Popover 等浮层才用 `contain` 锁住背后页面。
+- **弹层里有输入框时必须用聚焦守卫**：统一用 `src/theme/composables/usePopoverFocusGuard.ts`，触发器挂 `@pointerdown.capture` / `@keydown.capture`，内容区挂 `@open-auto-focus`；指针（鼠标/触摸）打开不抢焦点（手机不弹软键盘），键盘打开保留默认聚焦。禁止在组件里各写一份判断。
+- **滚动条只允许出现在内容区**：表格/列表的表头（标题行）必须在滚动条之外——要么把表头放在滚动容器外并保证列宽对齐，要么外层定位容器 + 内层滚动容器（表头 sticky）并用遮罩盖住表头那一段的滚动条。禁止让「包含表头/标题」的整个容器直接出现滚动条。新增带滚动的表格时必须自检：滚到最右、最下时，滚动条不得与表头或标题重叠。
 - 正文、表格、日志和输入框可选择复制；导航、按钮、表单标签、表头等界面文本默认 `user-select: none`，需要复制时加 `.st-selectable`。
 
 ## 文案

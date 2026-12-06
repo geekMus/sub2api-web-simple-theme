@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
+import { usePopoverFocusGuard } from '@/theme/composables/usePopoverFocusGuard'
 
 const { t } = useI18n()
 
@@ -67,7 +68,7 @@ const emit = defineEmits<Emits>()
 const isOpen = shallowRef(false)
 const searchQuery = shallowRef('')
 /** 指针打开时不自动聚焦搜索框（移动端会弹软键盘），键盘打开时保留聚焦。 */
-let openedByKeyboard = false
+const { onTriggerPointerDown: markPointerOpen, onTriggerKeydown: markKeyboardOpen, onOpenAutoFocus, reset: resetFocusGuard } = usePopoverFocusGuard()
 const container = useTemplateRef<HTMLElement>('container')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const listId = useId()
@@ -156,22 +157,9 @@ watch(() => props.options, () => {
   if (isOpen.value) listbox.value?.highlightFirstItem()
 }, { flush: 'post' })
 
-function markPointerOpen(): void {
-  openedByKeyboard = false
-}
-
-function markKeyboardOpen(event: KeyboardEvent): void {
-  if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) openedByKeyboard = true
-}
-
 function onPopoverOpenChange(open: boolean): void {
-  if (!open) openedByKeyboard = false
+  if (!open) resetFocusGuard()
   setOpen(open)
-}
-
-function onOpenAutoFocus(event: Event): void {
-  if (!openedByKeyboard) event.preventDefault()
-  openedByKeyboard = false
 }
 
 watch([searchQuery, isOpen], ([query, open], [previousQuery], onCleanup) => {

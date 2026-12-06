@@ -12,6 +12,8 @@
           @create="showCreateModal = true"
         />
 
+        <KeysTable v-else-if="viewMode === 'table'" :rows="apiKeys" :vm="keysTableVm" />
+
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <KeyCard
             v-for="row in apiKeys"
@@ -658,6 +660,7 @@ import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import KeysToolbar from './keys/KeysToolbar.vue'
 import KeyCard from './keys/KeyCard.vue'
+import KeysTable from './keys/KeysTable.vue'
 import KeysEmptyState from './keys/KeysEmptyState.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
@@ -707,7 +710,73 @@ const appStore = useAppStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
-const { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns } = useKeyColumns()
+const { allColumns, toggleableColumns, columns, isColumnVisible, toggleColumn, loadSavedColumns, resetColumns, isDefaultColumns } = useKeyColumns()
+
+/**
+ * 表格视图的字段显隐与卡片分开：
+ * - 卡片默认全部显示；表格参考原版默认（隐藏速率限制 / 最近使用 / 最近 IP）；
+ * - 表格里 ID 固定第一列且始终显示。
+ */
+const TABLE_HIDDEN_KEY = 'st-keys-table-hidden-columns'
+const TABLE_DEFAULT_HIDDEN = ['rate_limit', 'last_used_at', 'last_used_ip']
+const TABLE_LOCKED_COLUMNS = new Set(['id', 'name', 'actions'])
+const tableHiddenColumns = ref<Set<string>>(new Set(TABLE_DEFAULT_HIDDEN))
+
+function loadTableColumns(): void {
+  try {
+    const saved = localStorage.getItem(TABLE_HIDDEN_KEY)
+    if (!saved) return
+    const parsed = JSON.parse(saved) as unknown
+    if (!Array.isArray(parsed)) return
+    const valid = new Set(allColumns.value.map((col) => col.key))
+    tableHiddenColumns.value = new Set(
+      parsed.filter((key): key is string => typeof key === 'string' && valid.has(key) && !TABLE_LOCKED_COLUMNS.has(key)),
+    )
+  } catch {
+    // 读不到就用默认隐藏项
+  }
+}
+
+function saveTableColumns(): void {
+  try {
+    localStorage.setItem(TABLE_HIDDEN_KEY, JSON.stringify([...tableHiddenColumns.value]))
+  } catch {
+    // 存不了就只在本次会话生效
+  }
+}
+
+const tableColumns = computed(() => {
+  const visible = allColumns.value.filter((col) => !tableHiddenColumns.value.has(col.key))
+  const idColumn = visible.find((col) => col.key === 'id')
+  return idColumn ? [idColumn, ...visible.filter((col) => col.key !== 'id')] : visible
+})
+
+const tableToggleableColumns = computed(() =>
+  allColumns.value.filter((col) => !TABLE_LOCKED_COLUMNS.has(col.key)),
+)
+
+const isTableColumnVisible = (key: string) => !tableHiddenColumns.value.has(key)
+
+/** 表格恢复默认显示字段 */
+function resetTableColumns(): void {
+  tableHiddenColumns.value = new Set(TABLE_DEFAULT_HIDDEN)
+  saveTableColumns()
+}
+
+const isTableColumnsDefault = computed(
+  () =>
+    tableHiddenColumns.value.size === TABLE_DEFAULT_HIDDEN.length &&
+    TABLE_DEFAULT_HIDDEN.every((key) => tableHiddenColumns.value.has(key)),
+)
+
+function toggleTableColumn(key: string): void {
+  if (TABLE_LOCKED_COLUMNS.has(key)) return
+  const next = new Set(tableHiddenColumns.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  tableHiddenColumns.value = next
+  saveTableColumns()
+}
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -1756,6 +1825,12 @@ function formatShortDate(iso: string | null): string {
 
 onMounted(() => {
   loadSavedColumns()
+  loadTableColumns()
+  // 表格视图默认按 ID 顺序（从小到大）
+  if (viewMode.value === 'table') {
+    sortState.value.sort_by = 'id'
+    sortState.value.sort_order = 'asc'
+  }
   loadApiKeys()
   loadGroups()
   loadUserGroupRates()
@@ -1779,13 +1854,33 @@ const refreshKeys = () => { loadApiKeys({ preserveLoaded: true }) }
 const openCreate = () => { showCreateModal.value = true }
 const onSortSelect = (value: string | number | boolean | null) => {
   if (value === 'concurrency') handleSort('current_concurrency', 'asc')
+  else if (value === 'id') handleSort('id', 'asc')
   else handleSort('created_at', value === 'asc' ? 'asc' : 'desc')
+}
+
+/** 视图模式：默认卡片，可切换表格；记住上次选择 */
+const VIEW_MODE_KEY = 'st-keys-view'
+const viewMode = ref<'cards' | 'table'>(readStoredViewMode())
+function readStoredViewMode(): 'cards' | 'table' {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === 'table' ? 'table' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+function setViewMode(mode: 'cards' | 'table') {
+  viewMode.value = mode
+  try { localStorage.setItem(VIEW_MODE_KEY, mode) } catch { /* 存不了就用本次会话的值 */ }
+  // 表格默认按 ID 顺序展示
+  if (mode === 'table' && sortState.value.sort_by !== 'id') handleSort('id', 'asc')
 }
 
 const keysToolbarVm = {
   t,
   c,
   lc,
+  get viewMode() { return viewMode.value },
+  setViewMode,
   get total() { return pagination.value.total },
   get hasKeys() { return apiKeys.value.length > 0 },
   get allSelected() { return allSelected.value },
@@ -1803,13 +1898,19 @@ const keysToolbarVm = {
   get statusFilterOptions() { return statusFilterOptions.value },
   get filterStatus() { return filterStatus.value },
   onStatusFilterChange,
-  get sortValue() { return sortState.value.sort_by === 'current_concurrency' ? 'concurrency' : sortState.value.sort_order },
+  get sortValue() {
+    if (sortState.value.sort_by === 'current_concurrency') return 'concurrency'
+    if (sortState.value.sort_by === 'id') return 'id'
+    return sortState.value.sort_order
+  },
   onSortSelect,
-  get columnsCount() { return columns.value.length },
-  get allColumnsCount() { return allColumns.value.length },
-  get toggleableColumns() { return toggleableColumns.value },
-  isColumnVisible,
-  toggleColumn,
+  get columnsCount() { return viewMode.value === 'table' ? tableColumns.value.length : columns.value.length },
+  get allColumnsCount() { return viewMode.value === 'table' ? allColumns.value.length : allColumns.value.length },
+  get toggleableColumns() { return viewMode.value === 'table' ? tableToggleableColumns.value : toggleableColumns.value },
+  isColumnVisible: (key: string) => (viewMode.value === 'table' ? isTableColumnVisible(key) : isColumnVisible(key)),
+  toggleColumn: (key: string) => (viewMode.value === 'table' ? toggleTableColumn(key) : toggleColumn(key)),
+  resetColumns: () => (viewMode.value === 'table' ? resetTableColumns() : resetColumns()),
+  get columnsIsDefault() { return viewMode.value === 'table' ? isTableColumnsDefault.value : isDefaultColumns.value },
   toggleSelectAll,
   toggleBulkMenu,
   clearSelection,
@@ -1858,5 +1959,23 @@ const keyCardVm = {
   get groupSearchQuery() { return groupSearchQuery.value },
   get filteredGroupOptions() { return filteredGroupOptions.value },
 }
+
+/** 表格视图：在卡片 vm 基础上补上列定义、排序与表格专用动作 */
+/**
+ * 表格视图 vm：必须用 Proxy 转发到 keyCardVm，
+ * 直接展开会把 getter 求值成静态快照（分组弹层、用量、复制状态都不再更新）。
+ */
+const keysTableVm = new Proxy(
+  {
+    get columns() { return tableColumns.value },
+    get userGroupRates() { return userGroupRates.value },
+  } as Record<string, any>,
+  {
+    get(target, key) {
+      if (typeof key === 'string' && key in target) return target[key]
+      return (keyCardVm as Record<string, any>)[key as string]
+    },
+  },
+)
 </script>
 <style scoped src="./KeysView.css"></style>

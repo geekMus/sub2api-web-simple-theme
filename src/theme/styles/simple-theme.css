@@ -562,20 +562,51 @@ body:has(.st-root) {
 [data-reka-popper-content-wrapper]:has(> .ch-filter-popover) {
   z-index: 100000020 !important;
 }
+/* 根节点不滚动：头部/底部固定，只有内容区滚动 */
 .ch-filter-popover {
   display: flex;
   flex-direction: column;
   gap: 15px;
   width: min(340px, calc(100vw - 24px));
   max-height: min(70dvh, 520px);
-  overflow-y: auto;
+  overflow: hidden;
   padding: 14px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
   background: var(--st-bg) !important;
   box-shadow: var(--st-shadow-3);
 }
+.ch-filter-popover__head, .ch-filter-popover__foot { flex: none; }
+.ch-filter-popover__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+}
 .ch-filter-popover:focus { outline: none; }
+
+/* ---- ECharts 图表 tooltip：挂到 body，避免 canvas/面板裁切 ---- */
+.chart-echarts-tip {
+  position: relative;
+  box-sizing: border-box;
+  max-width: min(280px, calc(100vw - 40px));
+  padding: 9px 11px;
+  border: 1px solid var(--st-line-2);
+  border-radius: 8px;
+  background: var(--st-ink);
+  color: var(--st-bg);
+  box-shadow: var(--st-shadow-2);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chart-echarts-body { display: block; }
+.chart-echarts-tip__title { margin: 0 0 3px; font-size: 12px; font-weight: 600; }
+.chart-echarts-tip__row { display: flex; align-items: flex-start; gap: 6px; }
+.chart-echarts-tip__dot { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 2px; }
+.chart-echarts-tip__footer { margin-top: 5px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; opacity: 0.8; }
 
 /* ---- 统一 Popover / DropdownMenu 进离场动效 ----
    Reka 的浮层内容都挂在 [data-reka-popper-content-wrapper] 下；

@@ -107,6 +107,7 @@ function applyCustom() {
             </div>
           </div>
 
+          <div class="udr__body">
           <RangeCalendarRoot
             v-slot="{ grid, weekDays }"
             v-model="draft"
@@ -147,6 +148,7 @@ function applyCustom() {
               </RangeCalendarGridBody>
             </RangeCalendarGrid>
           </RangeCalendarRoot>
+          </div>
 
           <div class="udr__footer">
             <p class="udr__bounds">
@@ -182,10 +184,11 @@ function applyCustom() {
 /* Reka renders its content root in a portal, outside this component's scope. */
 :global(.udr__panel) {
   z-index: 46;
+  display: flex;
+  flex-direction: column;
   width: min(320px, calc(100vw - 24px));
   max-height: var(--reka-popover-content-available-height, 100dvh);
-  overscroll-behavior: contain;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--st-line-2);
   border-radius: var(--st-r-md);
   background: var(--st-bg);
@@ -193,12 +196,13 @@ function applyCustom() {
   box-shadow: var(--st-shadow-3);
   font-family: var(--st-font-body);
 }
-.udr__dates { display: grid; grid-template-columns: 1fr 1fr; background: var(--st-bg-soft); border-bottom: 1px solid var(--st-line); }
+.udr__dates { flex: none; display: grid; grid-template-columns: 1fr 1fr; background: var(--st-bg-soft); border-bottom: 1px solid var(--st-line); }
 .udr__date { display: grid; gap: 3px; min-width: 0; padding: 12px 14px; }
 .udr__date + .udr__date { border-inline-start: 1px solid var(--st-line); }
 .udr__label { color: var(--st-ink-2); font-size: 0.72rem; }
 .udr__date-value { color: var(--st-ink); font-size: 0.86rem; font-weight: 600; }
 
+.udr__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .udr__calendar { padding: 8px 12px 10px; }
 .udr__month { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .udr__month-label { font-size: 0.89rem; font-weight: 650; }

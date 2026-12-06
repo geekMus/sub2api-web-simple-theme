@@ -64,11 +64,26 @@
     <SegmentedControl
       class="keys__sortseg"
       :model-value="vm.sortValue"
-      :options="[{ value: 'desc', label: vm.c('usercore.keys.sortNewest') }, { value: 'asc', label: vm.c('usercore.keys.sortOldest') }, { value: 'concurrency', label: vm.c('usercore.keys.sortConcurrency') }]"
+      :options="[{ value: 'desc', label: vm.c('usercore.keys.sortNewest') }, { value: 'asc', label: vm.c('usercore.keys.sortOldest') }, { value: 'concurrency', label: vm.c('usercore.keys.sortConcurrency') }, { value: 'id', label: vm.lc('按 ID', 'By ID') }]"
       :label="vm.c('usercore.keys.sort')"
       @update:model-value="vm.onSortSelect"
     />
     <div class="keys__toolbar-end">
+      <SegmentedControl
+        class="keys__viewseg"
+        size="compact"
+        :model-value="vm.viewMode"
+        :options="[{ value: 'cards', label: vm.lc('卡片', 'Cards') }, { value: 'table', label: vm.lc('表格', 'Table') }]"
+        :label="vm.lc('视图模式', 'View mode')"
+        @update:model-value="vm.setViewMode"
+      >
+        <template #option="{ option }">
+          <span class="keys__viewseg-item">
+            <Icon :name="option.value === 'table' ? 'table' : 'cards'" size="xs" aria-hidden="true" />
+            <span>{{ option.label }}</span>
+          </span>
+        </template>
+      </SegmentedControl>
       <div class="keys__cols">
         <PopoverRoot v-model:open="showColumnDropdown">
           <PopoverTrigger as-child>
@@ -80,18 +95,30 @@
           </PopoverTrigger>
           <PopoverPortal>
             <PopoverContent class="keys__cols-menu" align="start" :side-offset="6" :collision-padding="12">
-              <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
-              <button
-                v-for="col in vm.toggleableColumns"
-                :key="col.key"
-                type="button"
-                class="keys__cols-item"
-                :aria-pressed="vm.isColumnVisible(col.key)"
-                @click="vm.toggleColumn(col.key)"
-              >
-                <span>{{ col.label }}</span>
-                <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
-              </button>
+              <div class="keys__cols-head">
+                <p class="keys__cols-title">{{ vm.c('usercore.keys.columnSettings') }} · {{ vm.columnsCount }}/{{ vm.allColumnsCount }}</p>
+                <button
+                  type="button"
+                  class="keys__cols-reset"
+                  :disabled="vm.columnsIsDefault"
+                  @click="vm.resetColumns()"
+                >
+                  {{ vm.lc('重置', 'Reset') }}
+                </button>
+              </div>
+              <div class="keys__cols-list">
+                <button
+                  v-for="col in vm.toggleableColumns"
+                  :key="col.key"
+                  type="button"
+                  class="keys__cols-item"
+                  :aria-pressed="vm.isColumnVisible(col.key)"
+                  @click="vm.toggleColumn(col.key)"
+                >
+                  <span>{{ col.label }}</span>
+                  <Icon v-if="vm.isColumnVisible(col.key)" name="check" size="sm" :stroke-width="2" class="keys__cols-check" />
+                </button>
+              </div>
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>

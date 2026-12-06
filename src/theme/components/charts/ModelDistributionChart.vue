@@ -29,10 +29,10 @@
       class="distribution-layout"
     >
       <div class="distribution-ring">
-        <Doughnut
-          :update-mode="themeUpdating ? 'none' : undefined"
-          :data="chartData"
-          :options="doughnutOptions"
+        <VChart
+          class="distribution-echart"
+          :option="doughnutOption"
+          autoresize
           role="img"
           :aria-label="t('admin.dashboard.modelDistribution')"
         />
@@ -44,6 +44,7 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="t('admin.dashboard.modelDistribution')"
       >
+        <div class="distribution-table-scroll">
         <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
@@ -56,7 +57,7 @@
             </tr>
           </thead>
           <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
-            <template v-for="(model, index) in displayModelStats" :key="model.model">
+            <template v-for="model in displayModelStats" :key="model.model">
               <tr
                 class="border-t chart-tr distribution-row"
                 :class="enableBreakdown ? 'cursor-pointer chart-tr--click' : ''"
@@ -70,7 +71,7 @@
                   <span class="distribution-series">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(index) }" aria-hidden="true"></span>
+                    <span v-if="showSeriesMarkers" class="distribution-series__dot" :style="{ backgroundColor: seriesColor(model.model) }" aria-hidden="true"></span>
                     <span class="distribution-series__name">{{ model.model }}</span>
                   </span>
                 </td>
@@ -102,6 +103,7 @@
             </template>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
     <div
@@ -123,7 +125,13 @@
     </div>
     <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="chart-body">
       <div class="chart-doughnut">
-        <Doughnut :update-mode="themeUpdating ? 'none' : undefined" :data="rankingChartData" :options="rankingDoughnutOptions" />
+        <VChart
+          class="distribution-echart"
+          :option="rankingDoughnutOption"
+          autoresize
+          role="img"
+          :aria-label="t('admin.dashboard.spendingRankingTitle')"
+        />
       </div>
       <div class="chart-tablewrap">
         <table class="chart-table">
@@ -179,19 +187,6 @@
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
 
-    <!-- Chart.js 的 canvas tooltip 会被画布边界裁切，这里改用 DOM 浮层 -->
-    <div
-      v-if="tooltipState"
-      class="chart-external-tooltip"
-      :style="tooltipStyle"
-      role="tooltip"
-    >
-      <p v-if="tooltipState.title" class="chart-external-tooltip__title">{{ tooltipState.title }}</p>
-      <div v-for="(line, index) in tooltipState.lines" :key="index" class="chart-external-tooltip__row">
-        <span class="chart-external-tooltip__dot" :style="{ backgroundColor: line.color }" aria-hidden="true"></span>
-        <span>{{ line.text }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -201,56 +196,28 @@ import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { use as useECharts } from 'echarts/core'
+import { sideTooltipPosition } from './positionTooltip'
+import { createSeriesColorMap } from './seriesColors'
+import { PieChart } from 'echarts/charts'
+import { TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import VChart from 'vue-echarts'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 
-ChartJS.register(ArcElement, Tooltip, Legend)
-
-// Chart.js 在配置 external 后仍会绘制 canvas 原生 tooltip，
-// 导致 hover 时出现「DOM tooltip + canvas tooltip」两份。
-// 这里用 beforeTooltipDraw 钩子取消原生绘制，只保留 DOM 浮层。
-const externalTooltipOnly = {
-  id: 'external-tooltip-only',
-  beforeTooltipDraw(chart: any) {
-    return chart?.options?.plugins?.tooltip?.external ? false : undefined
-  },
-}
-ChartJS.register(externalTooltipOnly)
+useECharts([PieChart, TooltipComponent, CanvasRenderer])
 
 const { t } = useI18n()
 
-interface ChartTooltipState {
-  title: string
-  lines: Array<{ text: string; color: string }>
-}
-const tooltipState = ref<ChartTooltipState | null>(null)
-const tooltipStyle = ref<Record<string, string>>({})
-
-function externalTooltipHandler(context: any): void {
-  const { chart, tooltip } = context
-  if (!tooltip || tooltip.opacity === 0) {
-    tooltipState.value = null
-    return
-  }
-  const lines: ChartTooltipState['lines'] = []
-  tooltip.body?.forEach((body: { lines?: string[] }, bodyIndex: number) => {
-    const color = tooltip.labelColors?.[bodyIndex]?.backgroundColor
-    for (const text of body.lines ?? []) {
-      lines.push({ text, color: typeof color === 'string' ? color : 'var(--st-brand)' })
-    }
-  })
-  const canvasRect = chart.canvas.getBoundingClientRect()
-  const halfWidth = 130
-  const x = canvasRect.left + tooltip.caretX
-  const y = canvasRect.top + tooltip.caretY
-  tooltipState.value = { title: tooltip.title?.[0] ?? '', lines }
-  tooltipStyle.value = {
-    left: `${Math.round(Math.min(Math.max(x, halfWidth + 8), window.innerWidth - halfWidth - 8))}px`,
-    top: `${Math.round(Math.max(y, 72))}px`,
-  }
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 const themeTick = ref(0)
@@ -370,24 +337,12 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = computed(() => [
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.danger,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3,
-  chartTokens.value.brandText,
-  chartTokens.value.brand,
-  chartTokens.value.ok,
-  chartTokens.value.warn,
-  chartTokens.value.ink2,
-  chartTokens.value.ink3
-])
+const seriesColorMap = computed(() =>
+  createSeriesColorMap(displayModelStats.value.map((model) => model.model), chartTokens.value),
+)
 
-function seriesColor(index: number) {
-  const colors = chartColors.value
-  return colors[index % colors.length]
+function seriesColor(name: string) {
+  return seriesColorMap.value.get(name) ?? chartTokens.value.ink3
 }
 
 const displayModelStats = computed(() => {
@@ -415,7 +370,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: displayModelStats.value.map((_, index) => seriesColor(index)),
+        backgroundColor: displayModelStats.value.map((model) => seriesColor(model.model)),
         borderWidth: 0
       }
     ]
@@ -427,13 +382,14 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.value.slice(0, props.rankingItems.length)
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
     data.push(otherRankingItem.value.actual_cost)
-    backgroundColor.push(chartTokens.value.ink3)
   }
+
+  const rankingColors = createSeriesColorMap(labels, chartTokens.value)
+  const backgroundColor = labels.map((label) => rankingColors.get(label) ?? chartTokens.value.ink3)
 
   return {
     labels,
@@ -478,64 +434,104 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      external: externalTooltipHandler,
-      backgroundColor: chartTokens.value.ink,
-      titleColor: chartTokens.value.bg,
-      bodyColor: chartTokens.value.bg,
-      borderColor: chartTokens.value.border,
-      borderWidth: 1,
-      padding: 10,
-      cornerRadius: 8,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${formattedValue} (${percentage}%)`
-        }
-      }
-    }
-  }
-}))
+function tooltipHtml(title: string, color: string, value: number, total: number, asCost: boolean): string {
+  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
+  const formatted = asCost ? `$${formatCost(value)}` : formatTokens(value)
+  return [
+    '<div class="chart-echarts-body">',
+    `<p class="chart-echarts-tip__title">${escapeHtml(title)}</p>`,
+    '<div class="chart-echarts-tip__row">',
+    `<span class="chart-echarts-tip__dot" style="background:${color}"></span>`,
+    `<span>${escapeHtml(formatted)} (${percentage}%)</span>`,
+    '</div>',
+    '</div>',
+  ].join('')
+}
 
-const rankingDoughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
+const doughnutOption = computed(() => {
+  const data = chartData.value
+  if (!data) return {}
+  const labels = data.labels
+  const values = data.datasets[0].data as number[]
+  const colors = data.datasets[0].backgroundColor as string[]
+  const total = values.reduce((sum, value) => sum + value, 0)
+  const asCost = props.metric === 'actual_cost'
+  return {
+    animation: !themeUpdating.value,
+    color: colors,
     tooltip: {
-      external: externalTooltipHandler,
+      trigger: 'item',
+      triggerOn: 'mousemove|click',
+      appendToBody: false,
+      confine: false,
+      position: sideTooltipPosition,
+      className: 'chart-echarts-tooltip',
       backgroundColor: chartTokens.value.ink,
-      titleColor: chartTokens.value.bg,
-      bodyColor: chartTokens.value.bg,
       borderColor: chartTokens.value.border,
       borderWidth: 1,
-      padding: 10,
-      cornerRadius: 8,
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          return `$${formatCost(value)} (${percentage}%)`
-        }
-      }
-    }
+      padding: 9,
+      borderRadius: 8,
+      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
+      formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, asCost),
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ['54%', '82%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 8, focus: 'self' },
+        blur: { itemStyle: { opacity: 0.45 } },
+        data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
+      },
+    ],
   }
-}))
+})
+
+const rankingDoughnutOption = computed(() => {
+  const data = rankingChartData.value
+  if (!data) return {}
+  const labels = data.labels
+  const values = data.datasets[0].data as number[]
+  const colors = data.datasets[0].backgroundColor as string[]
+  const total = values.reduce((sum, value) => sum + value, 0)
+  return {
+    animation: !themeUpdating.value,
+    color: colors,
+    tooltip: {
+      trigger: 'item',
+      triggerOn: 'mousemove|click',
+      appendToBody: false,
+      confine: false,
+      position: sideTooltipPosition,
+      className: 'chart-echarts-tooltip',
+      backgroundColor: chartTokens.value.ink,
+      borderColor: chartTokens.value.border,
+      borderWidth: 1,
+      padding: 9,
+      borderRadius: 8,
+      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
+      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
+      formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, true),
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ['54%', '82%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 8, focus: 'self' },
+        blur: { itemStyle: { opacity: 0.45 } },
+        data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
+      },
+    ],
+  }
+})
 
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
@@ -585,29 +581,6 @@ const formatCost = (value: number | null | undefined): string => {
 
 <style scoped>
 .chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.chart-external-tooltip {
-  position: fixed;
-  z-index: 80;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-width: min(280px, calc(100vw - 24px));
-  padding: 9px 11px;
-  border: 1px solid var(--st-line-2);
-  border-radius: 8px;
-  background: var(--st-ink);
-  color: var(--st-bg);
-  box-shadow: var(--st-shadow-2);
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  transform: translate(-50%, calc(-100% - 12px));
-  pointer-events: none;
-}
-.chart-external-tooltip__title { margin: 0 0 2px; font-size: 12px; font-weight: 600; }
-.chart-external-tooltip__row { display: flex; align-items: flex-start; gap: 6px; }
-.chart-external-tooltip__dot { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 2px; }
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .chart-box__title--mb { margin-bottom: 2px; }

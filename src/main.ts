@@ -8,6 +8,7 @@ import { updateFavicon } from '@/utils/branding'
 import { installAttribution } from '@/utils/attribution'
 import { isIOSDevice } from '@/utils/device'
 import { initializeTheme, syncStoredThemePreference } from '@/utils/theme-transition'
+import { getInstanceByDom } from 'echarts/core'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
@@ -70,6 +71,45 @@ async function bootstrap() {
   // 等待路由器完成初始导航后再挂载，避免竞态条件导致的空白渲染
   await router.isReady()
   app.mount('#app')
+
+  // ECharts 的 tooltip 与扇区高亮必须同生同灭：
+  // 直接对实例派发 hideTip + downplay，避免只藏了 DOM 浮层、反馈态还留着。
+  const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
+  const syncedCharts = new WeakSet<object>()
+
+  // vue-echarts 把实例挂在内部 .echarts-host 上，根节点上没有实例属性
+  const chartOf = (node: HTMLElement) =>
+    getInstanceByDom(node) ?? getInstanceByDom(node.querySelector<HTMLElement>('.echarts-host') as HTMLElement)
+
+  const dismissChartTooltips = (): void => {
+    document.querySelectorAll<HTMLElement>(CHART_SELECTOR).forEach((node) => {
+      const chart = chartOf(node)
+      if (!chart) return
+      chart.dispatchAction({ type: 'hideTip' })
+      chart.dispatchAction({ type: 'downplay' })
+    })
+  }
+
+  // 提示一旦隐藏（ECharts 自己收起也算），用原生 action 撤掉高亮，保证两者同生同灭。
+  const syncChartFeedback = (): void => {
+    document.querySelectorAll<HTMLElement>(CHART_SELECTOR).forEach((node) => {
+      const chart = chartOf(node)
+      if (!chart || syncedCharts.has(chart)) return
+      syncedCharts.add(chart)
+      chart.on('hideTip', () => { chart.dispatchAction({ type: 'downplay' }) })
+    })
+  }
+
+  syncChartFeedback()
+  document.addEventListener('pointerdown', syncChartFeedback, { capture: true, passive: true })
+  document.addEventListener('pointermove', syncChartFeedback, { capture: true, passive: true })
+  window.addEventListener('scroll', () => { syncChartFeedback(); dismissChartTooltips() }, { capture: true, passive: true })
+  // 点/按在图表之外：提示和反馈态一起收起
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Element | null
+    if (target?.closest(CHART_SELECTOR)) return
+    dismissChartTooltips()
+  }, { passive: true })
 }
 
 /** 启动失败时的最小兜底页：避免 #app 空白导致白屏且用户拿不到任何信息。 */
