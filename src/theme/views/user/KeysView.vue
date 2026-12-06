@@ -12,6 +12,8 @@
           @create="showCreateModal = true"
         />
 
+        <KeysTable v-else-if="viewMode === 'table'" :rows="apiKeys" :vm="keyCardVm" />
+
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <KeyCard
             v-for="row in apiKeys"
@@ -658,6 +660,7 @@ import type { UserAvailableChannel } from '@/api/channels'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import KeysToolbar from './keys/KeysToolbar.vue'
 import KeyCard from './keys/KeyCard.vue'
+import KeysTable from './keys/KeysTable.vue'
 import KeysEmptyState from './keys/KeysEmptyState.vue'
 import BulkEditKeysModal from '@/theme/components/keys/BulkEditKeysModal.vue'
 import QuickImportDialog from '@/theme/components/keys/QuickImportDialog.vue'
@@ -1782,10 +1785,27 @@ const onSortSelect = (value: string | number | boolean | null) => {
   else handleSort('created_at', value === 'asc' ? 'asc' : 'desc')
 }
 
+/** 视图模式：默认卡片，可切换表格；记住上次选择 */
+const VIEW_MODE_KEY = 'st-keys-view'
+const viewMode = ref<'cards' | 'table'>(readStoredViewMode())
+function readStoredViewMode(): 'cards' | 'table' {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === 'table' ? 'table' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+function setViewMode(mode: 'cards' | 'table') {
+  viewMode.value = mode
+  try { localStorage.setItem(VIEW_MODE_KEY, mode) } catch { /* 存不了就用本次会话的值 */ }
+}
+
 const keysToolbarVm = {
   t,
   c,
   lc,
+  get viewMode() { return viewMode.value },
+  setViewMode,
   get total() { return pagination.value.total },
   get hasKeys() { return apiKeys.value.length > 0 },
   get allSelected() { return allSelected.value },

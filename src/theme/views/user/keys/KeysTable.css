@@ -1,0 +1,56 @@
+/* 表格视图：表头吸顶、内容区滚动，窄屏横向滚动 */
+.keys-table { padding: 0; overflow: hidden; }
+.keys-table__scroll { max-height: min(64dvh, 640px); overflow: auto; }
+.keys-table__table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+  color: var(--st-ink-2);
+}
+.keys-table__table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 9px 10px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-3);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+.keys-table__table > tbody > tr > td {
+  padding: 9px 10px;
+  border-top: 1px solid var(--st-line);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.keys-table__table > tbody > tr:hover > td { background: var(--st-bg-soft); }
+.keys-table__row--off > td { color: var(--st-ink-3); }
+.keys-table__th--select, .keys-table__td--select { width: 36px; padding-inline: 10px 4px !important; }
+/* 操作列吸右：横向滚动时始终可见 */
+.keys-table__th--actions, .keys-table__td--actions {
+  position: sticky;
+  right: 0;
+  text-align: end;
+  background: var(--st-bg);
+  box-shadow: -1px 0 0 var(--st-line);
+}
+.keys-table__table > thead > tr > th.keys-table__th--actions { background: var(--st-bg-soft); z-index: 3; }
+.keys-table__table > tbody > tr:hover > td.keys-table__td--actions { background: var(--st-bg-soft); }
+.keys-table__th--num, .keys-table__td--num { text-align: end; }
+.keys-table__td--name { max-width: 240px; }
+.keys-table__name {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  color: var(--st-ink);
+  font-weight: 550;
+}
+.keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.keys-table__rl { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; margin-inline-start: 8px; }
+.keys-table__rl-item { color: var(--st-ink-3); font-size: 0.72rem; }

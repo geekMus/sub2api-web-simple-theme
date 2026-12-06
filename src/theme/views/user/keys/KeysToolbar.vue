@@ -69,6 +69,14 @@
       @update:model-value="vm.onSortSelect"
     />
     <div class="keys__toolbar-end">
+      <SegmentedControl
+        class="keys__viewseg"
+        size="compact"
+        :model-value="vm.viewMode"
+        :options="[{ value: 'cards', label: vm.lc('卡片', 'Cards') }, { value: 'table', label: vm.lc('表格', 'Table') }]"
+        :label="vm.lc('视图模式', 'View mode')"
+        @update:model-value="vm.setViewMode"
+      />
       <div class="keys__cols">
         <PopoverRoot v-model:open="showColumnDropdown">
           <PopoverTrigger as-child>
