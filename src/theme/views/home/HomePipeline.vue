@@ -1,5 +1,9 @@
 <template>
   <section id="pipeline" class="home-pipeline">
+    <div class="home-pipeline__bg" aria-hidden="true">
+      <img src="/home/cap-channels.webp" alt="" loading="lazy" />
+    </div>
+
     <div class="home-pipeline__sticky">
       <div class="home-shell">
         <p class="home-eyebrow home-reveal">{{ c('home.pipelineEyebrow') }}</p>

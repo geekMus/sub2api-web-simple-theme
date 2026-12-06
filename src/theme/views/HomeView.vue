@@ -13,30 +13,29 @@
     <div v-else v-html="homeContentHtml"></div>
   </div>
 
-  <!-- 默认首页：营销页布局 + 滚动绑定动效（不是控制台外壳） -->
-  <div v-else ref="rootRef" class="st-root st-root--user-palette home">
-    <HomeTopBar :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
-    <main>
+  <!-- 默认首页：沿用原顶栏与外壳，只把内容换成滚动叙事 -->
+  <UserShell v-else>
+    <div ref="rootRef" class="home">
       <HomeHero :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
-      <HomeModels />
+      <HomeSequence />
       <HomePipeline />
       <HomeCapabilities />
       <HomeMetrics />
       <HomeCta :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
-    </main>
-  </div>
+    </div>
+  </UserShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
+import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useScrollReveal } from '@/theme/composables/useScrollReveal'
 import { sanitizeUrl } from '@/utils/url'
-import HomeTopBar from './home/HomeTopBar.vue'
 import HomeHero from './home/HomeHero.vue'
-import HomeModels from './home/HomeModels.vue'
+import HomeSequence from './home/HomeSequence.vue'
 import HomePipeline from './home/HomePipeline.vue'
 import HomeCapabilities from './home/HomeCapabilities.vue'
 import HomeMetrics from './home/HomeMetrics.vue'

@@ -5,9 +5,14 @@
       <h2 class="home-h2 home-reveal">{{ c('home.capsTitle') }}</h2>
 
       <div class="home-caps__list">
-        <article v-for="(cap, index) in caps" :key="index" class="home-cap home-reveal" :style="{ '--i': index }">
-          <h3 class="home-cap__title">{{ cap.title }}</h3>
-          <p class="home-cap__body">{{ cap.body }}</p>
+        <article v-for="cap in caps" :key="cap.title" class="home-cap home-reveal">
+          <div class="home-cap__media">
+            <img :src="cap.image" :alt="''" loading="lazy" />
+          </div>
+          <div class="home-cap__body">
+            <h3 class="home-cap__title">{{ cap.title }}</h3>
+            <p class="home-cap__text">{{ cap.text }}</p>
+          </div>
         </article>
       </div>
     </div>
@@ -21,10 +26,8 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 const { c } = useSimpleCopy()
 
 const caps = computed(() => [
-  { title: c('home.cap1t'), body: c('home.cap1b') },
-  { title: c('home.cap2t'), body: c('home.cap2b') },
-  { title: c('home.cap3t'), body: c('home.cap3b') },
-  { title: c('home.cap4t'), body: c('home.cap4b') },
-  { title: c('home.cap5t'), body: c('home.cap5b') },
+  { title: c('home.cap1t'), text: c('home.cap1b'), image: '/home/cap-keys.webp' },
+  { title: c('home.cap2t'), text: c('home.cap2b'), image: '/home/cap-quota.webp' },
+  { title: c('home.cap3t'), text: c('home.cap3b'), image: '/home/cap-channels.webp' },
 ])
 </script>

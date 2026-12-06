@@ -13,6 +13,7 @@
   <footer class="home-footer">
     <div class="home-shell home-footer__inner">
       <span>{{ siteName }}</span>
+      <span class="home-footer__note">{{ c('home.aiNote') }}</span>
       <span class="st-num">© {{ year }}</span>
     </div>
   </footer>
