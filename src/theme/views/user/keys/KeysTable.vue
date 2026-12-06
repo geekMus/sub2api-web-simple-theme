@@ -159,9 +159,6 @@
                       <span class="keys-table__muted">{{ vm.t('keys.quota') }}:</span>
                       <span :class="['keys-table__strong', quotaClass(row)]">${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}</span>
                     </div>
-                    <span class="keys-table__bar">
-                      <span class="keys-table__bar-fill" :class="quotaClass(row)" :style="{ width: Math.min(((row.quota_used ?? 0) / row.quota) * 100, 100) + '%' }"></span>
-                    </span>
                   </div>
                 </div>
               </template>
@@ -174,7 +171,7 @@
                       <span class="keys-table__muted">{{ w.key }}</span>
                       <span :class="['keys-table__strong', limitClass(w)]">${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}</span>
                     </span>
-                    <span class="keys-table__bar">
+                    <span v-if="(w.used ?? 0) > 0" class="keys-table__bar">
                       <span class="keys-table__bar-fill" :class="limitClass(w)" :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"></span>
                     </span>
                     <span v-if="vm.formatResetTime(w.resetAt)" class="keys-table__rl-reset">⟳ {{ vm.formatResetTime(w.resetAt) }}</span>
