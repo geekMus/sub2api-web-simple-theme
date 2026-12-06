@@ -71,41 +71,46 @@
 .keys-table__icon-btn--done { color: var(--st-ok); }
 
 /* 分组：徽标 + 箭头，四态反馈（常态 / hover / 打开 / 键盘聚焦） */
+/* 分组：做成和筛选下拉一致的「选择器」——常驻描边 + 右侧箭头，一眼能看出可点开 */
 .keys-table__group-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  margin-inline-start: -8px;
-  border: 1px solid transparent;
+  max-width: 240px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--st-line-2);
   border-radius: var(--st-r-sm);
-  background: none;
+  background: var(--st-bg);
   color: var(--st-ink-2);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
-    box-shadow var(--st-t-fast) var(--st-ease);
+  transition: border-color var(--st-t-fast) var(--st-ease), box-shadow var(--st-t-fast) var(--st-ease),
+    background-color var(--st-t-fast) var(--st-ease);
 }
-.keys-table__group-btn:hover { background: var(--st-bg-soft); border-color: var(--st-line); }
-/* 打开：描边 + 浅底 + 箭头翻转，和常态一眼能区分 */
-.keys-table__group-btn--open {
-  background: var(--st-bg-soft);
-  border-color: var(--st-line-2);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-brand) 18%, transparent);
+.keys-table__group-btn:hover { border-color: var(--st-ink-3); background: var(--st-bg-soft); }
+/* 打开：品牌色描边 + 光环，和常态一眼能区分 */
+.keys-table__group-btn--open,
+.keys-table__group-btn--open:hover {
+  background: var(--st-bg);
+  border-color: var(--st-brand);
+  box-shadow: 0 0 0 3px var(--st-brand-soft);
 }
 .keys-table__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
-.keys-table__group-btn:disabled { cursor: default; opacity: 0.7; }
-/* 箭头：常态弱化，hover 提亮，打开时翻上去并换成品牌色 */
+.keys-table__group-btn:disabled { cursor: default; opacity: 0.6; }
+/* 徽标在选择器里不再自带底色，避免「框里再套一个色块」；平台色只留在图标和文字上 */
+.keys-table__group-btn :deep(> span:first-child) { background: transparent; padding: 0; border-radius: 0; }
+.keys-table__group-btn :deep(> span:first-child > span:last-child) { opacity: 0.85; }
+/* 箭头：贴右、常态可见，打开时翻上去并换成品牌色 */
 .keys-table__group-caret {
+  flex: none;
+  margin-inline-start: auto;
   color: var(--st-ink-3);
-  opacity: 0.45;
-  transition: transform var(--st-t-fast) var(--st-ease), opacity var(--st-t-fast) var(--st-ease),
-    color var(--st-t-fast) var(--st-ease);
+  transition: transform var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
-.keys-table__group-btn:hover .keys-table__group-caret { opacity: 1; color: var(--st-ink-2); }
-/* 打开态要压过 hover（同为 hover 时仍显示品牌色） */
+.keys-table__group-btn:hover .keys-table__group-caret { color: var(--st-ink-2); }
 .keys-table__group-btn--open .keys-table__group-caret,
-.keys-table__group-btn--open:hover .keys-table__group-caret { opacity: 1; color: var(--st-brand-text); transform: rotate(180deg); }
+.keys-table__group-btn--open:hover .keys-table__group-caret { color: var(--st-brand-text); transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
   .keys-table__group-btn, .keys-table__group-caret { transition: none; }
 }

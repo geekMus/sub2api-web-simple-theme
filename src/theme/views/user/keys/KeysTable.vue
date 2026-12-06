@@ -83,6 +83,7 @@
                         :peak-start="row.group.peak_start"
                         :peak-end="row.group.peak_end"
                         :peak-rate-multiplier="row.group.peak_rate_multiplier"
+                        truncate
                       />
                       <span v-else class="keys-table__muted">{{ vm.t('keys.noGroup') }}</span>
                       <Icon name="chevronDown" size="xs" class="keys-table__group-caret" aria-hidden="true" />
