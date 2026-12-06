@@ -610,3 +610,11 @@
 
 /* 速率限制未启用时，标题靠左、状态徽章靠右，只占一行。 */
 .keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
+
+/* ---- 触控目标：移动端不小于 44px ---- */
+@media (max-width: 899px) {
+  .keys__sk-copy { width: 44px; height: 44px; }
+  .keys__quick-import { min-height: 44px; }
+  .keys__action { min-width: 44px; }
+  .keys-groups__item { min-height: 44px; align-items: center; }
+}
