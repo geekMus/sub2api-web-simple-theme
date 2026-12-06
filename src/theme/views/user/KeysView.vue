@@ -1961,10 +1961,21 @@ const keyCardVm = {
 }
 
 /** 表格视图：在卡片 vm 基础上补上列定义、排序与表格专用动作 */
-const keysTableVm = {
-  ...keyCardVm,
-  get columns() { return tableColumns.value },
-  get userGroupRates() { return userGroupRates.value },
-}
+/**
+ * 表格视图 vm：必须用 Proxy 转发到 keyCardVm，
+ * 直接展开会把 getter 求值成静态快照（分组弹层、用量、复制状态都不再更新）。
+ */
+const keysTableVm = new Proxy(
+  {
+    get columns() { return tableColumns.value },
+    get userGroupRates() { return userGroupRates.value },
+  } as Record<string, any>,
+  {
+    get(target, key) {
+      if (typeof key === 'string' && key in target) return target[key]
+      return (keyCardVm as Record<string, any>)[key as string]
+    },
+  },
+)
 </script>
 <style scoped src="./KeysView.css"></style>

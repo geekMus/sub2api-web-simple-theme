@@ -64,6 +64,7 @@
                     <button
                       type="button"
                       class="keys-table__group-btn"
+                      :class="{ 'keys-table__group-btn--open': vm.groupSelectorKeyId === row.id }"
                       :ref="(el: any) => vm.setGroupButtonRef(row.id, el)"
                       :title="vm.t('keys.clickToChangeGroup')"
                       :disabled="vm.isKeyPending(row.id, 'group')"
