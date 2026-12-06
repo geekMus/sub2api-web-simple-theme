@@ -52,6 +52,7 @@
 .keys__quota-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--st-ink-2); }
 
 /* 无限滚动的哨兵与状态提示 */
+.keys__pagination { margin-top: 12px; }
 .keys__loadmore { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-top: 6px; }
 .keys__loadmore-text {
   display: inline-flex; align-items: center; gap: 8px;

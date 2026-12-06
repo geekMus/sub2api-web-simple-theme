@@ -23,8 +23,19 @@
           />
         </div>
 
+        <!-- 表格模式：分页器（表格不做无限滚动） -->
+        <div v-if="viewMode === 'table' && apiKeys.length > 0" class="keys__pagination">
+          <Pagination
+            :page="pagination.page"
+            :total="pagination.total"
+            :page-size="pagination.page_size"
+            @update:page="onTablePageChange"
+            @update:page-size="onTablePageSizeChange"
+          />
+        </div>
+
         <!-- 无限滚动：哨兵滚进视口就自动取下一页 -->
-        <div v-if="apiKeys.length > 0" ref="loadMoreSentinel" class="keys__loadmore" aria-live="polite">
+        <div v-if="apiKeys.length > 0 && viewMode === 'cards'" ref="loadMoreSentinel" class="keys__loadmore" aria-live="polite">
           <span v-if="loadingMore" class="keys__loadmore-text">
             <span class="keys__loadmore-spin" aria-hidden="true"></span>
             {{ lc('加载更多…', 'Loading more…') }}
@@ -639,7 +650,8 @@
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
+import Pagination from '@/theme/components/common/Pagination.vue'
 import { useKeyColumns } from '@/theme/composables/useKeyColumns'
 import { formatRemainingTime } from '@/theme/utils/relativeTime'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
@@ -874,7 +886,7 @@ async function bulkSetStatus(): Promise<void> {
       )
     }
     selectedIds.value = []
-    await loadApiKeys({ preserveLoaded: true })
+    await reloadKeys({ preserveLoaded: true })
   } finally {
     bulkBusy.value = ''
   }
@@ -905,7 +917,7 @@ async function bulkDelete(): Promise<void> {
       appStore.showSuccess(lc(`已删除 ${ok} 个密钥`, `Deleted ${ok} keys`))
       selectedIds.value = []
     }
-    await loadApiKeys({ preserveLoaded: true })
+    await reloadKeys({ preserveLoaded: true })
   } finally {
     bulkBusy.value = ''
     showBulkDeleteDialog.value = false
@@ -926,7 +938,7 @@ const handleSelectionChange = (ids: Array<string | number>) => {
 const handleBulkUpdated = (succeededIds: number[]) => {
   const succeeded = new Set(succeededIds)
   selectedIds.value = selectedIds.value.filter((id) => !succeeded.has(id))
-  loadApiKeys({ preserveLoaded: true })
+  reloadKeys({ preserveLoaded: true })
 }
 
 const groups = ref<Group[]>([])
@@ -1097,7 +1109,7 @@ const statusFilterOptions = computed(() => [
 const onFilterChange = () => {
   selectedIds.value = []
   pagination.value.page = 1
-  loadApiKeys()
+  reloadKeys()
 }
 
 /** 空状态「清除筛选」：清空三个筛选条件后重新加载 */
@@ -1385,11 +1397,60 @@ const loadPublicSettings = async () => {
   }
 }
 
+/** 表格模式：按页加载并替换列表（表格不做无限滚动） */
+const loadTablePage = async (page: number) => {
+  abortController?.abort()
+  const controller = new AbortController()
+  abortController = controller
+  const { signal } = controller
+  loading.value = true
+  usageLoading.value = false
+  listEpoch += 1
+  const epoch = listEpoch
+  try {
+    const response = await keysAPI.list(page, pagination.value.page_size, buildListFilters(), { signal })
+    if (signal.aborted || epoch !== listEpoch) return
+    apiKeys.value = response.items
+    pagination.value.page = page
+    pagination.value.total = response.total
+    pagination.value.pages = response.pages
+    reachedEnd.value = true
+    handleSelectionChange([])
+    usageLoading.value = apiKeys.value.length > 0
+    if (apiKeys.value.length > 0) {
+      void loadUsageStats(apiKeys.value.map((k) => k.id), signal)
+    }
+  } catch (error) {
+    if (!isAbortError(error)) appStore.showError(t('keys.failedToLoad'))
+  } finally {
+    if (abortController === controller) loading.value = false
+  }
+}
+
+/** 统一刷新入口：卡片走无限滚动窗口，表格走单页 */
+const reloadKeys = (options: { preserveLoaded?: boolean } = {}) => {
+  if (viewMode.value === 'table') {
+    return loadTablePage(options.preserveLoaded ? pagination.value.page : 1)
+  }
+  return loadApiKeys(options)
+}
+
+const onTablePageChange = (page: number) => {
+  void loadTablePage(page)
+}
+
+const onTablePageSizeChange = (size: number) => {
+  pagination.value.page_size = size
+  setPersistedPageSize(size)
+  void loadTablePage(1)
+}
+
 /**
  * 加载下一页并追加。
  * 不再提供页码/每页条数控件——密钥列表通常只有个位数，翻页器纯属噪音。
  */
 const loadMoreKeys = async () => {
+  if (viewMode.value === 'table') return
   if (loading.value || loadingMore.value || !hasMore.value) return
   loadingMore.value = true
   const epoch = listEpoch
@@ -1422,6 +1483,7 @@ const loadMoreKeys = async () => {
 
 /** 哨兵是否已进入视口下方 240px 的安全区 */
 function maybeLoadMore() {
+  if (viewMode.value === 'table') return
   const el = loadMoreSentinel.value
   if (!el) return
   const rect = el.getBoundingClientRect()
@@ -1430,6 +1492,7 @@ function maybeLoadMore() {
 
 let scrollRaf = 0
 function onListScroll() {
+  if (viewMode.value === 'table') return
   if (scrollRaf) return
   scrollRaf = requestAnimationFrame(() => {
     scrollRaf = 0
@@ -1442,7 +1505,7 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.value.sort_by = key
   sortState.value.sort_order = order
   pagination.value.page = 1
-  loadApiKeys()
+  reloadKeys()
 }
 
 const editKey = (key: ApiKey) => {
@@ -1480,7 +1543,7 @@ const toggleKeyStatus = async (key: ApiKey) => {
     appStore.showSuccess(
       newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess')
     )
-    loadApiKeys({ preserveLoaded: true })
+    reloadKeys({ preserveLoaded: true })
   } catch (error) {
     appStore.showError(t('keys.failedToUpdateStatus'))
   } finally {
@@ -1562,7 +1625,7 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
-    loadApiKeys({ preserveLoaded: true })
+    reloadKeys({ preserveLoaded: true })
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
   } finally {
@@ -1667,7 +1730,7 @@ const handleSubmit = async () => {
       }
     }
     closeModals()
-    loadApiKeys({ preserveLoaded: true })
+    reloadKeys({ preserveLoaded: true })
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToSave')))
     // Don't advance tour on error
@@ -1691,7 +1754,7 @@ const handleDelete = async () => {
     await keysAPI.delete(target.id)
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
-    loadApiKeys({ preserveLoaded: true })
+    reloadKeys({ preserveLoaded: true })
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToDelete')))
   } finally {
@@ -1777,7 +1840,7 @@ const resetRateLimitUsage = async () => {
     await keysAPI.update(selectedKey.value.id, { reset_rate_limit_usage: true })
     appStore.showSuccess(t('keys.rateLimitResetSuccess'))
     // Refresh key data
-    await loadApiKeys({ preserveLoaded: true })
+    await reloadKeys({ preserveLoaded: true })
     // Update the editing key with fresh data
     const refreshedKey = apiKeys.value.find(k => k.id === selectedKey.value!.id)
     if (refreshedKey) {
@@ -1831,7 +1894,7 @@ onMounted(() => {
     sortState.value.sort_by = 'id'
     sortState.value.sort_order = 'asc'
   }
-  loadApiKeys()
+  reloadKeys()
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
@@ -1850,7 +1913,7 @@ onUnmounted(() => {
 })
 const setFilterSearch = (value: string) => { filterSearch.value = value }
 const clearSelection = () => { selectedIds.value = [] }
-const refreshKeys = () => { loadApiKeys({ preserveLoaded: true }) }
+const refreshKeys = () => { reloadKeys({ preserveLoaded: true }) }
 const openCreate = () => { showCreateModal.value = true }
 const onSortSelect = (value: string | number | boolean | null) => {
   if (value === 'concurrency') handleSort('current_concurrency', 'asc')
@@ -1871,8 +1934,12 @@ function readStoredViewMode(): 'cards' | 'table' {
 function setViewMode(mode: 'cards' | 'table') {
   viewMode.value = mode
   try { localStorage.setItem(VIEW_MODE_KEY, mode) } catch { /* 存不了就用本次会话的值 */ }
-  // 表格默认按 ID 顺序展示
-  if (mode === 'table' && sortState.value.sort_by !== 'id') handleSort('id', 'asc')
+  // 表格默认按 ID 顺序展示；两种模式的数据加载方式不同，切过去要重新取数
+  if (mode === 'table' && sortState.value.sort_by !== 'id') {
+    handleSort('id', 'asc')
+    return
+  }
+  void reloadKeys()
 }
 
 const keysToolbarVm = {
@@ -1905,7 +1972,7 @@ const keysToolbarVm = {
   },
   onSortSelect,
   get columnsCount() { return viewMode.value === 'table' ? tableColumns.value.length : columns.value.length },
-  get allColumnsCount() { return viewMode.value === 'table' ? allColumns.value.length : allColumns.value.length },
+  get allColumnsCount() { return allColumns.value.length },
   get toggleableColumns() { return viewMode.value === 'table' ? tableToggleableColumns.value : toggleableColumns.value },
   isColumnVisible: (key: string) => (viewMode.value === 'table' ? isTableColumnVisible(key) : isColumnVisible(key)),
   toggleColumn: (key: string) => (viewMode.value === 'table' ? toggleTableColumn(key) : toggleColumn(key)),
