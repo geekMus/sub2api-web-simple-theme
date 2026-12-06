@@ -83,7 +83,6 @@
                         :peak-rate-multiplier="row.group.peak_rate_multiplier"
                       />
                       <span v-else class="keys-table__muted">{{ vm.t('keys.noGroup') }}</span>
-                      <span class="keys-table__group-hint">{{ vm.t('keys.selectGroup') }}</span>
                       <Icon name="chevronDown" size="xs" class="keys-table__group-caret" aria-hidden="true" />
                     </button>
                   </PopoverTrigger>

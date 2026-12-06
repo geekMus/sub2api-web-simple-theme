@@ -101,8 +101,10 @@
 }
 .keys-table__group-btn:hover { background: var(--st-bg-soft); }
 .keys-table__group-btn--open { background: var(--st-bg-soft); }
-.keys-table__group-hint { color: var(--st-ink-3); font-size: 0.72rem; }
-.keys-table__group-caret { color: var(--st-ink-3); }
+/* 只留一个弱化的箭头表示可点开，hover 时提亮；不再写「选择分组」文案 */
+.keys-table__group-caret { color: var(--st-ink-3); opacity: 0.45; transition: opacity var(--st-t-fast) var(--st-ease); }
+.keys-table__group-btn:hover .keys-table__group-caret,
+.keys-table__group-btn--open .keys-table__group-caret { opacity: 1; color: var(--st-ink-2); }
 
 /* 并发 / 状态 */
 .keys-table__pill {
