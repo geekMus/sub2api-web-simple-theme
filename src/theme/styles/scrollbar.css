@@ -94,6 +94,11 @@ html:has(body .st-root) ::-webkit-scrollbar-button {
   }
 }
 
+/* ---------- 只隐藏横向滚动条（保留纵向） ----------
+   触屏横滑表格用：横向靠手指滑动，纵向滚动条仍按规范露在内容区。 */
+html:has(body .st-root) .st-scrollbar-none-x::-webkit-scrollbar { height: 0 !important; }
+.st-scrollbar-none-x::-webkit-scrollbar { height: 0; }
+
 /* ---------- 隐藏滚动条（保留滚动能力） ----------
    横向标签条、筛选横滑条等需要视觉隐藏时统一用这个类，
    禁止在组件里各自写 scrollbar-width: none / ::-webkit-scrollbar。 */
