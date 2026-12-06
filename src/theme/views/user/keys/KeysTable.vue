@@ -173,7 +173,7 @@
                       <span class="keys-table__muted">{{ w.key }}</span>
                       <span :class="['keys-table__strong', limitClass(w)]">${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}</span>
                     </span>
-                    <span v-if="(w.used ?? 0) > 0" class="keys-table__bar">
+                    <span class="keys-table__bar">
                       <span class="keys-table__bar-fill" :class="limitClass(w)" :style="{ width: Math.min((((w.used ?? 0) / (w.limit || 1)) * 100), 100) + '%' }"></span>
                     </span>
                     <span v-if="vm.formatResetTime(w.resetAt)" class="keys-table__rl-reset">⟳ {{ vm.formatResetTime(w.resetAt) }}</span>
