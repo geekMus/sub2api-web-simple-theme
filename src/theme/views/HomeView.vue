@@ -19,7 +19,7 @@
       <HomeHero :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
       <HomeMarquee />
       <HomeBento />
-      <HomeTour />
+      <HomeFlow />
       <HomeCta :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
     </div>
   </UserShell>
@@ -36,7 +36,7 @@ import { sanitizeUrl } from '@/utils/url'
 import HomeHero from './home/HomeHero.vue'
 import HomeMarquee from './home/HomeMarquee.vue'
 import HomeBento from './home/HomeBento.vue'
-import HomeTour from './home/HomeTour.vue'
+import HomeFlow from './home/HomeFlow.vue'
 import HomeCta from './home/HomeCta.vue'
 import DOMPurify from 'dompurify'
 
