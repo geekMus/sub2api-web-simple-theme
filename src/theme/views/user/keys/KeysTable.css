@@ -47,11 +47,12 @@
 
 /* 单元格通用件 */
 .keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-.keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 550; }
+/* 名称与其它单元格同为常规字重，只用字色区分层级（原版是 font-medium，这里不加粗） */
+.keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 400; }
 .keys-table__id { color: var(--st-ink-3); font-size: 0.74rem; }
 .keys-table__code { font-family: var(--st-font-mono); font-size: 0.76rem; color: var(--st-ink-2); }
 .keys-table__muted { color: var(--st-ink-3); }
-.keys-table__strong { color: var(--st-ink); font-weight: 550; }
+.keys-table__strong { color: var(--st-ink); font-weight: 500; }
 .keys-table__danger { color: var(--st-danger); }
 .keys-table__shield { color: var(--st-brand-text); }
 .keys-table__icon-btn {
