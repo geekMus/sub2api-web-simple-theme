@@ -53,6 +53,21 @@
 
 /* 无限滚动的哨兵与状态提示 */
 .keys__pagination { margin-top: 12px; }
+
+/* ---- 桌面端：整页按视口高度做 flex 布局，表格占满剩余空间 ----
+   高度完全由 CSS 推导：视口高度 − 外壳顶栏偏移（--cc-desktop-top）− 底部内边距（--cc-top-inset），
+   表格卡片 flex: 1 撑开，内容超出时在表格内部滚动。 */
+@media (min-width: 900px) {
+  .keys {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--cc-desktop-top, 0px) - var(--cc-top-inset, 0px));
+    min-height: 560px;
+  }
+  .keys__inner { flex: 1 1 auto; min-height: 0; }
+  .keys :deep(.keys-table) { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column; }
+  .keys :deep(.keys-table__scroll) { flex: 1 1 auto; min-height: 0; max-height: none; }
+}
 .keys__loadmore { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-top: 6px; }
 .keys__loadmore-text {
   display: inline-flex; align-items: center; gap: 8px;

@@ -1,5 +1,5 @@
 <template>
-  <div ref="wrapRef" class="keys-table st-card" :class="{ 'keys-table--fill': fill }" role="region" :aria-label="vm.t('nav.apiKeys')">
+  <div ref="wrapRef" class="keys-table st-card" role="region" :aria-label="vm.t('nav.apiKeys')">
     <div ref="scrollRef" class="keys-table__scroll">
       <table class="keys-table__table st-num">
         <thead>
@@ -267,7 +267,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
@@ -275,7 +275,7 @@ import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 import { usePopoverFocusGuard } from '@/theme/composables/usePopoverFocusGuard'
 
-const props = defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
 
 /** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
 const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
@@ -297,9 +297,6 @@ function limitClass(w: Record<string, any>): string {
   return 'keys-table__level--ok'
 }
 
-/** 桌面端让表格卡片占满剩余视口高度（内容超出时在表格内部滚动） */
-const fill = ref(false)
-
 const wrapRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 let observer: ResizeObserver | null = null
@@ -314,27 +311,8 @@ function syncScrollMask(): void {
   wrap.style.setProperty('--keys-scrollbar', Math.max(0, scroller.offsetWidth - scroller.clientWidth) + 'px')
 }
 
-/** 桌面端：把卡片高度设成「视口底部 − 分页器 − 底部留白」，让表格占满剩余空间 */
-function syncTableHeight(): void {
-  const wrap = wrapRef.value
-  if (!wrap) return
-  const desktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches
-  if (!desktop) {
-    fill.value = false
-    wrap.style.removeProperty('--keys-table-h')
-    return
-  }
-  const pager = document.querySelector<HTMLElement>('.keys__pagination')
-  const pagerHeight = pager ? pager.getBoundingClientRect().height + 16 : 0
-  const available = window.innerHeight - wrap.getBoundingClientRect().top - pagerHeight - 24
-  const height = Math.max(260, Math.round(available))
-  fill.value = true
-  wrap.style.setProperty('--keys-table-h', `${height}px`)
-}
-
 function syncLayout(): void {
   syncScrollMask()
-  syncTableHeight()
 }
 
 onMounted(() => {
@@ -342,13 +320,10 @@ onMounted(() => {
   observer = new ResizeObserver(syncLayout)
   if (wrapRef.value) observer.observe(wrapRef.value)
   if (scrollRef.value) observer.observe(scrollRef.value)
-  window.addEventListener('resize', syncLayout, { passive: true })
 })
-watch(() => props.rows.length, () => { requestAnimationFrame(syncLayout) })
 onBeforeUnmount(() => {
   observer?.disconnect()
   observer = null
-  window.removeEventListener('resize', syncLayout)
 })
 </script>
 
