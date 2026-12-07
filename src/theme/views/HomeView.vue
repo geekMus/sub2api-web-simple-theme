@@ -26,7 +26,6 @@
           <div class="hero__cta">
             <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
               {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
-              <span class="hero__arrow" aria-hidden="true">→</span>
             </router-link>
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
           </div>

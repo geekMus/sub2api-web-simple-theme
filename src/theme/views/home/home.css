@@ -12,8 +12,10 @@
   isolation: isolate;
   display: flex;
   align-items: center;
+  /* 用 svh（最小视口高度）：移动端地址栏收放时 100dvh 会变，首屏跟着长高、
+     下方内容被整体推下去，向下滚动时就会「跳一下」。svh 恒定，布局不动。 */
   min-height: calc(100vh - 61px);
-  min-height: calc(100dvh - 61px);
+  min-height: calc(100svh - 61px);
   padding-block: clamp(24px, 4vh, 56px);
   overflow: clip;
 }
@@ -52,8 +54,6 @@
 .hero__sub { font-family: var(--st-font-display); font-size: clamp(1.6rem, 3.3vw, 2.7rem); font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; color: var(--st-brand-text); }
 .hero__line { margin: 0; max-width: 48ch; font-size: clamp(1rem, 1.2vw, 1.1rem); line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
 .hero__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
-.hero__arrow { display: inline-block; margin-left: 6px; transition: transform var(--st-t) var(--st-ease); }
-.hero__cta .st-btn:hover .hero__arrow { transform: translateX(3px); }
 .hero__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
 .hero__tags li { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--st-line); background: color-mix(in srgb, var(--st-bg) 70%, transparent); font-size: 0.86rem; font-weight: 500; color: color-mix(in srgb, var(--st-ink) 78%, transparent); backdrop-filter: blur(6px); transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease); }
 .hero__tags li:hover { color: var(--st-brand-text); border-color: color-mix(in srgb, var(--st-brand) 45%, var(--st-line)); }
@@ -177,7 +177,7 @@
 }
 
 @media (max-width: 1023px) {
-  .hero { min-height: calc(100vh - 61px); min-height: calc(100dvh - 61px); }
+  .hero { min-height: calc(100vh - 61px); min-height: calc(100svh - 61px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
