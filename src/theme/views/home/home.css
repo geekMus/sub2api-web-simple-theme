@@ -235,11 +235,13 @@
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--st-brand) 5%, transparent) 58%, transparent);
   pointer-events: none;
 }
-/* 收尾区：字标压顶 → 磨砂玻璃面板（标题 + 三步 + 按钮）→ 版权 */
+/* 收尾区：字标压顶 → 面板（标题 + 三步 + 按钮）→ 版权。
+   padding-top 为 0：面板顶边正好接在字标的切线上，
+   字看起来是从面板里长出来的，而不是浮在上方留一道空隙。 */
 .fin__inner {
   display: grid;
   justify-items: center;
-  padding-block: clamp(28px, 4.6vh, 52px) clamp(36px, 6vh, 64px);
+  padding-block: 0 clamp(36px, 6vh, 64px);
 }
 /* 收尾面板：不用毛玻璃，改成一层极淡的品牌色渐变面。
    上浅下深 + 左右对称收边，像一张纸压在白色页面上，安静但有层次。 */
