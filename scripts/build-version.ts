@@ -3,15 +3,18 @@
  * scripts/build-version.ts —— 构建后写入可查询的版本信息
  * =====================================================
  *
- * 版本规则与 geekMus/MarkPic 一致（CalVer）：
- *   发布：YYYY.MM.DD / YYYY.MM.DD.N（来自 git 日期 tag）
- *   开发：YYYY.MM.DD+dev（没有日期 tag 时自动生成）
+ * 版本规则：上游版本 + 日期（与 geekMus/MarkPic 的 CalVer 思路一致）
+ *   发布：<上游版本>-YYYY.MM.DD / <上游版本>-YYYY.MM.DD.N（来自 git tag）
+ *   开发：<上游版本>-YYYY.MM.DD+dev（没有 tag 时自动生成）
+ *
+ * 带上游版本是为了让人一眼看出这一版基于哪个 sub2api 上游：
+ * 想要某个上游版本的最新修复、或最新上游的最新提交，都能直接挑。
  *
  * 在 `vite build` 之后运行，只写 `dist/`，不改源码、不影响页面视觉：
  *   - dist/version.json                         部署版本快照（前端 CalVer + commit + 构建时间 + 上游版本）
  *   - dist/index.html 追加构建 meta / 内联 JSON   供查看源码或脚本读取
  *
- * 用法：APP_VERSION=2026.12.04 bun scripts/build-version.ts（已接在 bun run build 末尾）
+ * 用法：APP_VERSION=0.2.28-2026.12.08 bun scripts/build-version.ts（已接在 bun run build 末尾）
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -56,7 +59,7 @@ function main(): void {
   const branch = resolveBranch()
   const info = {
     name: pkg.name,
-    versionScheme: 'calver',
+    versionScheme: 'upstream-date',
     frontendVersion,
     release: !frontendVersion.endsWith('+dev'),
     commit,

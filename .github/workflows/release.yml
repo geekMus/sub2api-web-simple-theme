@@ -1,0 +1,346 @@
+# 合入 main 后自动构建并发布。
+#
+# 规则：
+#   - 只有 main 会发版：push 只监听 main；workflow_dispatch 也在 prepare 的 job 级 if 里
+#     限定 main，其他分支和 PR 都走不到这里。
+#   - 版本号是「上游版本 + 发布当天日期」（Asia/Shanghai），例如 0.2.28-2026.12.08；
+#     同一天再发一次顺延成 0.2.28-2026.12.08.1、.2……（靠 tag 探测，不落状态）。
+#     上游版本取自 upstream.lock.json，所以每个版本都能追溯到基于哪个上游。
+#   - 提交标题带 [no-release] 的推送：照常构建、跑闸门，但不建 release（等同一次完整 CI）。
+#   - 产物两类：
+#       1. 打包后的源码   sub2api-web-simple-theme-v<版本>-src.tar.gz
+#       2. 打包后的 dist  sub2api-web-simple-theme-v<版本>-dist.tar.gz
+#     外加 version.json（部署快照）一并作为 release 附件。
+#   - 顺序铁律：先建草稿 release，把附件传齐，最后才发布，避免出现「有新版本但下载不到」。
+#
+# 分层：
+#   阶段 1 prepare：算版本号、判断这次要不要发
+#   阶段 2 build  ：装依赖 → 构建 → 打两个包 → 上传 artifact
+#   阶段 3 publish：建草稿 release → 传附件 → 发布
+#   阶段 4 report ：汇总各阶段结果
+name: 构建并发布
+
+on:
+  push:
+    branches:
+      - main
+    # 只有会进产物的路径才发版：纯文档、许可证、agents 的合并不再给用户推一版。
+    # 需要在这种情况下也发一版，用 workflow_dispatch 手动触发。
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'bun.lockb'
+      - 'vite.config.ts'
+      - 'tailwind.config.js'
+      - 'tsconfig*.json'
+      - 'upstream.lock.json'
+  workflow_dispatch:
+
+env:
+  # 时区集中配置：换发版日历只改这里。
+  RELEASE_TIMEZONE: Asia/Shanghai
+  # 产物前缀，发布时拼成 <前缀>-v<版本>-<类型>.tar.gz。
+  ASSET_PREFIX: sub2api-web-simple-theme
+
+# 同一工作流、同一 ref 只保留一条；发版要串行写版本号，所以不取消正在跑的那条。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# 默认只读，写权限只在真正建 release 的 job 上开。
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: 计算版本号
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      upstream: ${{ steps.version.outputs.upstream }}
+      publish: ${{ steps.version.outputs.publish }}
+      reason: ${{ steps.version.outputs.reason }}
+    steps:
+      - name: 检出 main 历史与全部标签
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 按「上游版本-日期」算版本号并判断是否发布
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # 上游版本取自 upstream.lock.json，去掉前导 v
+          UPSTREAM="$(bun -e "const l=require('./upstream.lock.json');process.stdout.write(String(l.version||'').replace(/^v/,''))")"
+          if [[ ! "$UPSTREAM" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::upstream.lock.json 里的版本号（$UPSTREAM）不可用"
+            exit 1
+          fi
+
+          BASE="$(TZ="$RELEASE_TIMEZONE" date +%Y.%m.%d)"
+          VERSION="${UPSTREAM}-${BASE}"
+          N=0
+          while git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null 2>&1; do
+            N=$((N + 1))
+            VERSION="${UPSTREAM}-${BASE}.${N}"
+          done
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]]; then
+            echo "::error::算出来的版本号（$VERSION）不符合「上游版本-日期」形式"
+            exit 1
+          fi
+
+          # 只看提交标题：正文里引用这个标记（写提交说明、写文档时）不该让发布被跳过。
+          SUBJECT="$(git log -1 --format='%s')"
+          if [[ "$SUBJECT" == *"[no-release]"* ]]; then
+            PUBLISH="false"
+            REASON="提交信息里带 [no-release]：这次只构建、只跑闸门，不发版。"
+          else
+            PUBLISH="true"
+            REASON="准备发布 v$VERSION。"
+          fi
+
+          {
+            echo "version=$VERSION"
+            echo "tag=v$VERSION"
+            echo "upstream=$UPSTREAM"
+            echo "publish=$PUBLISH"
+            echo "reason=$REASON"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "发布时区：$RELEASE_TIMEZONE"
+          echo "上游版本：$UPSTREAM"
+          echo "本次版本：v$VERSION"
+          echo "发布判断：$REASON"
+
+  build:
+    name: 构建产物
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        id: checkout
+        uses: actions/checkout@v7
+
+      - name: 安装 Bun
+        id: bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: 安装 Node
+        id: node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: 安装依赖
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: 构建生产产物（版本号来自 prepare）
+        id: build
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: bun run build
+
+      - name: 打包源码与 dist
+        id: pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ASSET_PREFIX: ${{ env.ASSET_PREFIX }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+
+          # 1) 打包后的源码：用 git archive 只含被跟踪的文件，
+          #    天然排除 node_modules / dist / .devstack / .tmp-* 等临时目录。
+          SRC_ASSET="${ASSET_PREFIX}-v${VERSION}-src.tar.gz"
+          git archive --format=tar.gz --prefix="${ASSET_PREFIX}-v${VERSION}/" -o "release/${SRC_ASSET}" HEAD
+
+          # 2) 打包后的 dist
+          DIST_ASSET="${ASSET_PREFIX}-v${VERSION}-dist.tar.gz"
+          tar -czf "release/${DIST_ASSET}" -C dist .
+
+          # 3) 版本清单：随 release 一起发，部署方与客户端都能直接读
+          cp dist/version.json "release/version.json"
+
+          ls -lh release/
+          {
+            echo "src_asset=$SRC_ASSET"
+            echo "dist_asset=$DIST_ASSET"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: 上传构建产物
+        id: upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-${{ needs.prepare.outputs.version }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: 发布 Release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: 检出代码（完整历史：更新说明要用上一个 tag 圈范围）
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 下载构建产物
+        id: download
+        uses: actions/download-artifact@v6
+        with:
+          name: release-${{ needs.prepare.outputs.version }}
+          path: release
+
+      - name: 生成更新说明
+        id: notes
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREV="$(git describe --tags --abbrev=0 'HEAD^' 2>/dev/null || true)"
+          {
+            echo "## 基于上游 sub2api v${UPSTREAM}"
+            echo
+            echo "本版本号规则为「上游版本-发布日期」，`${VERSION}` 表示："
+            echo
+            echo "- 上游基线：sub2api **v${UPSTREAM}**"
+            echo "- 发布日期：`${VERSION#${UPSTREAM}-}`（Asia/Shanghai）"
+            echo
+            echo "### 产物"
+            echo
+            echo "| 文件 | 说明 |"
+            echo "| --- | --- |"
+            echo "| `${ASSET_PREFIX}-v${VERSION}-src.tar.gz` | 打包后的源码（仅 git 跟踪文件） |"
+            echo "| `${ASSET_PREFIX}-v${VERSION}-dist.tar.gz` | 打包后的 dist（可直接部署） |"
+            echo "| `version.json` | 版本清单（前端版本 / commit / 上游版本 / 构建时间） |"
+            echo
+            echo "### 提交"
+            echo
+            if [[ -n "$PREV" ]]; then
+              echo "自 `$PREV` 以来的改动："
+              echo
+              git log --no-merges --pretty=format:'- %s (%h)' "$PREV..HEAD" | head -60
+            else
+              git log --no-merges --pretty=format:'- %s (%h)' -20 HEAD
+            fi
+          } > release-notes.md
+
+          echo "已生成 release-notes.md"
+          head -20 release-notes.md
+
+      - name: 建草稿并上传附件
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --draft \
+            --title "v$VERSION" \
+            --notes-file release-notes.md \
+            --target "$GITHUB_SHA" \
+            release/*.tar.gz release/version.json
+          echo "草稿已创建：$TAG"
+
+      - name: 正式发布
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 附件已全部传齐，这里才允许对外可见
+          gh release edit "$TAG" --draft=false
+          echo "已发布：$TAG"
+
+      - name: 阶段 3 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 3：发布"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **版本：** v${VERSION}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: 发布门槛
+    needs: [prepare, build, publish]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 汇总各阶段结果
+        env:
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+          PUBLISH_DECISION: ${{ needs.prepare.outputs.publish }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          REASON: ${{ needs.prepare.outputs.reason }}
+        shell: bash
+        run: |
+          {
+            echo "## 发布门槛"
+            echo
+            echo "- **阶段 1（计算版本）：** ${PREPARE_RESULT}"
+            echo "- **阶段 2（构建产物）：** ${BUILD_RESULT}"
+            echo "- **阶段 3（发布）：** ${PUBLISH_RESULT}"
+            echo
+            echo "- **本次版本：** v${VERSION:-（未计算）}"
+            echo "- **发布判断：** ${REASON:-（无）}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${PREPARE_RESULT}" != "success" ]]; then
+            echo "::error::计算版本阶段未成功。"
+            exit 1
+          fi
+          # 显式不发布（[no-release]）时，后面阶段被跳过是正常的
+          if [[ "${PUBLISH_DECISION}" == "true" ]]; then
+            if [[ "${BUILD_RESULT}" != "success" || "${PUBLISH_RESULT}" != "success" ]]; then
+              echo "::error::构建或发布阶段未成功。"
+              exit 1
+            fi
+            echo "已成功发布 v${VERSION}。"
+          else
+            echo "本次不发版（${REASON:-未指定原因}）。"
+          fi
