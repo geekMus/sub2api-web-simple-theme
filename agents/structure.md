@@ -59,7 +59,9 @@ bun scripts/sync-upstream.ts --ref <sha>
 ## 6. 底色与高度
 
 - 用户端 `html`、`body`、`.st-root` 必须同色，避免移动端底部露异色条。
-- 全屏高度同时提供 `100vh` / `100dvh`；用户端不用 `min-h-screen`。
+- 全屏高度同时提供 `100vh` / `100dvh`（或 `100svh`）；用户端不用 `min-h-screen`。
+- 需要「滚动时布局不跳动」的区块（如首页首屏）用 `100svh` 而不是 `100dvh`：`dvh` 随移动端地址栏收放变化，
+  区块会跟着长高、把下方内容整体推下去，向下滚动时表现为「跳一下」；`svh` 取最小视口高度，恒定不变。
 - 用户端组件使用 `--st-*`；两端共用组件在 `.st-root` 内覆盖样式，管理端保持原样。
 - 不使用毛玻璃或 `backdrop-filter`。
 - 规则由 `bun run check:surface` 校验。

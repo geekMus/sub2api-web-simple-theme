@@ -162,9 +162,13 @@ function checkCanvasBacking(): SurfaceIssue[] {
  *
  * 只认「height / min-height 语境里出现的 vh」，且排除 max-height（内滚容器上限）。
  * 判定安全的条件（任一）：
- *   1. 同一行同时出现同值 dvh（`min-height: calc(100vh - x)` 下一行 `100dvh`）；
- *   2. 附近若干行内出现同值 dvh（渐进覆盖写法）；
+ *   1. 同一行同时出现同值 dvh 或 svh；
+ *   2. 附近若干行内出现同值 dvh 或 svh（渐进覆盖写法）；
  *   3. 附近出现 `@supports not (height: 1dvh)`（老浏览器兜底）。
+ *
+ * dvh 与 svh 的区别：dvh 随移动端地址栏收放而变，页面内容会跟着重新布局；
+ * svh 取最小视口高度、恒定不变。需要「滚动时布局不跳」的区块（如首页首屏）
+ * 应当用 svh，两者都能避免与 .st-root 的高度差漏底，故都视为合格配套。
  */
 function checkViewportUnits(files: string[]): SurfaceIssue[] {
   const issues: SurfaceIssue[] = []
@@ -191,14 +195,14 @@ function checkViewportUnits(files: string[]): SurfaceIssue[] {
 
       for (const vhValue of vhMatches) {
         if (hasSupportsFallback) break
-        const dvhPattern = new RegExp('(^|[^\\d])' + vhValue + 'dvh\\b')
-        if (dvhPattern.test(window)) continue
+        const companion = new RegExp('(^|[^\\d])' + vhValue + '(dvh|svh)\\b')
+        if (companion.test(window)) continue
         issues.push({
           rule: 'R2',
           file: rel,
           line: i + 1,
           detail:
-            vhValue + 'vh 没有配套的 ' + vhValue + 'dvh（移动端地址栏收放会与 .st-root 产生高度差，底部漏底色）：' + trimmed.slice(0, 90),
+            vhValue + 'vh 没有配套的 ' + vhValue + 'dvh/svh（移动端地址栏收放会与 .st-root 产生高度差，底部漏底色）：' + trimmed.slice(0, 90),
         })
         break
       }
