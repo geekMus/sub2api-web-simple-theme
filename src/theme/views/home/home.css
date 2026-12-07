@@ -260,7 +260,7 @@ html.dark .home-hero__grad { background: linear-gradient(135deg, #7ee0ff 0%, #b6
 
 /* ---------- CTA + 页脚 ---------- */
 /* 页脚区自己裁切：字标下半截被页面底边「切掉」，只露上半 */
-.home-cta { position: relative; overflow: clip; padding-top: clamp(64px, 11vh, 128px); text-align: center; border-top: 1px solid var(--hg-line); }
+.home-cta { position: relative; overflow: clip; padding-block: clamp(64px, 11vh, 128px) clamp(40px, 6vh, 72px); text-align: center; border-top: 1px solid var(--hg-line); }
 .home-cta__title {
   margin: 0;
   font-family: var(--st-font-display);
@@ -280,33 +280,35 @@ html.dark .home-hero__grad { background: linear-gradient(135deg, #7ee0ff 0%, #b6
 /* 裁切窗口：高度只有半个字，底部贴着页面末尾，字标下半截自然落在窗口外 */
 .home-footer__mark {
   display: block;
-  height: 0.46em;
-  font-size: clamp(4.4rem, 17.6vw, 17.6rem);
+  /* 窗口只留上半截字高：顶部从字标顶端开始，底边就是页面末尾 */
+  height: 0.62em;
+  font-size: clamp(5rem, 20.5vw, 20.5rem);
   line-height: 1;
   overflow: hidden;
-  margin-top: clamp(24px, 5vh, 56px);
+  margin-top: clamp(16px, 3vh, 36px);
 }
 .home-wordmark {
   display: block;
   margin: 0;
-  /* 随滚动从裁切窗口下方升入：滚到底时刚好露到上半截 */
-  transform: translateY(48%);
+  /* 字标顶端对齐窗口顶部，上半截露出来，下半截在窗口之外被裁掉 */
+  transform: translateY(0);
   font-family: var(--st-font-display);
   font-size: 1em;
   font-weight: 700;
-  line-height: 0.8;
+  line-height: 1;
   letter-spacing: -0.05em;
   color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--hg-ink) 22%, transparent);
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--hg-ink) 30%, transparent);
   white-space: nowrap;
   user-select: none;
   text-align: center;
 }
-@keyframes hg-mark-rise { from { transform: translateY(100%); } to { transform: translateY(48%); } }
+/* 滚动绑定：窗口进入视口时字标从下方升入，到位后停在上半截露出的位置 */
+@keyframes hg-mark-rise { from { transform: translateY(55%); } to { transform: translateY(0); } }
 @supports (animation-timeline: view()) {
-  .home-wordmark { animation: hg-mark-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 100%; }
+  .home-wordmark { animation: hg-mark-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
 }
-.home-footer__copy { position: absolute; inset-inline: 0; bottom: 10px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hg-ink-3); }
+.home-footer__copy { position: absolute; inset-inline: 0; bottom: 14px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hg-ink-3); }
 .home-mono { margin: 0; font-family: var(--st-font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hg-ink-3); }
 html:has(body .st-root) .home .st-btn--quiet { border-color: var(--hg-line); background: color-mix(in srgb, var(--hg-ink) 4%, transparent); color: var(--hg-ink); }
 html:has(body .st-root) .home .st-btn--quiet:hover { border-color: color-mix(in srgb, var(--hg-ink) 26%, transparent); background: color-mix(in srgb, var(--hg-ink) 8%, transparent); }
@@ -316,5 +318,5 @@ html:has(body .st-root) .home .st-btn--quiet:hover { border-color: color-mix(in 
   .home *, .home *::before, .home *::after { animation: none !important; transition: none !important; }
   .home-reveal { opacity: 1 !important; transform: none !important; }
   .home-win__row { opacity: 1 !important; }
-  .home-wordmark { transform: translateY(48%) !important; }
+  .home-wordmark { transform: translateY(0) !important; }
 }
