@@ -14,17 +14,18 @@
   <UserShell v-else>
     <div class="home">
       <!-- ============ 首屏：开局文字逐行升起 ============ -->
-      <section class="hero" :class="{ 'is-open': opened }">
+      <section ref="heroRef" class="hero">
         <div class="hero__bg" aria-hidden="true"><GridBg /></div>
         <div class="st-shell hero__inner">
           <!-- 左：主张（kicker / 主标题 / 副标题 / 说明 / 按钮）；右：事实清单 -->
           <div class="hero__lead">
-            <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
+            <!-- 只有主标题与副标题做逐字升起；kicker 与说明文字静态呈现，避免整屏都在动 -->
+            <p class="hero__kicker">{{ c('home.heroKicker') }}</p>
             <h1 class="hero__title">
-              <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
-              <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
+              <span class="hero__name"><SplitText :text="siteName" tag="span" /></span>
+              <span class="hero__sub"><SplitText :text="c('home.heroSubtitle')" tag="span" :delay="140" /></span>
             </h1>
-            <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
+            <p class="hero__line">{{ c('home.heroDescription') }}</p>
             <div class="hero__cta">
               <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
                 {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
@@ -43,6 +44,12 @@
             </div>
           </dl>
         </div>
+        <!-- 下滑提示：圆形描边按钮 + 向下箭头，点击滚到下一区块 -->
+        <button type="button" class="hero__scroll" :aria-label="c('home.scrollHint')" @click="scrollToNext">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </section>
 
       <!-- ============ 痛点 ============ -->
@@ -132,6 +139,7 @@
         <div class="st-shell fin__inner">
           <div class="fin__panel">
           <div class="fin__head">
+            <p class="fin__eyebrow">{{ c('home.ctaEyebrow') }}</p>
             <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
             <p class="fin__line">{{ c('home.ctaDescription') }}</p>
           </div>
@@ -162,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
@@ -199,8 +207,15 @@ const facts = computed(() => [
   { num: '0', label: c('home.statAccounts') },
 ])
 
-/* ---------- 开局文字：挂载后放开遮罩 ---------- */
-const opened = ref(false)
+
+/* ---------- 首屏下滑提示：点击滚到下一区块 ---------- */
+const heroRef = ref<HTMLElement | null>(null)
+function scrollToNext(): void {
+  const next = heroRef.value?.nextElementSibling as HTMLElement | null
+  if (!next) return
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  next.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+}
 
 /* ---------- 三步时间线：进入视口后依次点亮 ---------- */
 const stepsRef = ref<HTMLElement | null>(null)
@@ -244,7 +259,6 @@ const compare = computed(() => [
 onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()
-  void nextTick(() => { requestAnimationFrame(() => { opened.value = true }) })
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     stepsIn.value = true
   } else if (stepsRef.value) {

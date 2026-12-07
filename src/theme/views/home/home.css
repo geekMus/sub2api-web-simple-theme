@@ -11,7 +11,7 @@
 }
 
 /* ---------- 首屏 ---------- */
-/* 首屏占满一屏：内容垂直居中，不让下一屏透出来 */
+/* 首屏占满一屏：内容整体靠下但不到底，上方留出背景展示区 */
 .hero {
   position: relative;
   isolation: isolate;
@@ -22,51 +22,80 @@
      背景要从视口顶端铺起（含导航区），所以高度取满屏、内容用 padding 让开导航。 */
   min-height: 100vh;
   min-height: 100svh;
-  padding-block: calc(61px + clamp(24px, 4vh, 56px)) clamp(24px, 4vh, 56px);
+  /* 上多下少：内容略偏下，上方留给网格与光束；不再顶到视口底 */
+  padding-block: calc(61px + clamp(28px, 6vh, 72px)) clamp(56px, 11vh, 132px);
   overflow: clip;
 }
 .hero__bg { position: absolute; inset: 0; z-index: -1; }
 .hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 46%; background: linear-gradient(180deg, transparent, var(--st-bg)); }
-/* 首屏版式：左主张 / 右事实，非对称双栏；窄屏回到单栏左对齐 */
+/* 首屏版式：左主张（占大头） / 右事实（窄栏），底部对齐；窄屏单栏左对齐 */
 .hero__inner {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   width: 100%;
   display: grid;
-  gap: clamp(32px, 5vw, 64px);
-  align-content: center;
+  gap: clamp(36px, 5vw, 64px);
   text-align: left;
+  /* 内容块整体往下压一点，上方留白但不满屏空 */
+  margin-top: clamp(24px, 8vh, 110px);
 }
 @media (min-width: 980px) {
   .hero__inner {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 1fr) clamp(200px, 20vw, 260px);
     align-items: end;
-    gap: clamp(48px, 7vw, 112px);
+    gap: clamp(48px, 7vw, 120px);
   }
 }
-.hero__lead { display: grid; justify-items: start; gap: 16px; min-width: 0; }
+/* 左栏：标题组 + 说明 + 按钮，整体靠左；最大宽度避免长行 */
+.hero__lead { display: grid; justify-items: start; gap: 18px; min-width: 0; max-width: 42rem; }
+/* 右栏：事实清单贴底，与左侧按钮同一条基线 */
+.hero__facts { align-self: end; }
 
 
-/* 开局文字：每行一个裁切遮罩，挂载后从下方升起 */
-.hero__mask { display: block; overflow: hidden; }
-.hero__mask-in {
-  display: block;
-  transform: translateY(112%);
-  transition: transform 1.05s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
+/* 首屏只有主标题与副标题做逐字升起（SplitText 内部实现）；
+   kicker、说明文字、按钮、事实清单都静态呈现，避免整屏都在动。 */
+.hero__name, .hero__sub { display: block; }
+/* 首屏下滑提示：圆形描边按钮 + 向下箭头（Vercel / Linear 这类站点的通用做法）。
+   默认只是安静地待着，hover 时描边与箭头变色，箭头的「向下轻推」用 transform 动画，
+   不占布局、不抢注意力。 */
+.hero__scroll {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(20px, 3vh, 36px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--st-ink) 16%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--st-bg) 55%, transparent);
+  color: color-mix(in srgb, var(--st-ink) 62%, transparent);
+  cursor: pointer;
+  transition: border-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
 }
-.hero.is-open .hero__mask-in { transform: translateY(0); }
-.hero__kicker .hero__mask-in { transition-delay: 40ms; }
-.hero__name { transition-delay: 120ms; }
-.hero__sub { transition-delay: 220ms; }
-.hero__line .hero__mask-in { transition-delay: 330ms; }
-/* 其余元素随开局一起淡入上浮 */
-.hero__cta, .hero__facts {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.8s var(--st-ease), transform 0.8s var(--st-ease);
+.hero__scroll:hover {
+  border-color: color-mix(in srgb, var(--st-brand) 55%, transparent);
+  color: var(--st-brand-text);
+  background: color-mix(in srgb, var(--st-bg) 80%, transparent);
 }
-.hero.is-open .hero__cta { opacity: 1; transform: none; transition-delay: 430ms; }
-.hero.is-open .hero__facts { opacity: 1; transform: none; transition-delay: 520ms; }
+.hero__scroll:focus-visible {
+  outline: 2px solid var(--st-brand);
+  outline-offset: 3px;
+}
+.hero__scroll svg {
+  width: 18px;
+  height: 18px;
+  animation: hero-scroll-nudge 2.4s var(--st-ease) infinite;
+}
+@keyframes hero-scroll-nudge {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero__scroll svg { animation: none; }
+}
 
 .hero__kicker { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--st-brand-text); }
 .hero__kicker::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
@@ -75,41 +104,44 @@
 .hero__sub { font-family: var(--st-font-display); font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 600; line-height: 1.16; letter-spacing: -0.03em; color: var(--st-brand-text); }
 .hero__line { margin: 0; max-width: 46ch; font-size: clamp(1rem, 1.2vw, 1.08rem); line-height: 1.72; color: color-mix(in srgb, var(--st-ink) 72%, transparent); }
 .hero__cta { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 8px; }
-/* 右侧事实清单：竖排三行，数字大、说明小，行间用细线分隔 */
+/* 右侧事实清单：紧凑竖排，数字与说明同一行，行间细线；整体贴底 */
 .hero__facts {
   display: grid;
   gap: 0;
   margin: 0;
   padding: 0;
+  list-style: none;
   border-top: 1px solid var(--st-line);
 }
 .hero__fact {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  gap: 14px;
-  padding-block: 14px;
+  gap: 12px;
+  padding-block: 12px;
   border-bottom: 1px solid var(--st-line);
 }
+.hero__fact:last-child { border-bottom: 0; }
 .hero__fact-num {
   font-family: var(--st-font-display);
-  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  font-size: clamp(1.4rem, 1.9vw, 1.7rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--st-brand-text);
   font-variant-numeric: tabular-nums;
 }
-.hero__fact-label { margin: 0; display: grid; gap: 2px; font-size: 0.9rem; color: color-mix(in srgb, var(--st-ink) 74%, transparent); }
+.hero__fact-label { margin: 0; display: grid; gap: 1px; font-size: 0.84rem; line-height: 1.35; color: color-mix(in srgb, var(--st-ink) 74%, transparent); }
 .hero__fact-idx { font-family: var(--st-font-mono); font-size: 0.64rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
 
 
 
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
-/* 区块之间不用直线：用超宽椭圆的 border-top 画一条有弧度的分隔线，
-   中间平缓、两侧向下收，比 1px 直线柔和。宽度超出视口的部分由 .st-root 的
-   overflow-x: clip 收掉，不会产生横向滚动。 */
+/* 区块分隔用弧线：画一个超宽椭圆的 border-top，只保留上半弧。
+   宽度 120% + 高度 180px 让弧顶到两侧的落差约 40px，肉眼能看出弯；
+   之前的 160% × 110px 太扁，落差只有 12px，看着仍像直线。
+   弧线两端用 mask 淡出，避免在视口边缘被硬切。 */
 .hc--pain, .hc--caps, .hc--compare {
   position: relative;
   border-top: 0;
@@ -121,12 +153,14 @@
   position: absolute;
   top: 0;
   left: 50%;
-  width: 160%;
-  height: 110px;
+  width: 120%;
+  height: 180px;
   transform: translateX(-50%);
   border-radius: 50%;
-  border-top: 1px solid var(--st-line);
+  border-top: 1px solid color-mix(in srgb, var(--st-ink) 12%, transparent);
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 /* ---------- 分带配色 ----------
@@ -253,12 +287,31 @@ html.dark .fin {
   width: 100%;
   display: grid;
   justify-items: center;
-  gap: clamp(24px, 3.4vw, 38px);
-  padding: clamp(34px, 5vw, 64px) clamp(22px, 3.4vw, 56px);
+  gap: clamp(22px, 3vw, 34px);
+  /* 上紧下松：顶部只留呼吸量，底部给按钮更多余地 */
+  padding: clamp(16px, 2.2vw, 28px) clamp(22px, 3.4vw, 56px) clamp(28px, 3.6vw, 44px);
 }
-/* 收尾区标题组：主标题用展示字体压紧、副标题用正文字体拉开行距，
-   两者字重差一档（700 / 400），避免「两个粗体打架」。 */
+/* 收尾区标题组：小号等宽引导语 + 主标题 + 副标题，三层递进。
+   引导语用极小字号与字距拉开，作为标题上方的「标签行」。 */
 .fin__head { max-width: 52ch; margin: 0 auto; text-align: center; }
+.fin__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-family: var(--st-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--st-brand-text);
+}
+.fin__eyebrow::before,
+.fin__eyebrow::after {
+  content: '';
+  width: 26px;
+  height: 1px;
+  background: color-mix(in srgb, var(--st-brand) 40%, transparent);
+}
 
 
 /* 三步竖排时间线：左侧圆点 + 竖向连线，右侧标题与说明。
@@ -335,14 +388,29 @@ html.dark .fin {
 .fin__title {
   margin: 0;
   font-family: var(--st-font-display);
-  font-size: clamp(1.9rem, 4vw, 2.9rem);
+  font-size: clamp(2rem, 4.2vw, 3rem);
   font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.04em;
-  color: color-mix(in srgb, var(--st-brand) 22%, var(--st-ink));
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  /* 深墨蓝：比纯黑柔和，在浅色渐变底上有层次 */
+  color: color-mix(in srgb, var(--st-brand) 26%, var(--st-ink));
   text-wrap: balance;
 }
-html.dark .fin__title { color: color-mix(in srgb, var(--st-brand) 30%, var(--st-ink)); }
+/* 标题强调：不走 background-clip（SplitText 的子 span 会继承 color: transparent
+   而拿不到渐变，深色下标题会整个消失）。改用「主色 + 右侧品牌色渐变块」：
+   标题本身保持实色，视觉重点交给下方一条品牌色短线。 */
+.fin__head { position: relative; }
+.fin__title::after {
+  content: '';
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin: 18px auto 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    var(--st-brand) 0%,
+    color-mix(in srgb, var(--st-brand) 45%, transparent) 100%);
+}
 /* 副标题：换回正文字体、常规字重，与主标题拉开层级，不再两个粗体打架 */
 .fin__line {
   margin: 12px 0 0;
@@ -352,8 +420,8 @@ html.dark .fin__title { color: color-mix(in srgb, var(--st-brand) 30%, var(--st-
   font-weight: 400;
   line-height: 1.7;
   letter-spacing: 0;
-  /* 副标题也用带蓝调的中性色，和主标题同族、只降一档明度 */
-  color: color-mix(in srgb, var(--st-brand) 10%, color-mix(in srgb, var(--st-ink) 72%, transparent));
+  /* 副标题降为中性灰蓝，靠字号与字重和主标题分层 */
+  color: color-mix(in srgb, var(--st-brand) 8%, color-mix(in srgb, var(--st-ink) 62%, transparent));
 }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
