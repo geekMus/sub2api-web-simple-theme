@@ -43,7 +43,10 @@
 .keys-table__table > tbody > tr:hover > td { background: var(--st-bg-soft); }
 .keys-table__row--off > td { color: var(--st-ink-3); }
 .keys-table__th--select, .keys-table__td--select { width: 40px; padding-inline: 12px 4px !important; }
+/* 数字列表头与内容必须同向，否则表头靠左、数值靠右，看着就是错位 */
 .keys-table__th--num, .keys-table__td--num { text-align: end; }
+/* 当前并发：单个短数字，居中比靠右更好读，也不会和表头脱节 */
+.keys-table__th--center, .keys-table__td--center { text-align: center; }
 
 /* 单元格通用件 */
 .keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
@@ -76,7 +79,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 240px;
+  /* 固定宽度：同一列里每个分组选择器等长，行与行边缘对齐；名字过长由内部 .truncate 省略 */
+  width: 200px;
   height: 32px;
   padding: 0 6px 0 8px;
   border: 1px solid var(--st-line-2);
@@ -99,7 +103,9 @@
 .keys-table__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
 .keys-table__group-btn:disabled { cursor: default; opacity: 0.6; }
 /* 徽标在选择器里不再自带底色，避免「框里再套一个色块」；平台色只留在图标和文字上 */
-.keys-table__group-btn :deep(> span:first-child) { background: transparent; padding: 0; border-radius: 0; }
+.keys-table__group-btn :deep(.inline-flex) { background: transparent; padding: 0; border-radius: 0; min-width: 0; overflow: hidden; }
+.keys-table__group-btn :deep(.truncate) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keys-table__group-btn :deep(.inline-flex > span:not(.truncate)) { flex: none; opacity: 0.85; }
 .keys-table__group-btn :deep(> span:first-child > span:last-child) { opacity: 0.85; }
 /* 箭头：贴右、常态可见，打开时翻上去并换成品牌色 */
 .keys-table__group-caret {

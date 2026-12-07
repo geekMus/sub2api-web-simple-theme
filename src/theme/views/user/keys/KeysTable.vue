@@ -289,10 +289,13 @@ defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
 /** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
 const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
 
-const NUMERIC_KEYS = new Set(['current_concurrency', 'usage'])
+/* 列对齐统一交给 CSS（全部左对齐），这里不再按列类型区分 */
 
-const headerClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__th--num' : '')
-const cellClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__td--num' : '')
+
+const headerClass = (_key: string): string =>
+  ''
+const cellClass = (_key: string): string =>
+  ''
 
 function quotaClass(row: Record<string, any>): string {
   if ((row.quota_used ?? 0) >= row.quota) return 'keys-table__level--danger'
