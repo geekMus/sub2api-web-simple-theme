@@ -91,26 +91,49 @@
 .card__icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 18px; border-radius: 12px; background: color-mix(in srgb, var(--st-brand) 10%, transparent); color: var(--st-brand-text); }
 .card__icon svg { width: 22px; height: 22px; }
 
-/* 对比表 */
-.cmp { display: grid; border: 1px solid var(--st-line); border-radius: 16px; overflow: hidden; }
-.cmp__row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; padding: 14px 18px; font-size: 0.92rem; border-top: 1px solid var(--st-line); color: var(--st-ink-2); }
-.cmp__row:first-child { border-top: 0; font-weight: 600; color: var(--st-ink); background: var(--st-bg-soft); }
-.cmp__feat { font-weight: 500; color: var(--st-ink); }
-.cmp__row > :last-child {
-  align-self: stretch;
-  margin-block: -14px;
-  margin-right: -18px;
-  padding: 14px 18px;
-  background: color-mix(in srgb, var(--st-brand) 8%, transparent);
+/* 对比：并排两张卡，左边对方、右边我们（比表格更像版面，也更好读） */
+.cmp { display: grid; gap: 16px; }
+@media (min-width: 820px) { .cmp { grid-template-columns: 1fr 1fr; gap: 20px; } }
+.cmp__col { padding: clamp(20px, 2.6vw, 30px); border-radius: 18px; border: 1px solid var(--st-line); background: var(--st-bg); }
+.cmp__col--us {
+  border-color: color-mix(in srgb, var(--st-brand) 34%, var(--st-line));
+  background: color-mix(in srgb, var(--st-brand) 7%, var(--st-bg));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--st-brand) 12%, transparent) inset;
 }
-.cmp__us { color: var(--st-brand-text); font-weight: 600; }
-@media (max-width: 720px) {
-  .cmp__row { grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px; }
-  .cmp__row--head { display: none; }
-  .cmp__row > :first-child { grid-column: 1 / -1; }
-  .cmp__row > span:not(:first-child) { font-size: 0.82rem; }
-  .cmp__row > span:not(:first-child)::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: 0.66rem; letter-spacing: 0.08em; color: var(--st-ink-3); }
-  .cmp__row > :last-child { margin-block: 0; margin-right: 0; padding: 9px 11px; border-radius: 10px; }
+.cmp__name { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--st-line); font-size: 0.95rem; font-weight: 650; letter-spacing: -0.01em; color: var(--st-ink); }
+.cmp__col--us .cmp__name { color: var(--st-brand-text); border-bottom-color: color-mix(in srgb, var(--st-brand) 28%, var(--st-line)); }
+.cmp__list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.cmp__list li { display: grid; gap: 4px; }
+.cmp__feat { font-family: var(--st-font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--st-ink-3); }
+.cmp__val { font-size: 0.98rem; line-height: 1.5; color: var(--st-ink-2); }
+.cmp__col--us .cmp__val { color: var(--st-ink); font-weight: 560; }
+
+/* 痛点：左侧标题、右侧大序号清单，一屏内读完，不再是四张一样的卡 */
+.pain { display: grid; gap: clamp(24px, 4vw, 56px); align-items: start; }
+@media (min-width: 900px) { .pain { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: clamp(40px, 7vw, 96px); } .pain__head { position: sticky; top: calc(61px + 24px); } }
+.pain__head .hc__title { margin-bottom: 0; }
+.pain__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.pain__item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(16px, 2.4vw, 32px); align-items: baseline; padding-block: clamp(18px, 2.6vh, 26px); border-top: 1px solid var(--st-line); }
+.pain__item:first-child { border-top: 0; padding-top: 0; }
+.pain__item:last-child { padding-bottom: 0; }
+.pain__num { font-family: var(--st-font-display); font-size: clamp(1.4rem, 2.2vw, 1.9rem); font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: color-mix(in srgb, var(--st-brand) 62%, var(--st-ink-3)); font-variant-numeric: tabular-nums; }
+.pain__body h3 { margin: 0 0 6px; font-size: clamp(1.05rem, 1.5vw, 1.22rem); font-weight: 620; letter-spacing: -0.01em; color: var(--st-ink); }
+.pain__body p { margin: 0; font-size: 0.94rem; line-height: 1.65; color: color-mix(in srgb, var(--st-ink) 72%, transparent); }
+
+/* 能力区：首卡横跨两列做视觉主角（图标在左，标题与说明在右，整体垂直居中） */
+.hc__grid > .sb { min-width: 0; }
+.sb { display: block; height: 100%; }
+.sb__body { height: 100%; }
+/* 3 列 × 2 行正好排满 6 张卡；首卡靠底色与字号突出，而不是跨列留空 */
+@media (min-width: 760px) {
+  .hc__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .caps__lead .card {
+    background: color-mix(in srgb, var(--st-brand) 9%, var(--st-bg));
+    border-color: color-mix(in srgb, var(--st-brand) 30%, var(--st-line));
+  }
+  .caps__lead .card h3 { font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
+  .caps__lead .card__icon { background: color-mix(in srgb, var(--st-brand) 18%, transparent); }
+
 }
 
 

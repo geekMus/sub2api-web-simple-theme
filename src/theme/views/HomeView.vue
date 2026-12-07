@@ -42,14 +42,20 @@
 
       <!-- ============ 痛点 ============ -->
       <section class="hc hc--pain">
-        <div class="st-shell">
-          <p class="hc__eyebrow">{{ c('home.painEyebrow') }}</p>
-          <h2 class="hc__title"><SplitText :text="c('home.painTitle')" tag="span" /></h2>
-          <div class="hc__grid hc__grid--4">
-            <GlareHover v-for="p in pains" :key="p.title">
-              <article class="card"><span class="card__dot"></span><h3>{{ p.title }}</h3><p>{{ p.desc }}</p></article>
-            </GlareHover>
+        <div class="st-shell pain">
+          <div class="pain__head">
+            <p class="hc__eyebrow">{{ c('home.painEyebrow') }}</p>
+            <h2 class="hc__title"><SplitText :text="c('home.painTitle')" tag="span" /></h2>
           </div>
+          <ol class="pain__list">
+            <li v-for="(p, i) in pains" :key="p.title" class="pain__item">
+              <span class="pain__num" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
+              <div class="pain__body">
+                <h3>{{ p.title }}</h3>
+                <p>{{ p.desc }}</p>
+              </div>
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -59,7 +65,12 @@
           <p class="hc__eyebrow">{{ c('home.solutionsTitle') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.solutionsSubtitle')" tag="span" /></h2>
           <div class="hc__grid hc__grid--3">
-            <StarBorder v-for="(item, i) in caps" :key="item.title" :duration="6 + i * 1.4">
+            <StarBorder
+              v-for="(item, i) in caps"
+              :key="item.title"
+              :duration="6 + i * 1.4"
+              :class="{ 'caps__lead': i === 0 }"
+            >
               <article class="card card--feature">
                 <span class="card__icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none"><path :d="item.path" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -77,12 +88,24 @@
           <p class="hc__eyebrow">{{ c('home.compareEyebrow') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.compareTitle')" tag="span" /></h2>
           <div class="cmp">
-            <div class="cmp__row cmp__row--head"><span></span><span>{{ c('home.compareOfficial') }}</span><span class="cmp__us">{{ c('home.compareUs') }}</span></div>
-            <div v-for="row in compare" :key="row.feature" class="cmp__row">
-              <span class="cmp__feat">{{ row.feature }}</span>
-              <span :data-label="c('home.compareOfficial')">{{ row.official }}</span>
-              <span class="cmp__us" :data-label="c('home.compareUs')">{{ row.us }}</span>
-            </div>
+            <article class="cmp__col cmp__col--them">
+              <h3 class="cmp__name">{{ c('home.compareOfficial') }}</h3>
+              <ul class="cmp__list">
+                <li v-for="row in compare" :key="row.feature">
+                  <span class="cmp__feat">{{ row.feature }}</span>
+                  <span class="cmp__val">{{ row.official }}</span>
+                </li>
+              </ul>
+            </article>
+            <article class="cmp__col cmp__col--us">
+              <h3 class="cmp__name">{{ c('home.compareUs') }}</h3>
+              <ul class="cmp__list">
+                <li v-for="row in compare" :key="row.feature">
+                  <span class="cmp__feat">{{ row.feature }}</span>
+                  <span class="cmp__val">{{ row.us }}</span>
+                </li>
+              </ul>
+            </article>
           </div>
         </div>
       </section>
@@ -124,7 +147,6 @@ import DOMPurify from 'dompurify'
 import AuroraBg from './home/fx/AuroraBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
-import GlareHover from './home/fx/GlareHover.vue'
 import './home/home.css'
 
 useUserPalette()
