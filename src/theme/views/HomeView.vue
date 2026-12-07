@@ -17,49 +17,27 @@
       <section class="hero" :class="{ 'is-open': opened }">
         <div class="hero__bg" aria-hidden="true"><AuroraBg /></div>
         <div class="st-shell hero__inner">
-          <div class="hero__copy">
-            <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
-            <h1 class="hero__title">
-              <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
-              <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
-            </h1>
-            <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
-            <div class="hero__cta">
-              <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
-                {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
-                <span class="hero__arrow" aria-hidden="true">→</span>
-              </router-link>
-              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
-            </div>
-            <ul class="hero__tags">
-              <li v-for="t in tags" :key="t">{{ t }}</li>
-            </ul>
-            <dl class="hero__stats">
-              <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
-              <div><dt>1</dt><dd>{{ c('home.statBill') }}</dd></div>
-              <div><dt>0</dt><dd>{{ c('home.statAccounts') }}</dd></div>
-            </dl>
+          <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
+          <h1 class="hero__title">
+            <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
+            <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
+          </h1>
+          <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
+          <div class="hero__cta">
+            <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
+              {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
+              <span class="hero__arrow" aria-hidden="true">→</span>
+            </router-link>
+            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
           </div>
-          <div class="hero__visual">
-            <GlobeScene />
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ 宣言：滚动进度点亮每个字 ============ -->
-      <section ref="stateRef" class="state">
-        <div class="state__sticky">
-          <div class="st-shell">
-            <p class="state__text" :aria-label="c('home.statement')">
-              <span
-                v-for="(ch, i) in statementChars"
-                :key="i"
-                class="state__ch"
-                :style="{ opacity: charOpacity(i) }"
-                aria-hidden="true"
-              >{{ ch }}</span>
-            </p>
-          </div>
+          <ul class="hero__tags">
+            <li v-for="t in tags" :key="t">{{ t }}</li>
+          </ul>
+          <dl class="hero__stats">
+            <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
+            <div><dt>1</dt><dd>{{ c('home.statBill') }}</dd></div>
+            <div><dt>0</dt><dd>{{ c('home.statAccounts') }}</dd></div>
+          </dl>
         </div>
       </section>
 
@@ -76,7 +54,7 @@
         </div>
       </section>
 
-      <!-- ============ 核心能力 ============ -->
+      <!-- ============ 我们帮你解决 ============ -->
       <section class="hc hc--caps">
         <div class="st-shell">
           <p class="hc__eyebrow">{{ c('home.solutionsTitle') }}</p>
@@ -110,21 +88,7 @@
         </div>
       </section>
 
-      <!-- ============ 常见问题 ============ -->
-      <section class="hc hc--faq">
-        <div class="st-shell">
-          <p class="hc__eyebrow">{{ c('home.faqEyebrow') }}</p>
-          <h2 class="hc__title"><SplitText :text="c('home.faqTitle')" tag="span" /></h2>
-          <div class="faq">
-            <details v-for="(item, i) in faqs" :key="item.q" class="faq__item" :open="i === 0">
-              <summary>{{ item.q }}</summary>
-              <p>{{ item.a }}</p>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ 收尾：CTA 与镂空字标合成一块，滚动时字标被渐变填满 ============ -->
+      <!-- ============ 收尾：CTA 与镂空字标合成一块 ============ -->
       <section ref="finRef" class="fin" :style="{ '--fin-p': String(finProgress) }">
         <div class="st-shell fin__inner">
           <div class="fin__meta">
@@ -150,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
@@ -162,7 +126,6 @@ import AuroraBg from './home/fx/AuroraBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
 import GlareHover from './home/fx/GlareHover.vue'
-const GlobeScene = defineAsyncComponent(() => import('./home/fx/GlobeScene.vue'))
 import './home/home.css'
 
 useUserPalette()
@@ -185,40 +148,21 @@ const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 const tags = computed(() => [c('home.tagSubscription'), c('home.tagSticky'), c('home.tagBilling')])
 
-/* ---------- 开局文字：挂载后放开遮罩，逐行升起 ---------- */
+/* ---------- 开局文字：挂载后放开遮罩 ---------- */
 const opened = ref(false)
 
-/* ---------- 滚动点亮宣言 ---------- */
-const stateRef = ref<HTMLElement | null>(null)
-const progress = ref(0)
+/* ---------- 收尾字标的滚动进度 ---------- */
 const finRef = ref<HTMLElement | null>(null)
 const finProgress = ref(0)
-const statement = computed(() => c('home.statement'))
-const statementChars = computed(() => [...statement.value])
 let frame = 0
-
-/** 每个字的亮度由滚动进度决定：读到哪个字，哪个字亮起来 */
-function charOpacity(index: number): number {
-  const total = statementChars.value.length || 1
-  const lead = progress.value * (total + 8) - index
-  return Math.min(1, Math.max(0.16, lead / 6))
-}
 
 function updateProgress(): void {
   frame = 0
-  const el = stateRef.value
-  if (el) {
-    const rect = el.getBoundingClientRect()
-    const travel = rect.height - window.innerHeight
-    progress.value = travel <= 0 ? 1 : Math.min(1, Math.max(0, -rect.top / travel))
-  }
-  // 收尾字标：进入视口后由左往右被渐变填满
   const fin = finRef.value
-  if (fin) {
-    const r = fin.getBoundingClientRect()
-    const vh = window.innerHeight || 1
-    finProgress.value = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.85)))
-  }
+  if (!fin) return
+  const r = fin.getBoundingClientRect()
+  const vh = window.innerHeight || 1
+  finProgress.value = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.85)))
 }
 
 function onScroll(): void {
@@ -247,14 +191,6 @@ const compare = computed(() => [
   { feature: c('home.cmp3f'), official: c('home.cmp3o'), us: c('home.cmp3u') },
   { feature: c('home.cmp4f'), official: c('home.cmp4o'), us: c('home.cmp4u') },
   { feature: c('home.cmp5f'), official: c('home.cmp5o'), us: c('home.cmp5u') },
-])
-
-const faqs = computed(() => [
-  { q: c('home.faq1q'), a: c('home.faq1a') },
-  { q: c('home.faq2q'), a: c('home.faq2a') },
-  { q: c('home.faq3q'), a: c('home.faq3a') },
-  { q: c('home.faq4q'), a: c('home.faq4a') },
-  { q: c('home.faq5q'), a: c('home.faq5a') },
 ])
 
 onMounted(() => {
