@@ -3,7 +3,12 @@
    无任何代码层面的接入展示；上流动效由 Vue Flow 提供，滚动惯性由 Lenis 提供。
    ========================================================================== */
 
-.home { position: relative; }
+.home {
+  background: var(--st-bg);
+  position: relative;
+  /* 上提一个导航高度：让首屏背景从视口顶端开始，铺到透明导航条后面 */
+  margin-top: -61px;
+}
 
 /* ---------- 首屏 ---------- */
 /* 首屏占满一屏：内容垂直居中，不让下一屏透出来 */
@@ -13,14 +18,15 @@
   display: flex;
   align-items: center;
   /* 用 svh（最小视口高度）：移动端地址栏收放时 100dvh 会变，首屏跟着长高、
-     下方内容被整体推下去，向下滚动时就会「跳一下」。svh 恒定，布局不动。 */
-  min-height: calc(100vh - 61px);
-  min-height: calc(100svh - 61px);
-  padding-block: clamp(24px, 4vh, 56px);
+     下方内容被整体推下去，向下滚动时就会「跳一下」。svh 恒定，布局不动。
+     背景要从视口顶端铺起（含导航区），所以高度取满屏、内容用 padding 让开导航。 */
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-block: calc(61px + clamp(24px, 4vh, 56px)) clamp(24px, 4vh, 56px);
   overflow: clip;
 }
 .hero__bg { position: absolute; inset: 0; z-index: -1; }
-.hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 46%; background: linear-gradient(180deg, transparent, var(--st-canvas)); }
+.hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 46%; background: linear-gradient(180deg, transparent, var(--st-bg)); }
 /* 首屏版式：左主张 / 右事实，非对称双栏；窄屏回到单栏左对齐 */
 .hero__inner {
   flex: 1 1 auto;
@@ -103,15 +109,12 @@
 .hc { padding-block: clamp(64px, 10vh, 120px); }
 .hc--pain, .hc--caps, .hc--compare { border-top: 1px solid var(--st-line); }
 
-/* ---------- 配色比例 ----------
-   整页只用三档中性面 + 一点点品牌色做强调，避免大面积上色：
-     · 画布 canvas（A 组：痛点、对比）—— 页面最外层底色
-     · 面板 surface（B 组：能力、收尾）—— 比画布亮/暗一档，形成横向分带
-     · 品牌色只出现在图标、链接、主按钮、一张高亮卡和字标填充上（约 5% 面积）
-   分带用中性色而不是品牌色，是因为镂空字标压在 A/B 交界处，
-   中性相邻两档的接缝几乎不可见，字标才像「嵌进去」而不是「贴了块色板」。 */
-.hc--pain, .hc--compare { background: var(--st-canvas); }
-.hc--caps, .fin { background: var(--st-bg); }
+/* ---------- 分带配色 ----------
+   A 组（痛点、对比）：纯白面板；B 组（能力、收尾）：白色掺一点品牌色。
+   两档都建立在白底上，只有极淡的品牌色差，不会出现灰色块，
+   镂空字标压在 A/B 交界处时接缝也几乎不可见。 */
+.hc--pain, .hc--compare { background: var(--st-bg); }
+.hc--caps, .fin { background: color-mix(in srgb, var(--st-brand) 5%, var(--st-bg)); }
 /* 对比区底部要给收尾字标留出空间（字标悬在下一区块之上、本区块之内） */
 .hc--compare { padding-bottom: clamp(150px, 17vw, 280px); }
 .hc__eyebrow { margin: 0 0 12px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-brand-text); }
@@ -172,7 +175,7 @@
   height: 100%;
   padding: clamp(22px, 3vw, 34px);
   border-radius: 17px;
-  background: var(--st-canvas);
+  background: var(--st-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-brand) 26%, var(--st-line));
 }
 .bento__lead-card .card__icon { width: 52px; height: 52px; background: color-mix(in srgb, var(--st-brand) 18%, transparent); }
@@ -183,7 +186,7 @@
 .bento__lead-points { display: grid; gap: 10px; margin: 0; padding: 20px 0 0; list-style: none; border-top: 1px solid color-mix(in srgb, var(--st-brand) 16%, var(--st-line)); margin-top: auto; }
 .bento__lead-points li { position: relative; padding-left: 20px; font-size: 0.9rem; line-height: 1.5; color: color-mix(in srgb, var(--st-ink) 82%, transparent); }
 .bento__lead-points li::before { content: ''; position: absolute; left: 2px; top: 0.52em; width: 7px; height: 7px; border-radius: 2px; background: var(--st-brand); }
-.bento__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-canvas); overflow: hidden; }
+.bento__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-bg); overflow: hidden; }
 .bento__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px 20px; border-top: 1px solid var(--st-line); }
 .bento__row:first-child { border-top: 0; }
 .bento__row-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--st-brand) 10%, transparent); color: var(--st-brand-text); flex: none; }
