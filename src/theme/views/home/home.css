@@ -67,7 +67,8 @@ html.dark .home {
 }
 
 /* ---------- Hero：左文右预览 ---------- */
-.home-hero { position: relative; padding-block: clamp(56px, 9vh, 112px) clamp(48px, 8vh, 96px); }
+/* 导航是固定层不占位：首屏顶部留出它的高度，视觉上仍融为一体 */
+.home-hero { position: relative; padding-block: calc(61px + clamp(40px, 7vh, 88px)) clamp(48px, 8vh, 96px); }
 .home-hero__grid { display: grid; gap: clamp(32px, 5vw, 64px); align-items: center; }
 @media (min-width: 1024px) { .home-hero__grid { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); } }
 .home-hero__title {

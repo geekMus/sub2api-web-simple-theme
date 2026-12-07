@@ -3,6 +3,7 @@
     v-if="ready"
     class="nv"
     :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute, 'nv--hidden': navHidden }"
+    :style="homeNavStyle"
     @focusin="revealNav"
   >
     <div class="st-shell nv__in">
@@ -188,8 +189,26 @@ watch(isDesktop, (desktop) => { if (desktop) sheetOpen.value = false })
 
 const scrolled = ref(false)
 /** 下滑隐藏、上滑出现（焦点进入导航时强制出现） */
-const { hidden: navHidden, reveal: revealNav } = useHideOnScroll()
-function onScroll() { scrolled.value = window.scrollY > 8 }
+/** headroom 状态机（见 useHideOnScroll）：offset 取导航自身高度，是 headroom 的标准用法 */
+const { pinned: navPinned, scrollY: navScrollY, reveal: revealNav } = useHideOnScroll({ offset: 61 })
+const navHidden = computed(() => !navPinned.value)
+/** 向上滚出来过就不再「长在页面里」，保持固定直到真正回到顶部 */
+const navDocked = ref(false)
+/**
+ * 首页导航两种形态：
+ * - 从顶部往下滚的前 61px：反向平移，模拟它就长在页面顶部，随页面一起滚走；
+ * - 离开首屏后：headroom 固定层。向上滚出来就保持固定在顶部，
+ *   回到 y=0 时 navDocked 复位，无缝切回「长在页面里」的形态。
+ */
+const homeNavStyle = computed(() => {
+  if (!isHomeRoute.value || navDocked.value) return undefined
+  return { transform: `translateY(-${navScrollY.value}px)`, transition: 'none' }
+})
+function onScroll() {
+  scrolled.value = window.scrollY > 8
+  if (window.scrollY > 61) navDocked.value = true
+  else if (window.scrollY <= 0) navDocked.value = false
+}
 
 async function signOut() {
   sheetOpen.value = false
@@ -248,16 +267,19 @@ onBeforeUnmount(() => {
   background: transparent;
   border-bottom-color: transparent;
 }
-/* 首页有自己的画布底色（--hg-bg）：吸顶态必须跟首页同色，否则出现一条色带 */
-.nv--home.nv--stuck {
-  background: color-mix(in srgb, #fbfbfd 88%, transparent);
-  border-bottom-color: color-mix(in srgb, #0b0c10 12%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+/* 首页：导航固定在视口顶部、始终透明，与内容融为一体。
+   在首屏时它就是页面的一部分，向下滚动先随页面「离开」，
+   滚过首屏后再下滑才收起；向上滚动立刻滑回。 */
+.nv--home {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  background: transparent;
+  border-bottom-color: transparent;
 }
-html.dark .nv--home.nv--stuck {
-  background: color-mix(in srgb, #0a0a0a 88%, transparent);
-  border-bottom-color: color-mix(in srgb, #f7f8fa 10%, transparent);
+.nv--home.nv--stuck {
+  background: transparent;
+  border-bottom-color: transparent;
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }

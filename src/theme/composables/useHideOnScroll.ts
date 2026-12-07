@@ -1,47 +1,59 @@
 /**
- * useHideOnScroll —— 导航栏的「下滑隐藏 / 上滑出现」
+ * useHideOnScroll —— headroom.js 状态机的 Vue 移植
  * -------------------------------------------------------------
- * 统一实现，避免每个外壳各写一份 scroll 监听：
- *   - 向下滚动且已离开顶部 → 隐藏；
- *   - 向上滚动 → 立即出现；
- *   - 回到顶部 → 始终出现；
- *   - 键盘焦点进入导航时强制出现（无障碍：不能把焦点藏在屏幕外）。
+ * 算法照搬 WickyNilliams/headroom.js（MIT）的 Headroom.update /
+ * shouldPin / shouldUnpin 与 trackScroll 的 rAF 节流：
+ *   - 向下滚且离开顶部、超过 down 容差 → unpinned（隐藏）
+ *   - 向上滚超过 up 容差，或回到顶部 → pinned（固定显示）
+ *   - 忽略越界回弹（iOS 橡皮筋）
+ * 首页的「长在首屏」形态由组件按 notTop + scrollY 自行处理。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-export function useHideOnScroll(options: { threshold?: number; topGuard?: number } = {}) {
-  const threshold = options.threshold ?? 6
-  const topGuard = options.topGuard ?? 120
-  const hidden = ref(false)
+export function useHideOnScroll(options: { offset?: number; tolerance?: { up: number; down: number } } = {}) {
+  const offset = options.offset ?? 0
+  const tolerance = options.tolerance ?? { up: 0, down: 0 }
+  const pinned = ref(true)
+  const notTop = ref(false)
+  const scrollY = ref(0)
   let lastY = 0
   let frame = 0
+  let scheduled = false
 
   function update(): void {
+    scheduled = false
     frame = 0
-    const y = window.scrollY
-    const delta = y - lastY
+    const y = Math.round(window.scrollY)
+    const height = window.innerHeight
+    const scrollHeight = document.documentElement.scrollHeight
+    const direction = y > lastY ? 'down' : 'up'
+    const distance = Math.abs(y - lastY)
+    const outOfBounds = y < 0 || y + height > scrollHeight
+    const top = y <= offset
+    const toleranceExceeded = distance > tolerance[direction]
+    scrollY.value = y
     lastY = y
-    if (y <= topGuard) {
-      hidden.value = false
-      return
-    }
-    if (Math.abs(delta) < threshold) return
-    hidden.value = delta > 0
+    if (outOfBounds) return
+    notTop.value = !top
+    if (direction === 'down' && !top && toleranceExceeded) pinned.value = false
+    else if ((direction === 'up' && toleranceExceeded) || top) pinned.value = true
   }
 
   function onScroll(): void {
-    if (frame) return
+    if (scheduled) return
+    scheduled = true
     frame = requestAnimationFrame(update)
   }
 
-  /** 焦点落进导航时把导航拉回来 */
+  /** 焦点落进导航时把导航拉回来（对应 headroom 的 pin） */
   function reveal(): void {
-    hidden.value = false
+    pinned.value = true
   }
 
   onMounted(() => {
-    lastY = window.scrollY
+    lastY = Math.round(window.scrollY)
     window.addEventListener('scroll', onScroll, { passive: true })
+    update()
   })
 
   onBeforeUnmount(() => {
@@ -49,5 +61,5 @@ export function useHideOnScroll(options: { threshold?: number; topGuard?: number
     window.removeEventListener('scroll', onScroll)
   })
 
-  return { hidden, reveal }
+  return { pinned, notTop, scrollY, reveal }
 }

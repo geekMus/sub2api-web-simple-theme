@@ -221,7 +221,8 @@ provide('consoleShellActive', true)
 // 同时声明本子树属于用户端外壳（共享组件判断外观用，见 composables/useUserShell）
 provideUserShell()
 
-const { hidden: navHidden, reveal: revealNav } = useHideOnScroll()
+const { pinned: navPinned, reveal: revealNav } = useHideOnScroll()
+const navHidden = computed(() => !navPinned.value)
 
 const { c } = useSimpleCopy()
 const { t, locale } = useI18n()
