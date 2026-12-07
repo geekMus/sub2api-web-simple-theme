@@ -66,6 +66,8 @@
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
 .hc--pain, .hc--caps, .hc--compare { border-top: 1px solid var(--st-line); }
+/* 对比区底部要给收尾字标留出空间（字标悬在下一区块之上、本区块之内） */
+.hc--compare { padding-bottom: clamp(150px, 17vw, 280px); }
 .hc__eyebrow { margin: 0 0 12px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-brand-text); }
 .hc__title { margin: 0 0 clamp(24px, 4vh, 44px); font-family: var(--st-font-display); font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; color: var(--st-ink); }
 .hc__line { margin: 0 0 clamp(24px, 4vh, 40px); font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
@@ -126,15 +128,19 @@
 .fin__line { margin: 16px 0 0; max-width: 44ch; font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
 
-/* 镂空字标：骑在分隔线上，只露上半截多一点（下半截被裁掉），像嵌进这条线里；
+/* 镂空字标：完整字形切成两半，只显示上半截——
+   它悬在分隔线之上、落在「为什么选择我们」区块里，像嵌进该区块；
+   下半截本该属于「三十秒」区块，不显示（在分隔线处被裁掉）。
    渐变层随滚动从左填满。 */
 .fin__mark-wrap {
-  position: relative;
+  position: absolute;
   z-index: 1;
-  height: 0.56em;
-  /* 用相对定位上移，避免 margin-top 与父元素外边距合并而失效：
-     可见字带正好骑在分隔线上，一半在上一区块、一半在本区块 */
-  top: calc(-0.28em - 1px);
+  left: 0;
+  right: 0;
+  /* bottom: 100% → 可见字带底边正好贴住分隔线，整段都在线之上 */
+  bottom: 100%;
+  /* 只露上半截多一点：裁切窗口略高于半字高，字形裁在字腰偏下 */
+  height: 0.6em;
   overflow: hidden;
   font-size: clamp(4.2rem, 16vw, 14rem);
   line-height: 1;
@@ -183,7 +189,7 @@
 .home-foot { border-top: 1px solid var(--st-line); padding-block: 16px; text-align: center; }
 .home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
 @media (max-width: 720px) {
-  .fin__mark-wrap { font-size: clamp(3.4rem, 21vw, 7rem); height: 0.56em; }
+  .fin__mark-wrap { font-size: clamp(3.4rem, 24vw, 7rem); height: 0.6em; }
 }
 
 @media (max-width: 1023px) {
