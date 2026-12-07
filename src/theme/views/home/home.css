@@ -142,8 +142,9 @@
 /* 镂空字标：描边层常驻，渐变层按滚动进度从左填满；底部裁掉下半截 */
 .fin__mark-wrap {
   position: relative;
-  height: 0.56em;
-  margin-top: clamp(40px, 8vh, 96px);
+  /* 露出约 65% 字高：比原来的 56% 多露一点，仍保持被页底切掉的感觉 */
+  height: 0.65em;
+  margin-top: clamp(36px, 7vh, 88px);
   overflow: hidden;
   font-size: clamp(4.6rem, 20vw, 20rem);
 }

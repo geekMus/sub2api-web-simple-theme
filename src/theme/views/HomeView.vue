@@ -162,7 +162,10 @@ function updateProgress(): void {
   if (!fin) return
   const r = fin.getBoundingClientRect()
   const vh = window.innerHeight || 1
-  finProgress.value = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.85)))
+  const raw = (vh - r.top) / (vh * 0.62)
+  // 滚到页面最底时一定填满，避免右侧仍停在描边
+  const atBottom = window.scrollY + vh >= document.documentElement.scrollHeight - 8
+  finProgress.value = atBottom ? 1 : Math.min(1, Math.max(0, raw))
 }
 
 function onScroll(): void {
