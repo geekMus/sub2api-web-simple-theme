@@ -91,10 +91,7 @@
       <!-- ============ 收尾：CTA 与镂空字标合成一块 ============ -->
       <section ref="finRef" class="fin" :style="{ '--fin-p': String(finProgress) }">
         <div class="st-shell fin__inner">
-          <div class="fin__meta">
-            <span>{{ c('home.finEyebrow') }}</span>
-            <span class="st-num">SUB2API</span>
-          </div>
+
           <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
           <p class="fin__line">{{ c('home.ctaDescription') }}</p>
           <div class="fin__actions">

@@ -112,22 +112,9 @@
   border-top: 1px solid var(--st-line);
   text-align: center;
 }
-.fin__inner { display: grid; justify-items: center; }
-/* 顶部一条极细分隔 + 两端小字，编辑感 */
-.fin__meta {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--st-line);
-  font-family: var(--st-font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--st-ink-3);
-}
+/* 标题直接进场，上方不再有 meta 行 */
 .fin__title {
-  margin: clamp(28px, 6vh, 64px) 0 0;
+  margin: 0;
   font-family: var(--st-font-display);
   font-size: clamp(1.9rem, 4.6vw, 3.6rem);
   font-weight: 680;
@@ -184,7 +171,6 @@
 }
 @media (max-width: 720px) {
   .fin__mark-wrap { font-size: clamp(3.2rem, 26vw, 8rem); }
-  .fin__meta { font-size: 0.62rem; letter-spacing: 0.14em; }
 }
 
 @media (max-width: 1023px) {
