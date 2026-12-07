@@ -225,26 +225,14 @@
   border-top: 0;
   text-align: center;
 }
-/* 弧形分隔线（::before 已被下方渐变遮罩占用，这里用 ::after） */
-.fin::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 160%;
-  height: 110px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  border-top: 1px solid var(--st-line);
-  pointer-events: none;
-}
-/* 字标压在 A/B 交界上：B 组上沿再叠一层同色渐隐，让接缝在字标附近过渡掉 */
+/* 顶部不画线：用一层从品牌色淡出的渐变把上一区块过渡进来，
+   字标悬在过渡带上方，看起来像从背景里浮出来而不是被线切开。 */
 .fin::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 120px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--st-bg) 60%, transparent), transparent);
+  height: 210px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--st-brand) 5%, transparent) 58%, transparent);
   pointer-events: none;
 }
 /* 收尾区：字标压顶 → 磨砂玻璃面板（标题 + 三步 + 按钮）→ 版权 */
@@ -253,41 +241,27 @@
   justify-items: center;
   padding-block: clamp(28px, 4.6vh, 52px) clamp(36px, 6vh, 64px);
 }
-/* 磨砂玻璃面板：半透明白 + 大半径背景模糊 + 内高光，托住标题与步骤 */
+/* 收尾面板：不用毛玻璃，改成一层极淡的品牌色渐变面。
+   上浅下深 + 左右对称收边，像一张纸压在白色页面上，安静但有层次。 */
 .fin__panel {
   position: relative;
   width: 100%;
   display: grid;
   justify-items: center;
   gap: clamp(24px, 3.4vw, 38px);
-  padding: clamp(28px, 4vw, 52px) clamp(22px, 3.4vw, 56px);
-  border-radius: 26px;
-  border: 1px solid color-mix(in srgb, var(--st-ink) 8%, transparent);
-  background: color-mix(in srgb, var(--st-bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(1.6);
-  backdrop-filter: blur(28px) saturate(1.6);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent),
-    0 24px 60px -32px color-mix(in srgb, var(--st-ink) 26%, transparent);
-}
-/* 面板后面的柔光：给磨砂层一点可模糊的内容，否则玻璃看起来像纯色块 */
-.fin__panel::before {
-  content: '';
-  position: absolute;
-  inset: -18% -6% auto -6%;
-  height: 72%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--st-brand) 26%, transparent), transparent 72%);
-  filter: blur(34px);
-  z-index: -1;
-  pointer-events: none;
+  padding: clamp(30px, 4.4vw, 58px) clamp(22px, 3.4vw, 56px);
+  border-radius: 28px;
+  border: 0;
+  background:
+    radial-gradient(120% 78% at 50% 0%, color-mix(in srgb, var(--st-brand) 10%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 5%, var(--st-bg)), var(--st-bg) 74%);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--st-ink) 6%, transparent) inset;
 }
 html.dark .fin__panel {
-  background: color-mix(in srgb, var(--st-bg) 58%, transparent);
-  border-color: color-mix(in srgb, #fff 10%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent),
-    0 24px 60px -32px #000;
+  background:
+    radial-gradient(120% 78% at 50% 0%, color-mix(in srgb, var(--st-brand) 20%, transparent), transparent 64%),
+    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 8%, var(--st-bg)), var(--st-bg) 76%);
+  box-shadow: 0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset;
 }
 /* 收尾区标题组：主标题用展示字体压紧、副标题用正文字体拉开行距，
    两者字重差一档（700 / 400），避免「两个粗体打架」。 */
