@@ -20,8 +20,24 @@
   overflow: clip;
 }
 .hero__bg { position: absolute; inset: 0; z-index: -1; }
-.hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(180deg, transparent, var(--st-bg)); }
-.hero__inner { flex: 1 1 auto; width: 100%; display: grid; justify-items: center; gap: 18px; text-align: center; }
+.hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 46%; background: linear-gradient(180deg, transparent, var(--st-canvas)); }
+/* 首屏版式：左主张 / 右事实，非对称双栏；窄屏回到单栏左对齐 */
+.hero__inner {
+  flex: 1 1 auto;
+  width: 100%;
+  display: grid;
+  gap: clamp(32px, 5vw, 64px);
+  align-content: center;
+  text-align: left;
+}
+@media (min-width: 980px) {
+  .hero__inner {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: end;
+    gap: clamp(48px, 7vw, 112px);
+  }
+}
+.hero__lead { display: grid; justify-items: start; gap: 16px; min-width: 0; }
 
 
 /* 开局文字：每行一个裁切遮罩，挂载后从下方升起 */
@@ -48,28 +64,39 @@
 
 .hero__kicker { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--st-brand-text); }
 .hero__kicker::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
-.hero__title { margin: 0; display: grid; gap: 8px; }
-.hero__name { font-family: var(--st-font-display); font-size: clamp(2.8rem, 6vw, 5rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; color: var(--st-ink); }
-.hero__sub { font-family: var(--st-font-display); font-size: clamp(1.6rem, 3.3vw, 2.7rem); font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; color: var(--st-brand-text); }
-.hero__line { margin: 0; max-width: 48ch; font-size: clamp(1rem, 1.2vw, 1.1rem); line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
-.hero__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
-/* 事实标签：数字在前、说明在后，玻璃胶囊承载，比原来的标签行 + 数据条更集中 */
-.hero__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.hero__facts li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--st-brand) 22%, var(--st-line));
-  background: color-mix(in srgb, var(--st-bg) 72%, transparent);
-  backdrop-filter: blur(8px);
-  font-size: 0.84rem;
-  color: color-mix(in srgb, var(--st-ink) 78%, transparent);
-  transition: border-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease);
+.hero__title { margin: 0; display: grid; gap: 6px; justify-items: start; }
+.hero__name { font-family: var(--st-font-display); font-size: clamp(2.6rem, 5.4vw, 4.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; color: var(--st-ink); }
+.hero__sub { font-family: var(--st-font-display); font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 600; line-height: 1.16; letter-spacing: -0.03em; color: var(--st-brand-text); }
+.hero__line { margin: 0; max-width: 46ch; font-size: clamp(1rem, 1.2vw, 1.08rem); line-height: 1.72; color: color-mix(in srgb, var(--st-ink) 72%, transparent); }
+.hero__cta { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 8px; }
+/* 右侧事实清单：竖排三行，数字大、说明小，行间用细线分隔 */
+.hero__facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--st-line);
 }
-.hero__facts li:hover { border-color: color-mix(in srgb, var(--st-brand) 48%, var(--st-line)); color: var(--st-ink); }
-.hero__facts-num { font-family: var(--st-font-display); font-size: 1.02rem; font-weight: 700; letter-spacing: -0.03em; color: var(--st-brand-text); font-variant-numeric: tabular-nums; }
+.hero__fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--st-line);
+}
+.hero__fact-num {
+  font-family: var(--st-font-display);
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--st-brand-text);
+  font-variant-numeric: tabular-nums;
+}
+.hero__fact-label { margin: 0; display: grid; gap: 2px; font-size: 0.9rem; color: color-mix(in srgb, var(--st-ink) 74%, transparent); }
+.hero__fact-idx { font-family: var(--st-font-mono); font-size: 0.64rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
+
 
 
 /* ---------- 内容区通用 ---------- */

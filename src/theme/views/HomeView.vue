@@ -15,26 +15,33 @@
     <div class="home">
       <!-- ============ 首屏：开局文字逐行升起 ============ -->
       <section class="hero" :class="{ 'is-open': opened }">
-        <div class="hero__bg" aria-hidden="true"><AuroraBg /></div>
+        <div class="hero__bg" aria-hidden="true"><GridBg /></div>
         <div class="st-shell hero__inner">
-          <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
-          <h1 class="hero__title">
-            <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
-            <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
-          </h1>
-          <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
-          <div class="hero__cta">
-            <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
-              {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
-            </router-link>
-            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+          <!-- 左：主张（kicker / 主标题 / 副标题 / 说明 / 按钮）；右：事实清单 -->
+          <div class="hero__lead">
+            <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
+            <h1 class="hero__title">
+              <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
+              <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
+            </h1>
+            <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
+            <div class="hero__cta">
+              <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
+                {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
+              </router-link>
+              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+            </div>
           </div>
-          <!-- 三组关键事实：用标签形式承载（替代原来的标签 + 数据条两层） -->
-          <ul class="hero__facts">
-            <li v-for="f in facts" :key="f.label">
-              <span class="hero__facts-num">{{ f.num }}</span>{{ f.label }}
-            </li>
-          </ul>
+          <!-- 右侧竖排事实清单：编号 + 数字 + 说明，靠分隔线分组 -->
+          <dl class="hero__facts">
+            <div v-for="(f, i) in facts" :key="f.label" class="hero__fact">
+              <dt class="hero__fact-num">{{ f.num }}</dt>
+              <dd class="hero__fact-label">
+                <span class="hero__fact-idx">{{ String(i + 1).padStart(2, '0') }}</span>
+                {{ f.label }}
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
 
@@ -163,7 +170,7 @@ import { useUserPalette } from '@/theme/components/shell/userPalette'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
 import DOMPurify from 'dompurify'
-import AuroraBg from './home/fx/AuroraBg.vue'
+import GridBg from './home/fx/GridBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
 import './home/home.css'
