@@ -119,7 +119,6 @@ import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
-import { useSmoothScroll } from '@/theme/composables/useSmoothScroll'
 import { sanitizeUrl } from '@/utils/url'
 import DOMPurify from 'dompurify'
 import AuroraBg from './home/fx/AuroraBg.vue'
@@ -129,7 +128,6 @@ import GlareHover from './home/fx/GlareHover.vue'
 import './home/home.css'
 
 useUserPalette()
-useSmoothScroll()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { c } = useSimpleCopy()
