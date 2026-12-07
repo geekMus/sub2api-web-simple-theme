@@ -41,7 +41,7 @@ bun run typecheck      # vue-tsc --noEmit
 
 按改动追加：改 import → `bun scripts/check-boundaries.ts`；动内核 → `bun scripts/check-kernel-drift.ts`；
 改用户端样式或高度 → `bun scripts/check-theme-surface.ts`；改滚动条 → `bun scripts/check-scrollbars.ts`；
-改文案 / 语言包 → `bun run check:i18n`。
+改文案 / 语言包 → `bun run check:i18n`；改依赖 → `bun run check:deps`（空置依赖报错）。
 
 本项目**不写单元测试**，不要引入测试框架。
 

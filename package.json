@@ -39,7 +39,8 @@
     "check:scrollbars": "bun scripts/check-scrollbars.ts",
     "check:i18n": "bun scripts/check-i18n.ts",
     "size:report": "bun scripts/dev/chunk-report.ts",
-    "a11y": "bun scripts/dev/a11y-scan.ts"
+    "a11y": "bun scripts/dev/a11y-scan.ts",
+    "check:deps": "bun scripts/check-deps.ts"
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.37.1",

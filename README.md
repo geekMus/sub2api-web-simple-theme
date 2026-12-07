@@ -87,6 +87,7 @@ location /setup { proxy_pass http://127.0.0.1:8891; }
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 架构、路由、页面模块 |
 | [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 设计令牌、组件与布局 |
 | [docs/DEVSTACK.md](./docs/DEVSTACK.md) | 自包含开发栈 |
+| [docs/DEPENDENCIES.md](./docs/DEPENDENCIES.md) | 依赖清单、使用范围与来源 |
 | [docs/PERFORMANCE.md](./docs/PERFORMANCE.md) | 构建体积基线与分包结论 |
 | [docs/CONTACT-INFO.md](./docs/CONTACT-INFO.md) | 客服联系方式配置 |
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核补丁登记 |
