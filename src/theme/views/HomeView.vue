@@ -18,8 +18,7 @@
     <div ref="rootRef" class="home">
       <HomeHero :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
       <HomeLogos />
-      <HomeFeatures />
-      <HomeSplits />
+      <HomeSteps />
       <HomeCta :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
     </div>
   </UserShell>
@@ -35,8 +34,7 @@ import { useScrollReveal } from '@/theme/composables/useScrollReveal'
 import { sanitizeUrl } from '@/utils/url'
 import HomeHero from './home/HomeHero.vue'
 import HomeLogos from './home/HomeLogos.vue'
-import HomeFeatures from './home/HomeFeatures.vue'
-import HomeSplits from './home/HomeSplits.vue'
+import HomeSteps from './home/HomeSteps.vue'
 import HomeCta from './home/HomeCta.vue'
 import DOMPurify from 'dompurify'
 

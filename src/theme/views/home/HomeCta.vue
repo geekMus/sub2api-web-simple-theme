@@ -1,18 +1,20 @@
 <template>
   <section class="home-cta">
-    <span class="home-glow" aria-hidden="true" style="top: auto; bottom: -260px; opacity: 0.4"></span>
     <div class="home-wrap">
-      <h2 class="home-display">{{ c('home.ctaHeadline') }}</h2>
-      <p class="home-lead" style="margin: 18px auto 0">{{ c('home.ctaLine') }}</p>
-      <div class="home-cta__actions">
+      <h2 class="home-cta__title home-reveal">{{ c('home.ctaHeadline') }}</h2>
+      <p class="home-cta__sub home-reveal">{{ c('home.ctaLine') }}</p>
+      <div class="home-cta__actions home-reveal">
         <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">{{ primaryLabel }}</router-link>
         <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
       </div>
-      <p class="home-wordmark" aria-hidden="true">{{ siteName }}</p>
     </div>
   </section>
 
+  <!-- 页脚：镂空字标只露上半截（下半沉到页面底边之外被裁掉），版权叠在露出的部分上 -->
   <footer class="home-footer">
+    <span class="home-footer__mark" aria-hidden="true">
+      <span class="home-wordmark">{{ siteName }}</span>
+    </span>
     <p class="home-footer__copy st-num">© {{ year }} {{ siteName }}</p>
   </footer>
 </template>

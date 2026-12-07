@@ -2,7 +2,7 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute, 'nv--hidden': navHidden }"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute, 'nv--float': navFloating, 'nv--hidden': navHidden }"
     :style="homeNavStyle"
     @focusin="revealNav"
   >
@@ -194,6 +194,8 @@ const { pinned: navPinned, scrollY: navScrollY, reveal: revealNav } = useHideOnS
 const navHidden = computed(() => !navPinned.value)
 /** 向上滚出来过就不再「长在页面里」，保持固定直到真正回到顶部 */
 const navDocked = ref(false)
+/** 固定态（已离开首屏且可见）才给底色与模糊：顶部时保持与首屏融为一体 */
+const navFloating = computed(() => isHomeRoute.value && navDocked.value && !navHidden.value)
 /**
  * 首页导航两种形态：
  * - 从顶部往下滚的前 61px：反向平移，模拟它就长在页面顶部，随页面一起滚走；
@@ -280,6 +282,22 @@ onBeforeUnmount(() => {
 .nv--home.nv--stuck {
   background: transparent;
   border-bottom-color: transparent;
+}
+/* 首页固定态：与页面同色的半透明底 + 细描边。
+   模糊用 SVG 的 feColorMatrix 饱和度矩阵近似：只压低透过去的颜色饱和度、
+   不做 feGaussianBlur，既有「毛玻璃」的层次又不会糊成一团。 */
+.nv--home.nv--float {
+  background: color-mix(in srgb, #fbfbfd 78%, transparent);
+  border-bottom-color: color-mix(in srgb, #0b0c10 10%, transparent);
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, #0b0c10 30%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) brightness(1.04);
+  backdrop-filter: saturate(1.4) brightness(1.04);
+  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease), transform 320ms var(--st-ease);
+}
+html.dark .nv--home.nv--float {
+  background: color-mix(in srgb, #0a0a0a 72%, transparent);
+  border-bottom-color: color-mix(in srgb, #f7f8fa 10%, transparent);
+  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.6);
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }

@@ -13,10 +13,13 @@
             {{ c('home.ctaDocs') }} <span aria-hidden="true">→</span>
           </a>
         </div>
+        <ul class="home-hero__trust">
+          <li v-for="t in trust" :key="t">{{ t }}</li>
+        </ul>
       </div>
 
-      <!-- 产品预览：Linear 式骨架窗口 + 背后彩色光晕 -->
-      <div class="home-hero__preview">
+      <!-- 产品预览：骨架窗口 + 彩色光晕 -->
+      <div class="home-hero__preview home-reveal">
         <span class="home-hero__blur" aria-hidden="true"></span>
         <div class="home-win">
           <div class="home-win__bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
@@ -34,12 +37,14 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 
 defineProps<{ docUrl: string; primaryTarget: string; primaryLabel: string }>()
 
 const { c } = useSimpleCopy()
 
+const trust = computed(() => [c('home.trust1'), c('home.trust2'), c('home.trust3')])
 const rows = [
   { dot: 'b', w: '58%', ms: 'gpt-4.1' },
   { dot: 'g', w: '44%', ms: 'claude' },
