@@ -2,9 +2,7 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute, 'nv--float': navFloating, 'nv--hidden': navHidden }"
-    :style="homeNavStyle"
-    @focusin="revealNav"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
   >
     <div class="st-shell nv__in">
       <BrandMark class="nv__brand" :to="user ? '/dashboard' : '/home'" />
@@ -89,7 +87,6 @@ import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useNavLinks } from '@/composables/useNavLinks'
 import { sanitizeUrl } from '@/utils/url'
-import { useHideOnScroll } from '@/theme/composables/useHideOnScroll'
 
 let router: ReturnType<typeof useRouter> | null = null
 let route: ReturnType<typeof useRoute> | null = null
@@ -188,29 +185,7 @@ watch(() => route?.fullPath, () => { sheetOpen.value = false })
 watch(isDesktop, (desktop) => { if (desktop) sheetOpen.value = false })
 
 const scrolled = ref(false)
-/** 下滑隐藏、上滑出现（焦点进入导航时强制出现） */
-/** headroom 状态机（见 useHideOnScroll）：offset 取导航自身高度，是 headroom 的标准用法 */
-const { pinned: navPinned, scrollY: navScrollY, reveal: revealNav } = useHideOnScroll({ offset: 61 })
-const navHidden = computed(() => !navPinned.value)
-/** 向上滚出来过就不再「长在页面里」，保持固定直到真正回到顶部 */
-const navDocked = ref(false)
-/** 固定态（已离开首屏且可见）才给底色与模糊：顶部时保持与首屏融为一体 */
-const navFloating = computed(() => isHomeRoute.value && navDocked.value && !navHidden.value)
-/**
- * 首页导航两种形态：
- * - 从顶部往下滚的前 61px：反向平移，模拟它就长在页面顶部，随页面一起滚走；
- * - 离开首屏后：headroom 固定层。向上滚出来就保持固定在顶部，
- *   回到 y=0 时 navDocked 复位，无缝切回「长在页面里」的形态。
- */
-const homeNavStyle = computed(() => {
-  if (!isHomeRoute.value || navDocked.value) return undefined
-  return { transform: `translateY(-${navScrollY.value}px)`, transition: 'none' }
-})
-function onScroll() {
-  scrolled.value = window.scrollY > 8
-  if (window.scrollY > 61) navDocked.value = true
-  else if (window.scrollY <= 0) navDocked.value = false
-}
+function onScroll() { scrolled.value = window.scrollY > 8 }
 
 async function signOut() {
   sheetOpen.value = false
@@ -248,12 +223,8 @@ onBeforeUnmount(() => {
   /* 顶部透明：让首屏渐变直接透上来 */
   background: transparent;
   border-bottom: 1px solid transparent;
-  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease), transform 320ms var(--st-ease);
-  will-change: transform;
+  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease);
 }
-/* 向下滚动时整条导航收起，向上滚动再滑回来 */
-.nv--hidden { transform: translateY(-100%); }
-@media (prefers-reduced-motion: reduce) { .nv { transition: none; } .nv--hidden { transform: none; } }
 /* 滚动后才出现底色与描边 */
 .nv--stuck {
   background: var(--st-bg);
@@ -268,37 +239,6 @@ onBeforeUnmount(() => {
 .nv--solid {
   background: transparent;
   border-bottom-color: transparent;
-}
-/* 首页：导航固定在视口顶部、始终透明，与内容融为一体。
-   在首屏时它就是页面的一部分，向下滚动先随页面「离开」，
-   滚过首屏后再下滑才收起；向上滚动立刻滑回。 */
-.nv--home {
-  position: fixed;
-  inset-inline: 0;
-  top: 0;
-  background: transparent;
-  border-bottom-color: transparent;
-}
-.nv--home.nv--stuck {
-  background: transparent;
-  border-bottom-color: transparent;
-}
-/* 首页固定态：与页面同色的半透明底 + 细描边。
-   模糊用 SVG 的 feColorMatrix 饱和度矩阵近似：只压低透过去的颜色饱和度、
-   不做 feGaussianBlur，既有「毛玻璃」的层次又不会糊成一团。 */
-.nv--home.nv--float {
-  background: color-mix(in srgb, #fbfbfd 78%, transparent);
-  border-bottom-color: color-mix(in srgb, #0b0c10 10%, transparent);
-  box-shadow: 0 8px 24px -16px color-mix(in srgb, #0b0c10 30%, transparent);
-  /* 毛玻璃：底下内容被模糊后透上来 */
-  -webkit-backdrop-filter: blur(14px) saturate(1.6);
-  backdrop-filter: blur(14px) saturate(1.6);
-  transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease), transform 320ms var(--st-ease);
-}
-html.dark .nv--home.nv--float {
-  background: color-mix(in srgb, #0a0a0a 72%, transparent);
-  border-bottom-color: color-mix(in srgb, #f7f8fa 10%, transparent);
-  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.6);
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }
