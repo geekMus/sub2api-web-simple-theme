@@ -88,10 +88,13 @@
         </div>
       </section>
 
-      <!-- ============ 收尾：CTA 与镂空字标合成一块 ============ -->
+      <!-- ============ 收尾：镂空字标嵌在 CTA 上方，底部留版权 ============ -->
       <section ref="finRef" class="fin" :style="{ '--fin-p': String(finProgress) }">
+        <div class="fin__mark-wrap" aria-hidden="true">
+          <span class="fin__mark fin__mark--stroke">{{ siteName }}</span>
+          <span class="fin__mark fin__mark--fill">{{ siteName }}</span>
+        </div>
         <div class="st-shell fin__inner">
-
           <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
           <p class="fin__line">{{ c('home.ctaDescription') }}</p>
           <div class="fin__actions">
@@ -101,10 +104,9 @@
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
           </div>
         </div>
-        <div class="fin__mark-wrap" aria-hidden="true">
-          <span class="fin__mark fin__mark--stroke">{{ siteName }}</span>
-          <span class="fin__mark fin__mark--fill">{{ siteName }}</span>
-        </div>
+        <footer class="home-foot">
+          <p class="home-foot__copy">© {{ new Date().getFullYear() }} {{ siteName }}</p>
+        </footer>
       </section>
     </div>
   </UserShell>

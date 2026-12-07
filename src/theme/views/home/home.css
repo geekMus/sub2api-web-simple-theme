@@ -104,14 +104,14 @@
 }
 
 
-/* ---------- 收尾：CTA 与镂空字标合成一块 ---------- */
+/* ---------- 收尾：镂空字标嵌在 CTA 上方，底部单独放版权 ---------- */
 .fin {
   position: relative;
   overflow: clip;
-  padding-top: clamp(56px, 9vh, 112px);
   border-top: 1px solid var(--st-line);
   text-align: center;
 }
+.fin__inner { padding-block: clamp(28px, 6vh, 64px) clamp(36px, 7vh, 72px); }
 /* 标题直接进场，上方不再有 meta 行 */
 .fin__title {
   margin: 0;
@@ -126,18 +126,17 @@
 .fin__line { margin: 16px 0 0; max-width: 44ch; font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
 
-/* 镂空字标：描边层常驻，渐变层按滚动进度从左填满；底部裁掉下半截 */
+/* 镂空字标：完整展示，作为嵌在 CTA 上方的压字；渐变层随滚动从左填满 */
 .fin__mark-wrap {
-  position: relative;
-  /* 露出约 65% 字高：比原来的 56% 多露一点，仍保持被页底切掉的感觉 */
-  height: 0.65em;
-  margin-top: clamp(36px, 7vh, 88px);
-  overflow: hidden;
-  font-size: clamp(4.6rem, 20vw, 20rem);
+  display: grid;
+  justify-items: center;
+  margin-top: clamp(24px, 5vh, 64px);
+  font-size: clamp(3rem, 10vw, 8.5rem);
+  line-height: 1;
+  user-select: none;
 }
 .fin__mark {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   display: block;
   font-family: var(--st-font-display);
   font-size: 1em;
@@ -169,8 +168,12 @@
      深色底上允许一圈很轻的余光，浅色禁用。 */
   html.dark .fin__mark--fill { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--st-brand) 14%, transparent)); }
 }
+
+/* 底部版权：正常信息，居中一行 */
+.home-foot { border-top: 1px solid var(--st-line); padding-block: 16px; text-align: center; }
+.home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
 @media (max-width: 720px) {
-  .fin__mark-wrap { font-size: clamp(3.2rem, 26vw, 8rem); }
+  .fin__mark-wrap { font-size: clamp(2.6rem, 13vw, 4.4rem); margin-top: clamp(18px, 3.5vh, 36px); }
 }
 
 @media (max-width: 1023px) {
