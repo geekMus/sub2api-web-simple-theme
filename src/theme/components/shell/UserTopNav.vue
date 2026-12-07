@@ -2,7 +2,7 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute }"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute }"
   >
     <div class="st-shell nv__in">
       <BrandMark class="nv__brand" :to="user ? '/dashboard' : '/home'" />
@@ -229,6 +229,13 @@ onBeforeUnmount(() => {
 .nv--stuck {
   background: var(--st-bg);
   border-bottom-color: var(--st-line);
+}
+/* 首页导航：滚动后使用高斯模糊的毛玻璃底，透出首屏的画面；
+   登录后的控制台页面不加模糊，保持原来的实底。 */
+.nv--home.nv--stuck {
+  background: color-mix(in srgb, var(--st-bg) 68%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
 }
 /* 透明态下滚动（或登录页这类短页）都不该出现色带 */
 .nv--solid.nv--stuck {
