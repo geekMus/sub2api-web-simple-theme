@@ -66,6 +66,12 @@
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
 .hc--pain, .hc--caps, .hc--compare { border-top: 1px solid var(--st-line); }
+
+/* 交替底色：第 1、3 块（痛点、对比）同色，第 2、4 块（能力、收尾）同色。
+   A 组用页面底色，B 组用卡片底色，形成清晰的横向分带。 */
+/* A 组：页面底色；B 组：在底色上掺一点品牌色，浅色/深色下都能明显区分 */
+.hc--pain, .hc--compare { background: var(--st-canvas); }
+.hc--caps, .fin { background: color-mix(in srgb, var(--st-brand) 6%, var(--st-canvas)); }
 /* 对比区底部要给收尾字标留出空间（字标悬在下一区块之上、本区块之内） */
 .hc--compare { padding-bottom: clamp(150px, 17vw, 280px); }
 .hc__eyebrow { margin: 0 0 12px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-brand-text); }
@@ -75,7 +81,9 @@
 @media (min-width: 760px) { .hc__grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hc__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .hc__grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* 卡片底色跟随所在分带：A 组（画布底）用卡片色，B 组（卡片底）用画布色 */
 .card { height: 100%; padding: clamp(18px, 2.4vw, 26px); border-radius: 17px; background: var(--st-bg); }
+
 .card h3 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 620; letter-spacing: -0.01em; color: var(--st-ink); }
 .card p { margin: 0; font-size: 0.9rem; line-height: 1.65; color: color-mix(in srgb, var(--st-ink) 74%, transparent); }
 .card__dot { display: block; width: 8px; height: 8px; margin-bottom: 18px; border-radius: 50%; background: var(--st-brand); }
@@ -113,7 +121,24 @@
   border-top: 1px solid var(--st-line);
   text-align: center;
 }
-.fin__inner { padding-block: clamp(18px, 3.6vh, 40px) clamp(36px, 7vh, 72px); }
+/* 收尾区：字标压顶，下方左右分栏——左标题说明、右按钮，比单列居中更有版面感 */
+.fin__inner {
+  display: grid;
+  justify-items: center;
+  gap: clamp(18px, 3vw, 28px);
+  padding-block: clamp(28px, 5vh, 56px) clamp(40px, 8vh, 88px);
+}
+@media (min-width: 900px) {
+  .fin__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    justify-items: start;
+    gap: clamp(32px, 6vw, 88px);
+  }
+  .fin__text { text-align: left; }
+  .fin__actions { justify-content: flex-end; margin-top: 0; }
+}
+.fin__text { min-width: 0; }
 /* 标题直接进场，上方不再有 meta 行 */
 .fin__title {
   margin: 0;

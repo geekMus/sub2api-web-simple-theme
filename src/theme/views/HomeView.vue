@@ -94,8 +94,10 @@
           <span class="fin__mark fin__mark--fill">{{ siteName }}</span>
         </div>
         <div class="st-shell fin__inner">
-          <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
-          <p class="fin__line">{{ c('home.ctaDescription') }}</p>
+          <div class="fin__text">
+            <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
+            <p class="fin__line">{{ c('home.ctaDescription') }}</p>
+          </div>
           <div class="fin__actions">
             <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
               {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
