@@ -107,7 +107,27 @@
 
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
-.hc--pain, .hc--caps, .hc--compare { border-top: 1px solid var(--st-line); }
+/* 区块之间不用直线：用超宽椭圆的 border-top 画一条有弧度的分隔线，
+   中间平缓、两侧向下收，比 1px 直线柔和。宽度超出视口的部分由 .st-root 的
+   overflow-x: clip 收掉，不会产生横向滚动。 */
+.hc--pain, .hc--caps, .hc--compare {
+  position: relative;
+  border-top: 0;
+}
+.hc--pain::before,
+.hc--caps::before,
+.hc--compare::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 160%;
+  height: 110px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border-top: 1px solid var(--st-line);
+  pointer-events: none;
+}
 
 /* ---------- 分带配色 ----------
    A 组（痛点、对比）：纯白面板；B 组（能力、收尾）：白色掺一点品牌色。
@@ -200,8 +220,21 @@
 .fin {
   position: relative;
   /* 不能 clip：字标要跨过分隔线，上半截探进上一区块 */
-  border-top: 1px solid var(--st-line);
+  border-top: 0;
   text-align: center;
+}
+/* 弧形分隔线（::before 已被下方渐变遮罩占用，这里用 ::after） */
+.fin::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 160%;
+  height: 110px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border-top: 1px solid var(--st-line);
+  pointer-events: none;
 }
 /* 字标压在 A/B 交界上：B 组上沿再叠一层同色渐隐，让接缝在字标附近过渡掉 */
 .fin::before {
