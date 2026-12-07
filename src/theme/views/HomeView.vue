@@ -133,6 +133,7 @@
           <span class="fin__mark">{{ siteName }}</span>
         </div>
         <div class="st-shell fin__inner">
+          <div class="fin__panel">
           <div class="fin__head">
             <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
             <p class="fin__line">{{ c('home.ctaDescription') }}</p>
@@ -152,6 +153,7 @@
               {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
             </router-link>
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+          </div>
           </div>
         </div>
         <footer class="home-foot">
