@@ -76,11 +76,15 @@
 .hc { padding-block: clamp(64px, 10vh, 120px); }
 .hc--pain, .hc--caps, .hc--compare { border-top: 1px solid var(--st-line); }
 
-/* 交替底色：第 1、3 块（痛点、对比）同色，第 2、4 块（能力、收尾）同色。
-   A 组用页面底色，B 组用卡片底色，形成清晰的横向分带。 */
-/* A 组：页面底色；B 组：在底色上掺一点品牌色，浅色/深色下都能明显区分 */
+/* ---------- 配色比例 ----------
+   整页只用三档中性面 + 一点点品牌色做强调，避免大面积上色：
+     · 画布 canvas（A 组：痛点、对比）—— 页面最外层底色
+     · 面板 surface（B 组：能力、收尾）—— 比画布亮/暗一档，形成横向分带
+     · 品牌色只出现在图标、链接、主按钮、一张高亮卡和字标填充上（约 5% 面积）
+   分带用中性色而不是品牌色，是因为镂空字标压在 A/B 交界处，
+   中性相邻两档的接缝几乎不可见，字标才像「嵌进去」而不是「贴了块色板」。 */
 .hc--pain, .hc--compare { background: var(--st-canvas); }
-.hc--caps, .fin { background: color-mix(in srgb, var(--st-brand) 6%, var(--st-canvas)); }
+.hc--caps, .fin { background: var(--st-bg); }
 /* 对比区底部要给收尾字标留出空间（字标悬在下一区块之上、本区块之内） */
 .hc--compare { padding-bottom: clamp(150px, 17vw, 280px); }
 .hc__eyebrow { margin: 0 0 12px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-brand-text); }
@@ -119,7 +123,7 @@
 
 /* 痛点：左侧标题、右侧大序号清单，一屏内读完，不再是四张一样的卡 */
 .pain { display: grid; gap: clamp(24px, 4vw, 56px); align-items: start; }
-@media (min-width: 900px) { .pain { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: clamp(40px, 7vw, 96px); } .pain__head { position: sticky; top: calc(61px + 24px); } }
+@media (min-width: 900px) { .pain { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: clamp(40px, 7vw, 96px); } }
 .pain__head .hc__title { margin-bottom: 0; }
 .pain__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .pain__item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(16px, 2.4vw, 32px); align-items: baseline; padding-block: clamp(18px, 2.6vh, 26px); border-top: 1px solid var(--st-line); }
@@ -141,7 +145,8 @@
   height: 100%;
   padding: clamp(22px, 3vw, 34px);
   border-radius: 17px;
-  background: color-mix(in srgb, var(--st-brand) 7%, var(--st-bg));
+  background: var(--st-canvas);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-brand) 26%, var(--st-line));
 }
 .bento__lead-card .card__icon { width: 52px; height: 52px; background: color-mix(in srgb, var(--st-brand) 18%, transparent); }
 .bento__lead-card .card__icon svg { width: 26px; height: 26px; }
@@ -151,7 +156,7 @@
 .bento__lead-points { display: grid; gap: 10px; margin: 0; padding: 20px 0 0; list-style: none; border-top: 1px solid color-mix(in srgb, var(--st-brand) 16%, var(--st-line)); margin-top: auto; }
 .bento__lead-points li { position: relative; padding-left: 20px; font-size: 0.9rem; line-height: 1.5; color: color-mix(in srgb, var(--st-ink) 82%, transparent); }
 .bento__lead-points li::before { content: ''; position: absolute; left: 2px; top: 0.52em; width: 7px; height: 7px; border-radius: 2px; background: var(--st-brand); }
-.bento__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-bg); overflow: hidden; }
+.bento__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-canvas); overflow: hidden; }
 .bento__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px 20px; border-top: 1px solid var(--st-line); }
 .bento__row:first-child { border-top: 0; }
 .bento__row-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--st-brand) 10%, transparent); color: var(--st-brand-text); flex: none; }
@@ -167,6 +172,15 @@
   /* 不能 clip：字标要跨过分隔线，上半截探进上一区块 */
   border-top: 1px solid var(--st-line);
   text-align: center;
+}
+/* 字标压在 A/B 交界上：B 组上沿再叠一层同色渐隐，让接缝在字标附近过渡掉 */
+.fin::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 120px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--st-bg) 60%, transparent), transparent);
+  pointer-events: none;
 }
 /* 收尾区：字标压顶 + 单行横条（左标题说明、右按钮），紧凑不松散 */
 .fin__inner {
