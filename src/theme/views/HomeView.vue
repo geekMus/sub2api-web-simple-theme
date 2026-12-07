@@ -36,15 +36,7 @@
         </div>
         <div class="st-shell hero__terminal-wrap">
           <StarBorder :duration="7">
-            <div class="term">
-              <div class="term__bar"><i></i><i></i><i></i><span>terminal</span></div>
-              <div class="term__body">
-                <div v-for="(ln, i) in termLines" :key="i" class="term__ln" :class="{ 'term__ln--on': termStep > i }">
-                  <span class="term__prompt">$</span><span v-html="ln"></span>
-                </div>
-                <div class="term__ln"><span class="term__prompt">$</span><span class="term__cursor" aria-hidden="true"></span></div>
-              </div>
-            </div>
+            <ConnectDemo :labels="demoLabels" :ready-text="c('home.demoReady')" :req-text="c('home.demoReq')" />
           </StarBorder>
         </div>
       </section>
@@ -149,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
@@ -160,6 +152,7 @@ import AuroraBg from './home/fx/AuroraBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
 import GlareHover from './home/fx/GlareHover.vue'
+import ConnectDemo from './home/fx/ConnectDemo.vue'
 import './home/home.css'
 
 useUserPalette()
@@ -269,19 +262,11 @@ const faqs = computed(() => [
   { q: c('home.faq5q'), a: c('home.faq5a') },
 ])
 
-const termLines = [
-  '<b>curl</b> -X POST /v1/messages',
-  '<i># Routing to upstream...</i>',
-  '<u>200 OK</u> { "content": "Hello!" }',
-]
-const termStep = ref(0)
-let termTimer = 0
+/** 接入演示的三步文案 */
+const demoLabels = computed(() => [c('home.demoS1'), c('home.demoS2'), c('home.demoS3')])
 
 onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { termStep.value = termLines.length; return }
-  termTimer = window.setInterval(() => { termStep.value = (termStep.value + 1) % (termLines.length + 6) }, 1100)
 })
-onBeforeUnmount(() => clearInterval(termTimer))
 </script>
