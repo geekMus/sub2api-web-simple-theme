@@ -49,6 +49,34 @@
         </div>
       </section>
 
+      <!-- ============ 快速开始：改一行接入（协议级，与具体站点无关） ============ -->
+      <section class="hc hc--quickstart">
+        <div class="st-shell">
+          <p class="hc__eyebrow">{{ c('home.qsEyebrow') }}</p>
+          <h2 class="hc__title"><SplitText :text="c('home.qsTitle')" tag="span" /></h2>
+          <p class="hc__line">{{ c('home.qsLine') }}</p>
+          <div class="qs">
+            <div class="qs__tabs" role="tablist">
+              <button
+                v-for="(tab, i) in qsTabs"
+                :key="tab.key"
+                class="qs__tab"
+                :class="{ 'qs__tab--on': qsActive === i }"
+                type="button"
+                role="tab"
+                :aria-selected="qsActive === i"
+                @click="qsActive = i"
+              >{{ tab.label }}</button>
+            </div>
+            <div class="qs__code">
+              <div class="qs__code-bar"><i></i><i></i><i></i></div>
+              <pre><code>{{ qsTabs[qsActive].code }}</code></pre>
+            </div>
+            <p class="qs__note">{{ c('home.qsNote') }}</p>
+          </div>
+        </div>
+      </section>
+
       <!-- ============ 痛点 ============ -->
       <section class="hc hc--pain">
         <div class="st-shell">
@@ -61,20 +89,18 @@
         </div>
       </section>
 
-      <!-- ============ 功能 ============ -->
-      <section class="hc hc--features">
+      <!-- ============ 核心能力：网关机制，与站点接入的模型无关 ============ -->
+      <section class="hc hc--caps">
         <div class="st-shell">
           <p class="hc__eyebrow">{{ c('home.solutionsTitle') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.solutionsSubtitle')" tag="span" /></h2>
           <div class="hc__grid hc__grid--3">
-            <StarBorder v-for="(f, i) in features" :key="f.title" :duration="6 + i * 1.5">
+            <StarBorder v-for="(item, i) in caps" :key="item.title" :duration="6 + i * 1.4">
               <article class="card card--feature">
-                <span class="card__icon" :class="'card__icon--' + i" aria-hidden="true">
-                  <svg v-if="i === 0" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.6" /><path d="M7 8h4M7 11h7M8 20h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-                  <svg v-else-if="i === 1" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.6" /><circle cx="16" cy="9" r="2.4" stroke="currentColor" stroke-width="1.6" /><path d="M3.5 19c.6-3 2.8-5 5.5-5s4.9 2 5.5 5M14.5 14.5c2.3.2 4.2 1.9 5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-                  <svg v-else viewBox="0 0 24 24" fill="none"><path d="M4 18V10m5 8V6m5 12v-5m5 5H3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                <span class="card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><path :d="item.path" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </span>
-                <h3>{{ f.title }}</h3><p>{{ f.desc }}</p>
+                <h3>{{ item.title }}</h3><p>{{ item.desc }}</p>
               </article>
             </StarBorder>
           </div>
@@ -94,18 +120,16 @@
         </div>
       </section>
 
-      <!-- ============ 支持的模型 ============ -->
-      <section class="hc hc--providers">
+      <!-- ============ 常见问题 ============ -->
+      <section class="hc hc--faq">
         <div class="st-shell">
-          <h2 class="hc__title hc__title--sm"><SplitText :text="c('home.providersTitle')" tag="span" /></h2>
-          <p class="hc__line">{{ c('home.providersDescription') }}</p>
-          <ul class="prov">
-            <li v-for="p in providers" :key="p.name" class="prov__item" :class="{ 'prov__item--soon': !p.on }">
-              <span class="prov__logo" :style="{ background: p.color }">{{ p.name[0] }}</span>
-              <span class="prov__name">{{ p.name }}</span>
-              <span class="prov__badge">{{ p.on ? c('home.providersSupported') : c('home.providersSoon') }}</span>
-            </li>
-          </ul>
+          <h2 class="hc__title"><SplitText :text="c('home.faqTitle')" tag="span" /></h2>
+          <div class="faq">
+            <details v-for="(item, i) in faqs" :key="item.q" class="faq__item" :open="i === 0">
+              <summary>{{ item.q }}</summary>
+              <p>{{ item.a }}</p>
+            </details>
+          </div>
         </div>
       </section>
 
@@ -157,17 +181,78 @@ const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 
 const tags = computed(() => [c('home.tagSubscription'), c('home.tagSticky'), c('home.tagBilling')])
+
+/** 快速开始：三套官方协议的调用示例，base_url 用占位符，不绑定具体域名 */
+const qsActive = ref(0)
+const qsTabs = [
+  {
+    key: 'openai',
+    label: 'OpenAI SDK',
+    code: [
+      'from openai import OpenAI',
+      '',
+      'client = OpenAI(',
+      '    base_url="https://your-gateway/v1",',
+      '    api_key="sk-***",',
+      ')',
+      '',
+      'client.chat.completions.create(',
+      '    model="your-model",',
+      '    messages=[{"role": "user", "content": "Hello"}],',
+      ')',
+    ].join('\n'),
+  },
+  {
+    key: 'anthropic',
+    label: 'Anthropic SDK',
+    code: [
+      'from anthropic import Anthropic',
+      '',
+      'client = Anthropic(',
+      '    base_url="https://your-gateway",',
+      '    api_key="sk-***",',
+      ')',
+      '',
+      'client.messages.create(',
+      '    model="your-model",',
+      '    max_tokens=256,',
+      '    messages=[{"role": "user", "content": "Hello"}],',
+      ')',
+    ].join('\n'),
+  },
+  {
+    key: 'curl',
+    label: 'cURL',
+    code: [
+      'curl https://your-gateway/v1/messages \\',
+      '  -H "x-api-key: sk-***" \\',
+      '  -H "content-type: application/json" \\',
+      '  -d \'{',
+      '    "model": "your-model",',
+      '    "max_tokens": 256,',
+      '    "messages": [{"role": "user", "content": "Hello"}]',
+      '  }\'',
+    ].join('\n'),
+  },
+]
+
 const pains = computed(() => [
   { title: c('home.pain1t'), desc: c('home.pain1d') },
   { title: c('home.pain2t'), desc: c('home.pain2d') },
   { title: c('home.pain3t'), desc: c('home.pain3d') },
   { title: c('home.pain4t'), desc: c('home.pain4d') },
 ])
-const features = computed(() => [
-  { title: c('home.feat1t'), desc: c('home.feat1d') },
-  { title: c('home.feat2t'), desc: c('home.feat2d') },
-  { title: c('home.feat3t'), desc: c('home.feat3d') },
+
+/** 核心能力：只描述网关本身的机制，不涉及具体接了哪些模型 */
+const caps = computed(() => [
+  { title: c('home.cap1t'), desc: c('home.cap1d'), path: 'M15 7a4 4 0 1 0-3.5 3.97L9 13.5H7v2H5v2H3v-3l6.03-6.03A4 4 0 0 1 15 7Z' },
+  { title: c('home.cap2t'), desc: c('home.cap2d'), path: 'M4 8h12l-3-3m7 11H8l3 3' },
+  { title: c('home.cap3t'), desc: c('home.cap3d'), path: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3Zm-2.5 9 2 2 4-4' },
+  { title: c('home.cap4t'), desc: c('home.cap4d'), path: 'M4 19V11m5 8V6m5 13v-6m5 6H3' },
+  { title: c('home.cap5t'), desc: c('home.cap5d'), path: 'M12 3l8 4.5-8 4.5-8-4.5L12 3Zm8 9-8 4.5L4 12m16 4.5-8 4.5-8-4.5' },
+  { title: c('home.cap6t'), desc: c('home.cap6d'), path: 'M9 15a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66L10.5 8m4.5 1a4 4 0 0 0-5.66 0L6.5 11.8a4 4 0 1 0 5.66 5.66L13.5 16' },
 ])
+
 const compare = computed(() => [
   { feature: c('home.cmp1f'), official: c('home.cmp1o'), us: c('home.cmp1u') },
   { feature: c('home.cmp2f'), official: c('home.cmp2o'), us: c('home.cmp2u') },
@@ -175,14 +260,15 @@ const compare = computed(() => [
   { feature: c('home.cmp4f'), official: c('home.cmp4o'), us: c('home.cmp4u') },
   { feature: c('home.cmp5f'), official: c('home.cmp5o'), us: c('home.cmp5u') },
 ])
-const providers = [
-  { name: 'Claude', color: '#d97757', on: true },
-  { name: 'Gemini', color: '#4285f4', on: true },
-  { name: 'GPT', color: '#10a37f', on: true },
-  { name: 'Antigravity', color: '#8b5cf6', on: false },
-]
 
-/** 终端逐行打出 */
+const faqs = computed(() => [
+  { q: c('home.faq1q'), a: c('home.faq1a') },
+  { q: c('home.faq2q'), a: c('home.faq2a') },
+  { q: c('home.faq3q'), a: c('home.faq3a') },
+  { q: c('home.faq4q'), a: c('home.faq4a') },
+  { q: c('home.faq5q'), a: c('home.faq5a') },
+])
+
 const termLines = [
   '<b>curl</b> -X POST /v1/messages',
   '<i># Routing to upstream...</i>',
@@ -195,7 +281,6 @@ onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { termStep.value = termLines.length; return }
-  // 逐行打出后停留一会儿，再整段重播：循环太短会显得一直在闪
   termTimer = window.setInterval(() => { termStep.value = (termStep.value + 1) % (termLines.length + 6) }, 1100)
 })
 onBeforeUnmount(() => clearInterval(termTimer))
