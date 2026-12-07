@@ -29,14 +29,12 @@
             </router-link>
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
           </div>
-          <ul class="hero__tags">
-            <li v-for="t in tags" :key="t">{{ t }}</li>
+          <!-- 三组关键事实：用标签形式承载（替代原来的标签 + 数据条两层） -->
+          <ul class="hero__facts">
+            <li v-for="f in facts" :key="f.label">
+              <span class="hero__facts-num">{{ f.num }}</span>{{ f.label }}
+            </li>
           </ul>
-          <dl class="hero__stats">
-            <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
-            <div><dt>1</dt><dd>{{ c('home.statBill') }}</dd></div>
-            <div><dt>0</dt><dd>{{ c('home.statAccounts') }}</dd></div>
-          </dl>
         </div>
       </section>
 
@@ -64,20 +62,32 @@
         <div class="st-shell">
           <p class="hc__eyebrow">{{ c('home.solutionsTitle') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.solutionsSubtitle')" tag="span" /></h2>
-          <div class="hc__grid hc__grid--3">
-            <StarBorder
-              v-for="(item, i) in caps"
-              :key="item.title"
-              :duration="6 + i * 1.4"
-              :class="{ 'caps__lead': i === 0 }"
-            >
-              <article class="card card--feature">
+          <div class="bento">
+            <!-- 主卡：统一鉴权，占左侧大方块 -->
+            <StarBorder class="bento__lead" :duration="7">
+              <article class="bento__lead-card">
                 <span class="card__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path :d="item.path" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  <svg viewBox="0 0 24 24" fill="none"><path :d="caps[0].path" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </span>
-                <h3>{{ item.title }}</h3><p>{{ item.desc }}</p>
+                <h3>{{ caps[0].title }}</h3>
+                <p>{{ caps[0].desc }}</p>
+                <ul class="bento__lead-points">
+                  <li v-for="pt in capPoints" :key="pt">{{ pt }}</li>
+                </ul>
               </article>
             </StarBorder>
+            <!-- 右侧：其余能力紧凑成行，一屏内看完 -->
+            <ul class="bento__list">
+              <li v-for="item in caps.slice(1)" :key="item.title" class="bento__row">
+                <span class="bento__row-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><path :d="item.path" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <div>
+                  <h3>{{ item.title }}</h3>
+                  <p>{{ item.desc }}</p>
+                </div>
+              </li>
+            </ul>
           </div>
         </div>
       </section>
@@ -167,7 +177,12 @@ const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.is
 // 未登录默认进登录页（与顶栏一致），需要注册的入口在登录页内
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
 const siteName = computed(() => appStore.siteName || 'Sub2API')
-const tags = computed(() => [c('home.tagSubscription'), c('home.tagSticky'), c('home.tagBilling')])
+/** 首屏事实标签：数字 + 说明，替代原先的标签行与数据条 */
+const facts = computed(() => [
+  { num: '3', label: c('home.statProtocols') },
+  { num: '1', label: c('home.statBill') },
+  { num: '0', label: c('home.statAccounts') },
+])
 
 /* ---------- 开局文字：挂载后放开遮罩 ---------- */
 const opened = ref(false)
@@ -208,6 +223,9 @@ const caps = computed(() => [
   { title: c('home.cap5t'), desc: c('home.cap5d'), path: 'M12 3l8 4.5-8 4.5-8-4.5L12 3Zm8 9-8 4.5L4 12m16 4.5-8 4.5-8-4.5' },
   { title: c('home.cap6t'), desc: c('home.cap6d'), path: 'M9 15a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66L10.5 8m4.5 1a4 4 0 0 0-5.66 0L6.5 11.8a4 4 0 1 0 5.66 5.66L13.5 16' },
 ])
+
+/** 主卡要点：从原有能力里提炼的三条短句，避免主卡显得空 */
+const capPoints = computed(() => [c('home.cap1p1'), c('home.cap1p2'), c('home.cap1p3')])
 
 const compare = computed(() => [
   { feature: c('home.cmp1f'), official: c('home.cmp1o'), us: c('home.cmp1u') },
