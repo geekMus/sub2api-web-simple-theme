@@ -218,22 +218,33 @@
 @media (max-width: 899px) { .bento__lead-card { padding: 20px; } }
 
 
-/* ---------- 收尾：镂空字标嵌在 CTA 上方，底部单独放版权 ---------- */
+/* ---------- 收尾：整块铺渐变，字标压在渐变上沿 ---------- */
+/* 整段背景是一张连续渐变：从上方极淡品牌色起，向下渐隐到纯白，
+   没有卡片边界，字标与标题、步骤都直接落在同一张底上。 */
 .fin {
   position: relative;
   /* 不能 clip：字标要跨过分隔线，上半截探进上一区块 */
   border-top: 0;
   text-align: center;
+  /* 三层叠加，最上面那层是「白色蒙版」：把区块顶部 30% 渐隐回纯白，
+     与上方白色区块完全无缝；下面两层才铺品牌色光晕与底色。
+     没有这层蒙版时，径向渐变从顶边中心就已是 13% 品牌色，会切出一条硬边。 */
+  background:
+    linear-gradient(180deg, var(--st-bg) 0%, color-mix(in srgb, var(--st-bg) 55%, transparent) 14%, transparent 32%),
+    radial-gradient(130% 62% at 50% 0%, color-mix(in srgb, var(--st-brand) 13%, transparent), transparent 68%),
+    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 6%, var(--st-bg)) 0%, var(--st-bg) 62%);
 }
-/* 顶部不画线：用一层从品牌色淡出的渐变把上一区块过渡进来，
-   字标悬在过渡带上方，看起来像从背景里浮出来而不是被线切开。 */
-.fin::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 210px;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--st-brand) 5%, transparent) 58%, transparent);
-  pointer-events: none;
+html.dark .fin {
+  background:
+    linear-gradient(180deg, var(--st-bg) 0%, color-mix(in srgb, var(--st-bg) 55%, transparent) 14%, transparent 32%),
+    radial-gradient(130% 62% at 50% 0%, color-mix(in srgb, var(--st-brand) 24%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 9%, var(--st-bg)) 0%, var(--st-bg) 64%);
+}
+/* 字标区在 .fin 内部（padding-top 让开），所以整段渐变从字标上方就开始，
+   不会再出现「字标背后纯白、正文处才起渐变」的硬边。 */
+.fin {
+  /* 字标带高度：字标绝对定位在 .fin 顶边，这段留白给它 */
+  padding-top: clamp(96px, 11vw, 168px);
 }
 /* 收尾区：字标压顶 → 面板（标题 + 三步 + 按钮）→ 版权。
    padding-top 为 0：面板顶边正好接在字标的切线上，
@@ -243,27 +254,15 @@
   justify-items: center;
   padding-block: 0 clamp(36px, 6vh, 64px);
 }
-/* 收尾面板：不用毛玻璃，改成一层极淡的品牌色渐变面。
-   上浅下深 + 左右对称收边，像一张纸压在白色页面上，安静但有层次。 */
+/* 面板不再是一张卡片：去圆角、去边框、去底色，只保留内边距与栅格，
+   让内容直接落在 .fin 的整幅渐变上。 */
 .fin__panel {
   position: relative;
   width: 100%;
   display: grid;
   justify-items: center;
   gap: clamp(24px, 3.4vw, 38px);
-  padding: clamp(30px, 4.4vw, 58px) clamp(22px, 3.4vw, 56px);
-  border-radius: 28px;
-  border: 0;
-  background:
-    radial-gradient(120% 78% at 50% 0%, color-mix(in srgb, var(--st-brand) 10%, transparent), transparent 62%),
-    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 5%, var(--st-bg)), var(--st-bg) 74%);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--st-ink) 6%, transparent) inset;
-}
-html.dark .fin__panel {
-  background:
-    radial-gradient(120% 78% at 50% 0%, color-mix(in srgb, var(--st-brand) 20%, transparent), transparent 64%),
-    linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 8%, var(--st-bg)), var(--st-bg) 76%);
-  box-shadow: 0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset;
+  padding: clamp(34px, 5vw, 64px) clamp(22px, 3.4vw, 56px);
 }
 /* 收尾区标题组：主标题用展示字体压紧、副标题用正文字体拉开行距，
    两者字重差一档（700 / 400），避免「两个粗体打架」。 */
@@ -375,8 +374,9 @@ html.dark .fin__title { color: color-mix(in srgb, var(--st-brand) 30%, var(--st-
   z-index: 1;
   left: 0;
   right: 0;
-  /* bottom: 100% → 可见字带底边正好贴住分隔线，整段都在线之上 */
-  bottom: 100%;
+  /* top: 0 → 字标贴在 .fin 顶边，处在同一张渐变底上 */
+  top: 0;
+  bottom: auto;
   /* 只露上半截多一点：裁切窗口略高于半字高，字形裁在字腰偏下 */
   height: 0.6em;
   overflow: hidden;
