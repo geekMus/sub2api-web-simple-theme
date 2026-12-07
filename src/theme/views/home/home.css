@@ -107,7 +107,7 @@
 /* ---------- 收尾：镂空字标嵌在 CTA 上方，底部单独放版权 ---------- */
 .fin {
   position: relative;
-  overflow: clip;
+  /* 不能 clip：字标要跨过分隔线，上半截探进上一区块 */
   border-top: 1px solid var(--st-line);
   text-align: center;
 }
@@ -126,11 +126,15 @@
 .fin__line { margin: 16px 0 0; max-width: 44ch; font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
 
-/* 镂空字标：压在收尾区上边缘，只露上半截（下半截被裁掉），像从区块里长出来；
+/* 镂空字标：骑在分隔线上，只露上半截多一点（下半截被裁掉），像嵌进这条线里；
    渐变层随滚动从左填满。 */
 .fin__mark-wrap {
   position: relative;
+  z-index: 1;
   height: 0.56em;
+  /* 用相对定位上移，避免 margin-top 与父元素外边距合并而失效：
+     可见字带正好骑在分隔线上，一半在上一区块、一半在本区块 */
+  top: calc(-0.28em - 1px);
   overflow: hidden;
   font-size: clamp(4.2rem, 16vw, 14rem);
   line-height: 1;
