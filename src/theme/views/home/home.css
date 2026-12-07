@@ -272,9 +272,26 @@ html.dark .home-hero__grad { background: linear-gradient(135deg, #7ee0ff 0%, #b6
 }
 .home-cta .home-lead { margin: 16px auto 0; max-width: 46ch; font-size: 1rem; line-height: 1.7; color: var(--hg-ink-2); }
 .home-cta__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
-.home-wordmark { display: none; }
-.home-footer { padding-block: 20px 26px; border-top: 1px solid var(--hg-line); }
-.home-footer__inner { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: center; }
+/* 巨型描边字标（Qoder 式页脚）：随滚动进入视口时升起 */
+.home-wordmark {
+  margin: clamp(40px, 8vh, 96px) 0 0;
+  font-family: var(--st-font-display);
+  font-size: clamp(3.4rem, 14.5vw, 12.5rem);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--hg-ink) 22%, transparent);
+  white-space: nowrap;
+  user-select: none;
+  text-align: center;
+}
+@keyframes hg-wordmark { from { opacity: 0; transform: translateY(46px); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  .home-wordmark { animation: hg-wordmark linear both; animation-timeline: view(); animation-range: entry 0% cover 34%; }
+}
+.home-footer { padding-block: 18px 24px; border-top: 1px solid var(--hg-line); text-align: center; }
+.home-footer__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hg-ink-3); }
 .home-mono { margin: 0; font-family: var(--st-font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hg-ink-3); }
 html:has(body .st-root) .home .st-btn--quiet { border-color: var(--hg-line); background: color-mix(in srgb, var(--hg-ink) 4%, transparent); color: var(--hg-ink); }
 html:has(body .st-root) .home .st-btn--quiet:hover { border-color: color-mix(in srgb, var(--hg-ink) 26%, transparent); background: color-mix(in srgb, var(--hg-ink) 8%, transparent); }

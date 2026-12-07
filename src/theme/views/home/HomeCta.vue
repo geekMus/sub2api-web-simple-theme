@@ -13,10 +13,7 @@
   </section>
 
   <footer class="home-footer">
-    <div class="home-wrap home-footer__inner">
-      <span class="home-mono">{{ siteName }}</span>
-      <span class="home-mono st-num">© {{ year }} {{ siteName }}</span>
-    </div>
+    <p class="home-footer__copy st-num">© {{ year }} {{ siteName }}</p>
   </footer>
 </template>
 
