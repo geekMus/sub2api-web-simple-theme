@@ -2,7 +2,7 @@
   <header
     v-if="ready"
     class="nv"
-    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--hidden': navHidden }"
+    :class="{ 'nv--stuck': scrolled, 'nv--solid': !isHomeRoute, 'nv--console': !!user && isAppRoute, 'nv--home': isHomeRoute, 'nv--hidden': navHidden }"
     @focusin="revealNav"
   >
     <div class="st-shell nv__in">
@@ -247,6 +247,17 @@ onBeforeUnmount(() => {
 .nv--solid {
   background: transparent;
   border-bottom-color: transparent;
+}
+/* 首页有自己的画布底色（--hg-bg）：吸顶态必须跟首页同色，否则出现一条色带 */
+.nv--home.nv--stuck {
+  background: color-mix(in srgb, #fbfbfd 88%, transparent);
+  border-bottom-color: color-mix(in srgb, #0b0c10 12%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.dark .nv--home.nv--stuck {
+  background: color-mix(in srgb, #0a0a0a 88%, transparent);
+  border-bottom-color: color-mix(in srgb, #f7f8fa 10%, transparent);
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }

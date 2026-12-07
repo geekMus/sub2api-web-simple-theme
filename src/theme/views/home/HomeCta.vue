@@ -15,8 +15,7 @@
   <footer class="home-footer">
     <div class="home-wrap home-footer__inner">
       <span class="home-mono">{{ siteName }}</span>
-      <span class="home-mono">{{ c('home.aiNote') }}</span>
-      <span class="home-mono st-num">© {{ year }}</span>
+      <span class="home-mono st-num">© {{ year }} {{ siteName }}</span>
     </div>
   </footer>
 </template>

@@ -1,38 +1,32 @@
 <template>
   <section class="home-hero">
-    <span class="home-glow" aria-hidden="true"></span>
-    <div class="home-wrap home-hero__in">
+    <div class="home-wrap home-hero__grid">
       <div class="home-hero__copy">
-        <p class="home-hero__pill"><b>NEW</b>{{ c('home.pill') }}</p>
         <h1 class="home-hero__title">
-          <span>{{ c('home.heroTitle1') }}</span>
-          <em>{{ c('home.heroTitle2') }}</em>
+          {{ c('home.heroTitle1') }}
+          <span class="home-hero__grad">{{ c('home.heroTitle2') }}</span>
         </h1>
-        <p class="home-lead">{{ c('home.heroLine') }}</p>
+        <p class="home-hero__sub">{{ c('home.heroLine') }}</p>
         <div class="home-hero__actions">
           <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">{{ primaryLabel }}</router-link>
-          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="home-hero__ghost">
+            {{ c('home.ctaDocs') }} <span aria-hidden="true">→</span>
+          </a>
         </div>
       </div>
 
-      <!-- 请求管线：真实 HTML 文本（手机上也可读），粗线条 + 行进脉冲 -->
-      <div class="home-pipe" aria-hidden="true">
-        <div class="home-pipe__cell">
-          <span class="home-pipe__tag st-num">01</span>
-          <strong>{{ c('home.pipeYou') }}</strong>
-          <code>base_url → gateway</code>
-        </div>
-        <div class="home-pipe__link"><i></i></div>
-        <div class="home-pipe__cell home-pipe__cell--gate">
-          <span class="home-pipe__tag st-num">02</span>
-          <strong>Sub2API</strong>
-          <code>auth · route · meter</code>
-        </div>
-        <div class="home-pipe__link home-pipe__link--out"><i></i></div>
-        <div class="home-pipe__cell">
-          <span class="home-pipe__tag st-num">03</span>
-          <strong>{{ c('home.pipeModels') }}</strong>
-          <code>GPT · Claude · Gemini</code>
+      <!-- 产品预览：Linear 式骨架窗口 + 背后彩色光晕 -->
+      <div class="home-hero__preview">
+        <span class="home-hero__blur" aria-hidden="true"></span>
+        <div class="home-win">
+          <div class="home-win__bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+          <div class="home-win__head"><b></b><s></s></div>
+          <div class="home-win__rows">
+            <div v-for="(row, i) in rows" :key="i" class="home-win__row" :style="{ '--d': i * 0.4 + 's' }">
+              <i :class="row.dot"></i><b :style="{ width: row.w }"></b><em class="st-num">{{ row.ms }}</em>
+            </div>
+          </div>
+          <div class="home-win__foot"><b></b><s></s><s class="short"></s></div>
         </div>
       </div>
     </div>
@@ -45,4 +39,11 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 defineProps<{ docUrl: string; primaryTarget: string; primaryLabel: string }>()
 
 const { c } = useSimpleCopy()
+
+const rows = [
+  { dot: 'b', w: '58%', ms: 'gpt-4.1' },
+  { dot: 'g', w: '44%', ms: 'claude' },
+  { dot: 'o', w: '52%', ms: 'gemini' },
+  { dot: 'p', w: '38%', ms: 'deepseek' },
+]
 </script>

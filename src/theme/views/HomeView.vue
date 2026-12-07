@@ -17,8 +17,9 @@
   <UserShell v-else>
     <div ref="rootRef" class="home">
       <HomeHero :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
-      <HomeMarquee />
-      <HomeChapters />
+      <HomeLogos />
+      <HomeFeatures />
+      <HomeSplits />
       <HomeCta :doc-url="docUrl" :primary-target="primaryTarget" :primary-label="primaryLabel" />
     </div>
   </UserShell>
@@ -33,8 +34,9 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useScrollReveal } from '@/theme/composables/useScrollReveal'
 import { sanitizeUrl } from '@/utils/url'
 import HomeHero from './home/HomeHero.vue'
-import HomeMarquee from './home/HomeMarquee.vue'
-import HomeChapters from './home/HomeChapters.vue'
+import HomeLogos from './home/HomeLogos.vue'
+import HomeFeatures from './home/HomeFeatures.vue'
+import HomeSplits from './home/HomeSplits.vue'
 import HomeCta from './home/HomeCta.vue'
 import DOMPurify from 'dompurify'
 
