@@ -124,17 +124,27 @@
         </div>
       </section>
 
-      <!-- ============ CTA + 页脚 ============ -->
-      <section class="hc hc--cta">
-        <div class="st-shell">
-          <h2 class="hc__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
-          <p class="hc__line">{{ c('home.ctaDescription') }}</p>
-          <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg hc__btn">{{ isAuthenticated ? c('home.ctaConsole') : c('home.ctaButton') }}</router-link>
+      <!-- ============ 收尾：CTA 与镂空字标合成一块，滚动时字标被渐变填满 ============ -->
+      <section ref="finRef" class="fin" :style="{ '--fin-p': String(finProgress) }">
+        <div class="st-shell fin__inner">
+          <div class="fin__meta">
+            <span>{{ c('home.finEyebrow') }}</span>
+            <span class="st-num">SUB2API</span>
+          </div>
+          <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
+          <p class="fin__line">{{ c('home.ctaDescription') }}</p>
+          <div class="fin__actions">
+            <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
+              {{ isAuthenticated ? c('home.ctaConsole') : c('home.ctaButton') }}
+            </router-link>
+            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+          </div>
+        </div>
+        <div class="fin__mark-wrap" aria-hidden="true">
+          <span class="fin__mark fin__mark--stroke">{{ siteName }}</span>
+          <span class="fin__mark fin__mark--fill">{{ siteName }}</span>
         </div>
       </section>
-      <footer class="home-foot">
-        <span class="home-foot__mark" aria-hidden="true">{{ siteName }}</span>
-      </footer>
     </div>
   </UserShell>
 </template>
@@ -181,6 +191,8 @@ const opened = ref(false)
 /* ---------- 滚动点亮宣言 ---------- */
 const stateRef = ref<HTMLElement | null>(null)
 const progress = ref(0)
+const finRef = ref<HTMLElement | null>(null)
+const finProgress = ref(0)
 const statement = computed(() => c('home.statement'))
 const statementChars = computed(() => [...statement.value])
 let frame = 0
@@ -195,11 +207,18 @@ function charOpacity(index: number): number {
 function updateProgress(): void {
   frame = 0
   const el = stateRef.value
-  if (!el) return
-  const rect = el.getBoundingClientRect()
-  const travel = rect.height - window.innerHeight
-  if (travel <= 0) { progress.value = 1; return }
-  progress.value = Math.min(1, Math.max(0, -rect.top / travel))
+  if (el) {
+    const rect = el.getBoundingClientRect()
+    const travel = rect.height - window.innerHeight
+    progress.value = travel <= 0 ? 1 : Math.min(1, Math.max(0, -rect.top / travel))
+  }
+  // 收尾字标：进入视口后由左往右被渐变填满
+  const fin = finRef.value
+  if (fin) {
+    const r = fin.getBoundingClientRect()
+    const vh = window.innerHeight || 1
+    finProgress.value = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.85)))
+  }
 }
 
 function onScroll(): void {
@@ -243,6 +262,7 @@ onMounted(() => {
   appStore.fetchPublicSettings()
   void nextTick(() => { requestAnimationFrame(() => { opened.value = true }) })
   updateProgress()
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) finProgress.value = 1
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', onScroll, { passive: true })
 })

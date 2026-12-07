@@ -139,17 +139,78 @@
 .faq__item[open] summary::after { transform: rotate(45deg); color: var(--st-brand-text); }
 .faq__item p { margin: 0; padding: 0 20px 18px; font-size: 0.92rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 74%, transparent); }
 
-/* CTA + 页脚 */
-.hc--cta { text-align: center; }
-.hc--cta .hc__title { margin-bottom: 12px; }
-.hc--cta .hc__line { max-width: 46ch; margin-inline: auto; }
-.hc__btn { margin-top: 8px; }
-.home-foot { position: relative; overflow: hidden; border-top: 1px solid var(--st-line); text-align: center; }
-.home-foot__mark {
-  display: block; height: 0.56em; margin-top: clamp(16px, 3vh, 36px); margin-top: clamp(16px, 3dvh, 36px);
-  font-family: var(--st-font-display); font-size: clamp(5rem, 20.5vw, 20.5rem); font-weight: 700; line-height: 1; letter-spacing: -0.05em;
-  white-space: nowrap; overflow: hidden; user-select: none; color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--st-ink) 30%, transparent);
+/* ---------- 收尾：CTA 与镂空字标合成一块 ---------- */
+.fin {
+  position: relative;
+  overflow: clip;
+  padding-top: clamp(56px, 9vh, 112px);
+  border-top: 1px solid var(--st-line);
+  text-align: center;
+}
+.fin__inner { display: grid; justify-items: center; }
+/* 顶部一条极细分隔 + 两端小字，编辑感 */
+.fin__meta {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--st-line);
+  font-family: var(--st-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--st-ink-3);
+}
+.fin__title {
+  margin: clamp(28px, 6vh, 64px) 0 0;
+  font-family: var(--st-font-display);
+  font-size: clamp(1.9rem, 4.6vw, 3.6rem);
+  font-weight: 680;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--st-ink);
+  text-wrap: balance;
+}
+.fin__line { margin: 16px 0 0; max-width: 44ch; font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
+.fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+
+/* 镂空字标：描边层常驻，渐变层按滚动进度从左填满；底部裁掉下半截 */
+.fin__mark-wrap {
+  position: relative;
+  height: 0.56em;
+  margin-top: clamp(40px, 8vh, 96px);
+  overflow: hidden;
+  font-size: clamp(4.6rem, 20vw, 20rem);
+}
+.fin__mark {
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-family: var(--st-font-display);
+  font-size: 1em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  text-align: center;
+  user-select: none;
+}
+.fin__mark--stroke {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--st-ink) 26%, transparent);
+}
+.fin__mark--fill {
+  color: transparent;
+  background: linear-gradient(100deg, var(--st-brand) 0%, color-mix(in srgb, var(--st-brand) 45%, #ffffff) 55%, var(--st-brand) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* --fin-p 由滚动进度写入：0 = 全部描边，1 = 全部填满 */
+  clip-path: inset(0 calc(100% - var(--fin-p, 0) * 100%) 0 0);
+  filter: drop-shadow(0 0 28px color-mix(in srgb, var(--st-brand) 26%, transparent));
+}
+@media (max-width: 720px) {
+  .fin__mark-wrap { font-size: clamp(3.2rem, 26vw, 8rem); }
+  .fin__meta { font-size: 0.62rem; letter-spacing: 0.14em; }
 }
 
 @media (max-width: 1023px) {
