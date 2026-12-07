@@ -9,6 +9,16 @@
       <div class="st-shell auth__wrap">
         <div class="auth__card st-card" :class="{ 'auth__card--compact': !showTabs || compact }">
           <nav v-if="showTabs" class="auth__tabs" role="tablist">
+            <!-- 滑块指示器：随当前 tab 平移，切换时是滑过去而不是瞬间跳 -->
+            <span
+              class="auth__tabs-glider"
+              :class="{
+                'auth__tabs-glider--right': !isLogin,
+                'auth__tabs-glider--slide-right': enteredFrom === 'right',
+                'auth__tabs-glider--slide-left': enteredFrom === 'left',
+              }"
+              aria-hidden="true"
+            ></span>
             <router-link to="/login" class="auth__tab" :class="{ 'auth__tab--on': isLogin }" role="tab">
               {{ c('auth.tab.login') }}
             </router-link>
@@ -17,9 +27,15 @@
             </router-link>
           </nav>
 
-          <!-- key 绑定路由：切换时重新播放淡入，避免生硬跳变 -->
-          <div :key="route.path" class="auth__body">
-            <slot />
+          <!-- 动画只在「从另一个 tab 切过来」时播放；首次进入直接呈现 -->
+          <div class="auth__body">
+            <div
+              :key="route.path"
+              class="auth__body-in"
+              :class="enteredFrom === 'left' ? 'auth__body-in--from-left' : enteredFrom === 'right' ? 'auth__body-in--from-right' : ''"
+            >
+              <slot />
+            </div>
           </div>
         </div>
 
@@ -31,8 +47,20 @@
   </UserShell>
 </template>
 
+<script lang="ts">
+/* 模块级状态：<script setup> 里的顶层变量是「每个实例各一份」，
+   路由切换时组件重建，变量也跟着重置，记不住上一次停在哪个 tab。
+   放在普通 <script> 块里才是整个模块共享一份。 */
+let prevTab: 'login' | 'register' | null = null
+export function claimAuthEntry(cur: 'login' | 'register'): 'none' | 'left' | 'right' {
+  const dir = prevTab && prevTab !== cur ? (cur === 'register' ? 'right' : 'left') : 'none'
+  prevTab = cur
+  return dir
+}
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
@@ -46,6 +74,17 @@ const route = useRoute()
 const { c } = useAuthCopy()
 const showTabs = computed(() => route.path === '/login' || route.path === '/register')
 const isLogin = computed(() => route.path === '/login')
+
+/* 登录页与注册页各自挂载一个 AuthLayout，路由切换时本组件整体重建。
+   用模块级变量记住「上一次停在哪个 tab」：
+     · 首次进入（prevTab 为 null）→ 直接呈现，不播放任何动画
+     · 之后在登录/注册之间切换 → 滑块从另一侧滑入，内容做方向性淡入
+   这和控制台侧边栏的 ready 标志是同一思路：先定位，再动。 */
+/* setup 每个实例只跑一次，首帧就带上正确的动画类。
+   不能用 watch(route.path)：即将卸载的旧实例也会触发，会把状态提前改掉。 */
+const enteredFrom = ref<'none' | 'left' | 'right'>(
+  claimAuthEntry(route.path === '/login' ? 'login' : 'register'),
+)
 
 onMounted(() => {
   appStore.fetchPublicSettings?.()
@@ -127,6 +166,22 @@ onMounted(() => {
   flex-direction: column;
   justify-content: center;
 }
+.auth__body-in { display: flex; flex-direction: column; }
+/* 内容进场：挂载即播放，从侧向淡入并归位（不依赖 Transition 钩子） */
+@keyframes auth-body-from-left {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes auth-body-from-right {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+.auth__body-in--from-left { animation: auth-body-from-left 300ms var(--st-ease) both; }
+.auth__body-in--from-right { animation: auth-body-from-right 300ms var(--st-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .auth__body-in--from-left,
+  .auth__body-in--from-right { animation: none; }
+}
 /* 登录/注册切换直接显示，不做上移动画 */
 .auth__card :deep(.st-reveal) {
   animation: none !important;
@@ -135,6 +190,7 @@ onMounted(() => {
 }
 
 .auth__tabs {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -157,7 +213,40 @@ onMounted(() => {
   transition: color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
 }
 .auth__tab:hover { color: var(--st-ink); }
-.auth__tab--on { background: var(--st-bg); color: var(--st-ink); box-shadow: var(--st-shadow-1); }
+/* 文字层压在滑块之上；滑块自己负责底色，tab 不再各自带背景 */
+.auth__tab { position: relative; z-index: 1; background: transparent; }
+.auth__tab--on { color: var(--st-ink); box-shadow: none; }
+/* 滑块：位置由 --right 决定；只有从另一个 tab 切过来时才播放滑入动画。
+   首次进入不带动画，直接落在当前 tab 上。 */
+.auth__tabs-glider {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 999px;
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-1);
+  will-change: transform;
+}
+.auth__tabs-glider--right { transform: translateX(calc(100% + 4px)); }
+/* 从左侧滑到右侧（切到注册） */
+.auth__tabs-glider--slide-right { animation: auth-glider-slide-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* 从右侧滑到左侧（切到登录） */
+.auth__tabs-glider--slide-left { animation: auth-glider-slide-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes auth-glider-slide-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100% + 4px)); }
+}
+@keyframes auth-glider-slide-left {
+  from { transform: translateX(calc(100% + 4px)); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth__tabs-glider--slide-right,
+  .auth__tabs-glider--slide-left { animation: none; }
+}
 
 .auth__footer { margin-top: 14px; text-align: center; }
 
