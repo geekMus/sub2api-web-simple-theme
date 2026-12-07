@@ -225,27 +225,18 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid transparent;
   transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease);
 }
-/* 滚动后才出现底色与描边 */
-.nv--stuck {
-  background: var(--st-bg);
-  border-bottom-color: var(--st-line);
-}
-/* 首页导航：滚动后使用高斯模糊的毛玻璃底，透出首屏的画面；
-   登录后的控制台页面不加模糊，保持原来的实底。 */
-.nv--home.nv--stuck {
-  background: color-mix(in srgb, var(--st-bg) 68%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
-}
-/* 透明态下滚动（或登录页这类短页）都不该出现色带 */
-.nv--solid.nv--stuck {
-  background: color-mix(in srgb, var(--st-canvas) 88%, transparent);
-  border-bottom-color: var(--st-line);
-}
-/* 所有页面统一透明：让页面自身的背景/光晕透上来，滚动后才出现底色 */
+/* 页面顶部（未滚动）保持透明，让首屏背景直接透上来 */
+.nv--home,
 .nv--solid {
   background: transparent;
   border-bottom-color: transparent;
+}
+/* 滚动后统一用实心底色 + 分隔线：与控制台顶栏同一套样式。
+   首页 / 登录 / 注册等自有页面一律走这条，不做透明、不加毛玻璃。
+   放在 .nv--home / .nv--solid 之后，同优先级下由顺序保证覆盖生效。 */
+.nv--stuck {
+  background: var(--st-bg);
+  border-bottom-color: var(--st-line);
 }
 
 .nv__in { display: flex; align-items: center; gap: 24px; height: 60px; }
