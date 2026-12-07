@@ -225,6 +225,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+          ASSET_PREFIX: ${{ env.ASSET_PREFIX }}
         shell: bash
         run: |
           set -euo pipefail
