@@ -17,36 +17,44 @@
       <section class="hero">
         <div class="hero__bg" aria-hidden="true"><AuroraBg /></div>
         <div class="st-shell hero__inner">
-          <p class="hero__kicker">{{ c('home.heroKicker') }}</p>
-          <h1 class="hero__title">
-            <SplitText :text="siteName" tag="span" class="hero__name" />
-            <SplitText :text="c('home.heroSubtitle')" tag="span" :delay="260" class="hero__sub" />
-          </h1>
-          <p class="hero__line">{{ c('home.heroDescription') }}</p>
-          <div class="hero__cta">
-            <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
-              {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
-              <span class="hero__arrow" aria-hidden="true">→</span>
-            </router-link>
-            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+          <div class="hero__copy">
+            <p class="hero__kicker">{{ c('home.heroKicker') }}</p>
+            <h1 class="hero__title">
+              <SplitText :text="siteName" tag="span" class="hero__name" />
+              <SplitText :text="c('home.heroSubtitle')" tag="span" :delay="260" class="hero__sub" />
+            </h1>
+            <p class="hero__line">{{ c('home.heroDescription') }}</p>
+            <div class="hero__cta">
+              <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
+                {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
+                <span class="hero__arrow" aria-hidden="true">→</span>
+              </router-link>
+              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
+            </div>
+            <ul class="hero__tags">
+              <li v-for="t in tags" :key="t">{{ t }}</li>
+            </ul>
+            <dl class="hero__stats">
+              <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
+              <div><dt>0</dt><dd>{{ c('home.statCode') }}</dd></div>
+              <div><dt>1</dt><dd>{{ c('home.statBill') }}</dd></div>
+            </dl>
           </div>
-          <ul class="hero__tags">
-            <li v-for="t in tags" :key="t">{{ t }}</li>
-          </ul>
-        </div>
-        <div class="st-shell hero__terminal-wrap">
-          <StarBorder :duration="7">
-            <ConnectDemo :labels="demoLabels" :ready-text="c('home.demoReady')" :req-text="c('home.demoReq')" />
-          </StarBorder>
+          <div class="hero__visual">
+            <FlowDemo :site-name="siteName" :user-label="c('home.flowUser')" :up-label="c('home.flowUpstream')" />
+          </div>
         </div>
       </section>
 
       <!-- ============ 快速开始：改一行接入（协议级，与具体站点无关） ============ -->
       <section class="hc hc--quickstart">
-        <div class="st-shell">
-          <p class="hc__eyebrow">{{ c('home.qsEyebrow') }}</p>
-          <h2 class="hc__title"><SplitText :text="c('home.qsTitle')" tag="span" /></h2>
-          <p class="hc__line">{{ c('home.qsLine') }}</p>
+        <div class="st-shell hc__two">
+          <div class="hc__intro">
+            <p class="hc__eyebrow">{{ c('home.qsEyebrow') }}</p>
+            <h2 class="hc__title"><SplitText :text="c('home.qsTitle')" tag="span" /></h2>
+            <p class="hc__line">{{ c('home.qsLine') }}</p>
+            <p class="qs__note">{{ c('home.qsNote') }}</p>
+          </div>
           <div class="qs">
             <div class="qs__tabs" role="tablist">
               <button
@@ -64,7 +72,6 @@
               <div class="qs__code-bar"><i></i><i></i><i></i></div>
               <pre><code>{{ qsTabs[qsActive].code }}</code></pre>
             </div>
-            <p class="qs__note">{{ c('home.qsNote') }}</p>
           </div>
         </div>
       </section>
@@ -72,6 +79,7 @@
       <!-- ============ 痛点 ============ -->
       <section class="hc hc--pain">
         <div class="st-shell">
+          <p class="hc__eyebrow">{{ c('home.painEyebrow') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.painTitle')" tag="span" /></h2>
           <div class="hc__grid hc__grid--4">
             <GlareHover v-for="p in pains" :key="p.title">
@@ -102,11 +110,14 @@
       <!-- ============ 对比 ============ -->
       <section class="hc hc--compare">
         <div class="st-shell">
+          <p class="hc__eyebrow">{{ c('home.compareEyebrow') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.compareTitle')" tag="span" /></h2>
           <div class="cmp">
             <div class="cmp__row cmp__row--head"><span></span><span>{{ c('home.compareOfficial') }}</span><span class="cmp__us">{{ c('home.compareUs') }}</span></div>
             <div v-for="row in compare" :key="row.feature" class="cmp__row">
-              <span class="cmp__feat">{{ row.feature }}</span><span>{{ row.official }}</span><span class="cmp__us">{{ row.us }}</span>
+              <span class="cmp__feat">{{ row.feature }}</span>
+              <span :data-label="c('home.compareOfficial')">{{ row.official }}</span>
+              <span class="cmp__us" :data-label="c('home.compareUs')">{{ row.us }}</span>
             </div>
           </div>
         </div>
@@ -115,6 +126,7 @@
       <!-- ============ 常见问题 ============ -->
       <section class="hc hc--faq">
         <div class="st-shell">
+          <p class="hc__eyebrow">{{ c('home.faqEyebrow') }}</p>
           <h2 class="hc__title"><SplitText :text="c('home.faqTitle')" tag="span" /></h2>
           <div class="faq">
             <details v-for="(item, i) in faqs" :key="item.q" class="faq__item" :open="i === 0">
@@ -152,7 +164,7 @@ import AuroraBg from './home/fx/AuroraBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
 import GlareHover from './home/fx/GlareHover.vue'
-import ConnectDemo from './home/fx/ConnectDemo.vue'
+import FlowDemo from './home/fx/FlowDemo.vue'
 import './home/home.css'
 
 useUserPalette()
@@ -262,8 +274,6 @@ const faqs = computed(() => [
   { q: c('home.faq5q'), a: c('home.faq5a') },
 ])
 
-/** 接入演示的三步文案 */
-const demoLabels = computed(() => [c('home.demoS1'), c('home.demoS2'), c('home.demoS3')])
 
 onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
