@@ -96,7 +96,7 @@
           <p class="fin__line">{{ c('home.ctaDescription') }}</p>
           <div class="fin__actions">
             <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
-              {{ isAuthenticated ? c('home.ctaConsole') : c('home.ctaButton') }}
+              {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
             </router-link>
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="st-btn st-btn--quiet st-btn--lg">{{ c('home.ctaDocs') }}</a>
           </div>
@@ -139,7 +139,8 @@ const isHomeContentUrl = computed(() => {
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || '', { allowRelative: true }))
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
-const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
+// 未登录默认进登录页（与顶栏一致），需要注册的入口在登录页内
+const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 const tags = computed(() => [c('home.tagSubscription'), c('home.tagSticky'), c('home.tagBilling')])
 
