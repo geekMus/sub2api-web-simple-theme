@@ -121,16 +121,25 @@
       </section>
 
       <!-- ============ 收尾：镂空字标嵌在 CTA 上方，底部留版权 ============ -->
-      <section ref="finRef" class="fin" :style="{ '--fin-p': String(finProgress) }">
+      <section class="fin">
         <div class="fin__mark-wrap" aria-hidden="true">
-          <span class="fin__mark fin__mark--stroke">{{ siteName }}</span>
-          <span class="fin__mark fin__mark--fill">{{ siteName }}</span>
+          <span class="fin__mark">{{ siteName }}</span>
         </div>
         <div class="st-shell fin__inner">
-          <div class="fin__text">
+          <div class="fin__head">
             <h2 class="fin__title"><SplitText :text="c('home.ctaTitle')" tag="span" /></h2>
             <p class="fin__line">{{ c('home.ctaDescription') }}</p>
           </div>
+
+          <!-- 30 秒可视化：三步时间线 + 进度条，比纯文字更能表达「30 秒」 -->
+          <ol ref="stepsRef" class="steps" :class="{ 'is-in': stepsIn }">
+            <li v-for="(s, i) in steps" :key="s.t" class="steps__item" :style="{ '--i': i }">
+              <span class="steps__dot" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="steps__t">{{ s.t }}</span>
+              <span class="steps__d">{{ s.d }}</span>
+            </li>
+          </ol>
+
           <div class="fin__actions">
             <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
               {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
@@ -147,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
@@ -187,26 +196,10 @@ const facts = computed(() => [
 /* ---------- 开局文字：挂载后放开遮罩 ---------- */
 const opened = ref(false)
 
-/* ---------- 收尾字标的滚动进度 ---------- */
-const finRef = ref<HTMLElement | null>(null)
-const finProgress = ref(0)
-let frame = 0
+/* ---------- 三步时间线：进入视口后依次点亮 ---------- */
+const stepsRef = ref<HTMLElement | null>(null)
+const stepsIn = ref(false)
 
-function updateProgress(): void {
-  frame = 0
-  const fin = finRef.value
-  if (!fin) return
-  const r = fin.getBoundingClientRect()
-  const vh = window.innerHeight || 1
-  const raw = (vh - r.top) / (vh * 0.62)
-  // 滚到页面最底时一定填满，避免右侧仍停在描边
-  const atBottom = window.scrollY + vh >= document.documentElement.scrollHeight - 8
-  finProgress.value = atBottom ? 1 : Math.min(1, Math.max(0, raw))
-}
-
-function onScroll(): void {
-  if (!frame) frame = requestAnimationFrame(updateProgress)
-}
 
 const pains = computed(() => [
   { title: c('home.pain1t'), desc: c('home.pain1d') },
@@ -224,6 +217,13 @@ const caps = computed(() => [
   { title: c('home.cap6t'), desc: c('home.cap6d'), path: 'M9 15a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66L10.5 8m4.5 1a4 4 0 0 0-5.66 0L6.5 11.8a4 4 0 1 0 5.66 5.66L13.5 16' },
 ])
 
+/** 30 秒三步：注册 → 建密钥 → 发请求，用时间轴表达「快」 */
+const steps = computed(() => [
+  { t: c('home.step1t'), d: c('home.step1d') },
+  { t: c('home.step2t'), d: c('home.step2d') },
+  { t: c('home.step3t'), d: c('home.step3d') },
+])
+
 /** 主卡要点：从原有能力里提炼的三条短句，避免主卡显得空 */
 const capPoints = computed(() => [c('home.cap1p1'), c('home.cap1p2'), c('home.cap1p3')])
 
@@ -239,15 +239,16 @@ onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()
   void nextTick(() => { requestAnimationFrame(() => { opened.value = true }) })
-  updateProgress()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) finProgress.value = 1
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onScroll, { passive: true })
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    stepsIn.value = true
+  } else if (stepsRef.value) {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { stepsIn.value = true; io.disconnect() }
+    }, { threshold: 0.35 })
+    io.observe(stepsRef.value)
+  }
+
 })
 
-onBeforeUnmount(() => {
-  cancelAnimationFrame(frame)
-  window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', onScroll)
-})
+
 </script>
