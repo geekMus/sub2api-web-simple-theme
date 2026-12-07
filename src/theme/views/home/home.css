@@ -275,17 +275,21 @@ html.dark .home-hero__grad { background: linear-gradient(135deg, #7ee0ff 0%, #b6
 }
 .home-cta__sub { margin: 16px auto 0; max-width: 46ch; font-size: 1rem; line-height: 1.7; color: var(--hg-ink-2); }
 .home-cta__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
-/* 页脚：镂空字标只露上半截，版权叠在露出的部分上 */
-.home-footer { position: relative; border-top: 1px solid var(--hg-line); text-align: center; }
-/* 裁切窗口：高度只有半个字，底部贴着页面末尾，字标下半截自然落在窗口外 */
+/* 底部区域：一块有高度的带子，字标嵌在里面——上半截在带子内露出，下半截沉到带子底边之外 */
+.home-footer {
+  position: relative;
+  overflow: hidden;
+  padding-top: clamp(28px, 5vh, 56px);
+  border-top: 1px solid var(--hg-line);
+  text-align: center;
+}
+/* 裁切窗口：字标顶端对齐窗口顶，窗口高度略多于半个字 */
 .home-footer__mark {
   display: block;
-  /* 窗口只留上半截字高：顶部从字标顶端开始，底边就是页面末尾 */
-  height: 0.62em;
+  height: 0.56em;
   font-size: clamp(5rem, 20.5vw, 20.5rem);
   line-height: 1;
   overflow: hidden;
-  margin-top: clamp(16px, 3vh, 36px);
 }
 .home-wordmark {
   display: block;
@@ -308,7 +312,7 @@ html.dark .home-hero__grad { background: linear-gradient(135deg, #7ee0ff 0%, #b6
 @supports (animation-timeline: view()) {
   .home-wordmark { animation: hg-mark-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
 }
-.home-footer__copy { position: absolute; inset-inline: 0; bottom: 14px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hg-ink-3); }
+.home-footer__copy { position: relative; z-index: 1; margin: 0; padding-bottom: 18px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hg-ink-3); }
 .home-mono { margin: 0; font-family: var(--st-font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hg-ink-3); }
 html:has(body .st-root) .home .st-btn--quiet { border-color: var(--hg-line); background: color-mix(in srgb, var(--hg-ink) 4%, transparent); color: var(--hg-ink); }
 html:has(body .st-root) .home .st-btn--quiet:hover { border-color: color-mix(in srgb, var(--hg-ink) 26%, transparent); background: color-mix(in srgb, var(--hg-ink) 8%, transparent); }

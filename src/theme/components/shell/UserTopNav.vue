@@ -290,8 +290,9 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, #fbfbfd 78%, transparent);
   border-bottom-color: color-mix(in srgb, #0b0c10 10%, transparent);
   box-shadow: 0 8px 24px -16px color-mix(in srgb, #0b0c10 30%, transparent);
-  -webkit-backdrop-filter: saturate(1.4) brightness(1.04);
-  backdrop-filter: saturate(1.4) brightness(1.04);
+  /* 毛玻璃：底下内容被模糊后透上来 */
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
   transition: background-color 260ms var(--st-ease), border-color 260ms var(--st-ease), transform 320ms var(--st-ease);
 }
 html.dark .nv--home.nv--float {
