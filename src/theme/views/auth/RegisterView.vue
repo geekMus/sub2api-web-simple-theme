@@ -19,7 +19,7 @@
     </div>
 
     <div v-else class="auth-form">
-      <!-- 注册关闭：一张图 + 一句话说明 + 出口，不再堆文字 -->
+      <!-- 注册关闭：只留一张图 + 一句说明，不提供跳转按钮 -->
       <div v-if="registrationClosed" class="closed">
         <RegistrationClosedArt class="closed__art" />
 
@@ -27,16 +27,6 @@
           <h2 class="st-display-3 closed__title">{{ c('auth.closed.title') }}</h2>
           <p class="st-body closed__lede">{{ c('auth.closed.lede') }}</p>
         </div>
-
-        <div class="closed__actions">
-          <router-link to="/login" class="st-btn st-btn--primary st-btn--lg closed__btn">
-            {{ c('auth.closed.goLogin') }}
-          </router-link>
-          <router-link to="/home" class="st-btn st-btn--quiet st-btn--lg closed__btn">
-            {{ c('auth.shell.backHome') }}
-          </router-link>
-        </div>
-
       </div>
 
       <form v-else class="auth-form__body" @submit.prevent="handleRegister">
@@ -1094,20 +1084,12 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 .auth-skeleton__input { display: block; height: 42px; border-radius: 10px; }
 .auth-skeleton__submit { display: block; height: 46px; border-radius: 999px; margin-top: 4px; }
 
-/* ---- 注册关闭：说明 + 出口 ---- */
+/* ---- 注册关闭：只展示说明，不提供跳转按钮 ---- */
 .closed { display: flex; flex-direction: column; gap: 16px; }
 .closed__art { width: min(100%, 324px); margin: -4px auto 0; }
 .closed__copy { display: flex; flex-direction: column; gap: 5px; text-align: center; }
 .closed__title { margin: 0; font-size: 1.32rem; }
 .closed__lede { margin: 0; font-size: 0.9rem; color: var(--st-ink-2); }
-
-.closed__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
-.closed__btn { flex: 1 1 auto; min-width: 0; }
-
-@media (max-width: 480px) {
-  .closed__actions { flex-direction: column; align-items: stretch; }
-  .closed__btn { flex: 0 0 auto; width: 100%; height: 48px; }
-}
 
 .fade-enter-active,
 .fade-leave-active {

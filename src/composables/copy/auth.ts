@@ -47,7 +47,6 @@ const zh: Dict = {
   'auth.closed.point1': '已有账号直接登录，一切照旧',
   'auth.closed.point2': '需要新账号可以找站点管理员开通',
   'auth.closed.point3': '想先了解产品，回首页看看支持哪些模型',
-  'auth.closed.goLogin': '去登录',
   'auth.closed.contact': '联系管理员：',
 
   // 找回 / 重置密码
@@ -114,7 +113,6 @@ const en: Dict = {
   'auth.closed.point1': 'Sign in with your existing account as usual',
   'auth.closed.point2': 'Ask the site admin to create a new account for you',
   'auth.closed.point3': 'Curious first? The home page lists the supported models',
-  'auth.closed.goLogin': 'Go to sign in',
   'auth.closed.contact': 'Contact admin: ',
 
   'auth.forgot.eyebrow': 'RECOVER',
