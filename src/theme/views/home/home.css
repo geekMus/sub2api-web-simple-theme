@@ -111,7 +111,7 @@
   border-top: 1px solid var(--st-line);
   text-align: center;
 }
-.fin__inner { padding-block: clamp(28px, 6vh, 64px) clamp(36px, 7vh, 72px); }
+.fin__inner { padding-block: clamp(18px, 3.6vh, 40px) clamp(36px, 7vh, 72px); }
 /* 标题直接进场，上方不再有 meta 行 */
 .fin__title {
   margin: 0;
@@ -126,17 +126,23 @@
 .fin__line { margin: 16px 0 0; max-width: 44ch; font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
 
-/* 镂空字标：完整展示，作为嵌在 CTA 上方的压字；渐变层随滚动从左填满 */
+/* 镂空字标：压在收尾区上边缘，只露上半截（下半截被裁掉），像从区块里长出来；
+   渐变层随滚动从左填满。 */
 .fin__mark-wrap {
-  display: grid;
-  justify-items: center;
-  margin-top: clamp(24px, 5vh, 64px);
-  font-size: clamp(3rem, 10vw, 8.5rem);
+  position: relative;
+  height: 0.56em;
+  overflow: hidden;
+  font-size: clamp(4.2rem, 16vw, 14rem);
   line-height: 1;
   user-select: none;
+  pointer-events: none;
 }
 .fin__mark {
-  grid-area: 1 / 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1em;
   display: block;
   font-family: var(--st-font-display);
   font-size: 1em;
@@ -173,7 +179,7 @@
 .home-foot { border-top: 1px solid var(--st-line); padding-block: 16px; text-align: center; }
 .home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
 @media (max-width: 720px) {
-  .fin__mark-wrap { font-size: clamp(2.6rem, 13vw, 4.4rem); margin-top: clamp(18px, 3.5vh, 36px); }
+  .fin__mark-wrap { font-size: clamp(3.4rem, 21vw, 7rem); height: 0.56em; }
 }
 
 @media (max-width: 1023px) {
