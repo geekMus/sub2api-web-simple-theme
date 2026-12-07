@@ -127,11 +127,8 @@
         </div>
       </section>
 
-      <!-- ============ 收尾：镂空字标嵌在 CTA 上方，底部留版权 ============ -->
+      <!-- ============ 收尾：标题 + 三步 + 按钮，底部留版权 ============ -->
       <section class="fin">
-        <div class="fin__mark-wrap" aria-hidden="true">
-          <span class="fin__mark">{{ siteName }}</span>
-        </div>
         <div class="st-shell fin__inner">
           <div class="fin__panel">
           <div class="fin__head">

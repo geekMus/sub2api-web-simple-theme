@@ -240,15 +240,7 @@ html.dark .fin {
     radial-gradient(130% 62% at 50% 0%, color-mix(in srgb, var(--st-brand) 24%, transparent), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--st-brand) 9%, var(--st-bg)) 0%, var(--st-bg) 64%);
 }
-/* 字标区在 .fin 内部（padding-top 让开），所以整段渐变从字标上方就开始，
-   不会再出现「字标背后纯白、正文处才起渐变」的硬边。 */
-.fin {
-  /* 字标带高度：字标绝对定位在 .fin 顶边，这段留白给它 */
-  padding-top: clamp(96px, 11vw, 168px);
-}
-/* 收尾区：字标压顶 → 面板（标题 + 三步 + 按钮）→ 版权。
-   padding-top 为 0：面板顶边正好接在字标的切线上，
-   字看起来是从面板里长出来的，而不是浮在上方留一道空隙。 */
+/* 收尾区：标题 + 三步 + 按钮，直接落在整幅渐变上 */
 .fin__inner {
   display: grid;
   justify-items: center;
@@ -365,55 +357,10 @@ html.dark .fin__title { color: color-mix(in srgb, var(--st-brand) 30%, var(--st-
 }
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
-/* 镂空字标：完整字形切成两半，只显示上半截——
-   它悬在分隔线之上、落在「为什么选择我们」区块里，像嵌进该区块；
-   下半截本该属于「三十秒」区块，不显示（在分隔线处被裁掉）。
-   渐变层随滚动从左填满。 */
-.fin__mark-wrap {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  /* top: 0 → 字标贴在 .fin 顶边，处在同一张渐变底上 */
-  top: 0;
-  bottom: auto;
-  /* 只露上半截多一点：裁切窗口略高于半字高，字形裁在字腰偏下 */
-  height: 0.6em;
-  overflow: hidden;
-  font-size: clamp(4.2rem, 16vw, 14rem);
-  line-height: 1;
-  user-select: none;
-  pointer-events: none;
-}
-.fin__mark {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1em;
-  display: block;
-  font-family: var(--st-font-display);
-  font-size: 1em;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-  text-align: center;
-  user-select: none;
-}
-/* 纯描边镂空：不填色。填色层曾在移动端把渐变画成矩形色块，
-   而且和相邻分带的接缝互相干扰，这里直接只保留描边。 */
-.fin__mark {
-  color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--st-ink) 22%, transparent);
-}
 
 /* 底部版权：正常信息，居中一行 */
 .home-foot { border-top: 1px solid var(--st-line); padding-block: 16px; text-align: center; }
 .home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
-@media (max-width: 720px) {
-  .fin__mark-wrap { font-size: clamp(3.4rem, 24vw, 7rem); height: 0.6em; }
-}
 
 @media (max-width: 1023px) {
   .hero { min-height: calc(100vh - 61px); min-height: calc(100svh - 61px); }
