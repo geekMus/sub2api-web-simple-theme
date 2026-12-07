@@ -1,62 +1,97 @@
 /* ==========================================================================
-   首页：内容只讲通用事实（协议、机制、计费），与具体站点接入的模型无关。
-   动效手法参考 vue-bits：极光背景 / 逐字升起 / 光点边框 / 跟随光带。
+   首页：开局文字逐行升起 → 滚动点亮宣言 → 痛点/能力/对比/答疑 → CTA。
+   无任何代码层面的接入展示；上流动效由 Vue Flow 提供，滚动惯性由 Lenis 提供。
    ========================================================================== */
 
 .home { position: relative; }
 
-/* ---------- Hero ---------- */
-.hero { position: relative; isolation: isolate; padding-block: calc(61px + clamp(40px, 7vh, 80px)) clamp(48px, 7vh, 88px); overflow: clip; }
+/* ---------- 首屏 ---------- */
+/* 首屏占满一屏：内容垂直居中，不让下一屏透出来 */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: calc(100vh - 61px);
+  min-height: calc(100dvh - 61px);
+  padding-block: clamp(24px, 4vh, 56px);
+  overflow: clip;
+}
 .hero__bg { position: absolute; inset: 0; z-index: -1; }
 .hero__bg::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(180deg, transparent, var(--st-bg)); }
-.hero__inner { display: grid; gap: clamp(32px, 5vw, 56px); align-items: center; }
+.hero__inner { flex: 1 1 auto; width: 100%; display: grid; gap: clamp(32px, 5vw, 56px); align-items: center; }
 .hero__copy { display: grid; justify-items: center; gap: 18px; text-align: center; }
-/* 桌面端左文右图：文案左对齐，图示居中 */
 @media (min-width: 1024px) {
-  .hero__inner { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+  .hero__inner { grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); }
   .hero__copy { justify-items: start; text-align: left; }
-  .hero__title { justify-items: start; }
-  .hero__cta, .hero__tags { justify-content: flex-start; }
 }
+
+/* 开局文字：每行一个裁切遮罩，挂载后从下方升起 */
+.hero__mask { display: block; overflow: hidden; }
+.hero__mask-in {
+  display: block;
+  transform: translateY(112%);
+  transition: transform 1.05s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.hero.is-open .hero__mask-in { transform: translateY(0); }
+.hero__kicker .hero__mask-in { transition-delay: 40ms; }
+.hero__name { transition-delay: 120ms; }
+.hero__sub { transition-delay: 220ms; }
+.hero__line .hero__mask-in { transition-delay: 330ms; }
+/* 其余元素随开局一起淡入上浮 */
+.hero__cta, .hero__tags, .hero__stats {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.8s var(--st-ease), transform 0.8s var(--st-ease);
+}
+.hero.is-open .hero__cta { opacity: 1; transform: none; transition-delay: 430ms; }
+.hero.is-open .hero__tags { opacity: 1; transform: none; transition-delay: 520ms; }
+.hero.is-open .hero__stats { opacity: 1; transform: none; transition-delay: 600ms; }
+
 .hero__kicker { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--st-brand-text); }
 .hero__kicker::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
-.hero__title { margin: 0; display: grid; gap: 10px; justify-items: center; }
-.hero__name { font-family: var(--st-font-display); font-size: clamp(2.8rem, 6vw, 5rem); font-weight: 700; line-height: 1; letter-spacing: -0.045em; }
-/* 渐变落在每个字符上：拆字后父级 background-clip 不会传给子 span */
-.hero__name .split__ch, .hc__title .split__ch {
-  background: linear-gradient(180deg, var(--st-ink) 0%, color-mix(in srgb, var(--st-ink) 64%, transparent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.hero__sub { font-family: var(--st-font-display); font-size: clamp(1.7rem, 3.4vw, 2.8rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
-.hero__sub .split__ch {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--st-brand-text) 82%, var(--st-ink)) 0%, var(--st-brand-text) 55%, color-mix(in srgb, var(--st-brand-text) 62%, var(--st-brand)) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.hero__title { margin: 0; display: grid; gap: 8px; }
+.hero__name { font-family: var(--st-font-display); font-size: clamp(2.8rem, 6vw, 5rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; color: var(--st-ink); }
+.hero__sub { font-family: var(--st-font-display); font-size: clamp(1.6rem, 3.3vw, 2.7rem); font-weight: 600; line-height: 1.14; letter-spacing: -0.03em; color: var(--st-brand-text); }
 .hero__line { margin: 0; max-width: 48ch; font-size: clamp(1rem, 1.2vw, 1.1rem); line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
-.hero__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.hero__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
 .hero__arrow { display: inline-block; margin-left: 6px; transition: transform var(--st-t) var(--st-ease); }
 .hero__cta .st-btn:hover .hero__arrow { transform: translateX(3px); }
-.hero__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-
-/* 首屏数据条：结构性事实，任何部署都成立 */
-.hero__stats { display: flex; flex-wrap: wrap; gap: 26px; margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--st-line); }
+.hero__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
 .hero__tags li { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--st-line); background: color-mix(in srgb, var(--st-bg) 70%, transparent); font-size: 0.86rem; font-weight: 500; color: color-mix(in srgb, var(--st-ink) 78%, transparent); backdrop-filter: blur(6px); transition: color var(--st-t) var(--st-ease), border-color var(--st-t) var(--st-ease); }
 .hero__tags li:hover { color: var(--st-brand-text); border-color: color-mix(in srgb, var(--st-brand) 45%, var(--st-line)); }
+.hero__stats { display: flex; flex-wrap: wrap; gap: 26px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--st-line); }
 .hero__stats div { display: flex; align-items: baseline; gap: 7px; }
 .hero__stats dt { font-family: var(--st-font-display); font-size: 1.5rem; font-weight: 650; letter-spacing: -0.04em; color: var(--st-ink); line-height: 1; font-variant-numeric: tabular-nums; }
 .hero__stats dd { margin: 0; font-size: 0.8rem; color: var(--st-ink-3); }
-
-/* 流向图：桌面端略放大，手机上整幅缩放 */
 .hero__visual { display: grid; justify-items: center; min-width: 0; }
 
+/* ---------- 宣言：滚动点亮每个字 ---------- */
+.state { position: relative; height: 190vh; height: 190dvh; }
+.state__sticky {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-items: center;
+  height: 100vh;
+  height: 100dvh;
+}
+.state__text {
+  margin: 0;
+  max-width: 24ch;
+  font-family: var(--st-font-display);
+  font-size: clamp(1.7rem, 4.6vw, 3.6rem);
+  font-weight: 650;
+  line-height: 1.32;
+  letter-spacing: -0.03em;
+  color: var(--st-ink);
+}
+.state__ch { transition: opacity 0.18s linear; }
 
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
-.hc--quickstart, .hc--caps, .hc--faq, .hc--compare { border-top: 1px solid var(--st-line); }
+.hc--pain, .hc--caps, .hc--compare, .hc--faq { border-top: 1px solid var(--st-line); }
 .hc__eyebrow { margin: 0 0 12px; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--st-brand-text); }
 .hc__title { margin: 0 0 clamp(24px, 4vh, 44px); font-family: var(--st-font-display); font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; color: var(--st-ink); }
 .hc__line { margin: 0 0 clamp(24px, 4vh, 40px); font-size: 1rem; line-height: 1.7; color: color-mix(in srgb, var(--st-ink) 76%, transparent); }
@@ -72,30 +107,11 @@
 .card__icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 18px; border-radius: 12px; background: color-mix(in srgb, var(--st-brand) 10%, transparent); color: var(--st-brand-text); }
 .card__icon svg { width: 22px; height: 22px; }
 
-/* 快速开始：桌面端左文右码 */
-.hc__two { display: grid; gap: clamp(24px, 4vw, 48px); align-items: start; }
-@media (min-width: 1024px) { .hc__two { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); } }
-.hc__intro { min-width: 0; }
-.hc--quickstart .hc__title { margin-bottom: 14px; }
-.hc--quickstart .hc__line { margin-bottom: 12px; }
-.qs { display: grid; gap: 16px; min-width: 0; }
-.qs__tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-self: start; padding: 4px; border: 1px solid var(--st-line); border-radius: 999px; background: var(--st-bg); }
-.qs__tab { padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; font-family: var(--st-font-mono); font-size: 0.8rem; color: var(--st-ink-3); cursor: pointer; transition: color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease); }
-.qs__tab:hover { color: var(--st-ink); }
-.qs__tab--on { background: var(--st-bg-soft); color: var(--st-brand-text); font-weight: 600; }
-.qs__code { border: 1px solid var(--st-line); border-radius: 16px; background: var(--st-bg); overflow: hidden; }
-.qs__code-bar { display: flex; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--st-line); }
-.qs__code-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--st-line); }
-.qs__code pre { margin: 0; padding: clamp(16px, 2.4vw, 24px); overflow-x: auto; }
-.qs__code code { font-family: var(--st-font-mono); font-size: clamp(0.76rem, 1vw, 0.86rem); line-height: 1.75; color: color-mix(in srgb, var(--st-ink) 80%, transparent); white-space: pre; }
-.qs__note { margin: 0; font-size: 0.86rem; line-height: 1.6; color: var(--st-ink-3); }
-
 /* 对比表 */
 .cmp { display: grid; border: 1px solid var(--st-line); border-radius: 16px; overflow: hidden; }
 .cmp__row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; padding: 14px 18px; font-size: 0.92rem; border-top: 1px solid var(--st-line); color: var(--st-ink-2); }
 .cmp__row:first-child { border-top: 0; font-weight: 600; color: var(--st-ink); background: var(--st-bg-soft); }
 .cmp__feat { font-weight: 500; color: var(--st-ink); }
-/* “本平台”整列高亮：负外边距抵消行内边距，让底色连成一片 */
 .cmp__row > :last-child {
   align-self: stretch;
   margin-block: -14px;
@@ -104,8 +120,6 @@
   background: color-mix(in srgb, var(--st-brand) 8%, transparent);
 }
 .cmp__us { color: var(--st-brand-text); font-weight: 600; }
-
-/* 窄屏：一行拆成「特性 + 两组带列名的值」，避免三列挤压换行 */
 @media (max-width: 720px) {
   .cmp__row { grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px; }
   .cmp__row--head { display: none; }
@@ -138,7 +152,14 @@
   -webkit-text-stroke: 1.5px color-mix(in srgb, var(--st-ink) 30%, transparent);
 }
 
+@media (max-width: 1023px) {
+  .hero { min-height: calc(100vh - 61px); min-height: calc(100dvh - 61px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .term__ln { opacity: 1; transform: none; }
-  .term__cursor { animation: none; }
+  .hero__mask-in { transform: none !important; transition: none !important; }
+  .hero__cta, .hero__tags, .hero__stats { opacity: 1 !important; transform: none !important; }
+  .state { height: auto; }
+  .state__sticky { position: static; height: auto; padding-block: clamp(64px, 10vh, 120px); padding-block: clamp(64px, 10dvh, 120px); }
+  .state__ch { opacity: 1 !important; }
 }

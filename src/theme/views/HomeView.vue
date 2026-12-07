@@ -13,17 +13,17 @@
 
   <UserShell v-else>
     <div class="home">
-      <!-- ============ Hero ============ -->
-      <section class="hero">
+      <!-- ============ 首屏：开局文字逐行升起 ============ -->
+      <section class="hero" :class="{ 'is-open': opened }">
         <div class="hero__bg" aria-hidden="true"><AuroraBg /></div>
         <div class="st-shell hero__inner">
           <div class="hero__copy">
-            <p class="hero__kicker">{{ c('home.heroKicker') }}</p>
+            <p class="hero__kicker"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroKicker') }}</span></span></p>
             <h1 class="hero__title">
-              <SplitText :text="siteName" tag="span" class="hero__name" />
-              <SplitText :text="c('home.heroSubtitle')" tag="span" :delay="260" class="hero__sub" />
+              <span class="hero__mask"><span class="hero__mask-in hero__name">{{ siteName }}</span></span>
+              <span class="hero__mask"><span class="hero__mask-in hero__sub">{{ c('home.heroSubtitle') }}</span></span>
             </h1>
-            <p class="hero__line">{{ c('home.heroDescription') }}</p>
+            <p class="hero__line"><span class="hero__mask"><span class="hero__mask-in">{{ c('home.heroDescription') }}</span></span></p>
             <div class="hero__cta">
               <router-link :to="primaryTarget" class="st-btn st-btn--primary st-btn--lg">
                 {{ isAuthenticated ? c('home.ctaConsole') : c('home.heroGetStarted') }}
@@ -36,42 +36,29 @@
             </ul>
             <dl class="hero__stats">
               <div><dt>3</dt><dd>{{ c('home.statProtocols') }}</dd></div>
-              <div><dt>0</dt><dd>{{ c('home.statCode') }}</dd></div>
               <div><dt>1</dt><dd>{{ c('home.statBill') }}</dd></div>
+              <div><dt>0</dt><dd>{{ c('home.statAccounts') }}</dd></div>
             </dl>
           </div>
           <div class="hero__visual">
-            <FlowDemo :site-name="siteName" :user-label="c('home.flowUser')" :up-label="c('home.flowUpstream')" />
+            <GlobeScene />
           </div>
         </div>
       </section>
 
-      <!-- ============ 快速开始：改一行接入（协议级，与具体站点无关） ============ -->
-      <section class="hc hc--quickstart">
-        <div class="st-shell hc__two">
-          <div class="hc__intro">
-            <p class="hc__eyebrow">{{ c('home.qsEyebrow') }}</p>
-            <h2 class="hc__title"><SplitText :text="c('home.qsTitle')" tag="span" /></h2>
-            <p class="hc__line">{{ c('home.qsLine') }}</p>
-            <p class="qs__note">{{ c('home.qsNote') }}</p>
-          </div>
-          <div class="qs">
-            <div class="qs__tabs" role="tablist">
-              <button
-                v-for="(tab, i) in qsTabs"
-                :key="tab.key"
-                class="qs__tab"
-                :class="{ 'qs__tab--on': qsActive === i }"
-                type="button"
-                role="tab"
-                :aria-selected="qsActive === i"
-                @click="qsActive = i"
-              >{{ tab.label }}</button>
-            </div>
-            <div class="qs__code">
-              <div class="qs__code-bar"><i></i><i></i><i></i></div>
-              <pre><code>{{ qsTabs[qsActive].code }}</code></pre>
-            </div>
+      <!-- ============ 宣言：滚动进度点亮每个字 ============ -->
+      <section ref="stateRef" class="state">
+        <div class="state__sticky">
+          <div class="st-shell">
+            <p class="state__text" :aria-label="c('home.statement')">
+              <span
+                v-for="(ch, i) in statementChars"
+                :key="i"
+                class="state__ch"
+                :style="{ opacity: charOpacity(i) }"
+                aria-hidden="true"
+              >{{ ch }}</span>
+            </p>
           </div>
         </div>
       </section>
@@ -89,7 +76,7 @@
         </div>
       </section>
 
-      <!-- ============ 核心能力：网关机制，与站点接入的模型无关 ============ -->
+      <!-- ============ 核心能力 ============ -->
       <section class="hc hc--caps">
         <div class="st-shell">
           <p class="hc__eyebrow">{{ c('home.solutionsTitle') }}</p>
@@ -153,21 +140,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
+import { useSmoothScroll } from '@/theme/composables/useSmoothScroll'
 import { sanitizeUrl } from '@/utils/url'
 import DOMPurify from 'dompurify'
 import AuroraBg from './home/fx/AuroraBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
 import GlareHover from './home/fx/GlareHover.vue'
-import FlowDemo from './home/fx/FlowDemo.vue'
+const GlobeScene = defineAsyncComponent(() => import('./home/fx/GlobeScene.vue'))
 import './home/home.css'
 
 useUserPalette()
+useSmoothScroll()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { c } = useSimpleCopy()
@@ -184,62 +173,38 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
 const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/register')
 const siteName = computed(() => appStore.siteName || 'Sub2API')
-
 const tags = computed(() => [c('home.tagSubscription'), c('home.tagSticky'), c('home.tagBilling')])
 
-/** 快速开始：三套官方协议的调用示例，base_url 用占位符，不绑定具体域名 */
-const qsActive = ref(0)
-const qsTabs = [
-  {
-    key: 'openai',
-    label: 'OpenAI SDK',
-    code: [
-      'from openai import OpenAI',
-      '',
-      'client = OpenAI(',
-      '    base_url="https://your-gateway/v1",',
-      '    api_key="sk-***",',
-      ')',
-      '',
-      'client.chat.completions.create(',
-      '    model="your-model",',
-      '    messages=[{"role": "user", "content": "Hello"}],',
-      ')',
-    ].join('\n'),
-  },
-  {
-    key: 'anthropic',
-    label: 'Anthropic SDK',
-    code: [
-      'from anthropic import Anthropic',
-      '',
-      'client = Anthropic(',
-      '    base_url="https://your-gateway",',
-      '    api_key="sk-***",',
-      ')',
-      '',
-      'client.messages.create(',
-      '    model="your-model",',
-      '    max_tokens=256,',
-      '    messages=[{"role": "user", "content": "Hello"}],',
-      ')',
-    ].join('\n'),
-  },
-  {
-    key: 'curl',
-    label: 'cURL',
-    code: [
-      'curl https://your-gateway/v1/messages \\',
-      '  -H "x-api-key: sk-***" \\',
-      '  -H "content-type: application/json" \\',
-      '  -d \'{',
-      '    "model": "your-model",',
-      '    "max_tokens": 256,',
-      '    "messages": [{"role": "user", "content": "Hello"}]',
-      '  }\'',
-    ].join('\n'),
-  },
-]
+/* ---------- 开局文字：挂载后放开遮罩，逐行升起 ---------- */
+const opened = ref(false)
+
+/* ---------- 滚动点亮宣言 ---------- */
+const stateRef = ref<HTMLElement | null>(null)
+const progress = ref(0)
+const statement = computed(() => c('home.statement'))
+const statementChars = computed(() => [...statement.value])
+let frame = 0
+
+/** 每个字的亮度由滚动进度决定：读到哪个字，哪个字亮起来 */
+function charOpacity(index: number): number {
+  const total = statementChars.value.length || 1
+  const lead = progress.value * (total + 8) - index
+  return Math.min(1, Math.max(0.16, lead / 6))
+}
+
+function updateProgress(): void {
+  frame = 0
+  const el = stateRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const travel = rect.height - window.innerHeight
+  if (travel <= 0) { progress.value = 1; return }
+  progress.value = Math.min(1, Math.max(0, -rect.top / travel))
+}
+
+function onScroll(): void {
+  if (!frame) frame = requestAnimationFrame(updateProgress)
+}
 
 const pains = computed(() => [
   { title: c('home.pain1t'), desc: c('home.pain1d') },
@@ -248,7 +213,6 @@ const pains = computed(() => [
   { title: c('home.pain4t'), desc: c('home.pain4d') },
 ])
 
-/** 核心能力：只描述网关本身的机制，不涉及具体接了哪些模型 */
 const caps = computed(() => [
   { title: c('home.cap1t'), desc: c('home.cap1d'), path: 'M15 7a4 4 0 1 0-3.5 3.97L9 13.5H7v2H5v2H3v-3l6.03-6.03A4 4 0 0 1 15 7Z' },
   { title: c('home.cap2t'), desc: c('home.cap2d'), path: 'M4 8h12l-3-3m7 11H8l3 3' },
@@ -274,9 +238,18 @@ const faqs = computed(() => [
   { q: c('home.faq5q'), a: c('home.faq5a') },
 ])
 
-
 onMounted(() => {
   if (!authStore.isAuthenticated) authStore.checkAuth?.()
   appStore.fetchPublicSettings()
+  void nextTick(() => { requestAnimationFrame(() => { opened.value = true }) })
+  updateProgress()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onScroll)
 })
 </script>
