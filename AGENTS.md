@@ -43,6 +43,9 @@ bun run typecheck      # vue-tsc --noEmit
 改用户端样式或高度 → `bun scripts/check-theme-surface.ts`；改滚动条 → `bun scripts/check-scrollbars.ts`；
 改文案 / 语言包 → `bun run check:i18n`；改依赖 → `bun run check:deps`（空置依赖报错）。
 
+改 `.github/workflows/**` 时，按 [docs/CI-ACTIONS.md](./docs/CI-ACTIONS.md) 核对 action 版本：
+只用已迁移 Node 24 的版本，**CI 日志里不允许出现弃用警告**。
+
 本项目**不写单元测试**，不要引入测试框架。
 
 ## 4. 界面改动的验收

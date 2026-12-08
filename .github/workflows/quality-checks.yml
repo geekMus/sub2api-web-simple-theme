@@ -72,6 +72,11 @@ jobs:
         id: deps
         run: bun run check:deps
 
+      - name: 工作流 action 版本检查
+        id: workflows
+        # 防止用回会触发 Node 运行时弃用警告的旧版 action，见 docs/CI-ACTIONS.md
+        run: bun run check:workflows
+
       - name: 阶段 1 小结
         if: always()
         env:

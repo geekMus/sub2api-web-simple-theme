@@ -27,6 +27,7 @@
 | [PERFORMANCE.md](./PERFORMANCE.md) | 构建体积基线与首屏性能约定 |
 | [DEPENDENCIES.md](./DEPENDENCIES.md) | 依赖清单、使用范围与来源 |
 | [AI-VERIFY-COST.md](./AI-VERIFY-COST.md) | AI 校验流程的 token 成本与断言优先策略 |
+| [CI-ACTIONS.md](./CI-ACTIONS.md) | GitHub Actions 维护规范：action 版本、运行时核对、弃用告警处理 |
 
 ## 契约登记
 
