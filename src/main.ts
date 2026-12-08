@@ -34,6 +34,13 @@ function initIOSViewportZoomFix() {
 }
 
 async function bootstrap() {
+  // 演示站（GitHub Pages live demo）：把 axios 传输层换成浏览器内存实现。
+  // 用 import.meta.env 条件 + 动态 import，生产构建里这段不会执行，mock 单独成 chunk 不下载。
+  if (import.meta.env.VITE_DEMO === '1') {
+    const { installDemo } = await import('@/upstream-ext/demo/bootstrap')
+    installDemo()
+  }
+
   // 隐形版权信息：window 只读归属对象 + 控制台启动 banner（源码仓库 / 许可证 / 上游署名）
   installAttribution()
 

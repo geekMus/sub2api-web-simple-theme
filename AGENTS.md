@@ -94,4 +94,5 @@ PR 不跳过，文档一致性由 PR 把关。
 bun run build    # 产物 dist/
 ```
 
-详见 [README.md](./README.md)。
+版本号规则、发版流程与产物说明见 [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md#7-构建与发版)；
+生产部署见 [docs/DEPLOY.md](./docs/DEPLOY.md)。

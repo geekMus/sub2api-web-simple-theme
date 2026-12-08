@@ -1,0 +1,126 @@
+# 把用户端主题发布成 GitHub Pages 上的 live demo（浏览器内存态演示数据）。
+#
+# 设计要点：
+#   - 只在 main 上跑：与发版节奏一致，dev 的中间提交不进 demo；
+#   - 与 release.yml 解耦：release 负责打 tag 发 Release，这里只负责发布演示站，
+#     两者失败互不阻塞（release 的 report 门槛不依赖本工作流）；
+#   - 构建参数走命令行（--base + VITE_DEMO），不改 vite.config.ts 与 package.json；
+#   - 演示数据在浏览器内存里（src/upstream-ext/demo/**），生产构建不会加载这段代码。
+#
+# 首次使用需要仓库管理员在 Settings → Pages 把 Source 设为「GitHub Actions」。
+name: 演示站
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# 同一时间只允许一条部署，且不取消进行中的（避免线上 demo 出现半套资源）
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # 项目站点地址：https://<owner>.github.io/<repo>/
+  DEMO_BASE: /${{ github.event.repository.name }}/
+
+jobs:
+  build:
+    name: 构建演示产物
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        id: checkout
+        uses: actions/checkout@v7
+
+      - name: 安装 Bun
+        id: bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: 安装 Node
+        id: node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: 安装依赖
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: 归属信息一致性
+        id: attribution
+        run: bun run attribution:check
+
+      - name: 构建（子路径 + 演示数据）
+        id: build
+        env:
+          VITE_DEMO: '1'
+        run: |
+          set -euo pipefail
+          bun scripts/sync-attribution.ts
+          bunx vue-tsc --noEmit
+          bunx vite build --base "${DEMO_BASE}" --outDir dist --emptyOutDir
+          bun scripts/build-version.ts
+          # GitHub Pages 没有服务端 rewrite：深链接刷新会拿到 404，
+          # 复制一份 index.html 让 SPA 接管路由。
+          cp dist/index.html dist/404.html
+          echo "base=${DEMO_BASE}"
+          ls -la dist | head -20
+
+      - name: 上传 Pages 产物
+        id: upload
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: 部署到 GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 发布
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  report:
+    name: 演示站小结
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 汇总
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        shell: bash
+        run: |
+          {
+            echo "## 演示站"
+            echo
+            echo "- **构建：** ${BUILD_RESULT}"
+            echo "- **部署：** ${DEPLOY_RESULT}"
+            echo "- **地址：** ${PAGE_URL:-（未产出）}"
+            echo
+            echo "演示数据全部在浏览器内存里，刷新即重置。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${BUILD_RESULT}" != "success" || "${DEPLOY_RESULT}" != "success" ]]; then
+            echo "::error::演示站构建或部署未成功。"
+            exit 1
+          fi

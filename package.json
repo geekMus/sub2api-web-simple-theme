@@ -31,6 +31,7 @@
     "devstack:reset": "bun scripts/devstack/index.ts reset",
     "devstack:clean": "bun scripts/devstack/index.ts clean",
     "dev:reset": "bun scripts/dev/dev-reset.ts",
+    "dev:demo": "bun scripts/dev/demo.ts",
     "sync:upstream": "bun scripts/sync-upstream.ts",
     "upstream:info": "bun scripts/upstream-info.ts",
     "check:boundaries": "bun scripts/check-boundaries.ts",

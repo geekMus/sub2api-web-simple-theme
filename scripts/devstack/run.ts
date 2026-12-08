@@ -55,6 +55,8 @@ export interface RunDevOptions {
   port?: string | number
   showBackendLogs?: boolean
   command?: string
+  /** 摘要里额外标注的数据来源（例如演示站的「浏览器内存」）；不传则不显示 */
+  dataSource?: string
 }
 
 /**
@@ -145,7 +147,7 @@ const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', red
  *   setup     Setup 模式（由 .env STACK_SETUP 决定，不是命令行参数）
  *   force     强制重新下载组件
  */
-export async function runDev({ frontend = true, stack = true, setup = false, force = false, port, showBackendLogs = false, command = 'bun dev' }: RunDevOptions = {}): Promise<number> {
+export async function runDev({ frontend = true, stack = true, setup = false, force = false, port, showBackendLogs = false, command = 'bun dev', dataSource }: RunDevOptions = {}): Promise<number> {
   const controller = new AbortController()
   const { signal } = controller
   function cancel(reason: Error = new DOMException('已收到停止请求', 'AbortError')): void {
@@ -375,6 +377,7 @@ export async function runDev({ frontend = true, stack = true, setup = false, for
       entries.push(['PostgreSQL', '127.0.0.1:' + getPort('postgres')])
       entries.push(['Redis', '127.0.0.1:' + getPort('redis')])
     }
+    if (dataSource) entries.push(['数据', dataSource])
     if (runLog) entries.push(['日志', runLog.path.startsWith(PATHS.root) ? runLog.path.slice(PATHS.root.length + 1) : runLog.path])
     entries.push(['停止', 'Ctrl+C'])
     write('')
