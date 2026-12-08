@@ -16,7 +16,7 @@
 | key | 含义 | 说明 |
 | --- | --- | --- |
 | `qq` | QQ 号 / 群号 | 纯号码，展示时带复制按钮 |
-| `qq_name` | QQ 展示名 | 默认「官方 QQ 群」 |
+| `qq_name` | QQ 展示名 | 默认「示例交流群」 |
 | `qq_qr` | QQ 二维码 | `https://` 图片或站内 `/path.png` |
 | `qq_url` | 加群链接 | 仅 `http(s)://` |
 | `wechat` | 微信号 | 预留 |
@@ -40,27 +40,27 @@
 ## 示例
 
 ```text
-qq: 1130040804
+qq: 100000000
 ```
 
 ```text
-qq_name: 官方 QQ 群; qq: 1130040804; qq_qr: https://cdn.example.com/qq-group.png; qq_url: https://qm.qq.com/cgi-bin/qm/qr?k=xxx&group_code=1130040804
+qq_name: 示例交流群; qq: 100000000; qq_qr: https://cdn.example.com/qq-group.png; qq_url: https://qm.qq.com/cgi-bin/qm/qr?k=xxx&group_code=100000000
 ```
 
 JSON：
 
 ```json
-{"qq":"1130040804","qq_qr":"https://cdn.example.com/qq-group.png","qq_url":"https://qm.qq.com/cgi-bin/qm/qr?k=xxx&group_code=1130040804"}
+{"qq":"100000000","qq_qr":"https://cdn.example.com/qq-group.png","qq_url":"https://qm.qq.com/cgi-bin/qm/qr?k=xxx&group_code=100000000"}
 ```
 
 ## 非法示例
 
 以下配置不会展示联系方式：
 
-- `官方 QQ 群 1130040804，有问题加群`（纯文本）
-- `qq: 1130040804; 备注: 有问题加群`（未识别 key）
-- `qq: 1130040804; qq_url: not-a-url`（非法 URL）
-- `{"qq":["1130040804"]}`（值类型错误）
+- `示例交流群 100000000，有问题加群`（纯文本）
+- `qq: 100000000; 备注: 有问题加群`（未识别 key）
+- `qq: 100000000; qq_url: not-a-url`（非法 URL）
+- `{"qq":["100000000"]}`（值类型错误）
 
 ## 代码
 

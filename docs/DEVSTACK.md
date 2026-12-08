@@ -133,3 +133,19 @@ bun run upstream:info                     # 当前版本与上游最新 tag
 - 初始化失败：查看 `.devstack/logs/backend.log`，重置后重跑。
 - 路径含非 ASCII 字符时 PostgreSQL 便携版无法初始化，请把项目移到纯 ASCII 路径。
 - 端口冲突：先确认占用进程，再用 `bun run devstack:stop` 停止本项目会话。
+## 演示数据
+
+首次启动会为 **USD 演示用户**（`usd@local.com`）铺设一批真实用量：
+
+| 维度 | 规模 |
+| --- | --- |
+| 分组 | 3 个（演示-OpenAI 分组 / -高级 / -轻量） |
+| 模型 | 9 个（含推理模型与 embedding 模型） |
+| 端点 | 3 个（`/v1/chat/completions`、`/v1/responses`、`/v1/embeddings`） |
+| 累计请求 | 每次启动补一轮，约 60+ 次 |
+
+用法是按 `scripts/devstack/seed-data.ts` 里的 `USAGE_PLAN` 打**真实网关调用**：
+请求经网关转发到 `scripts/devstack/mock-upstream.ts`，后端据此记录用量并计费。
+所以分布图、Token 统计、费用都是真实计算出来的，不是伪造记录。
+
+想重置数据：`bun run devstack:reset && bun run dev`。

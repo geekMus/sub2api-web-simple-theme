@@ -23,14 +23,13 @@ function hashName(value: string): number {
  * - 基础色不够时用固定色相序列补齐，仍然互不相同。
  */
 export function createSeriesColorMap(names: string[], tokens: SeriesColorTokens): Map<string, string> {
+  // 数据系列只用有色彩倾向的语义色；ink2 / ink3 是文字灰，
+  // 一旦某个名称哈希到灰色槽位，整张环形图会发灰、看起来像没加载出来。
   const palette = [
     tokens.brand,
     tokens.ok,
     tokens.warn,
     tokens.danger,
-    tokens.ink2,
-    tokens.ink3,
-    tokens.brandText,
   ]
   const unique = Array.from(new Set(names))
   let step = 0

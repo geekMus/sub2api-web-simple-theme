@@ -36,6 +36,8 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 
 ## 依赖总表
 
+依赖质量检查：共 48 个（运行时 28 / 开发 20）
+
 | 依赖 | 版本 | 类型 | 使用层 | 使用示例 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `@airwallex/components-sdk` | ^1.37.1 | 运行时 | 主题 | `src/upstream-ext/payment/AirwallexPaymentView.vue` | 1 处引用 |
@@ -74,7 +76,7 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | `reka-ui` | 2.12.0 | 运行时 | 内核 + 主题 | `src/App.vue`<br>`src/theme/components/auth/LoginAgreementPrompt.vue`<br>`src/theme/components/common/AnnouncementPopup.vue` | 23 处引用 |
 | `tailwindcss` | ^3.4.0 | 开发 | 主题 | `tailwind.config.js` | 1 处引用 |
 | `theme-switch-animation` | 0.5.1 | 运行时 | 内核 | `src/utils/theme-transition.ts` | 1 处引用 |
-| `typescript` | ~5.9.3 | 开发 | — | — | 类型检查与编译，走 CLI（tsc / vue-tsc） |
+| `typescript` | 6.0.3 | 开发 | — | — | 类型检查与编译，走 CLI（tsc / vue-tsc） |
 | `vite` | ^7.3.8 | 开发 | 工具链 | `scripts/devstack/vite-worker.ts`<br>`vite.config.ts` | 3 处引用 |
 | `vite-plugin-checker` | ^1.1.0 | 开发 | 工具链 | `vite.config.ts` | 1 处引用 |
 | `vue` | ^3.5.46 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/App.vue`<br>`src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts` | 445 处引用 |
@@ -82,9 +84,9 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | `vue-draggable-plus` | ^0.6.1 | 运行时 | 上游 | `src/upstream/components/payment/PaymentProviderList.vue`<br>`src/upstream/views/admin/GroupsView.vue` | 2 处引用 |
 | `vue-echarts` | ^8.3.2 | 运行时 | 主题 | `src/theme/components/charts/EndpointDistributionChart.vue`<br>`src/theme/components/charts/GroupDistributionChart.vue`<br>`src/theme/components/charts/ModelDistributionChart.vue` | 5 处引用 |
 | `vue-eslint-parser` | ^9.4.3 | 开发 | — | — | .vue 解析器，由 eslint.config.js 加载 |
-| `vue-i18n` | ^11.4.24 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts`<br>`src/composables/copy/misc.ts` | 376 处引用 |
+| `vue-i18n` | ^11.4.24 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts`<br>`src/composables/copy/misc.ts` | 377 处引用 |
 | `vue-router` | ^4.2.5 | 运行时 | 内核 + 工具链 + 主题 + 上游 | `src/App.vue`<br>`src/composables/useRoutePrefetch.ts`<br>`src/router/index.ts` | 57 处引用 |
-| `vue-tsc` | ^2.2.0 | 开发 | 工具链 | `package.json scripts` | 单文件组件类型检查，走 CLI |
+| `vue-tsc` | 2.2.12 | 开发 | 工具链 | `package.json scripts` | 单文件组件类型检查，走 CLI |
 | `xlsx` | npm:@e965/xlsx@0.20.3 | 运行时 | 上游 | `src/upstream/views/admin/UsageView.vue` | 1 处引用 |
 
 ## 维护约定

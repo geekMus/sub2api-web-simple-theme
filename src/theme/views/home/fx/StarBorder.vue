@@ -7,7 +7,13 @@
 </template>
 
 <script setup lang="ts">
-/** 光点沿边框巡游（vue-bits StarBorder 的 CSS 版：conic-gradient 旋转遮罩） */
+/**
+ * 光点沿边框巡游。
+ *
+ * 性能约定：不要用「动画 conic-gradient 的角度」的方式做旋转 —— 那会让浏览器
+ * 每帧重算整个渐变并重绘，滚动时明显掉帧。这里改成让一个铺满的大方块带着
+ * 静态 conic-gradient 做 transform: rotate()，旋转可交给合成器，零重绘。
+ */
 withDefaults(defineProps<{ duration?: number }>(), { duration: 6 })
 </script>
 
@@ -17,11 +23,27 @@ withDefaults(defineProps<{ duration?: number }>(), { duration: 6 })
 .sb__track { background: var(--st-line); z-index: -1; }
 .sb__star {
   z-index: -1;
-  background: conic-gradient(from var(--sb-a, 0deg), transparent 0 78%, var(--st-brand) 92%, transparent 100%);
+  /* 裁掉旋转方块的边角，只留圆角边框这一圈 */
+  overflow: hidden;
+}
+.sb__star::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, transparent 0 78%, var(--st-brand) 92%, transparent 100%);
+  will-change: transform;
   animation: sb-spin var(--sb-dur) linear infinite;
 }
-@property --sb-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-@keyframes sb-spin { to { --sb-a: 360deg; } }
-@supports not (background: conic-gradient(from var(--sb-a, 0deg), red, blue)) { .sb__star { animation: none; background: var(--st-brand); opacity: 0.35; } }
+@keyframes sb-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
 .sb__body { position: relative; border-radius: 17px; background: var(--st-bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb__star::before { animation: none; }
+}
 </style>

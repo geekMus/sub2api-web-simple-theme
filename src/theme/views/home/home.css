@@ -138,29 +138,10 @@
 
 /* ---------- 内容区通用 ---------- */
 .hc { padding-block: clamp(64px, 10vh, 120px); }
-/* 区块分隔用弧线：画一个超宽椭圆的 border-top，只保留上半弧。
-   宽度 120% + 高度 180px 让弧顶到两侧的落差约 40px，肉眼能看出弯；
-   之前的 160% × 110px 太扁，落差只有 12px，看着仍像直线。
-   弧线两端用 mask 淡出，避免在视口边缘被硬切。 */
+/* 区块之间用一条水平直线分隔（不再做弧线）。
+   直线最简单：不额外生成大面积伪元素，也不涉及 mask 与合成层。 */
 .hc--pain, .hc--caps, .hc--compare {
-  position: relative;
-  border-top: 0;
-}
-.hc--pain::before,
-.hc--caps::before,
-.hc--compare::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 120%;
-  height: 180px;
-  transform: translateX(-50%);
-  border-radius: 50%;
   border-top: 1px solid color-mix(in srgb, var(--st-ink) 12%, transparent);
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 /* ---------- 分带配色 ----------

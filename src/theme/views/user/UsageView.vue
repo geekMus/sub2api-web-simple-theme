@@ -53,9 +53,11 @@
 
             <article class="st-card st-card--pad chart chart--endpoint">
               <EndpointDistributionChart
+                v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
                 :loading="endpointStatsLoading"
                 :visible-rows="distributionVisibleRows"
+                :show-metric-toggle="true"
               />
             </article>
           </div>
@@ -560,6 +562,7 @@ const startDate = ref(defaultRange.startDate)
 const endDate = ref(defaultRange.endDate)
 const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, endDate.value))
 
+const endpointDistributionMetric = ref<DistributionMetric>('tokens')
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const groupDistributionMetric = ref<DistributionMetric>('tokens')
 const activeTab = ref<'usage' | 'errors'>('usage')
@@ -1345,8 +1348,6 @@ onUnmounted(() => {
 .charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
 /* 趋势行：两张卡片等高，趋势图随高度伸缩 */
 .charts__trend { align-items: stretch; }
-/* 端点分布做得更紧凑，让这一行和下一行分布面板高度接近 */
-.chart--endpoint :deep(.distribution-layout) { --distribution-ring: clamp(96px, 26cqi, 120px); }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
 .chart :deep(.chart-box) { gap: 8px; }
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
@@ -1355,11 +1356,16 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  /* 趋势图与端点分布同一行：趋势图更宽；两者等高，趋势图随行高伸缩 */
-  .charts__trend { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  /* 趋势图与端点分布同一行。
+     端点列给 44% 宽度（下限 560px）：太窄时环形图与表格挤在一起，
+     表格的「标准」列要横向滚动才看得到，所以下限必须高于并排布局的 445px 门槛。 */
+  .charts__trend { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); }
   .chart--trend { display: flex; flex-direction: column; }
   .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: auto; min-height: 200px; }
+  /* 行高与下方分布行对齐：分布卡内部是「标题 34 + 间距 8 + 环形图 176」= 218，
+     趋势卡要撑出同样的 218，图区高度就得是 176。之前用 min-height: 200 会让
+     整行高出 16px，和下一行的模型分布对不齐。 */
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: 176px; min-height: 0; }
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }

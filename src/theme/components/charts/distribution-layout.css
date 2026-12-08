@@ -16,53 +16,55 @@
 }
 .distribution-echart { width: 100%; height: 100%; }
 
-/* 外层只做定位；真正的滚动容器是内层，滚动条只出现在行卡片区域 */
+/* 表头与表体拆成上下两块：
+     - .distribution-table-head   只有横向裁剪，没有任何滚动条
+     - .distribution-table-scroll 唯一的滚动容器（纵向滚动条只在这块）
+   列宽由 JS 把表体的实测宽度写到表头单元格上，两边逐列一致。 */
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   /* 与表格同字号，行高相关尺寸才能用 lh 推导 */
   font-size: 0.76rem;
-  --distribution-head-h: calc(1lh + 6px);
   --distribution-row-h: calc(1lh + 12px);
   --distribution-gap: 6px;
-  --distribution-scrollbar: 0px;
-}
-.distribution-table-scroll {
-  max-height: 246px;
-  overflow: auto;
-  /* 行卡片与滚动条之间留一点空隙，避免贴边 */
-  padding-inline-end: 6px;
+  --distribution-scrollbar-w: 10px;
 }
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* 行数受限：表头 + N 行 + 行间距 + 横向滚动条预留，全部由 CSS 推导（--distribution-rows 由组件传入） */
+/* 表头：不滚动，右侧留出表体滚动条的宽度，保证两表可用宽度一致 */
+.distribution-table-head {
+  flex: none;
+  overflow: hidden;
+  padding-inline-end: var(--distribution-scrollbar-w);
+}
+.distribution-table-head-inner { overflow: hidden; }
+
+/* 表体：唯一滚动容器。纵向滚动条只出现在这里，不会盖到表头。 */
+.distribution-table-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-inline-end: var(--distribution-scrollbar-w);
+}
+/* 未限制行数时的默认高度上限 */
+.distribution-table-wrap:not(.distribution-table-wrap--limited) .distribution-table-scroll { max-height: 246px; }
+/* 行数受限：只按 N 行算表体高度（表头在滚动区之外，不参与） */
 .distribution-table-wrap--limited .distribution-table-scroll {
   max-height: calc(
-    var(--distribution-head-h)
-    + var(--distribution-rows, 3) * (var(--distribution-row-h) + var(--distribution-gap))
+    var(--distribution-rows, 3) * (var(--distribution-row-h) + var(--distribution-gap))
     + var(--distribution-gap)
     + 8px
   );
 }
 
-/* 把表头那一段的滚动条盖住：滚动条只露在行卡片区域 */
-.distribution-table-wrap::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: calc(var(--distribution-scrollbar) + 1px);
-  height: var(--distribution-head-h);
-  background: var(--st-bg);
-  pointer-events: none;
-  z-index: 6;
-}
-
 /* 列宽按内容决定：内容多宽表格就多宽，超出部分横向滚动，绝不换行/截断 */
 .st-root .distribution-table {
-  width: 100%;
-  min-width: max-content;
+  width: max-content;
+  min-width: 100%;
   table-layout: auto;
   border-collapse: separate;
   /* 行与行之间留空隙，用行卡片代替分割线 */
@@ -75,14 +77,12 @@
   border: 0;
   padding: 6px 8px;
   text-align: end;
+  /* 内容完整显示：不换行也不截断，宽度不够时横向滚动 */
   white-space: nowrap;
   vertical-align: middle;
   font-size: inherit;
 }
 .st-root .distribution-table > thead > tr > th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   padding-block: 2px 4px;
   background: var(--st-bg);
   color: var(--st-ink-3);
@@ -90,7 +90,7 @@
   text-transform: none;
   font-weight: 500;
 }
-/* 数据行：柔和底色 + 圆角，hover 提亮；首列吸左并跟随行底色 */
+/* 数据行：柔和底色 + 圆角，hover 提亮 */
 .st-root .distribution-table > tbody > tr.distribution-row {
   --distribution-row-bg: var(--st-bg-soft);
   border-top: 0;
@@ -104,14 +104,21 @@
 }
 .st-root .distribution-table > tbody > tr.distribution-row > td:first-child { border-radius: 10px 0 0 10px; }
 .st-root .distribution-table > tbody > tr.distribution-row > td:last-child { border-radius: 0 10px 10px 0; }
-.st-root .distribution-table > :is(thead, tbody) > tr > :first-child {
+/* 首列吸左：表体横向滚动时名称列保持可见；表头同列由 JS 宽度对齐，不需要 sticky */
+.st-root .distribution-table > tbody > tr > :first-child {
   position: sticky;
   left: 0;
   z-index: 3;
   text-align: start;
-  min-width: 132px;
 }
-.st-root .distribution-table > thead > tr > :first-child { z-index: 4; background: var(--st-bg); }
+/* 表头首列也吸左，才能与表体首列（sticky）逐像素对齐 */
+.st-root .distribution-table > thead > tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  text-align: start;
+  background: var(--st-bg);
+}
 .st-root .distribution-table .chart-money { color: var(--st-brand-text); }
 .st-root .distribution-table .chart-account { color: var(--st-warn); }
 .st-root .distribution-table .chart-dim { color: var(--st-ink-3); }
@@ -119,7 +126,7 @@
 .st-root .distribution-table .chart-link { color: var(--st-brand-text); }
 .distribution-series { display: flex; align-items: center; gap: 4px; min-width: 0; }
 /* 名称完整单行显示：表格随内容变宽，由容器横向滚动 */
-.distribution-series__name { min-width: 0; white-space: nowrap; }
+.distribution-series__name { white-space: nowrap; }
 .distribution-series__dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
 @container distribution (max-width: 360px) {
   .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 8px; }

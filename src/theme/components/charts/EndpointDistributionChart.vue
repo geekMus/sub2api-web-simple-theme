@@ -2,6 +2,10 @@
   <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">{{ title || t('usage.endpointDistribution') }}</h3>
+      <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
+        :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+        :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
+        @update:model-value="value => emit('update:metric', value)" />
     </div>
 
     <div v-if="loading" class="chart-skeleton">
@@ -25,9 +29,12 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="title || t('usage.endpointDistribution')"
       >
-        <div class="distribution-table-scroll">
-          <table class="distribution-table st-num" role="table">
-            <thead>
+        <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
+                        <!-- 表头独立成表：只有下方表体滚动，纵向滚动条不会伸进表头 -->
+        <div class="distribution-table-head" aria-hidden="true">
+          <div class="distribution-table-head-inner">
+            <table class="distribution-table st-num" role="presentation">
+              <thead>
               <tr class="chart-muted">
                 <th scope="col">{{ t('usage.endpoint') }}</th>
                 <th>{{ t('admin.dashboard.requests') }}</th>
@@ -36,6 +43,11 @@
                 <th>{{ t('admin.dashboard.standard') }}</th>
               </tr>
             </thead>
+            </table>
+          </div>
+        </div>
+        <div class="distribution-table-scroll">
+          <table class="distribution-table st-num" role="table">
             <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
                 <td class="font-medium chart-strong" :title="item.endpoint">
@@ -61,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
@@ -78,14 +91,24 @@ useECharts([PieChart, TooltipComponent, CanvasRenderer])
 
 const { t } = useI18n()
 
+type DistributionMetric = 'tokens' | 'actual_cost'
+
 const props = withDefaults(defineProps<{
   endpointStats: EndpointStat[]
   loading?: boolean
   visibleRows?: number
   title?: string
+  metric?: DistributionMetric
+  showMetricToggle?: boolean
 }>(), {
   loading: false,
+  metric: 'tokens',
+  showMetricToggle: false,
 })
+
+const emit = defineEmits<{
+  'update:metric': [value: DistributionMetric]
+}>()
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -123,7 +146,8 @@ const toFiniteNumber = (value: unknown): number => {
 
 const displayStats = computed(() => {
   if (!props.endpointStats?.length) return []
-  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b.total_tokens) - toFiniteNumber(a.total_tokens))
+  const key = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
+  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b[key]) - toFiniteNumber(a[key]))
 })
 
 const distributionBody = useDistributionTableLimit()

@@ -22,10 +22,52 @@ bun scripts/check-scrollbars.ts            # 改滚动条后必跑
 
 四个脚本都支持 `--json`，有违规 exit 1。
 
-## 3. 真实渲染截图
+## 3. 真实渲染证据
 
-必须给**真实渲染截图**，不接受口头描述。矩阵：暗色（默认）/ 亮色 × 中文 / 英文，
-桌面 1440 + 移动 390，重点页补 360（最小支持宽度）。320px 及更窄不支持，整页横向滚动不算 bug。
+**原则：能用脚本等非视觉手段验证的，就不要看图；确实必须看的，不设上限；
+修复完成后不需要截图给用户看结果。**
+
+一张 1920×1080 截图约 2700 视觉 token，一次断言只有几十 token。
+所以「证据」默认是数字，不是截图。
+
+### 3.1 断言优先（默认做法）
+
+```bash
+bun scripts/dev/assert-layout.ts --url=/usage --theme=light --width=1920 \
+  --assert="no-h-overflow" \
+  --assert=".chart--endpoint .distribution-layout@cols=2" \
+  --assert=".chart--endpoint .distribution-table-head@height<=48"
+```
+
+输出一行 JSON，失败时带 `expected` / `actual`，退出码 1。支持 `cols`、`count`、
+`visible`、`width`、`height`、`scrollLeft`、`scrollTop`，以及特殊断言 `no-h-overflow`。
+
+以下问题**一律先用断言**，不要截图：
+
+| 问题 | 断言 |
+| --- | --- |
+| 有没有横向溢出 | `no-h-overflow` |
+| 分布图是并排还是堆叠 | `...@cols=2` |
+| 元素是否存在 / 是否可见 | `...@count=1` / `@visible=true` |
+| 高度、宽度是否超阈值 | `...@height<=48` |
+| 表格是否回到了起点 | `...@scrollLeft=0` |
+
+### 3.2 什么时候才真的要看图
+
+只有**主观观感**类问题需要读图：配色、字重、留白是否舒服、图标是否协调。
+
+- 该看就看，**不设张数上限**——为了确认效果看多少张都行；
+- **顽固的视觉问题允许用截图辅助定位与迭代修复**，同样不做限制（反复对不齐、渲染异常这类）；
+- 同一张图不要反复读，第一次读到的结论写成文字；
+- **不需要为了给用户看专门截图**：验证时顺手截的图可以一并给出，没有就不必补；
+  改完直接说明改了什么、怎么验证的、结论是什么。
+
+完整的成本测算与优化方案见 [../docs/AI-VERIFY-COST.md](../docs/AI-VERIFY-COST.md)。
+
+### 3.3 视觉矩阵（仅在必须看观感时，自检用）
+
+矩阵：暗色（默认）/ 亮色 × 中文 / 英文，桌面 1440 + 移动 390，重点页补 360（最小支持宽度）。
+320px 及更窄不支持，整页横向滚动不算 bug。
 
 全程无头浏览器：**不要抢窗口焦点、不要置顶窗口、不要移动系统光标。**
 
@@ -109,6 +151,6 @@ SMOKE_EMAIL=user@example.com SMOKE_PASSWORD=*** bun run a11y
 - [ ] 新增文案 zh / en 同步，key 结构一致
 - [ ] `bun run lint:check`、`bun run typecheck` 全绿
 - [ ] 按改动跑过对应守卫脚本，退出码 0
-- [ ] 附暗/亮、中/英真实截图
+- [ ] 界面改动已用断言或截图完成自检（**不必附截图给用户**）
 - [ ] 行为变化已同步到 `agents/**` / `docs/**`
 - [ ] 没提交 `dist/`、`*.tsbuildinfo`、`.tmp-shots/`

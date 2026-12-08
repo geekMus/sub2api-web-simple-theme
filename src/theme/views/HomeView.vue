@@ -170,13 +170,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { sanitizeUrl } from '@/utils/url'
-import DOMPurify from 'dompurify'
 import GridBg from './home/fx/GridBg.vue'
 import SplitText from './home/fx/SplitText.vue'
 import StarBorder from './home/fx/StarBorder.vue'
@@ -188,7 +187,25 @@ const authStore = useAuthStore()
 const { c } = useSimpleCopy()
 
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
-const homeContentHtml = computed(() => DOMPurify.sanitize(homeContent.value, { USE_PROFILES: { html: true } }))
+
+/**
+ * 自定义首页 HTML 的净化结果。
+ *
+ * DOMPurify 约 40 kB(gzip 15 kB)，只有管理员配了 home_content 才用得上，
+ * 所以做成按需加载：没配自定义首页的访客完全不下载它，首屏少一个依赖。
+ * 净化完成前先不渲染，避免把未净化的 HTML 插进 DOM。
+ */
+const homeContentHtml = ref('')
+watch(homeContent, async (raw) => {
+  const content = raw.trim()
+  // iframe 模式不走 v-html，无需净化
+  if (!content || content.startsWith('http://') || content.startsWith('https://')) {
+    homeContentHtml.value = ''
+    return
+  }
+  const { default: DOMPurify } = await import('dompurify')
+  homeContentHtml.value = DOMPurify.sanitize(content, { USE_PROFILES: { html: true } })
+}, { immediate: true })
 const hasHomeContent = computed(() => homeContent.value.trim().length > 0)
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
