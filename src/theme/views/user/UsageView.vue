@@ -1356,13 +1356,16 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  /* 趋势图与端点分布同一行：两者等高，趋势图随行高伸缩。
-     端点列给 40% 宽度（下限 520px）：太窄时环形图与表格挤在一起，
+  /* 趋势图与端点分布同一行。
+     端点列给 44% 宽度（下限 560px）：太窄时环形图与表格挤在一起，
      表格的「标准」列要横向滚动才看得到，所以下限必须高于并排布局的 445px 门槛。 */
-  .charts__trend { grid-template-columns: minmax(0, 1fr) minmax(520px, 40%); }
+  .charts__trend { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); }
   .chart--trend { display: flex; flex-direction: column; }
   .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: auto; min-height: 200px; }
+  /* 行高与下方分布行对齐：分布卡内部是「标题 34 + 间距 8 + 环形图 176」= 218，
+     趋势卡要撑出同样的 218，图区高度就得是 176。之前用 min-height: 200 会让
+     整行高出 16px，和下一行的模型分布对不齐。 */
+  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: 176px; min-height: 0; }
 }
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
