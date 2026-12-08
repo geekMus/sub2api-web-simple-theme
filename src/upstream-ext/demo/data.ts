@@ -97,7 +97,8 @@ export const DEMO_SETTINGS: PublicSettings = {
   account_quota_notify_enabled: false,
   balance_low_notify_threshold: 0,
   channel_monitor_enabled: true,
-  channel_monitor_mode: 'v2',
+  // 演示站用 v1 渠道状态视图（v2 是管理端监控面板，用户端展示用 v1 更直观）
+  channel_monitor_mode: 'v1',
   channel_monitor_default_interval_seconds: 300,
   available_channels_enabled: true,
   subscription_enabled: true,
@@ -142,7 +143,6 @@ function makeGroup(input: {
   platform: Group['platform']
   rate_multiplier: number
   subscription_type?: Group['subscription_type']
-  allowBatchImage?: boolean
   daily_limit_usd?: number | null
 }): Group {
   return {
@@ -159,7 +159,8 @@ function makeGroup(input: {
     monthly_limit_usd: null,
     long_context_pricing_enabled: false,
     allow_image_generation: false,
-    allow_batch_image_generation: input.allowBatchImage === true,
+    // 演示站不展示批量生图，所有分组一律关闭该能力
+    allow_batch_image_generation: false,
     image_count_billing: false,
     image_rate_independent: false,
     image_rate_multiplier: 1,
@@ -194,15 +195,16 @@ function makeGroup(input: {
 }
 
 export const DEMO_GROUPS: Group[] = [
-  makeGroup({ id: 1, name: '默认分组', description: '通用模型，全平台可用', platform: 'openai', rate_multiplier: 1, allowBatchImage: true }),
+  makeGroup({ id: 1, name: '默认分组', description: '通用模型，全平台可用', platform: 'openai', rate_multiplier: 1 }),
   makeGroup({ id: 2, name: 'Claude 专用', description: 'Anthropic 官方渠道', platform: 'anthropic', rate_multiplier: 1.5 }),
+  // 演示站不展示批量生图入口：该入口要求存在「gemini 平台 + 开启批量生图」的可用密钥
+  // （见 src/composables/useBatchImageAccess.ts），因此这里保持关闭。
   makeGroup({
     id: 4,
-    name: 'Gemini 生图',
-    description: '支持批量生图的 Gemini 分组',
+    name: 'Gemini 专用',
+    description: 'Gemini 官方渠道',
     platform: 'gemini',
     rate_multiplier: 1,
-    allowBatchImage: true,
   }),
   
   makeGroup({
