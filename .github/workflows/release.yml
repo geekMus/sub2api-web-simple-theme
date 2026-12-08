@@ -179,8 +179,20 @@ jobs:
 
           # 1) 打包后的源码：用 git archive 只含被跟踪的文件，
           #    天然排除 node_modules / dist / .devstack / .tmp-* 等临时目录。
+          #
+          #    版本号是构建期产物，不在 git 里，所以要显式塞进包里：
+          #      VERSION      纯版本号，脚本与 CI 可直接读
+          #      version.json 完整清单（版本/commit/上游/构建时间）
+          #    这样别人拿到源码包，`bun run build` 或本地启动都能显示正确版本，
+          #    而不是退回 dev。
           SRC_ASSET="${ASSET_PREFIX}-v${VERSION}-src.tar.gz"
-          git archive --format=tar.gz --prefix="${ASSET_PREFIX}-v${VERSION}/" -o "release/${SRC_ASSET}" HEAD
+          SRC_ROOT="${ASSET_PREFIX}-v${VERSION}"
+          SRC_STAGE="$(mktemp -d)"
+          mkdir -p "${SRC_STAGE}/${SRC_ROOT}"
+          git archive --format=tar HEAD | tar -x -C "${SRC_STAGE}/${SRC_ROOT}"
+          printf '%s\n' "$VERSION" > "${SRC_STAGE}/${SRC_ROOT}/VERSION"
+          cp dist/version.json "${SRC_STAGE}/${SRC_ROOT}/version.json"
+          tar -czf "release/${SRC_ASSET}" -C "$SRC_STAGE" "$SRC_ROOT"
 
           # 2) 打包后的 dist
           DIST_ASSET="${ASSET_PREFIX}-v${VERSION}-dist.tar.gz"

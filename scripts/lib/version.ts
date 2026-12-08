@@ -16,7 +16,12 @@ import { fileURLToPath } from 'node:url'
  * 从而决定「要某个上游版本的最新修复」还是「要最新上游的最新提交」。
  * 纯日期做不到这一点。
  *
- * 解析顺序：显式版本（APP_VERSION / --version）> 最近的发布 tag > 上游版本 + 今天 + dev。
+ * 解析顺序（优先级从高到低）：
+ *   1. 显式版本（APP_VERSION 环境变量 / --version 参数）
+ *   2. 仓库根目录的 VERSION 文件 —— 发布源码包里带着它，
+ *      别人解压后直接 `bun run build`，版本号不会退回 dev
+ *   3. 最近的发布 tag
+ *   4. 上游版本 + 今天 + dev（开发构建兜底）
  * 发布 tag 形如 v0.2.28-2026.12.08 / v0.2.28-2026.12.08.1。
  */
 
@@ -103,10 +108,24 @@ export function resolveBuildVersion(explicit = ''): string {
     return value
   }
 
+  // 源码包自带的 VERSION 文件：没有 git 历史也能确定版本
+  const fromFile = readVersionFile()
+  if (fromFile) return fromFile
+
   const described = describeTag()
   const tagVersion = described.replace(/^v/u, '')
   if (parseVersion(tagVersion)) return tagVersion
   return upstreamVersion() + '-' + today() + '+dev'
+}
+
+/** 读取仓库根目录的 VERSION 文件（发布源码包会带上它）；不合法或不存在返回 null。 */
+export function readVersionFile(): string | null {
+  try {
+    const raw = readFileSync(join(ROOT, 'VERSION'), 'utf8').trim().replace(/^v/u, '')
+    return parseVersion(raw) ? raw : null
+  } catch {
+    return null
+  }
 }
 
 /** 构建提交号；没有 git 信息时返回 dev。 */
