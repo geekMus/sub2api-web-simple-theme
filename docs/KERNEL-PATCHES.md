@@ -8,6 +8,10 @@
 
 | 文件 | 改动摘要 | 原因 |
 | --- | --- | --- |
+| `api/admin/riskControl.ts` | 新增 `ContentModerationExcludedAccount`、`excluded_accounts`/`excluded_account_ids` 字段与 `searchAccounts` 接口 | 上游 v0.2.28 管理端需要内容审核排除账号能力 |
+| `constants/channelMonitor.ts` | 新增 `PROVIDER_OLLAMA_CLOUD` 与 `DEFAULT_OLLAMA_CLOUD_ENDPOINT` | 上游 v0.2.28 渠道监控新增 Ollama Cloud 平台 |
+| `constants/platformCatalog.ts` | `ProviderProfileInfo` 新增 `default_api_protocol` | 上游 v0.2.28 账号表单需要按供应商默认协议预填 |
+| `utils/floatingPanel.ts` | 新增 `getTooltipPosition` 与 `TooltipPosition` | 上游 v0.2.28 帮助气泡需要视口内自动翻边定位 |
 | `composables/useBatchImageAccess.ts` | 批量生图权限缓存按用户隔离并合并并发读取 | 控制台导航与仪表盘共用权限检查 |
 | `composables/useOnboardingTour.ts` | 引导步骤改为从 `@/constants/onboardingSteps` 引入 | 避免内核反向依赖 upstream |
 | `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts` | 避免动态 import 产生分包警告 |

@@ -40,6 +40,7 @@
       <div
         class="distribution-table-wrap"
         :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        :style="visibleRows ? { '--distribution-rows': visibleRows } : undefined"
         role="region"
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="t('admin.dashboard.modelDistribution')"
@@ -357,10 +358,7 @@ const displayModelStats = computed(() => {
   return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
 
-const distributionBody = useDistributionTableLimit(
-  () => props.visibleRows,
-  () => displayModelStats.value,
-)
+const distributionBody = useDistributionTableLimit()
 
 const chartData = computed(() => {
   if (!displayModelStats.value.length) return null

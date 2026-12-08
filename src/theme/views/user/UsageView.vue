@@ -55,7 +55,7 @@
               <EndpointDistributionChart
                 :endpoint-stats="inboundEndpointStats"
                 :loading="endpointStatsLoading"
-                :visible-rows="2"
+                :visible-rows="distributionVisibleRows"
               />
             </article>
           </div>

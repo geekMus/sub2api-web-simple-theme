@@ -43,31 +43,19 @@
 .keys-table__table > tbody > tr:hover > td { background: var(--st-bg-soft); }
 .keys-table__row--off > td { color: var(--st-ink-3); }
 .keys-table__th--select, .keys-table__td--select { width: 40px; padding-inline: 12px 4px !important; }
+/* 数字列表头与内容必须同向，否则表头靠左、数值靠右，看着就是错位 */
 .keys-table__th--num, .keys-table__td--num { text-align: end; }
-
-/* 表头排序按钮 */
-.keys-table__sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-.keys-table__sort:hover { color: var(--st-ink); }
-.keys-table__sort--active { color: var(--st-brand-text); }
+/* 当前并发：单个短数字，居中比靠右更好读，也不会和表头脱节 */
+.keys-table__th--center, .keys-table__td--center { text-align: center; }
 
 /* 单元格通用件 */
 .keys-table__cell-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-.keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 550; }
+/* 名称与其它单元格同为常规字重，只用字色区分层级（原版是 font-medium，这里不加粗） */
+.keys-table__name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--st-ink); font-weight: 400; }
 .keys-table__id { color: var(--st-ink-3); font-size: 0.74rem; }
 .keys-table__code { font-family: var(--st-font-mono); font-size: 0.76rem; color: var(--st-ink-2); }
 .keys-table__muted { color: var(--st-ink-3); }
-.keys-table__strong { color: var(--st-ink); font-weight: 550; }
+.keys-table__strong { color: var(--st-ink); font-weight: 500; }
 .keys-table__danger { color: var(--st-danger); }
 .keys-table__shield { color: var(--st-brand-text); }
 .keys-table__icon-btn {
@@ -86,41 +74,49 @@
 .keys-table__icon-btn--done { color: var(--st-ok); }
 
 /* 分组：徽标 + 箭头，四态反馈（常态 / hover / 打开 / 键盘聚焦） */
+/* 分组：做成和筛选下拉一致的「选择器」——常驻描边 + 右侧箭头，一眼能看出可点开 */
 .keys-table__group-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  margin-inline-start: -8px;
-  border: 1px solid transparent;
+  /* 固定宽度：同一列里每个分组选择器等长，行与行边缘对齐；名字过长由内部 .truncate 省略 */
+  width: 200px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--st-line-2);
   border-radius: var(--st-r-sm);
-  background: none;
+  background: var(--st-bg);
   color: var(--st-ink-2);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
-    box-shadow var(--st-t-fast) var(--st-ease);
+  transition: border-color var(--st-t-fast) var(--st-ease), box-shadow var(--st-t-fast) var(--st-ease),
+    background-color var(--st-t-fast) var(--st-ease);
 }
-.keys-table__group-btn:hover { background: var(--st-bg-soft); border-color: var(--st-line); }
-/* 打开：描边 + 浅底 + 箭头翻转，和常态一眼能区分 */
-.keys-table__group-btn--open {
-  background: var(--st-bg-soft);
-  border-color: var(--st-line-2);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-brand) 18%, transparent);
+.keys-table__group-btn:hover { border-color: var(--st-ink-3); background: var(--st-bg-soft); }
+/* 打开：品牌色描边 + 光环，和常态一眼能区分 */
+.keys-table__group-btn--open,
+.keys-table__group-btn--open:hover {
+  background: var(--st-bg);
+  border-color: var(--st-brand);
+  box-shadow: 0 0 0 3px var(--st-brand-soft);
 }
 .keys-table__group-btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
-.keys-table__group-btn:disabled { cursor: default; opacity: 0.7; }
-/* 箭头：常态弱化，hover 提亮，打开时翻上去并换成品牌色 */
+.keys-table__group-btn:disabled { cursor: default; opacity: 0.6; }
+/* 徽标在选择器里不再自带底色，避免「框里再套一个色块」；平台色只留在图标和文字上 */
+.keys-table__group-btn :deep(.inline-flex) { background: transparent; padding: 0; border-radius: 0; min-width: 0; overflow: hidden; }
+.keys-table__group-btn :deep(.truncate) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keys-table__group-btn :deep(.inline-flex > span:not(.truncate)) { flex: none; opacity: 0.85; }
+.keys-table__group-btn :deep(> span:first-child > span:last-child) { opacity: 0.85; }
+/* 箭头：贴右、常态可见，打开时翻上去并换成品牌色 */
 .keys-table__group-caret {
+  flex: none;
+  margin-inline-start: auto;
   color: var(--st-ink-3);
-  opacity: 0.45;
-  transition: transform var(--st-t-fast) var(--st-ease), opacity var(--st-t-fast) var(--st-ease),
-    color var(--st-t-fast) var(--st-ease);
+  transition: transform var(--st-t-fast) var(--st-ease), color var(--st-t-fast) var(--st-ease);
 }
-.keys-table__group-btn:hover .keys-table__group-caret { opacity: 1; color: var(--st-ink-2); }
-/* 打开态要压过 hover（同为 hover 时仍显示品牌色） */
+.keys-table__group-btn:hover .keys-table__group-caret { color: var(--st-ink-2); }
 .keys-table__group-btn--open .keys-table__group-caret,
-.keys-table__group-btn--open:hover .keys-table__group-caret { opacity: 1; color: var(--st-brand-text); transform: rotate(180deg); }
+.keys-table__group-btn--open:hover .keys-table__group-caret { color: var(--st-brand-text); transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
   .keys-table__group-btn, .keys-table__group-caret { transition: none; }
 }
@@ -144,18 +140,16 @@
 .keys-table__badge--expired .keys-table__badge-dot { background: var(--st-danger); }
 
 /* 用量 / 限额 / 速率限制 */
-.keys-table__usage { display: grid; gap: 2px; }
-.keys-table__usage-line { display: flex; align-items: center; gap: 6px; }
-.keys-table__quota { display: grid; gap: 3px; margin-top: 4px; }
+/* 用量 / 额度 / 速率限制共用同一套「标签 + 数值 + 进度条」小表 */
+.keys-table__meters { display: grid; gap: 6px; min-width: 150px; }
+.keys-table__meter { display: grid; gap: 2px; }
+.keys-table__meter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
 .keys-table__bar { display: block; height: 4px; width: 100%; min-width: 96px; overflow: hidden; border-radius: 999px; background: var(--st-line); }
 .keys-table__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--st-brand); }
 .keys-table__level--warn { color: var(--st-warn); }
 .keys-table__bar-fill.keys-table__level--warn { background: var(--st-warn); }
 .keys-table__level--danger { color: var(--st-danger); }
 .keys-table__bar-fill.keys-table__level--danger { background: var(--st-danger); }
-.keys-table__rl { display: grid; gap: 6px; min-width: 150px; }
-.keys-table__rl-row { display: grid; gap: 2px; }
-.keys-table__rl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; }
 .keys-table__rl-reset { color: var(--st-ink-3); font-size: 0.68rem; }
 .keys-table__textbtn {
   display: inline-flex;
@@ -213,6 +207,8 @@
 @media (prefers-reduced-motion: reduce) { .keys-groups[data-state] { transition: none; animation: none; } }
 .keys-groups {
   z-index: 100000020;
+  /* 宽度跟随触发按钮（Reka 提供的 --reka-popover-trigger-width），夹在 260px 与视口之间 */
+  width: clamp(260px, var(--reka-popover-trigger-width, 260px), calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   overflow: hidden;
   border-radius: var(--st-r-md);
@@ -256,4 +252,10 @@
   .keys-table__table > tbody > tr > td { padding: 8px 10px; }
   .keys-table__scroll { max-height: min(70dvh, 560px); }
   .keys-table__action span { display: none; }
+  /* 触控目标不小于 44px */
+  .keys-table__icon-btn { width: 44px; height: 44px; }
+  .keys-table__action { min-width: 44px; min-height: 44px; justify-content: center; }
+  .keys-table__group-btn { min-height: 44px; }
+  .keys-table__textbtn { min-height: 44px; }
+  .keys-groups__item { min-height: 44px; align-items: center; }
 }

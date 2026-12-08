@@ -83,6 +83,7 @@
                         :peak-start="row.group.peak_start"
                         :peak-end="row.group.peak_end"
                         :peak-rate-multiplier="row.group.peak_rate_multiplier"
+                        truncate
                       />
                       <span v-else class="keys-table__muted">{{ vm.t('keys.noGroup') }}</span>
                       <Icon name="chevronDown" size="xs" class="keys-table__group-caret" aria-hidden="true" />
@@ -90,7 +91,7 @@
                   </PopoverTrigger>
                   <PopoverPortal>
                     <PopoverContent as-child align="start" :side-offset="4" :collision-padding="8" @open-auto-focus="onGroupOpenAutoFocus">
-                      <div class="keys-groups" :style="{ width: vm.openDropdownWidth + 'px' }">
+                      <div class="keys-groups">
                         <div class="keys-groups__head">
                           <div class="keys-prefixwrap">
                             <Icon name="search" size="xs" class="keys-groups__searchicon" aria-hidden="true" />
@@ -145,31 +146,39 @@
 
               <!-- 用量：今日 / 累计 / 限额进度 -->
               <template v-else-if="col.key === 'usage'">
-                <div class="keys-table__usage">
-                  <div class="keys-table__usage-line">
-                    <span class="keys-table__muted">{{ vm.t('keys.today') }}:</span>
-                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
-                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                <div class="keys-table__meters">
+                  <div class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.today') }}</span>
+                      <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                      <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                    </span>
                   </div>
-                  <div class="keys-table__usage-line">
-                    <span class="keys-table__muted">{{ vm.t('keys.total') }}:</span>
-                    <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
-                    <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                  <div class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.total') }}</span>
+                      <LoadingSpinner v-if="vm.usageLoading && !vm.usageStats[row.id]" size="sm" class="keys__loading-spinner keys__loading-spinner--inline" />
+                      <span v-else class="keys-table__strong">${{ (vm.usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                    </span>
                   </div>
-                  <div v-if="row.quota > 0" class="keys-table__quota">
-                    <div class="keys-table__usage-line">
-                      <span class="keys-table__muted">{{ vm.t('keys.quota') }}:</span>
+                  <!-- 额度：与速率限制同一套「标签 + 数值 + 进度条」 -->
+                  <div v-if="row.quota > 0" class="keys-table__meter">
+                    <span class="keys-table__meter-head">
+                      <span class="keys-table__muted">{{ vm.t('keys.quota') }}</span>
                       <span :class="['keys-table__strong', quotaClass(row)]">${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}</span>
-                    </div>
+                    </span>
+                    <span class="keys-table__bar">
+                      <span class="keys-table__bar-fill" :class="quotaClass(row)" :style="{ width: Math.min(((row.quota_used ?? 0) / row.quota) * 100, 100) + '%' }"></span>
+                    </span>
                   </div>
                 </div>
               </template>
 
               <!-- 速率限制：各窗口用量 + 重置 -->
               <template v-else-if="col.key === 'rate_limit'">
-                <div v-if="vm.hasRateLimits(row)" class="keys-table__rl">
-                  <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__rl-row">
-                    <span class="keys-table__rl-head">
+                <div v-if="vm.hasRateLimits(row)" class="keys-table__meters">
+                  <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__meter">
+                    <span class="keys-table__meter-head">
                       <span class="keys-table__muted">{{ w.key }}</span>
                       <span :class="['keys-table__strong', limitClass(w)]">${{ (w.used ?? 0).toFixed(2) }}/${{ (w.limit ?? 0).toFixed(2) }}</span>
                     </span>
@@ -280,10 +289,13 @@ defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
 /** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
 const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
 
-const NUMERIC_KEYS = new Set(['current_concurrency', 'usage'])
+/* 列对齐统一交给 CSS（全部左对齐），这里不再按列类型区分 */
 
-const headerClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__th--num' : '')
-const cellClass = (key: string): string => (NUMERIC_KEYS.has(key) ? 'keys-table__td--num' : '')
+
+const headerClass = (_key: string): string =>
+  ''
+const cellClass = (_key: string): string =>
+  ''
 
 function quotaClass(row: Record<string, any>): string {
   if ((row.quota_used ?? 0) >= row.quota) return 'keys-table__level--danger'
@@ -311,9 +323,13 @@ function syncScrollMask(): void {
   wrap.style.setProperty('--keys-scrollbar', Math.max(0, scroller.offsetWidth - scroller.clientWidth) + 'px')
 }
 
-onMounted(() => {
+function syncLayout(): void {
   syncScrollMask()
-  observer = new ResizeObserver(syncScrollMask)
+}
+
+onMounted(() => {
+  syncLayout()
+  observer = new ResizeObserver(syncLayout)
   if (wrapRef.value) observer.observe(wrapRef.value)
   if (scrollRef.value) observer.observe(scrollRef.value)
 })

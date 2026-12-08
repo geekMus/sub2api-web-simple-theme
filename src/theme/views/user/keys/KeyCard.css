@@ -330,7 +330,8 @@
 /* 分组浮层 */
 .keys-groups {
   z-index: 100000020;
-  /* 宽度由触发按钮决定（见 setGroupSelectorOpen），这里只兜底夹到视口内 */
+  /* 宽度跟随触发按钮（Reka 提供的 --reka-popover-trigger-width），夹在 260px 与视口之间 */
+  width: clamp(260px, var(--reka-popover-trigger-width, 260px), calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   overflow: hidden; border-radius: var(--st-r-md);
   border: 1px solid var(--st-line); background: var(--st-bg);
@@ -610,3 +611,11 @@
 
 /* 速率限制未启用时，标题靠左、状态徽章靠右，只占一行。 */
 .keys__ratelimit--off .keys__rl-head { flex: 0 1 auto; justify-content: flex-start; padding-bottom: 0; }
+
+/* ---- 触控目标：移动端不小于 44px ---- */
+@media (max-width: 899px) {
+  .keys__sk-copy { width: 44px; height: 44px; }
+  .keys__quick-import { min-height: 44px; }
+  .keys__action { min-width: 44px; }
+  .keys-groups__item { min-height: 44px; align-items: center; }
+}

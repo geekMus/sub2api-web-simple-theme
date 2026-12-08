@@ -335,5 +335,8 @@ const heroIcons: Partial<Record<keyof typeof icons, Component>> = {
   badge: CheckBadgeIcon,
 }
 
+/** 可用图标名联合类型，供导航映射等处复用，避免传入不存在的名字 */
+export type IconName = keyof typeof icons
+
 const heroIcon = computed(() => heroIcons[props.name])
 </script>

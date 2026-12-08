@@ -87,6 +87,7 @@ location /setup { proxy_pass http://127.0.0.1:8891; }
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 架构、路由、页面模块 |
 | [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md) | 设计令牌、组件与布局 |
 | [docs/DEVSTACK.md](./docs/DEVSTACK.md) | 自包含开发栈 |
+| [docs/DEPENDENCIES.md](./docs/DEPENDENCIES.md) | 依赖清单、使用范围与来源 |
 | [docs/PERFORMANCE.md](./docs/PERFORMANCE.md) | 构建体积基线与分包结论 |
 | [docs/CONTACT-INFO.md](./docs/CONTACT-INFO.md) | 客服联系方式配置 |
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核补丁登记 |
@@ -95,7 +96,10 @@ location /setup { proxy_pass http://127.0.0.1:8891; }
 
 ## 版本、归属与许可证
 
-- 版本为 CalVer：开发构建 `YYYY.MM.DD+dev`，打 `vYYYY.MM.DD` tag 后为正式版；构建写入 `dist/version.json` 与页面 meta。
+- 版本号为「**上游版本 + 日期**」：`0.2.28-2026.12.08`，含义是「基于上游 sub2api v0.2.28，2026.12.08 发布」；同一天再发一次顺延为 `0.2.28-2026.12.08.1`。
+  带上游版本是为了能按需挑选：想要某个上游版本的最新修复、或最新上游的最新提交，看版本号即可判断。开发构建为 `0.2.28-2026.12.08+dev`。
+- 合入 `main` 后由 [.github/workflows/release.yml](./.github/workflows/release.yml) 自动发版，产物为打包后的源码、打包后的 `dist` 与 `version.json`。提交标题带 `[no-release]` 时只构建不发版。
+- 构建写入 `dist/version.json` 与页面 meta；版本逻辑在 `scripts/lib/version.ts` + `scripts/build-version.ts`。
 - 归属信息由 `bun run attribution:sync` 从 `package.json`、`NOTICE`、`upstream.lock.json` 生成，不要手改生成物。
 - 上游 UI 与内核以 [NOTICE](./NOTICE) 为准；本项目使用 [LGPL-3.0-or-later](./LICENSE)。
 

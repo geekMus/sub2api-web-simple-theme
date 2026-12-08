@@ -34,6 +34,8 @@ export interface ProviderProfileInfo {
   responses_path?: string
   /** 上游 /models 为每个模型给出 supported_endpoints，按模型分流时未命中规则的模型据此选协议。 */
   model_catalog?: boolean
+  /** 供应商未显式配置 api_protocol 时的默认协议（与后端 Account.GetAPIProtocol 对齐） */
+  default_api_protocol?: string
   /** 默认模式在前。 */
   modes: ProviderModeInfo[]
 }

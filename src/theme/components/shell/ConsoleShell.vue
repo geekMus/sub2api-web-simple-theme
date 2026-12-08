@@ -26,9 +26,7 @@
             >
               <span class="cc__rail-ico" aria-hidden="true">
                 <span v-if="item.iconSvg" class="cc__custom-ico" v-html="item.iconSvg"></span>
-                <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65">
-                  <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <Icon v-else :name="iconFor(item.to)" size="md" :stroke-width="1.6" />
               </span>
               <span class="cc__rail-label">{{ item.label }}</span>
             </router-link>
@@ -84,9 +82,7 @@
               </button>
               <span class="cc__page-ico" aria-hidden="true">
                 <span v-if="activeItem?.iconSvg" class="cc__custom-ico cc__custom-ico--heading" v-html="activeItem.iconSvg"></span>
-                <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
-                  <path v-for="(d, i) in pageIcon" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <Icon v-else :name="pageIcon" size="sm" :stroke-width="1.6" />
               </span>
               <h1 class="cc__page-title" :title="pageTitle">{{ pageTitle }}</h1>
             </div>
@@ -153,9 +149,7 @@
                   >
                     <span class="cc__drawer-ico" aria-hidden="true">
                       <span v-if="item.iconSvg" class="cc__custom-ico" v-html="item.iconSvg"></span>
-                      <svg v-else viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65">
-                        <path v-for="(d, i) in iconFor(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-                      </svg>
+                      <Icon v-else :name="iconFor(item.to)" size="md" :stroke-width="1.6" />
                     </span>
                     <span class="cc__drawer-label">{{ item.label }}</span>
                   </router-link>
@@ -197,6 +191,7 @@ import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { mcpAPI } from '@/api/mcp'
 import BrandMark from './BrandMark.vue'
+import { Icon } from '@/theme/components/icons'
 import { iconForNav } from './navIcons'
 import UserAccountCard from './UserAccountCard.vue'
 import { useUserPalette } from './userPalette'

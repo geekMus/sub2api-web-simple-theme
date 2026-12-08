@@ -2,15 +2,6 @@
   <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">{{ title || t('usage.endpointDistribution') }}</h3>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <SegmentedControl
-          v-if="showMetricToggle"
-          v-model="metric"
-          size="compact"
-          :options="metricOptions"
-          :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
-        />
-      </div>
     </div>
 
     <div v-if="loading" class="chart-skeleton">
@@ -29,6 +20,7 @@
       <div
         class="distribution-table-wrap"
         :class="{ 'distribution-table-wrap--limited': visibleRows }"
+        :style="visibleRows ? { '--distribution-rows': visibleRows } : undefined"
         role="region"
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="title || t('usage.endpointDistribution')"
@@ -69,7 +61,6 @@
 </template>
 
 <script setup lang="ts">
-import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
@@ -92,19 +83,9 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   visibleRows?: number
   title?: string
-  showMetricToggle?: boolean
-  metric?: 'tokens' | 'actual_cost'
 }>(), {
   loading: false,
-  showMetricToggle: false,
-  metric: 'tokens',
 })
-
-const metric = ref(props.metric)
-const metricOptions = computed(() => [
-  { value: 'tokens', label: t('admin.dashboard.metricTokens') },
-  { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') },
-])
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -142,14 +123,10 @@ const toFiniteNumber = (value: unknown): number => {
 
 const displayStats = computed(() => {
   if (!props.endpointStats?.length) return []
-  const metricKey = metric.value === 'actual_cost' ? 'actual_cost' : 'total_tokens'
-  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
+  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b.total_tokens) - toFiniteNumber(a.total_tokens))
 })
 
-const distributionBody = useDistributionTableLimit(
-  () => props.visibleRows,
-  () => displayStats.value,
-)
+const distributionBody = useDistributionTableLimit()
 
 const seriesColorMap = computed(() =>
   createSeriesColorMap(displayStats.value.map((item) => item.endpoint), chartTokens.value),
@@ -184,9 +161,9 @@ function tooltipHtml(title: string, color: string, value: number, total: number,
 const donutOption = computed(() => {
   const items = displayStats.value
   if (!items.length) return {}
-  const values = items.map((item) => toFiniteNumber(metric.value === 'actual_cost' ? item.actual_cost : item.total_tokens))
+  const values = items.map((item) => toFiniteNumber(item.total_tokens))
   const total = values.reduce((sum, value) => sum + value, 0)
-  const asCost = metric.value === 'actual_cost'
+  const asCost = false
   return {
     animation: !themeUpdating.value,
     tooltip: {

@@ -689,6 +689,8 @@ export interface CodexModelsManifestConfig {
   enabled: boolean
   account_ids: number[]
   fallback_to_scheduler: boolean
+  /** 固定账号拉取模型清单时是否保留上游隐藏的 auto 模式（缺省 false） */
+  keep_hidden_auto_modes?: boolean
 }
 
 export type CompositeRouteMatchType = 'exact' | 'prefix'
@@ -746,6 +748,8 @@ export interface CompositeRouteDecision {
   endpoint: CompositeRouteEndpoint
   route?: CompositeModelRoute
   reason?: string
+  /** 可承接该路由的候选平台（预览时给出，供管理员判断分流） */
+  candidate_platforms?: GroupPlatform[]
 }
 
 export interface ApiKey {
@@ -1188,6 +1192,12 @@ export interface OllamaCloudUsageState {
   configured: boolean
   auto_refresh_enabled: boolean
   encryption_key_configured: boolean
+  /** 计费模式：credits 走月度信用池，其余按余额展示 */
+  mode?: 'ollama_credits' | string
+  /** credits 模式下的月度信用额度（美元） */
+  monthly_credit_usd?: number
+  /** 不可用原因标识，前端按 i18n 键渲染 */
+  eligible_reason?: string
   snapshot?: OllamaCloudUsageSnapshot
 }
 

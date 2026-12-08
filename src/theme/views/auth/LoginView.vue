@@ -705,6 +705,9 @@ async function handle2FAVerify(code: string): Promise<void> {
   try {
     await authStore.login2FA(totpTempToken.value, code)
 
+    // 2FA 通过后同样是登录成功：此时才落盘「记住账号」
+    persistRememberedEmail()
+
     // Close modal and show success
     show2FAModal.value = false
     clearAllAffiliateReferralCodes()

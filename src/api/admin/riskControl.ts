@@ -51,6 +51,16 @@ export interface ContentModerationConfig {
   keyword_blocking_mode: KeywordBlockingMode
   model_filter: ContentModerationModelFilter
   cyber_policy_exclude_from_ban_count: boolean
+  /** 不参与内容审核的账号列表（内部测试账号等） */
+  excluded_accounts: ContentModerationExcludedAccount[]
+}
+
+/** 内容审核排除账号 */
+export interface ContentModerationExcludedAccount {
+  id: number
+  name: string
+  platform?: string
+  type?: string
 }
 
 export type ContentModerationAPIKeyStatusValue = 'unknown' | 'ok' | 'error' | 'frozen'
@@ -118,6 +128,8 @@ export interface UpdateContentModerationConfig {
   sample_rate?: number
   all_groups?: boolean
   group_ids?: number[]
+  /** 不参与内容审核的账号 id 列表 */
+  excluded_account_ids?: number[]
   record_non_hits?: boolean
   thresholds?: Record<string, number>
   worker_count?: number
@@ -266,6 +278,24 @@ export async function updateConfig(
   return data
 }
 
+/** 内容审核排除账号的搜索参数 */
+export interface SearchModerationAccountsParams {
+  search?: string
+  all_groups?: boolean
+  group_ids?: number[]
+  limit?: number
+}
+
+/** 搜索可加入「审核排除名单」的账号 */
+export async function searchAccounts(
+  params: SearchModerationAccountsParams = {}
+): Promise<ContentModerationExcludedAccount[]> {
+  const { data } = await apiClient.get<ContentModerationExcludedAccount[]>('/admin/risk-control/accounts', {
+    params
+  })
+  return data
+}
+
 export async function getStatus(): Promise<ContentModerationRuntimeStatus> {
   const { data } = await apiClient.get<ContentModerationRuntimeStatus>('/admin/risk-control/status')
   return data
@@ -308,6 +338,7 @@ export async function clearFlaggedHashes(): Promise<ClearFlaggedHashesResponse> 
 
 export const riskControlAPI = {
   getConfig,
+  searchAccounts,
   updateConfig,
   getStatus,
   testAPIKeys,

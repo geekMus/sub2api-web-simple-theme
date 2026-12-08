@@ -32,9 +32,7 @@
         @click="emit('navigate')"
       >
         <span class="uac__ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
-            <path v-for="(d, i) in iconForAccount(item.to)" :key="i" :d="d" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <Icon :name="iconForAccount(item.to)" size="sm" :stroke-width="1.6" />
         </span>
         <span class="uac__label">{{ item.label }}</span>
         <svg class="uac__chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">

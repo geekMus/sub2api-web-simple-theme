@@ -68,6 +68,10 @@ jobs:
         id: i18n
         run: bun run check:i18n
 
+      - name: 依赖质量检查
+        id: deps
+        run: bun run check:deps
+
       - name: 阶段 1 小结
         if: always()
         env:

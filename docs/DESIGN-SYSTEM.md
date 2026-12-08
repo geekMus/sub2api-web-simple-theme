@@ -60,7 +60,7 @@
 ## 图表
 
 - 仪表盘与使用记录复用 `TokenUsageTrend.vue`、`ModelDistributionChart.vue`、`GroupDistributionChart.vue`。
-- 用户端图表统一使用 ECharts（`vue-echarts`）：Token 趋势、模型/分组分布、渠道状态趋势都走同一套主题令牌和 HTML tooltip（图表容器内 + `confine`），避免 canvas 边界裁切，鼠标悬停和手机点击都能完整展示。
+- 用户端图表统一使用 ECharts（`vue-echarts`）：Token 趋势、模型/分组分布、渠道状态趋势都走同一套主题令牌和 HTML tooltip。tooltip 留在图表容器内（`appendToBody: false`），靠自定义 `position` 夹到容器内避免被裁切；只有渠道状态趋势图用 `confine`。鼠标悬停和手机点击都能完整展示。
 - 缓存读取、缓存命中率使用 `--st-chart-cache-read` / `--st-chart-cache-hit-rate` 语义色，不按文字灰度推导。
 - 图表颜色同时适配亮暗主题和三套强调色；切换配色时同一帧更新。
 
@@ -85,6 +85,7 @@
 2. 管理端页面与布局保持上游原样。
 3. 不改后端请求参数、权限判断和业务事件语义；只改模板、class、样式和展示派生。
 4. 不新增依赖；不改已有 i18n key 的语义。
+   - 唯一例外：图表库 `echarts` / `vue-echarts`（用户明确要求引入组件库统一图表，替代 canvas 手工实现）；回滚方式见 `git log --oneline -- package.json`。
 
 ## 验收
 
