@@ -81,6 +81,16 @@ bun run typecheck
 - 截图用无头浏览器，**不要抢窗口焦点或置顶**；
 - 具体方法见 [agents/verify.md](agents/verify.md)。
 
+## 工具链版本约束
+
+TypeScript 目前固定在 **6.0.x**，暂时不能升到 7：
+
+- `vue-tsc`（含最新 3.4.1）内部依赖 `typescript/lib/tsc`，TS 7 已移除该导出，
+  升级会直接让 `bun run typecheck` 崩溃；
+- `@typescript-eslint` 的 peer 范围是 `<6.1.0`。
+
+等 Vue 官方工具链支持 TS 7 后再评估。升级前请先跑 `bun run typecheck`。
+
 ## 目录约定
 
 | 区域 | 能否修改 |
