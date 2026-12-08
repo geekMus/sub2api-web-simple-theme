@@ -75,12 +75,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore, useAuthStore } from '@/stores'
 import BrandMark from './BrandMark.vue'
 import UserAccountCard from './UserAccountCard.vue'
-import AnnouncementPopover from './AnnouncementPopover.vue'
+// 公告铃铛首页不显示（见模板里的 !isHomeRoute），但静态 import 会把它依赖的
+// reka-ui（日历/浮层，约 176 kB）拖进首屏。改成异步组件后首页完全不加载这块。
+const AnnouncementPopover = defineAsyncComponent(() => import('./AnnouncementPopover.vue'))
 import ThemeToggle from './ThemeToggle.vue'
 import PaletteSwitcher from './PaletteSwitcher.vue'
 import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'

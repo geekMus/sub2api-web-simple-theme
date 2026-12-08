@@ -235,6 +235,12 @@ export default defineConfig(() => {
             if (id.includes('/reka-ui/') || id.includes('/@internationalized/date/')) {
               return 'vendor-calendar'
             }
+
+            // DOMPurify 只在管理员配置了自定义首页 HTML 时才用（HomeView 里动态 import），
+            // 独立成块后普通访客的首屏完全不下载它。
+            if (id.includes('/dompurify/')) {
+              return 'vendor-dompurify'
+            }
             // 其余依赖由 Rollup 按入口拆分，避免把公共运行时与依赖 Vue 的组件捆在同一块。
           }
 
