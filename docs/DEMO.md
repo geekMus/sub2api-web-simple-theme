@@ -86,8 +86,11 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 ## 4. 本地怎么跑
 
 ```bash
-# 开发态（热更新）
-VITE_DEMO=1 bunx vite --port 3000
+# 一条命令起演示站（热更新，不需要后端）
+bun run dev:demo
+
+# 换端口
+bun run dev:demo --port 3010
 
 # 完全模拟 Pages（子路径 + 404 回退）
 VITE_DEMO=1 bunx vite build --base /sub2api-web-simple-theme/ --outDir .tmp-demo-dist
