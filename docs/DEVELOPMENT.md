@@ -186,27 +186,13 @@ bun run build      # 产物 dist/
 
 ## 专题文档
 
+架构、设计系统、性能、依赖、契约登记、合规文本，以及协作规范，
+统一索引在 [docs/README.md](./README.md)，不在本文重复维护。
+
+常用的几个直达：
+
 | 文档 | 内容 |
 | --- | --- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 架构、五区分层、启动链路、数据流、路由分组 |
 | [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md) | 设计令牌、`.st-*` 组件类、交互组件 |
-| [DEPENDENCIES.md](./DEPENDENCIES.md) | 依赖清单、使用范围与来源 |
-| [PERFORMANCE.md](./PERFORMANCE.md) | 构建体积基线与首屏性能约定 |
-| [AI-VERIFY-COST.md](./AI-VERIFY-COST.md) | AI 校验流程的 token 成本与断言优先策略 |
-| [KERNEL-PATCHES.md](./KERNEL-PATCHES.md) | 内核补丁登记（未登记会被闸门拦下） |
-| [UI-REQUESTS.md](./UI-REQUESTS.md) | 后端字段需求登记 |
 | [DEVSTACK.md](./DEVSTACK.md) | 开发栈：端口、账号、环境变量、日志、维护 |
-| [DEMO.md](./DEMO.md) | 在线演示站：内存数据、覆盖范围、部署 |
-| [legal/](./legal) | 合规文本 |
-
-协作与评审：
-
-| 文档 | 内容 |
-| --- | --- |
-| [AGENTS.md](../AGENTS.md) | 硬规则：可改范围、提交规范、闸门 |
-| [agents/README.md](../agents/README.md) | 工作流总览 |
-| [agents/structure.md](../agents/structure.md) | 五区边界与守卫脚本 |
-| [agents/tasks.md](../agents/tasks.md) | 任务落点表 |
-| [agents/verify.md](../agents/verify.md) | 视觉验证方法 |
-| [agents/review.md](../agents/review.md) | 改动价值判断与回滚标准 |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 人类贡献者指南 |
