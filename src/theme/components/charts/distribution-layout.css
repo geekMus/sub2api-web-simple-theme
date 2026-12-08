@@ -17,9 +17,10 @@
 .distribution-echart { width: 100%; height: 100%; }
 
 /* 表头与表体是两个独立容器：
-     - .distribution-table-head   固定不动，永不滚动
-     - .distribution-table-scroll 唯一滚动区域（横竖都在这里）
-   这样滚动条从表体顶端开始，不会像以前那样伸进表头里。 */
+     - .distribution-table-head   不纵向滚动，但跟随表体横向滚动
+     - .distribution-table-scroll 唯一纵向滚动区域
+   这样纵向滚动条从表体顶端开始，不会像以前那样伸进表头里；
+   横向滚动由 JS 把表体的 scrollLeft 同步给表头，两张表始终对齐。 */
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
@@ -33,15 +34,19 @@
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* 表头：不滚动，但同样预留滚动条槽位，保证与表体可用宽度完全一致。
-   scrollbar-gutter: stable 让「有没有滚动条」都占同样宽度，
-   两张表的列宽算法输入相同，列就必然对齐。 */
+/* 表头：不纵向滚动，裁掉溢出；横向由 JS 同步表体的 scrollLeft */
 .distribution-table-head {
   flex: none;
   overflow: hidden;
   scrollbar-gutter: stable;
+  padding-inline-end: 6px;
 }
-/* 表体：唯一滚动容器 */
+.distribution-table-head-inner {
+  /* JS 同步 scrollLeft 的目标；不显示自己的滚动条 */
+  overflow: hidden;
+}
+
+/* 表体：唯一纵向滚动容器 */
 .distribution-table-scroll {
   flex: 0 1 auto;
   min-height: 0;
@@ -51,8 +56,6 @@
   /* 行卡片与滚动条之间留一点空隙，避免贴边 */
   padding-inline-end: 6px;
 }
-/* 表头也留同样的内边距，两侧列宽才能逐像素一致 */
-.distribution-table-head { padding-inline-end: 6px; }
 
 /* 行数受限：只按 N 行算表体高度，表头已独立，不参与计算 */
 .distribution-table-wrap--limited .distribution-table-scroll {
@@ -63,29 +66,28 @@
   );
 }
 
-/* 两张表必须用同一套列宽算法，否则表头与数据列会错位。
-   table-layout: fixed + 固定列宽，两张表结构一致就必然对齐。 */
+/* 列宽按内容决定：内容多宽表格就多宽，超出部分横向滚动，绝不换行/截断。
+   表头与表体用同一套 table-layout: auto + 相同内容，列宽自然一致；
+   横向滚动时由 JS 同步 scrollLeft，两张表始终对齐。 */
 .st-root .distribution-table {
-  width: 100%;
-  table-layout: fixed;
+  /* 表格宽度由内容决定（列宽 = 内容宽度），容器不够宽时横向滚动。
+     min-width: 100% 保证内容少时铺满面板，不会缩成一小条。 */
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
   border-collapse: separate;
   /* 行与行之间留空隙，用行卡片代替分割线 */
   border-spacing: 0 6px;
   font-size: 0.76rem;
   color: var(--st-ink-2);
 }
-/* 首列（名称）固定宽度；其余数值列均分剩余空间 */
-.st-root .distribution-table > :is(thead, tbody) > tr > :first-child {
-  width: 44%;
-}
 .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) {
   /* 覆盖 compat 里的单元格下边框：行卡片之间靠间距区分，不再画线 */
   border: 0;
   padding: 6px 8px;
   text-align: end;
+  /* 内容完整显示：不换行也不截断，宽度不够时横向滚动 */
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   vertical-align: middle;
   font-size: inherit;
 }
@@ -128,8 +130,8 @@
 .st-root .distribution-table .chart-strong { color: var(--st-ink); }
 .st-root .distribution-table .chart-link { color: var(--st-brand-text); }
 .distribution-series { display: flex; align-items: center; gap: 4px; min-width: 0; }
-/* 名称单行显示，超长省略；完整值由 title 提示 */
-.distribution-series__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 名称完整单行显示：表格随内容变宽，由容器横向滚动 */
+.distribution-series__name { white-space: nowrap; }
 .distribution-series__dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
 @container distribution (max-width: 360px) {
   .st-root .distribution-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 8px; }

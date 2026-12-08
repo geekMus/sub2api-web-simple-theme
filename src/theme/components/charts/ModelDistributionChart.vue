@@ -47,7 +47,8 @@
       >
         <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
         <div class="distribution-table-head" aria-hidden="true">
-          <table class="distribution-table st-num" role="presentation">
+          <div class="distribution-table-head-inner">
+            <table class="distribution-table st-num" role="presentation">
           <thead>
             <tr class="chart-muted">
               <th scope="col">{{ t('admin.dashboard.model') }}</th>
@@ -59,6 +60,7 @@
             </tr>
           </thead>
           </table>
+          </div>
         </div>
         <div class="distribution-table-scroll">
         <table class="distribution-table st-num" role="table">
