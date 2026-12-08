@@ -269,10 +269,13 @@ jobs:
             if [[ -n "$PREV" ]]; then
               echo "自 \`$PREV\` 以来的改动："
               echo
-              git log --no-merges --pretty=format:'- %s (%h)' "$PREV..HEAD" | head -60
+              # 用 -n 限制条数，不要用 | head：head 提前关闭管道会让 git 收到
+              # SIGPIPE，配合 set -o pipefail 会让整个步骤失败（rc=141）。
+              git log --no-merges --pretty=format:'- %s (%h)' -60 "$PREV..HEAD"
             else
               git log --no-merges --pretty=format:'- %s (%h)' -20 HEAD
             fi
+            echo
           } > release-notes.md
 
           echo "已生成 release-notes.md"
