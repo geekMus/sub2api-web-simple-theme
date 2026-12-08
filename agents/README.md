@@ -27,8 +27,10 @@
 
 | 文档 | 什么时候改 |
 | --- | --- |
-| [README.md](../README.md) | 项目定位、命令、目录结构、文档索引变化 |
-| [docs/DEVSTACK.md](../docs/DEVSTACK.md) | 开发命令、端口、环境、日志变化 |
+| [README.md](../README.md) | 项目定位、特性、文档索引变化（只做入口，不写细节） |
+| [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) | 开发命令、闸门、目录结构、构建与发版 |
+| [docs/DEPLOY.md](../docs/DEPLOY.md) | 生产部署：构建、托管、反向代理、升级回滚 |
+| [docs/DEVSTACK.md](../docs/DEVSTACK.md) | 开发栈端口、账号、环境变量、日志变化 |
 | `AGENTS.md` | 硬性规则变化（改前确认是用户本意） |
 | `agents/*.md` | 分区、落点、验证方式变化 |
 | `docs/ARCHITECTURE.md` | 启动链路、数据流、构建形态变化 |

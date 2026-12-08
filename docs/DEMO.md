@@ -102,12 +102,15 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 
 ### 验收脚本
 
+匿名页直接巡检（无需登录态）：
+
 ```bash
 bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
-bun .tmp-work/demo-check.ts '/dashboard,/keys,/usage,/profile,/redeem'
 ```
 
-后者会注入演示登录态，逐页断言「正文长度 + console 无错误」。
+它会逐页报告横向溢出与 console 错误，空页面计入 `thin`。
+需要登录态的页面，按 [agents/verify.md](../agents/verify.md) 注入会话后再巡检：
+演示站接受任意 `auth_token`，注入 `auth_user` 后即可进入控制台。
 
 ---
 
