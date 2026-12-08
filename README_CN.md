@@ -136,6 +136,8 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
 - 问题反馈与功能建议：使用 [issue 模板](.github/ISSUE_TEMPLATE)。
 - 提交 PR：目标分支是 `dev`，并确保 CI 全部闸门通过。
 - 安全漏洞：按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
+- 无障碍障碍：测试范围与报告方式见 [ACCESSIBILITY.md](ACCESSIBILITY.md)。
+- 参与本项目即表示同意遵守 [贡献者行为准则](CODE_OF_CONDUCT.md)。
 
 ---
 

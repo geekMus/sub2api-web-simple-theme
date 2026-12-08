@@ -142,6 +142,8 @@ Contributions are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) before ope
 - Bug reports and feature requests: use the [issue templates](.github/ISSUE_TEMPLATE).
 - Pull requests: target the `dev` branch; all CI gates must pass.
 - Security issues: report privately as described in [SECURITY.md](SECURITY.md); never open a public issue.
+- Accessibility barriers: see [ACCESSIBILITY.md](ACCESSIBILITY.md) for what we test and how to report.
+- All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 

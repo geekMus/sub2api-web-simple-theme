@@ -53,5 +53,7 @@
 | [../agents/tasks.md](../agents/tasks.md) | 任务落点表 |
 | [../agents/verify.md](../agents/verify.md) | 视觉验证方法 |
 | [../agents/review.md](../agents/review.md) | 改动价值判断与回滚标准 |
+| [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | 贡献者行为准则（含执行指南与私密报告渠道） |
+| [../ACCESSIBILITY.md](../ACCESSIBILITY.md) | 无障碍声明：目标、已验证范围、已知限制、报告方式 |
 
 > 其它根目录文档：[CHANGELOG](../CHANGELOG.md)、[SECURITY](../SECURITY.md)、[LICENSE](../LICENSE)、[NOTICE](../NOTICE)。
