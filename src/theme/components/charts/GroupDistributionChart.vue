@@ -30,9 +30,10 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="t('admin.dashboard.groupDistribution')"
       >
-        <div class="distribution-table-scroll">
-        <table class="distribution-table st-num" role="table">
-          <thead>
+        <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
+        <div class="distribution-table-head" aria-hidden="true">
+          <table class="distribution-table st-num" role="presentation">
+            <thead>
             <tr class="chart-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
@@ -42,7 +43,11 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+          </table>
+        </div>
+<div class="distribution-table-scroll">
+        <table class="distribution-table st-num" role="table">
+                    <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t chart-tr distribution-row"

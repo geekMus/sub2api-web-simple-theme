@@ -25,8 +25,9 @@
         :tabindex="visibleRows ? undefined : 0"
         :aria-label="title || t('usage.endpointDistribution')"
       >
-        <div class="distribution-table-scroll">
-          <table class="distribution-table st-num" role="table">
+        <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
+        <div class="distribution-table-head" aria-hidden="true">
+          <table class="distribution-table st-num" role="presentation">
             <thead>
               <tr class="chart-muted">
                 <th scope="col">{{ t('usage.endpoint') }}</th>
@@ -36,7 +37,11 @@
                 <th>{{ t('admin.dashboard.standard') }}</th>
               </tr>
             </thead>
-            <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+          </table>
+        </div>
+<div class="distribution-table-scroll">
+          <table class="distribution-table st-num" role="table">
+                        <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
                 <td class="font-medium chart-strong" :title="item.endpoint">
                   <span class="distribution-series">
