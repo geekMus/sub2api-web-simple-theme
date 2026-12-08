@@ -4,10 +4,12 @@
  * USD 演示用户的用量数据（仪表盘模型分布 / Token 趋势 / 最近调用、使用记录页）
  * 只能由**真实的网关调用**产生：管理端没有写入用量日志的接口。
  * 所以开发栈自带一个 OpenAI 兼容的 mock 上游，固定端口 18080，随 dev 启停；
- * seed 建一个 openai 账号把 base_url 指过来，再用 USD 用户的 key 打几次网关，
+ * seed 建 openai 账号把 base_url 指过来，再用 USD 用户的 key 打几次网关，
  * 后端自己记用量——数据是真的，USD 用户的 key 在整个开发期间都能真的调通。
  *
- * 只监听 127.0.0.1。按模型名回不同的 token 数，让模型分布图有差异。
+ * 只监听 127.0.0.1。按模型名回不同的 token 数，让模型分布图有差异；
+ * 同时支持 chat/completions、embeddings、responses 三个入口，
+ * 让「端点分布」也有多条。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { getPort } from './paths.ts'
@@ -18,11 +20,17 @@ interface MockReply {
   outputTokens: number
 }
 
-/** 模型名 → 回复与 usage（和 seed-data 里 key 的分组模型对齐） */
+/** 模型名 → 回复与 usage（和 seed-data 里 USAGE_CALLS 对齐，token 数各不相同） */
 const REPLIES: Record<string, MockReply> = {
   'gpt-4o': { content: '这是 mock 上游对 gpt-4o 的回复。', inputTokens: 320, outputTokens: 96 },
   'gpt-4o-mini': { content: 'mock 回复：gpt-4o-mini，短小精悍。', inputTokens: 150, outputTokens: 40 },
   'gpt-4.1': { content: 'mock 回复：gpt-4.1，长一点的内容，便于观察输出 token 的变化趋势与计费差异。', inputTokens: 480, outputTokens: 210 },
+  'gpt-4.1-mini': { content: 'mock 回复：gpt-4.1-mini。', inputTokens: 210, outputTokens: 74 },
+  'gpt-3.5-turbo': { content: 'mock 回复：gpt-3.5-turbo，最便宜的一档。', inputTokens: 90, outputTokens: 26 },
+  'o3-mini': { content: 'mock 回复：o3-mini，推理模型。', inputTokens: 640, outputTokens: 320 },
+  'o4-mini': { content: 'mock 回复：o4-mini。', inputTokens: 720, outputTokens: 288 },
+  'text-embedding-3-small': { content: '', inputTokens: 128, outputTokens: 0 },
+  'text-embedding-3-large': { content: '', inputTokens: 256, outputTokens: 0 },
   'claude-sonnet-4-5': { content: 'mock 回复：claude-sonnet-4-5。', inputTokens: 260, outputTokens: 120 },
   'claude-haiku-4-5': { content: 'mock 回复：claude-haiku-4-5，速度快。', inputTokens: 120, outputTokens: 48 },
 }
@@ -39,15 +47,22 @@ function readBody(req: IncomingMessage): Promise<string> {
   })
 }
 
+/** 假向量：维度小一点，够后端记录 usage 即可 */
+function fakeEmbedding(dim = 16): number[] {
+  return Array.from({ length: dim }, (_, i) => Number((Math.sin(i + 1) / 8).toFixed(6)))
+}
+
 function handle(req: IncomingMessage, res: ServerResponse): void {
   void readBody(req).then((body) => {
     const url = req.url ?? ''
-    if (!/\/(chat\/completions|messages)(\?|$)/.test(url)) {
+    const match = /\/(chat\/completions|messages|embeddings|responses)(\?|$)/.exec(url)
+    if (!match) {
       res.writeHead(404, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: 'mock upstream: not found ' + url } }))
       return
     }
-    let model = 'gpt-4o'
+    const kind = match[1]
+    let model = kind === 'embeddings' ? 'text-embedding-3-small' : 'gpt-4o'
     let stream = false
     try {
       const parsed = JSON.parse(body || '{}') as { model?: string; stream?: boolean }
@@ -57,9 +72,47 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
       /* 空 body 用默认模型 */
     }
     const reply = REPLIES[model] ?? { content: 'mock 回复：' + model, inputTokens: 200, outputTokens: 80 }
-    const id = 'chatcmpl-mock-' + Math.random().toString(36).slice(2, 10)
+    const id = 'mock-' + Math.random().toString(36).slice(2, 10)
     const created = Math.floor(Date.now() / 1000)
 
+    // ---- embeddings ----
+    if (kind === 'embeddings') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({
+        object: 'list',
+        data: [{ object: 'embedding', index: 0, embedding: fakeEmbedding() }],
+        model,
+        usage: { prompt_tokens: reply.inputTokens, total_tokens: reply.inputTokens },
+      }))
+      return
+    }
+
+    // ---- responses（OpenAI Responses API）----
+    if (kind === 'responses') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({
+        id,
+        object: 'response',
+        created_at: created,
+        model,
+        status: 'completed',
+        output: [{
+          type: 'message',
+          id: id + '-msg',
+          role: 'assistant',
+          status: 'completed',
+          content: [{ type: 'output_text', text: reply.content, annotations: [] }],
+        }],
+        usage: {
+          input_tokens: reply.inputTokens,
+          output_tokens: reply.outputTokens,
+          total_tokens: reply.inputTokens + reply.outputTokens,
+        },
+      }))
+      return
+    }
+
+    // ---- chat/completions 与 messages ----
     if (stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
       const chunk = (delta: Record<string, unknown>, finish: string | null = null): string =>
