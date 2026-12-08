@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
 [![Upstream](https://img.shields.io/badge/upstream-sub2api%20v0.2.28-6b7280?style=flat-square)](https://github.com/Wei-Shaw/sub2api)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
 在 [sub2api](https://github.com/Wei-Shaw/sub2api) 后端契约之上的一层**纯前端用户界面主题**。
 普通用户看到的是本项目实现的 Simple Theme；管理端保持上游原版，逐像素一致。
