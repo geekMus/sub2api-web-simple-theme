@@ -4,6 +4,22 @@
 
 技术栈：Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3。
 
+## 界面预览
+
+| 首页 | 登录 |
+| --- | --- |
+| ![首页](docs/screenshots/home.png) | ![登录](docs/screenshots/login.png) |
+
+| 仪表盘 |
+| --- |
+| ![仪表盘](docs/screenshots/dashboard.png) |
+
+| API 密钥 | 使用记录 |
+| --- | --- |
+| ![API 密钥](docs/screenshots/keys.png) | ![使用记录](docs/screenshots/usage.png) |
+
+> 截图中的联系方式、域名、密钥均为虚拟值。
+
 ## 快速开始
 
 需要 **Bun 1.3+**；启动前端还需要 PATH 中有 **Node.js 22.18+**。
@@ -93,6 +109,7 @@ location /setup { proxy_pass http://127.0.0.1:8891; }
 | [docs/KERNEL-PATCHES.md](./docs/KERNEL-PATCHES.md) | 内核补丁登记 |
 | [docs/UI-REQUESTS.md](./docs/UI-REQUESTS.md) | 后端字段需求 |
 | [docs/legal](./docs/legal) | 合规文本 |
+| [docs/DOCS-REFACTOR-PROMPT.md](./docs/DOCS-REFACTOR-PROMPT.md) | 文档重构提示词与截图脱敏规范 |
 
 ## 版本、归属与许可证
 
