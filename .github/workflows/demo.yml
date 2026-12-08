@@ -76,7 +76,7 @@ jobs:
 
       - name: 上传 Pages 产物
         id: upload
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -94,7 +94,7 @@ jobs:
     steps:
       - name: 发布
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   report:
     name: 演示站小结
