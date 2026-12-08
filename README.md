@@ -6,130 +6,144 @@
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
-在 [sub2api](https://github.com/Wei-Shaw/sub2api) 后端契约之上的一层**纯前端用户界面主题**。
-普通用户看到的是本项目实现的 Simple Theme；管理端保持上游原版，逐像素一致。
+**English** | [中文](README_CN.md)
 
-- **纯前端**：不碰后端业务逻辑，不做代理、不写数据库，只消费 `/api/v1`。
-- **可独立部署**：构建产物是静态文件，任何静态服务器 + 反向代理即可上线。
-- **上游可追溯**：版本号形如 `0.2.28-2026.12.08`，一眼看出基于哪个 sub2api 上游。
+A **minimalist, design-forward frontend theme** built on top of the [sub2api](https://github.com/Wei-Shaw/sub2api) backend contract.
+End users see the Simple Theme implemented by this project; the admin console stays pixel-identical to upstream.
 
-技术栈：Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3。
+- **Frontend only**: no backend business logic, no proxying, no database — it only consumes `/api/v1`.
+- **Independently deployable**: the build output is static files; any static server plus a reverse proxy is enough.
+- **Traceable upstream**: versions look like `0.2.28-2026.12.08`, so you can tell at a glance which sub2api release it is based on.
 
----
-
-## 特性
-
-- **账户与密钥**：单密钥调用网关已接入的全部模型；密钥支持卡片 / 表格视图、分组、状态筛选、
-  批量操作与快捷导入（Magpie / CC Switch）；可生成对外分享的用量查询链接。
-- **用量与观测**：仪表盘（余额、今日 / 累计用量、模型分布、Token 趋势、最近调用、渠道状态）；
-  使用记录（趋势、模型 / 分组 / 端点分布、明细筛选、CSV 导出、错误请求）；可用渠道与 V1/V2 渠道状态。
-- **支付与增长**：充值中心、订阅、订单、兑换额度、邀请返利、模型广场定价展示。
-- **其它**：批量生图、MCP 配置与 OAuth 授权、后台配置的自定义页面；
-  亮 / 暗主题 + 三套强调色（默认蓝、柠檬绿、鸢尾紫）；移动端完整适配，用户端不使用毛玻璃与背景模糊。
+Tech stack: Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3.
 
 ---
 
-## 界面预览
+## Features
 
-默认跟随系统主题（系统为亮色时呈现亮色界面），也可在顶栏手动切换亮/暗。
-
-| 桌面 · 亮色（默认） | 桌面 · 暗色 |
-| --- | --- |
-| ![首页 · 亮色](docs/screenshots/home-light.png) | ![首页 · 暗色](docs/screenshots/home-dark.png) |
-
-| 移动端 · 亮色 | 移动端 · 暗色 |
-| --- | --- |
-| ![首页 · 移动亮色](docs/screenshots/home-mobile-light.png) | ![首页 · 移动暗色](docs/screenshots/home-mobile-dark.png) |
-
-| 仪表盘 | API 密钥 |
-| --- | --- |
-| ![仪表盘](docs/screenshots/dashboard.png) | ![API 密钥](docs/screenshots/keys.png) |
-
-| 使用记录 | 登录 |
-| --- | --- |
-| ![使用记录](docs/screenshots/usage.png) | ![登录](docs/screenshots/login.png) |
-
-> 截图中的联系方式、域名、密钥、账号均为虚拟值。
+- **Accounts & keys**: one key calls every model the gateway exposes; keys support card / table views, groups,
+  status filters, batch actions and quick import (Magpie / CC Switch); shareable usage-query links per key.
+- **Usage & observability**: dashboard (balance, today / total usage, model distribution, token trend, recent calls,
+  channel status); usage records (trends, model / group / endpoint distribution, filters, CSV export, failed requests);
+  available channels and V1/V2 channel status.
+- **Billing & growth**: top-up, subscriptions, orders, redemption, referral rebates, model plaza pricing.
+- **Extras**: batch image generation, MCP config & OAuth authorization, admin-configured custom pages;
+  light / dark themes with three accent colors (blue, lime, iris); full mobile support, no frosted glass or
+  background blur in the user-facing UI.
 
 ---
 
-## 快速开始
+## Screenshots
 
-需要 **Bun 1.3+**；前端还需要 PATH 中有 **Node.js 22.18+**（Vite 子进程用它跑）。
+Follows the system theme by default (light when the system is light); you can also toggle light / dark in the top bar.
+
+| Desktop · light (default) | Desktop · dark |
+| --- | --- |
+| ![Home · light](docs/screenshots/home-light.png) | ![Home · dark](docs/screenshots/home-dark.png) |
+
+| Mobile · light | Mobile · dark |
+| --- | --- |
+| ![Home · mobile light](docs/screenshots/home-mobile-light.png) | ![Home · mobile dark](docs/screenshots/home-mobile-dark.png) |
+
+| Dashboard | API keys |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![API keys](docs/screenshots/keys.png) |
+
+| Usage records | Login |
+| --- | --- |
+| ![Usage records](docs/screenshots/usage.png) | ![Login](docs/screenshots/login.png) |
+
+> Contact details, domains, keys and accounts in the screenshots are all fictitious.
+
+---
+
+## Quick start
+
+Requires **Bun 1.3+**; the frontend also needs **Node.js 22.18+** on `PATH` (Vite's child process runs on it).
 
 ```bash
 bun install
 bun run dev
 ```
 
-前端 http://localhost:3000 ，后端 http://127.0.0.1:8891 。
-首次启动会自动下载开发栈组件（PostgreSQL、Redis、后端二进制）并创建开发账号：
+Frontend at http://localhost:3000 , backend at http://127.0.0.1:8891 .
+The first start downloads the dev-stack components (PostgreSQL, Redis, backend binary) and creates dev accounts:
 
-| 角色 | 邮箱 | 密码 | 界面 |
+| Role | Email | Password | Scope |
 | --- | --- | --- | --- |
-| 超级管理员 | `admin@local.com` | `pw000000` | `/admin/**` |
-| 普通用户 | `user@local.com` | `pw000000` | 用户端，余额 $100 |
-| USD 演示用户 | `usd@local.com` | `pw000000` | 用户端，余额 $888，各页面有演示数据 |
+| Super admin | `admin@local.com` | `pw000000` | `/admin/**` |
+| Regular user | `user@local.com` | `pw000000` | User console, $100 balance |
+| USD demo user | `usd@local.com` | `pw000000` | User console, $888 balance, demo data on every page |
 
-> 这三个账号**只存在于本地开发栈**，由 `scripts/devstack/seed-users.ts` 创建。部署到生产必须换成真实账号体系。
+> These three accounts **only exist in the local dev stack**, created by `scripts/devstack/seed-users.ts`.
+> Replace them with a real account system in production.
 
-只想看界面、不想起后端：
+Just want to look at the UI without a backend:
 
 ```bash
-bun run dev:demo     # 浏览器内存数据，刷新即重置
+bun run dev:demo     # in-browser memory data, resets on refresh
 ```
 
-完整开发环境、命令与闸门见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；
-生产上线见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+For the full dev environment, commands and gates see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md);
+for production deployment see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
-## 文档
+## Documentation
 
-**使用与部署**
+> Other docs are currently Chinese-only. English translations are welcome via PR.
 
-| 文档 | 内容 |
+**Usage & deployment**
+
+| Document | Contents |
 | --- | --- |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | 生产部署：构建、静态托管、反向代理、升级 |
-| [docs/DEMO.md](docs/DEMO.md) | 在线演示站（GitHub Pages，浏览器内存数据） |
-| [docs/CONTACT-INFO.md](docs/CONTACT-INFO.md) | 客服联系方式 `contact_info` 配置格式 |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Production deployment: build, static hosting, reverse proxy, upgrades |
+| [docs/DEMO.md](docs/DEMO.md) | Live demo (GitHub Pages, in-browser memory data) |
+| [docs/CONTACT-INFO.md](docs/CONTACT-INFO.md) | `contact_info` format for support channels |
 
-**开发**
+**Development**
 
-| 文档 | 内容 |
+| Document | Contents |
 | --- | --- |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 开发入口：环境、命令、闸门、目录、改哪里 |
-| [AGENTS.md](AGENTS.md) | 硬规则：可改范围、分支与提交规范 |
-| [agents/README.md](agents/README.md) | AI 协同手册与工作流 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构、五区分层、数据流、路由 |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献者指南 |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Developer entry: environment, commands, gates, layout, where to change things |
+| [AGENTS.md](AGENTS.md) | Hard rules: editable scope, branch and commit conventions |
+| [agents/README.md](agents/README.md) | AI collaboration manual and workflow |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, five-zone layering, data flow, routes |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributor guide |
 
-设计系统、依赖清单、性能基线、内核补丁、UI 需求等专题文档，
-在 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#专题文档) 里统一索引。
+Design system, dependency list, performance baseline, kernel patches, UI requests and other topic docs
+are indexed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ---
 
-## 免责声明
+## Disclaimer
 
-本项目是 sub2api 的**非官方前端主题**，只提供界面层实现，不包含后端服务。
-与 [sub2api](https://github.com/Wei-Shaw/sub2api) 上游作者无隶属、无背书关系。
+This project is an **unofficial frontend theme** for sub2api. It only implements the UI layer and does not
+include any backend service. It is not affiliated with, or endorsed by, the
+[sub2api](https://github.com/Wei-Shaw/sub2api) authors.
 
-- **合规使用**：请在遵守所在国家或地区法律法规的前提下使用本项目，严禁任何违法用途。
-- **风险自担**：本项目仅用于技术学习与研究。因使用本项目导致的账号封禁、服务中断、
-  数据丢失或其他直接或间接损失，作者不承担任何责任。
-- **无商业授权**：开发者从未授权任何个人或组织基于本项目进行任何形式的商业运营。
-  以本项目名义或基于本项目开展的商业活动，与本项目及开发者无关；
-  由此产生的一切纠纷、损失与法律责任，由实施方自行承担。
-- **上游版权**：上游 UI 与内核版权归其作者所有，授权与归属以 [NOTICE](NOTICE) 为准。
+- **Compliance**: use this project only in compliance with the laws and regulations of your country or region.
+  Any illegal use is strictly prohibited.
+- **At your own risk**: this project is for technical study and research only. The authors accept no liability for
+  account bans, service interruptions, data loss, or any other direct or indirect damages caused by using it.
+- **No commercial authorization**: the developers have never authorized any individual or organization to operate
+  commercially on the basis of this project. Commercial activities carried out in the name of, or based on, this
+  project are unrelated to the project and its developers; all disputes, losses and legal liabilities arising
+  from them are borne by the parties involved.
+- **Upstream copyright**: copyright of the upstream UI and kernel belongs to its authors;
+  licensing and attribution follow [NOTICE](NOTICE).
 
-## 版本与许可
+## Version & License
 
-- 版本号为「**上游版本 + 日期**」：`0.2.28-2026.12.08` 表示「基于上游 sub2api v0.2.28，2026-12-08 发布」；
-  同一天再发一次顺延为 `0.2.28-2026.12.08.1`，开发构建为 `0.2.28-2026.12.08+dev`。
-- 合入 `main` 后由 [.github/workflows/release.yml](.github/workflows/release.yml) 自动发版；
-  提交标题带 `[no-release]` 时只构建不发版。发版细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#7-构建与发版)。
-- 本项目使用 [LGPL-3.0-or-later](LICENSE)；上游版权见 [NOTICE](NOTICE)。
-- 变更记录见 [CHANGELOG.md](CHANGELOG.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
+- Versions are "**upstream version + date**": `0.2.28-2026.12.08` means "based on upstream sub2api v0.2.28,
+  released on 2026-12-08"; a second release on the same day becomes `0.2.28-2026.12.08.1`, and dev builds
+  are `0.2.28-2026.12.08+dev`.
+- Merging into `main` triggers an automatic release via
+  [.github/workflows/release.yml](.github/workflows/release.yml); commit titles containing `[no-release]`
+  are built but not released. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for details.
+- Licensed under [LGPL-3.0-or-later](LICENSE); upstream copyright in [NOTICE](NOTICE).
+- See [CHANGELOG.md](CHANGELOG.md) for changes; for security issues follow [SECURITY.md](SECURITY.md)
+  and report privately instead of opening a public issue.
 
 ---
 
@@ -147,9 +161,6 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
 
 <div align="center">
 
-**如果这个项目对你有帮助，欢迎点个 Star ⭐**
-
-If you find this project useful, please give it a star!
+**If you find this project useful, please give it a star!**
 
 </div>
-
