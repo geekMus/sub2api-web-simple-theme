@@ -2,6 +2,10 @@
   <div class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">{{ title || t('usage.endpointDistribution') }}</h3>
+      <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
+        :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+        :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
+        @update:model-value="value => emit('update:metric', value)" />
     </div>
 
     <div v-if="loading" class="chart-skeleton">
@@ -69,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
@@ -86,14 +91,24 @@ useECharts([PieChart, TooltipComponent, CanvasRenderer])
 
 const { t } = useI18n()
 
+type DistributionMetric = 'tokens' | 'actual_cost'
+
 const props = withDefaults(defineProps<{
   endpointStats: EndpointStat[]
   loading?: boolean
   visibleRows?: number
   title?: string
+  metric?: DistributionMetric
+  showMetricToggle?: boolean
 }>(), {
   loading: false,
+  metric: 'tokens',
+  showMetricToggle: false,
 })
+
+const emit = defineEmits<{
+  'update:metric': [value: DistributionMetric]
+}>()
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
@@ -131,7 +146,8 @@ const toFiniteNumber = (value: unknown): number => {
 
 const displayStats = computed(() => {
   if (!props.endpointStats?.length) return []
-  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b.total_tokens) - toFiniteNumber(a.total_tokens))
+  const key = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
+  return [...props.endpointStats].sort((a, b) => toFiniteNumber(b[key]) - toFiniteNumber(a[key]))
 })
 
 const distributionBody = useDistributionTableLimit()

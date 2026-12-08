@@ -11,7 +11,11 @@ import { getInstanceByDom } from 'echarts/core'
  * 性能约定：scroll / pointermove 都是高频事件，处理函数里要做
  * document.querySelectorAll，必须用 requestAnimationFrame 合帧，
  * 否则滚动时每帧跑多次全文档查询，会直接拖垮滚动帧率。
- * 另外没有图表时（例如首页）先用一次 querySelector 短路掉。
+ *
+ * 行为约定（改这里务必守住）：
+ *   - pointermove **只**负责「发现新图表并挂监听」，绝不能收起 tooltip，
+ *     否则鼠标悬停时提示会刚出现就被自己的移动事件关掉；
+ *   - 只有滚动、以及点在图表之外，才收起 tooltip 与高亮态。
  */
 const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
 const syncedCharts = new WeakSet<object>()
@@ -39,14 +43,25 @@ const syncChartFeedback = (): void => {
 }
 
 export function installChartFeedbackSync(): void {
-  let frame = 0
+  let syncFrame = 0
+  let dismissFrame = 0
 
-  /** 合帧执行：一帧内多次触发只跑一次 */
-  const schedule = (): void => {
-    if (frame) return
-    frame = requestAnimationFrame(() => {
-      frame = 0
+  /** 合帧：只做「挂监听」，不动 tooltip */
+  const scheduleSync = (): void => {
+    if (syncFrame) return
+    syncFrame = requestAnimationFrame(() => {
+      syncFrame = 0
       // 没有图表就什么都不用做（首页、纯表单页都不该为这个监听买单）
+      if (!document.querySelector(CHART_SELECTOR)) return
+      syncChartFeedback()
+    })
+  }
+
+  /** 合帧：收起 tooltip 与高亮（仅滚动 / 点图表外部时调用） */
+  const scheduleDismiss = (): void => {
+    if (dismissFrame) return
+    dismissFrame = requestAnimationFrame(() => {
+      dismissFrame = 0
       if (!document.querySelector(CHART_SELECTOR)) return
       syncChartFeedback()
       dismissChartTooltips()
@@ -54,9 +69,9 @@ export function installChartFeedbackSync(): void {
   }
 
   syncChartFeedback()
-  document.addEventListener('pointerdown', schedule, { capture: true, passive: true })
-  document.addEventListener('pointermove', schedule, { capture: true, passive: true })
-  window.addEventListener('scroll', schedule, { capture: true, passive: true })
+  document.addEventListener('pointerdown', scheduleSync, { capture: true, passive: true })
+  document.addEventListener('pointermove', scheduleSync, { capture: true, passive: true })
+  window.addEventListener('scroll', scheduleDismiss, { capture: true, passive: true })
   // 点/按在图表之外：提示和反馈态一起收起
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Element | null

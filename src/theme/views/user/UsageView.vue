@@ -53,9 +53,11 @@
 
             <article class="st-card st-card--pad chart chart--endpoint">
               <EndpointDistributionChart
+                v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
                 :loading="endpointStatsLoading"
                 :visible-rows="distributionVisibleRows"
+                :show-metric-toggle="true"
               />
             </article>
           </div>
@@ -560,6 +562,7 @@ const startDate = ref(defaultRange.startDate)
 const endDate = ref(defaultRange.endDate)
 const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, endDate.value))
 
+const endpointDistributionMetric = ref<DistributionMetric>('tokens')
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const groupDistributionMetric = ref<DistributionMetric>('tokens')
 const activeTab = ref<'usage' | 'errors'>('usage')
@@ -1353,10 +1356,10 @@ onUnmounted(() => {
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container usage-charts (min-width: 1000px) {
-  /* 趋势图与端点分布同一行：趋势图更宽；两者等高，趋势图随行高伸缩 */
-  /* 端点分布要和下面的模型分布同一套版式（环形图在左、表格在右），
-     所以这一列必须够宽：低于 1.35fr 时面板宽度不足 445px，会退化成上下堆叠。 */
-  .charts__trend { grid-template-columns: minmax(0, 1fr) 480px; }
+  /* 趋势图与端点分布同一行：两者等高，趋势图随行高伸缩。
+     端点列给 40% 宽度（下限 520px）：太窄时环形图与表格挤在一起，
+     表格的「标准」列要横向滚动才看得到，所以下限必须高于并排布局的 445px 门槛。 */
+  .charts__trend { grid-template-columns: minmax(0, 1fr) minmax(520px, 40%); }
   .chart--trend { display: flex; flex-direction: column; }
   .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
   .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: auto; min-height: 200px; }
