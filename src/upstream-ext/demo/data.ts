@@ -58,7 +58,9 @@ export const DEMO_SETTINGS: PublicSettings = {
   turnstile_enabled: false,
   turnstile_site_key: '',
   site_name: 'Sub2API 演示',
-  site_logo: '/logo.svg',
+  // 站点图标必须带 base 前缀：演示站部署在 GitHub Pages 的子路径下，
+  // 写死 '/logo.svg' 会被解析到域名根，导致图标 404。
+  site_logo: `${import.meta.env.BASE_URL}logo.svg`,
   site_subtitle: '在浏览器里跑起来的用户端主题演示',
   api_base_url: '',
   contact_info: 'qq_name: 演示交流群; qq: 100000000',

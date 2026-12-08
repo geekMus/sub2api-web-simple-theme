@@ -132,7 +132,8 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 | 限制 | 说明 / 规避 |
 | --- | --- |
 | 401 会跳绝对路径 | `src/api/client.ts` 的 `window.location.href = '/login'` 在子路径下会跳丢；演示站**永不返回 401** |
-| 深链接刷新 | Pages 无 rewrite，靠 `404.html` 回退；已验证 `/dashboard`、`/usage` 直接刷新可用 |
+| **深链接的 HTTP 状态码是 404** | Pages 没有服务端 rewrite，深链接靠 `404.html` 兜底渲染，**页面正常显示但状态码是 404**。这是 GitHub Pages 的固有行为，不是故障；真实部署用 Nginx 的 `try_files` 就没有这个问题 |
+| 资源路径必须带 base 前缀 | 子路径部署时写死 `/xxx` 会解析到域名根而 404。站点图标这类运行时注入的地址要用 `${import.meta.env.BASE_URL}` 拼接（`site_logo` 已按此处理） |
 | 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已用 `ls dist/assets | grep bootstrap` 验证为 NONE） |
 | 数据不持久 | 刷新即重置，这是设计而非缺陷 |
 | 管理端不可用 | 演示只覆盖用户端 |
