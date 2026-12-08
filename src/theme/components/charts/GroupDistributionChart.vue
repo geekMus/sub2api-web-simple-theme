@@ -45,9 +45,9 @@
           </thead>
           </table>
         </div>
-<div class="distribution-table-scroll">
-        <table class="distribution-table st-num" role="table">
-                    <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+        <div class="distribution-table-scroll">
+          <table class="distribution-table st-num" role="table">
+            <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="group in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t chart-tr distribution-row"

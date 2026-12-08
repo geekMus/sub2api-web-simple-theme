@@ -39,9 +39,9 @@
             </thead>
           </table>
         </div>
-<div class="distribution-table-scroll">
+        <div class="distribution-table-scroll">
           <table class="distribution-table st-num" role="table">
-                        <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+            <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
                 <td class="font-medium chart-strong" :title="item.endpoint">
                   <span class="distribution-series">
