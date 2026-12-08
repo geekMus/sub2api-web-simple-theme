@@ -6,7 +6,11 @@
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
+<div align="center">
+
 **English** | [中文](README_CN.md)
+
+</div>
 
 A **minimalist, design-forward frontend theme** built on top of the [sub2api](https://github.com/Wei-Shaw/sub2api) backend contract.
 End users see the Simple Theme implemented by this project; the admin console stays pixel-identical to upstream.
