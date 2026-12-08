@@ -2,11 +2,11 @@
  * 客服联系方式的结构化解析（严格模式）。
  *
  * 后台 `contact_info` 是**单行输入框**，参数用分号隔开写在一行里（顺序无关）：
- *   qq: 1130040804; qq_name: 官方 QQ 群; qq_qr: https://.../qq.png; qq_url: https://qm.qq.com/...
+ *   qq: 100000000; qq_name: 示例交流群; qq_qr: https://.../qq.png; qq_url: https://qm.qq.com/...
  *
  * 也支持：
  *   - 分隔符 `;`、`；`、`|`、`｜`，参数内 `:`、`：`、`=` 任意；
- *   - 直接粘贴 JSON 对象：{"qq":"1130040804","qq_qr":"https://...","qq_url":"https://..."}；
+ *   - 直接粘贴 JSON 对象：{"qq":"100000000","qq_qr":"https://...","qq_url":"https://..."}；
  *   - 保留换行分隔（以后输入框允许多行时不用改）。
  *
  * **严格校验**：只要出现未识别的 key、纯文本片段、非法 JSON、非法 URL 或空值，
@@ -155,7 +155,7 @@ export function parseContactInfo(raw: string | null | undefined): ParsedContactI
 /** 默认展示名（后端没填 name 时使用） */
 export function channelDisplayName(channel: ContactChannel, isZh: boolean): string {
   if (channel.name) return channel.name
-  if (channel.kind === 'qq') return isZh ? '官方 QQ 群' : 'QQ group'
+  if (channel.kind === 'qq') return isZh ? '示例交流群' : 'QQ group'
   return isZh ? '微信' : 'WeChat'
 }
 

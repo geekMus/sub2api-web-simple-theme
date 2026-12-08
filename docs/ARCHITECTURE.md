@@ -1,31 +1,59 @@
 # 架构
 
+这份文档说明代码怎么分层、请求怎么流动、页面怎么组装。
+改代码前先看「五区边界」，改 import 前再看 [agents/structure.md](../agents/structure.md)。
+
 ## 技术栈
 
-Vue 3（`<script setup>` + TypeScript）、Vite 7、Pinia、vue-router 4、vue-i18n 11、Tailwind 3 + CSS 变量、Reka UI。
+Vue 3（`<script setup>` + TypeScript）、Vite 7、Pinia、vue-router 4、vue-i18n 11、
+Tailwind 3 + CSS 变量、Reka UI、ECharts（`vue-echarts`）。
 
-## 启动与路由
+## 分层
+
+```mermaid
+flowchart TD
+  compose["组装层\nsrc/router · App.vue · main.ts"]
+  theme["theme\nsrc/theme/**\n用户端界面"]
+  ext["upstream-ext\nsrc/upstream-ext/**\n上游页面扩展"]
+  upstream["upstream\nsrc/upstream/**\n上游原版 UI（生成）"]
+  kernel["kernel\nsrc/{api,types,stores,i18n,utils,composables,constants}\nsrc/style.css"]
+
+  compose --> theme
+  compose --> ext
+  compose --> upstream
+  compose --> kernel
+  ext --> theme
+  ext --> upstream
+  ext --> kernel
+  theme --> kernel
+  upstream --> kernel
+```
+
+**禁止方向**：`theme → upstream`、`upstream → theme`、`kernel → upstream/theme`。
+`bun run check:boundaries` 会静态检查并拦下违规引用。
+
+## 五区职责
+
+| 区 | 目录 | 规则 |
+| --- | --- | --- |
+| upstream | `src/upstream/**` | 由 `bun run sync:upstream` 生成，**禁止手改**，下次同步会覆盖 |
+| theme | `src/theme/**` | 用户端界面，本项目的主体 |
+| ext | `src/upstream-ext/**` | 上游页面的本地扩展，可引用 upstream / theme / kernel |
+| compose | `src/router/**`、`App.vue`、`main.ts` | 只做装配，不写业务 |
+| kernel | `src/{api,types,stores,i18n,utils,composables,constants}/**`、`src/style.css` | 后端契约与共享基础设施，改动需登记 |
+
+内核区改动必须登记到 [KERNEL-PATCHES.md](KERNEL-PATCHES.md)，否则 `bun run check:kernel` 失败；
+`src/api/**`、`src/types/**` 视为冻结契约。
+
+## 启动链路
 
 ```text
 index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / upstream 视图
 ```
 
-- HTML5 history 模式；独立部署必须配置 SPA 回退。
+- HTML5 history 模式，独立部署必须配置 SPA 回退。
 - 业务请求默认同源 `/api/v1`；可用 `VITE_API_BASE_URL` 覆盖，开发代理由 `VITE_DEV_PROXY_TARGET` 指定。
-- 路由按公开页、用户控制台、支付、扩展页和管理端分组；管理端路由使用上游 `AppLayout`。
-- `App.vue` 统一挂载控制台外壳、Toast、公告、合规弹窗和主题配置。
-
-## 四区
-
-| 区 | 目录 | 规则 |
-| --- | --- | --- |
-| upstream | `src/upstream/**` | 脚本生成，禁止手改 |
-| theme | `src/theme/**` | 用户端界面 |
-| ext | `src/upstream-ext/**` | 上游页面扩展，可引用 upstream/theme/kernel |
-| compose | `src/router/**`、`App.vue`、`main.ts` | 只做装配 |
-| kernel | `src/{api,types,stores,i18n,utils,composables,constants}/**`、`src/style.css` | 后端契约与共享基础设施；改动需登记 |
-
-禁止方向：theme → upstream、upstream → theme、kernel → upstream/theme。详见 [agents/structure.md](../agents/structure.md)。
+- `App.vue` 统一挂载控制台外壳、Toast、公告、合规弹窗与主题配置。
 
 ## 数据流
 
@@ -35,37 +63,53 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 
 - `src/api/**` 与 `src/types/**` 是后端契约，不修改。
 - 跨页面共享状态放 Pinia；页面局部状态留在视图。
-- 请求优先复用 store/composable，不在组件内拼接口。
+- 请求优先复用 store / composable，不在组件里临时拼接口。
+- 后端没给的字段，先登记 [UI-REQUESTS.md](UI-REQUESTS.md)，不要自己猜类型。
+
+## 路由分组
+
+路由表在 `src/router/index.ts`，共 70+ 条，按用途分组：
+
+| 分组 | 典型路径 | 说明 |
+| --- | --- | --- |
+| 公开页 | `/`、`/model-plaza`、`/key-usage`、`/legal/*` | 无需登录 |
+| 认证 | `/login`、`/register`、`/forgot-password`、`/auth/*/callback` | 独立布局 |
+| 用户控制台 | `/dashboard`、`/keys`、`/usage`、`/profile`、`/topup`、`/orders`、`/redeem`、`/affiliate` | 使用 `ConsoleShell` |
+| 扩展页 | `/batch-image`、`/available-channels`、`/monitor`、`/settings/mcp`、`/custom/:id` | theme 或 upstream-ext 实现 |
+| 管理端 | `/admin/**` | 上游页面，自带 `AppLayout` |
 
 ## 外壳与导航
 
-- 登录用户路由由 `ConsoleShell` 提供侧栏/顶栏；页面内 `UserShell` 检测到外层已存在时只渲染内容。
-- 管理端页面自带 `AppLayout`，不能套 `ConsoleShell`/`UserShell`。
+- 登录用户路由由 `ConsoleShell` 提供侧栏 / 顶栏；页面内 `UserShell` 检测到外层已存在时只渲染内容。
+- 管理端页面自带 `AppLayout`，**不能**套 `ConsoleShell` / `UserShell`。
 - 控制台入口按功能开关收敛：计费能力控制充值中心与我的订单，其他入口读取站点 `*_enabled` 配置。
-- 桌面侧栏常驻，窄屏使用抽屉；顶栏提供页面标题、余额、语言、公告和账户入口。
+- 桌面侧栏常驻，窄屏使用抽屉；顶栏提供页面标题、余额、语言、公告与账户入口。
 - 公开页与认证页使用独立布局，不显示控制台导航。
 
 ## 用户端模块
 
-| 模块 | 路由 / 说明 |
-| --- | --- |
-| 首页与认证 | `/home`、登录注册、找回密码、OAuth 回调、首次安装 |
-| 仪表盘 | `/dashboard`：余额、用量、模型分布、Token 趋势、最近调用、渠道状态 |
-| API 密钥 | `/keys`：卡片/列表、筛选、分组、批量操作、快捷导入（Magpie / CC Switch） |
-| 使用记录 | `/usage`：趋势、模型/分组分布、明细、CSV、错误请求 |
-| 兑换与返利 | `/redeem`、`/affiliate` |
-| 批量生图 | `/batch-image`：按可用渠道生成图片 |
-| 渠道 | `/available-channels`、`/monitor`：可用渠道与 V1/V2 渠道状态 |
-| 账户与支付 | `/profile`、`/topup`、`/orders`、订阅与支付回跳 |
-| MCP | `/settings/mcp`、`/oauth/mcp/authorize` |
-| 自定义页 | `/custom/:id`，按站点菜单配置渲染 Markdown 或嵌入页 |
+| 模块 | 路由 | 说明 |
+| --- | --- | --- |
+| 首页与认证 | `/`、`/login`、`/register`、找回密码、OAuth 回调 | 主题层实现 |
+| 仪表盘 | `/dashboard` | 余额、用量、模型分布、Token 趋势、最近调用、渠道状态 |
+| API 密钥 | `/keys` | 卡片 / 表格、筛选、分组、批量操作、快捷导入 |
+| 使用记录 | `/usage` | 趋势、模型 / 分组 / 端点分布、明细、CSV、错误请求 |
+| 兑换与返利 | `/redeem`、`/affiliate` | |
+| 批量生图 | `/batch-image` | 按可用渠道生成图片 |
+| 渠道 | `/available-channels`、`/monitor` | 可用渠道与 V1/V2 渠道状态 |
+| 账户与支付 | `/profile`、`/topup`、`/orders` | 含支付回跳 |
+| MCP | `/settings/mcp`、`/oauth/mcp/authorize` | |
+| 自定义页 | `/custom/:id` | 按站点菜单配置渲染 Markdown 或嵌入页 |
 
-公开的模型广场、密钥用量查询、法律文本和 404 页由主题层提供；管理端页面来自上游，扩展页放在 `src/upstream-ext/**`。
+## 主题系统
 
-## 明暗主题
-
-- 应用挂载前统一读取已保存的偏好。用户端控件共享同一份主题状态，跟随系统与跨标签页更新直接应用主题。离开管理端时重新读取其保存的偏好。
-- 点击切换的圆形动画交给 `theme-switch-animation` 的 View Transition 实现（CIRCLE + `reverse: 'auto'`）：亮转暗从触发点向外展开，暗转亮向触发点收拢。主题偏好、系统跟随、跨标签页同步仍由本地 `theme-transition` 模块管理；系统/跨标签页更新没有点击来源时直接切换。库在浏览器不支持动画或启用减少动态效果时自动降级为直切；动画期间的连续点击按顺序排队执行。
+- 应用挂载前统一读取已保存的偏好；默认跟随系统，可手动切亮 / 暗。
+- 圆形揭示动画交给 `theme-switch-animation` 的 View Transition（CIRCLE + `reverse: auto`）：
+  亮转暗从触发点向外展开，暗转亮向触发点收拢。
+- 主题偏好、系统跟随、跨标签页同步由本地 `theme-transition` 模块管理；
+  系统 / 跨标签页更新没有点击来源时直接切换。
+- 浏览器不支持动画或启用「减少动态效果」时自动降级为直切。
+- 视觉规范见 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)。
 
 ## 状态与文案
 
@@ -77,13 +121,14 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 
 - `src/theme/styles/simple-theme.css` 提供 `--st-*` 令牌与 `.st-*` 组件类；Tailwind 只做布局与扫描。
 - Reka UI 负责弹窗、下拉、分段选择、分页、菜单等交互语义。
-- 用户端统一使用不透明表面，不使用毛玻璃/背景模糊；主题细节见 [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md)。
+- 用户端统一使用不透明表面，**不使用毛玻璃 / 背景模糊**。
 
-## 构建与验收
+## 构建与部署
 
 | 形态 | 命令 | 说明 |
 | --- | --- | --- |
 | 静态部署 | `bun run build` → `dist/` | 需要 SPA 回退和 `/api`、`/v1`、`/setup` 反代 |
 | 本地预览 | `bun run preview` | 预览构建并代理 API |
 
-`vite.config.ts` 负责别名、代理、开发态配置注入和分包。提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。
+`vite.config.ts` 负责别名、代理、开发态配置注入和分包。
+提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。
