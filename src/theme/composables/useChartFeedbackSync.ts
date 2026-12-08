@@ -8,7 +8,10 @@ import { getInstanceByDom } from 'echarts/core'
  *   1. 给每个新出现的图表实例挂 hideTip → downplay；
  *   2. 页面滚动、点在图表外部时，直接派发 hideTip + downplay。
  *
- * 之前这段逻辑写在 src/main.ts（装配层），现移到 theme 侧，main.ts 只负责调用。
+ * 性能约定：scroll / pointermove 都是高频事件，处理函数里要做
+ * document.querySelectorAll，必须用 requestAnimationFrame 合帧，
+ * 否则滚动时每帧跑多次全文档查询，会直接拖垮滚动帧率。
+ * 另外没有图表时（例如首页）先用一次 querySelector 短路掉。
  */
 const CHART_SELECTOR = '.distribution-echart, .chart-echart-line, .monitor-chart__echart'
 const syncedCharts = new WeakSet<object>()
@@ -36,10 +39,24 @@ const syncChartFeedback = (): void => {
 }
 
 export function installChartFeedbackSync(): void {
+  let frame = 0
+
+  /** 合帧执行：一帧内多次触发只跑一次 */
+  const schedule = (): void => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      // 没有图表就什么都不用做（首页、纯表单页都不该为这个监听买单）
+      if (!document.querySelector(CHART_SELECTOR)) return
+      syncChartFeedback()
+      dismissChartTooltips()
+    })
+  }
+
   syncChartFeedback()
-  document.addEventListener('pointerdown', syncChartFeedback, { capture: true, passive: true })
-  document.addEventListener('pointermove', syncChartFeedback, { capture: true, passive: true })
-  window.addEventListener('scroll', () => { syncChartFeedback(); dismissChartTooltips() }, { capture: true, passive: true })
+  document.addEventListener('pointerdown', schedule, { capture: true, passive: true })
+  document.addEventListener('pointermove', schedule, { capture: true, passive: true })
+  window.addEventListener('scroll', schedule, { capture: true, passive: true })
   // 点/按在图表之外：提示和反馈态一起收起
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Element | null
