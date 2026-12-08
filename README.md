@@ -195,6 +195,7 @@ server {
 | 文档 | 内容 |
 | --- | --- |
 | [docs/DEVSTACK.md](docs/DEVSTACK.md) | 自包含开发栈：启动、端口、账号、环境变量、维护 |
+| [docs/DEMO.md](docs/DEMO.md) | 在线演示站（GitHub Pages）：内存数据、覆盖范围、本地验证、部署 |
 | [docs/CONTACT-INFO.md](docs/CONTACT-INFO.md) | 客服联系方式（contact_info）配置格式 |
 
 **开发规范**

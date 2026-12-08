@@ -1,0 +1,131 @@
+# Live Demo（GitHub Pages 演示站）
+
+把用户端主题发布成可点的在线演示：**不需要后端**，所有数据活在浏览器内存里，刷新即重置。
+
+线上地址（首次部署后可用）：`https://geekmus.github.io/sub2api-web-simple-theme/`
+
+---
+
+## 1. 它是什么
+
+| 项 | 说明 |
+| --- | --- |
+| 形态 | 纯静态 SPA，托管在 GitHub Pages 的**项目站点**（子路径 `/sub2api-web-simple-theme/`） |
+| 数据 | 浏览器内存（`src/upstream-ext/demo/**`），不连任何真实后端 |
+| 交互 | 可登录、可增删改 API 密钥、可兑换、可下单（都只改内存） |
+| 更新节奏 | 跟随 `main`：push 到 main 后由 `.github/workflows/demo.yml` 自动构建并部署 |
+| 演示账号 | `demo@local.com` / `demo123`（登录页任意邮箱+6 位以上密码也能进） |
+
+演示站底部常驻一条提示条，明确「数据只在浏览器内存、刷新重置」。
+
+---
+
+## 2. 为什么这么做（而不是改 src/api）
+
+`src/api/**` 是后端契约，属于只读区（见 [AGENTS.md](../AGENTS.md)）。所以演示数据**不碰**任何 API 文件，而是换掉 axios 的传输层：
+
+```text
+src/main.ts（compose 区）
+  └─ if (import.meta.env.VITE_DEMO === '1')
+       └─ await import('@/upstream-ext/demo/bootstrap')
+            ├─ apiClient.defaults.adapter = demoAdapter   // 已创建的实例
+            ├─ axios.defaults.adapter = demoAdapter       // 全局默认（tokenRefresh 直接用 axios）
+            ├─ axios.create 包装                          // 之后创建的实例
+            ├─ window.__APP_CONFIG__ = 演示公开配置        // 首屏不请求、不闪
+            └─ 底部演示提示条
+```
+
+axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截器、`{code,data}` 拆包、401 刷新这些逻辑全部照常，所以**页面代码一行都不用改**。
+
+> 关键坑：`axios.create()` 在创建那一刻就把 defaults 合并进实例，adapter 是快照。`src/api/client.ts` 的 `apiClient` 在模块加载阶段就创建了，**只改 `axios.defaults` 不够**，必须单独替换实例。
+
+### 目录
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置、挂提示条 |
+| `src/upstream-ext/demo/adapter.ts` | 传输层：拼 URL、信封、错误与取消语义 |
+| `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
+| `src/upstream-ext/demo/data.ts` | 种子数据：用户、密钥、用量、订阅、公告、分组 |
+
+---
+
+## 3. 覆盖范围
+
+**已覆盖**（用户端）：
+
+- 鉴权：登录、注册、`/auth/me`、刷新 token、登出
+- 控制台：仪表盘（统计 / 趋势 / 模型分布 / 服务状态）、API 密钥（增删改查、批量）、使用记录（列表 / 统计 / 图表 / 错误请求）、个人资料、兑换、邀请返利
+- 模型与渠道：模型广场、可用渠道、渠道状态（v2 监控视图）
+- 计费：充值中心、我的订单、订阅、套餐
+- 其它：公告（含弹窗）、MCP 页面、批量生图说明页、自定义页面兜底
+
+**不覆盖**：
+
+- 管理端（`/admin/**`）—— 上游冻结区，演示它没有价值
+- 真实支付、真实 OAuth、真实 Passkey、MFA 短信/邮件
+- 任何需要真实后端的写操作（都只在内存里生效）
+
+**兜底策略**：认不出的端点返回空壳（列表给分页壳、对象给 `{}`），保证漏网页面不白屏。
+
+---
+
+## 4. 本地怎么跑
+
+```bash
+# 开发态（热更新）
+VITE_DEMO=1 bunx vite --port 3000
+
+# 完全模拟 Pages（子路径 + 404 回退）
+VITE_DEMO=1 bunx vite build --base /sub2api-web-simple-theme/ --outDir .tmp-demo-dist
+cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
+# 然后用任意静态服务器把 .tmp-demo-dist 挂在 /sub2api-web-simple-theme/ 下
+```
+
+演示环境**不需要** `bun run dev`（那会起真实后端、PostgreSQL、Redis）。
+
+### 验收脚本
+
+```bash
+bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
+bun .tmp-work/demo-check.ts '/dashboard,/keys,/usage,/profile,/redeem'
+```
+
+后者会注入演示登录态，逐页断言「正文长度 + console 无错误」。
+
+---
+
+## 5. 部署
+
+工作流：[`.github/workflows/demo.yml`](../.github/workflows/demo.yml)
+
+- 触发：push 到 `main`，或手动 `workflow_dispatch`
+- 构建：`VITE_DEMO=1` + `--base /<repo>/`（命令行传参，**不改** `vite.config.ts` 与 `package.json`）
+- 产物：`dist/`，额外复制 `dist/404.html` 供 SPA 深链接回退
+- 部署：`actions/upload-pages-artifact` → `actions/deploy-pages`
+
+**首次启用**需要仓库管理员操作一次：Settings → Pages → Source 选「GitHub Actions」。
+
+---
+
+## 6. 已知限制
+
+| 限制 | 说明 / 规避 |
+| --- | --- |
+| 401 会跳绝对路径 | `src/api/client.ts` 的 `window.location.href = '/login'` 在子路径下会跳丢；演示站**永不返回 401** |
+| 深链接刷新 | Pages 无 rewrite，靠 `404.html` 回退；已验证 `/dashboard`、`/usage` 直接刷新可用 |
+| 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已用 `ls dist/assets | grep bootstrap` 验证为 NONE） |
+| 数据不持久 | 刷新即重置，这是设计而非缺陷 |
+| 管理端不可用 | 演示只覆盖用户端 |
+
+---
+
+## 7. 改动边界
+
+| 路径 | 状态 |
+| --- | --- |
+| `src/upstream-ext/demo/**` | 新增，可改（ext 区） |
+| `src/main.ts` | 加了一段条件动态导入（compose 区，可改） |
+| `src/vite-env.d.ts` | 补 `VITE_DEMO` 类型声明 |
+| `.github/workflows/demo.yml` | 新增工作流 |
+| `src/api/**`、`src/types/**`、`src/upstream/**`、`vite.config.ts`、`package.json` | **未改动** |
