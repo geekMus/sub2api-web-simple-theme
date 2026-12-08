@@ -44,6 +44,8 @@ const USAGE = [
   '',
   '可选:',
   '  --width <px>           视口宽，默认 1440',
+  '  --clip <x,y,w,h>       只截这块区域（CSS 像素），裁掉无关内容',
+  '  --max-width <px>       输出图最大宽度：等比缩小栅格，布局不变',
   '  --height <px>          视口高，默认 900',
   '  --wait <ms>            页面 load 之后再等多久，默认 1200',
   '  --theme dark|light     写入 localStorage.theme（src/main.ts 的键名）',
@@ -56,6 +58,7 @@ const USAGE = [
   '示例:',
   '  bun scripts/dev/shot.ts --url http://localhost:3000/home --out .tmp-shots/home.png --theme dark',
   '  bun scripts/dev/shot.ts --url http://localhost:3000/dashboard --out .tmp-shots/dash.png --token "$JWT" --user @user.json',
+  '  bun scripts/dev/shot.ts --url http://localhost:3000/usage --out .tmp-shots/crop.png --clip 1180,200,700,400',
 ].join('\n')
 
 /** 命令行选项（--user 解析成对象后存在 user 里） */
@@ -68,6 +71,10 @@ interface Options {
   theme: 'dark' | 'light' | null
   token: string | null
   user: Record<string, unknown> | null
+  /** 只截这块区域（CSS 像素），用来裁掉无关内容、减少图片体积 */
+  clip: { x: number; y: number; width: number; height: number } | null
+  /** 输出图片的最大宽度：按 deviceScaleFactor 等比缩小栅格，布局不变 */
+  maxWidth: number | null
   help: boolean
 }
 
@@ -81,6 +88,8 @@ interface RawOptions {
   theme: string | null
   token: string | null
   user: string | Record<string, unknown> | null
+  clip: string | null
+  'max-width': string | null
   help: boolean
 }
 
@@ -187,10 +196,12 @@ function parseArgs(argv: string[]): RawOptions {
     theme: null,
     token: null,
     user: null,
+    clip: null,
+    'max-width': null,
     help: false
   }
 
-  const known = ['url', 'out', 'width', 'height', 'wait', 'theme', 'token', 'user']
+  const known = ['url', 'out', 'width', 'height', 'wait', 'theme', 'token', 'user', 'clip', 'max-width']
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -241,6 +252,8 @@ function normalizeArgs(raw: RawOptions): Options {
     theme: null,
     token: raw.token,
     user: null,
+    clip: null,
+    maxWidth: null,
     help: raw.help
   }
 
@@ -253,6 +266,16 @@ function normalizeArgs(raw: RawOptions): Options {
     if (raw.theme !== 'dark' && raw.theme !== 'light') fail('--theme 只能是 dark 或 light')
     opts.theme = raw.theme
   }
+
+  if (raw.clip !== null) {
+    const parts = raw.clip.split(',').map((v) => Number(v.trim()))
+    if (parts.length !== 4 || parts.some((v) => !Number.isFinite(v))) {
+      fail('--clip 需要 x,y,width,height 四个数字，收到: ' + raw.clip)
+    }
+    opts.clip = { x: parts[0], y: parts[1], width: parts[2], height: parts[3] }
+  }
+
+  if (raw['max-width'] !== null) opts.maxWidth = toPositiveInt(raw['max-width'], '--max-width')
 
   if (raw.user !== null) {
     let text = typeof raw.user === 'string' ? raw.user : JSON.stringify(raw.user)
@@ -577,13 +600,19 @@ async function settlePage(session: CdpSession): Promise<void> {
   }
 }
 
-async function captureScreenshot(session: CdpSession, timeoutMs: number): Promise<string> {
+async function captureScreenshot(
+  session: CdpSession,
+  timeoutMs: number,
+  clip: { x: number; y: number; width: number; height: number } | null = null
+): Promise<string> {
   let lastError: Error | null = null
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const shot = await session.send(
         'Page.captureScreenshot',
-        { format: 'png', fromSurface: true, captureBeyondViewport: false },
+        clip
+          ? { format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...clip, scale: 1 } }
+          : { format: 'png', fromSurface: true, captureBeyondViewport: false },
         timeoutMs
       )
       const data = shot.data as string | undefined
@@ -716,7 +745,13 @@ async function main(): Promise<number> {
     await session.send('Runtime.enable', {}, 10000)
     await session.send(
       'Emulation.setDeviceMetricsOverride',
-      { width: opts.width, height: opts.height, deviceScaleFactor: 1, mobile: false },
+      {
+        width: opts.width,
+        height: opts.height,
+        // --max-width：保持 CSS 布局不变，只降低栅格密度，输出图等比变小
+        deviceScaleFactor: opts.maxWidth && opts.maxWidth < opts.width ? opts.maxWidth / opts.width : 1,
+        mobile: false
+      },
       10000
     )
 
@@ -743,7 +778,7 @@ async function main(): Promise<number> {
       '(function () { var d = document.documentElement; return { innerWidth: window.innerWidth, innerHeight: window.innerHeight, clientWidth: d.clientWidth, scrollWidth: d.scrollWidth, scrollHeight: d.scrollHeight, devicePixelRatio: window.devicePixelRatio, readyState: document.readyState } })()',
       10000
     )) as Layout
-    const data = await captureScreenshot(session, 60000)
+    const data = await captureScreenshot(session, 60000, opts.clip)
     const buffer = Buffer.from(data, 'base64')
     if (buffer.length < 100) fail('截图内容异常，字节数: ' + buffer.length)
     fs.mkdirSync(path.dirname(outPath), { recursive: true })
