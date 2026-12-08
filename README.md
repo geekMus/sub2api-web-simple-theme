@@ -59,7 +59,7 @@
 
 - 仪表盘：余额、今日/累计用量、模型分布、Token 趋势、最近调用、渠道状态。
 - 使用记录：趋势、模型 / 分组 / 端点分布、明细筛选、CSV 导出、错误请求。
-- 渠道：可用渠道列表、V1/V2 渠道状态与实时 QPS。
+- 渠道：可用渠道列表、V1/V2 渠道状态。
 
 **支付与增长**
 
@@ -208,6 +208,7 @@ server {
 | [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) | 设计令牌、组件类、交互组件 |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) | 依赖清单、使用范围与来源 |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | 构建体积基线与首屏性能约定 |
+| [docs/AI-VERIFY-COST.md](docs/AI-VERIFY-COST.md) | AI 校验流程的 token 成本与断言优先策略 |
 
 **契约登记**
 
@@ -240,6 +241,7 @@ server {
 - 版本解析优先级：`APP_VERSION` 环境变量 → 根目录 `VERSION` 文件 → 最近的 git tag → 上游版本 + 今天 + dev。逻辑在 `scripts/lib/version.ts` + `scripts/build-version.ts`。
 - 归属信息由 `bun run attribution:sync` 从 `package.json`、`NOTICE`、`upstream.lock.json` 生成，不要手改生成物。
 - 上游 UI 与内核以 [NOTICE](NOTICE) 为准；本项目使用 [LGPL-3.0-or-later](LICENSE)。
+- 变更记录见 [CHANGELOG.md](CHANGELOG.md)；发现安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
 
 ### 分支
 

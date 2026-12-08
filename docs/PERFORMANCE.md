@@ -16,8 +16,9 @@
 | `index-*.js`（管理端入口） | 437 KB | 149 KB | 管理端相关 |
 | `vendor-calendar` / `vendor-chart` / `vendor-vue` | 176 / 176 / 160 KB | 51 / 60 / 54 KB | 已按依赖拆分 |
 
-`vite.config.ts` 已配置 `manualChunks`（vue / vueuse / chart / xlsx / i18n / reka-ui / dompurify）
-与 `chunkSizeWarningLimit: 900`。
+`vite.config.ts` 已配置 `manualChunks`：`vendor-vue`、`vendor-ui`（@vueuse）、`vendor-chart`、
+`vendor-xlsx`、`vendor-i18n`、`vendor-stripe`、`vendor-calendar`（reka-ui + @internationalized/date）、
+`vendor-dompurify`，并设置 `chunkSizeWarningLimit: 900`。
 
 ### 结论
 
