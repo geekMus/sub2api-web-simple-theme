@@ -113,9 +113,9 @@ AI 只在 `changed` 且属于「观感类」改动时才读图。回归检查的
 
 三个开关，收益叠加：
 
-> 以下能力**尚未实现**，属规划项（落地清单 P1/P2）。
+> 以下能力已实现（`scripts/dev/`）。
 
-| 手段 | 计划命令 | token |
+| 手段 | 命令 | token |
 | --- | --- | ---: |
 | 裁剪到变更区域 | `shot.ts --clip 1200,300,600,400` | ≈ 300 |
 | 缩到 960 宽 | `shot.ts --max-width 960` | ≈ 700 |
@@ -150,9 +150,9 @@ AI 只在 `changed` 且属于「观感类」改动时才读图。回归检查的
 | --- | --- | --- |
 | P0 | 新增布局断言脚本 | `scripts/dev/assert-layout.ts` |
 | P0 | 验收规范改为「证据优先，截图仅用于观感」 | `agents/verify.md` |
-| P1 | 新增视觉基线比对（**未实现**） | `scripts/dev/visual-diff.ts` |
-| P2 | `shot.ts` 增加 `--clip` / `--max-width`（**未实现**） | `scripts/dev/shot.ts` |
-| P2 | 新增拼图脚本（**未实现**） | `scripts/dev/montage.ts` |
+| P1 | 视觉基线比对 | `scripts/dev/visual-diff.ts` |
+| P2 | `shot.ts` 的 `--clip` / `--max-width` | `scripts/dev/shot.ts` |
+| P2 | 拼图脚本 | `scripts/dev/montage.ts` |
 | P3 | 写入「脚本优先 / 必须看时不限 / 不附截图」原则 | `agents/verify.md`、`AGENTS.md` |
 
 ## 八、注意事项

@@ -52,7 +52,30 @@ bun scripts/dev/assert-layout.ts --url=/usage --theme=light --width=1920 \
 | 高度、宽度是否超阈值 | `...@height<=48` |
 | 表格是否回到了起点 | `...@scrollLeft=0` |
 
-### 3.2 什么时候才真的要看图
+### 3.2 回归比对与省 token 的看图方式
+
+**视觉基线比对**（回归检查的首选，输出只有变化项）：
+
+```bash
+bun scripts/dev/visual-diff.ts --pages=/usage,/keys --themes=light,dark
+# 首次建立基线：
+bun scripts/dev/visual-diff.ts --pages=/usage --update
+```
+
+输出 `{same, changed, added}`；只有 `changed` 才需要进一步确认。
+
+**确实要看图时，先把图变小：**
+
+```bash
+# 只截变更区域
+bun scripts/dev/shot.ts --url http://localhost:3000/usage --out .tmp-shots/crop.png --clip 1180,200,700,400
+# 等比缩小输出（布局不变）
+bun scripts/dev/shot.ts --url http://localhost:3000/usage --out .tmp-shots/small.png --max-width 960
+# 多组合拼一张：4 张 1080p ≈ 10.8k token，拼图后 ≈ 2.7k
+bun scripts/dev/montage.ts --out .tmp-shots/grid.png --cols 2 a.png b.png c.png d.png
+```
+
+### 3.3 什么时候才真的要看图
 
 只有**主观观感**类问题需要读图：配色、字重、留白是否舒服、图标是否协调。
 
@@ -64,7 +87,7 @@ bun scripts/dev/assert-layout.ts --url=/usage --theme=light --width=1920 \
 
 完整的成本测算与优化方案见 [../docs/AI-VERIFY-COST.md](../docs/AI-VERIFY-COST.md)。
 
-### 3.3 视觉矩阵（仅在必须看观感时，自检用）
+### 3.4 视觉矩阵（仅在必须看观感时，自检用）
 
 矩阵：暗色（默认）/ 亮色 × 中文 / 英文，桌面 1440 + 移动 390，重点页补 360（最小支持宽度）。
 320px 及更窄不支持，整页横向滚动不算 bug。
