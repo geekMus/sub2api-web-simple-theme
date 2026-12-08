@@ -251,23 +251,23 @@ jobs:
           {
             echo "## 基于上游 sub2api v${UPSTREAM}"
             echo
-            echo "本版本号规则为「上游版本-发布日期」，`${VERSION}` 表示："
+            echo "本版本号规则为「上游版本-发布日期」，\`${VERSION}\` 表示："
             echo
             echo "- 上游基线：sub2api **v${UPSTREAM}**"
-            echo "- 发布日期：`${VERSION#${UPSTREAM}-}`（Asia/Shanghai）"
+            echo "- 发布日期：\`${VERSION#${UPSTREAM}-}\`（Asia/Shanghai）"
             echo
             echo "### 产物"
             echo
             echo "| 文件 | 说明 |"
             echo "| --- | --- |"
-            echo "| `${ASSET_PREFIX}-v${VERSION}-src.tar.gz` | 打包后的源码（仅 git 跟踪文件） |"
-            echo "| `${ASSET_PREFIX}-v${VERSION}-dist.tar.gz` | 打包后的 dist（可直接部署） |"
-            echo "| `version.json` | 版本清单（前端版本 / commit / 上游版本 / 构建时间） |"
+            echo "| \`${ASSET_PREFIX}-v${VERSION}-src.tar.gz\` | 打包后的源码（仅 git 跟踪文件） |"
+            echo "| \`${ASSET_PREFIX}-v${VERSION}-dist.tar.gz\` | 打包后的 dist（可直接部署） |"
+            echo "| \`version.json\` | 版本清单（前端版本 / commit / 上游版本 / 构建时间） |"
             echo
             echo "### 提交"
             echo
             if [[ -n "$PREV" ]]; then
-              echo "自 `$PREV` 以来的改动："
+              echo "自 \`$PREV\` 以来的改动："
               echo
               git log --no-merges --pretty=format:'- %s (%h)' "$PREV..HEAD" | head -60
             else
