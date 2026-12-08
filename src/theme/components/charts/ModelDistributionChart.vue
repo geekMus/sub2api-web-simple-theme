@@ -46,9 +46,7 @@
         :aria-label="t('admin.dashboard.modelDistribution')"
       >
         <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
-        <div class="distribution-table-head" aria-hidden="true">
-          <div class="distribution-table-head-inner">
-            <table class="distribution-table st-num" role="presentation">
+                <table class="distribution-table st-num" role="table">
           <thead>
             <tr class="chart-muted">
               <th scope="col">{{ t('admin.dashboard.model') }}</th>
@@ -59,11 +57,6 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
-          </table>
-          </div>
-        </div>
-        <div class="distribution-table-scroll">
-        <table class="distribution-table st-num" role="table">
           <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
             <template v-for="model in displayModelStats" :key="model.model">
               <tr
@@ -111,7 +104,6 @@
             </template>
           </tbody>
         </table>
-        </div>
       </div>
     </div>
     <div

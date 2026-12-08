@@ -16,68 +16,40 @@
 }
 .distribution-echart { width: 100%; height: 100%; }
 
-/* 表头与表体是两个独立容器：
-     - .distribution-table-head   不纵向滚动，但跟随表体横向滚动
-     - .distribution-table-scroll 唯一纵向滚动区域
-   这样纵向滚动条从表体顶端开始，不会像以前那样伸进表头里；
-   横向滚动由 JS 把表体的 scrollLeft 同步给表头，两张表始终对齐。 */
+/* 分布表：一张真表 + sticky 表头。
+   单表的好处是列宽只有一个来源，表头与数据永远对齐，不需要任何 JS 同步；
+   纵向滚动条属于这个容器，表头用 position: sticky 固定在上沿。 */
 .distribution-table-wrap {
   position: relative;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  /* 与表格同字号，行高相关尺寸才能用 lh 推导 */
-  font-size: 0.76rem;
-  --distribution-row-h: calc(1lh + 12px);
-  --distribution-gap: 6px;
-}
-.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-.distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-
-/* 表头：不纵向滚动，裁掉溢出；横向由 JS 同步表体的 scrollLeft。
-   注意 head-inner 必须是可滚动容器（overflow: hidden 也能设 scrollLeft），
-   且内部表格宽度必须与表体表一致，否则列宽会错位。 */
-.distribution-table-head {
-  flex: none;
-  overflow: hidden;
-  scrollbar-gutter: stable;
-  padding-inline-end: 6px;
-}
-.distribution-table-head-inner {
-  /* JS 同步 scrollLeft 的目标；不显示自己的滚动条 */
-  overflow: hidden;
-  /* 与表体滚动容器同宽，内部表格才能算出相同列宽 */
-  width: 100%;
-}
-
-/* 表体：唯一纵向滚动容器 */
-.distribution-table-scroll {
-  flex: 0 1 auto;
-  min-height: 0;
   max-height: 246px;
+  /* 横竖都在这一个容器里滚动 */
   overflow: auto;
   scrollbar-gutter: stable;
   /* 行卡片与滚动条之间留一点空隙，避免贴边 */
   padding-inline-end: 6px;
+  /* 与表格同字号，行高相关尺寸才能用 lh 推导 */
+  font-size: 0.76rem;
+  --distribution-row-h: calc(1lh + 12px);
+  --distribution-gap: 6px;
+  /* 表头 sticky 在滚动区内部，占用可见高度，算 max-height 时要加回来 */
+  --distribution-head-h: calc(1lh + 6px);
 }
+.distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
+.distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* 行数受限：只按 N 行算表体高度，表头已独立，不参与计算 */
-.distribution-table-wrap--limited .distribution-table-scroll {
+/* 行数受限：表头 + N 行完整可见（表头 sticky 在滚动区内，必须计入高度） */
+.distribution-table-wrap--limited {
   max-height: calc(
-    var(--distribution-rows, 3) * (var(--distribution-row-h) + var(--distribution-gap))
+    var(--distribution-head-h)
+    + var(--distribution-rows, 3) * (var(--distribution-row-h) + var(--distribution-gap))
     + var(--distribution-gap)
     + 8px
   );
 }
 
-/* 列宽按内容决定：内容多宽表格就多宽，超出部分横向滚动，绝不换行/截断。
-   表头与表体用同一套 table-layout: auto + 相同内容，列宽自然一致；
-   横向滚动时由 JS 同步 scrollLeft，两张表始终对齐。
-
-   关键：两张表都要 width: max-content，宽度只由内容决定、与容器无关，
-   这样表头（无滚动条）与表体（有滚动条）算出的列宽才会完全相同。 */
+/* 列宽按内容决定：内容多宽表格就多宽，超出部分横向滚动，绝不换行/截断 */
 .st-root .distribution-table {
-  /* 宽度只看内容，不看容器：表头与表体因此得到完全相同的列宽 */
   width: max-content;
   min-width: 100%;
   table-layout: auto;
@@ -97,9 +69,15 @@
   vertical-align: middle;
   font-size: inherit;
 }
+/* 表头：sticky 固定在上沿。border-spacing 会在表头下方留 6px 空隙，
+   用一层同色 box-shadow 补上，避免滚动时行内容从缝里透出来。 */
 .st-root .distribution-table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding-block: 2px 4px;
   background: var(--st-bg);
+  box-shadow: 0 6px 0 var(--st-bg);
   color: var(--st-ink-3);
   letter-spacing: normal;
   text-transform: none;
@@ -119,19 +97,15 @@
 }
 .st-root .distribution-table > tbody > tr.distribution-row > td:first-child { border-radius: 10px 0 0 10px; }
 .st-root .distribution-table > tbody > tr.distribution-row > td:last-child { border-radius: 0 10px 10px 0; }
-/* 首列吸左：表体横向滚动时名称列保持可见 */
-.st-root .distribution-table > tbody > tr > :first-child {
+/* 首列吸左：横向滚动时名称列保持可见（表头与数据一起固定） */
+.st-root .distribution-table > :is(thead, tbody) > tr > :first-child {
   position: sticky;
   left: 0;
-  z-index: 3;
   text-align: start;
 }
-/* 表头首列也吸左：表体首列是 sticky，表头不吸就会在横向滚动时错位 */
+.st-root .distribution-table > tbody > tr > :first-child { z-index: 1; }
 .st-root .distribution-table > thead > tr > :first-child {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  text-align: start;
+  z-index: 3;
   background: var(--st-bg);
 }
 .st-root .distribution-table .chart-money { color: var(--st-brand-text); }

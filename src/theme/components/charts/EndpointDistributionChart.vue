@@ -26,10 +26,8 @@
         :aria-label="title || t('usage.endpointDistribution')"
       >
         <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
-        <div class="distribution-table-head" aria-hidden="true">
-          <div class="distribution-table-head-inner">
-            <table class="distribution-table st-num" role="presentation">
-            <thead>
+                <table class="distribution-table st-num" role="table">
+          <thead>
               <tr class="chart-muted">
                 <th scope="col">{{ t('usage.endpoint') }}</th>
                 <th>{{ t('admin.dashboard.requests') }}</th>
@@ -38,12 +36,7 @@
                 <th>{{ t('admin.dashboard.standard') }}</th>
               </tr>
             </thead>
-          </table>
-          </div>
-        </div>
-        <div class="distribution-table-scroll">
-          <table class="distribution-table st-num" role="table">
-            <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+          <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
                 <td class="font-medium chart-strong" :title="item.endpoint">
                   <span class="distribution-series">
@@ -57,8 +50,7 @@
                 <td class="chart-dim">${{ formatCost(item.cost) }}</td>
               </tr>
             </tbody>
-          </table>
-        </div>
+        </table>
       </div>
     </div>
     <div v-else class="chart-empty" role="status">
