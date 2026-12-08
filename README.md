@@ -130,3 +130,26 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
   提交标题带 `[no-release]` 时只构建不发版。发版细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#7-构建与发版)。
 - 本项目使用 [LGPL-3.0-or-later](LICENSE)；上游版权见 [NOTICE](NOTICE)。
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
+
+---
+
+## Star History
+
+<a href="https://star-history.com/#geekMus/sub2api-web-simple-theme&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=geekMus/sub2api-web-simple-theme&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=geekMus/sub2api-web-simple-theme&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=geekMus/sub2api-web-simple-theme&type=Date" />
+ </picture>
+</a>
+
+---
+
+<div align="center">
+
+**如果这个项目对你有帮助，欢迎点个 Star ⭐**
+
+If you find this project useful, please give it a star!
+
+</div>
+
