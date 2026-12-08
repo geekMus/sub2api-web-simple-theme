@@ -70,7 +70,18 @@ export const DEMO_SETTINGS: PublicSettings = {
   risk_control_enabled: false,
   table_default_page_size: 20,
   table_page_size_options: [10, 20, 50, 100],
-  custom_menu_items: [],
+  custom_menu_items: [
+    {
+      id: 'demo',
+      label: '演示页面',
+      icon_svg: '',
+      url: 'md:demo',
+      page_slug: 'demo',
+      hide_open_button: false,
+      visibility: 'user',
+      sort_order: 1,
+    },
+  ],
   custom_endpoints: [],
   linuxdo_oauth_enabled: false,
   wechat_oauth_enabled: false,
@@ -129,6 +140,7 @@ function makeGroup(input: {
   platform: Group['platform']
   rate_multiplier: number
   subscription_type?: Group['subscription_type']
+  allowBatchImage?: boolean
   daily_limit_usd?: number | null
 }): Group {
   return {
@@ -145,7 +157,7 @@ function makeGroup(input: {
     monthly_limit_usd: null,
     long_context_pricing_enabled: false,
     allow_image_generation: false,
-    allow_batch_image_generation: false,
+    allow_batch_image_generation: input.allowBatchImage === true,
     image_count_billing: false,
     image_rate_independent: false,
     image_rate_multiplier: 1,
@@ -180,8 +192,17 @@ function makeGroup(input: {
 }
 
 export const DEMO_GROUPS: Group[] = [
-  makeGroup({ id: 1, name: '默认分组', description: '通用模型，全平台可用', platform: 'openai', rate_multiplier: 1 }),
+  makeGroup({ id: 1, name: '默认分组', description: '通用模型，全平台可用', platform: 'openai', rate_multiplier: 1, allowBatchImage: true }),
   makeGroup({ id: 2, name: 'Claude 专用', description: 'Anthropic 官方渠道', platform: 'anthropic', rate_multiplier: 1.5 }),
+  makeGroup({
+    id: 4,
+    name: 'Gemini 生图',
+    description: '支持批量生图的 Gemini 分组',
+    platform: 'gemini',
+    rate_multiplier: 1,
+    allowBatchImage: true,
+  }),
+  
   makeGroup({
     id: 3,
     name: '订阅套餐 A',
@@ -221,14 +242,14 @@ export function makeKeys(): ApiKey[] {
       id: 101,
       key: 'sk-demo-0001',
       name: '生产环境',
-      group_id: 1,
+      group_id: 4,
       status: 'active',
       last_used_at: iso(0, 9, 12),
       last_used_ip: '203.0.113.24',
       quota: 0,
       quota_used: 128.44,
       expires_at: null,
-      group: DEMO_GROUPS[0],
+      group: DEMO_GROUPS.find((g) => g.id === 4),
     },
     {
       ...base,

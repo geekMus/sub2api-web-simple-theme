@@ -46,6 +46,7 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 | `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置、挂提示条 |
 | `src/upstream-ext/demo/adapter.ts` | 传输层：拼 URL、信封、错误与取消语义 |
 | `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
+| `src/upstream-ext/demo/fetch-shim.ts` | 接管**绕过 axios 的原生 fetch**：`/v1/**` 与 `/api/v1/pages/**` |
 | `src/upstream-ext/demo/data.ts` | 种子数据：用户、密钥、用量、订阅、公告、分组 |
 
 ---
@@ -67,6 +68,18 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 - 任何需要真实后端的写操作（都只在内存里生效）
 
 **兜底策略**：认不出的端点返回空壳（列表给分页壳、对象给 `{}`），保证漏网页面不白屏。
+
+### 为什么还需要 fetch shim
+
+有四个页面不走 axios，直接 `fetch`：密钥用量查询（`/v1/usage`）、模型清单（`/v1/models`）、
+批量生图（`/v1/images/batches/**`）、自定义页 Markdown（`/api/v1/pages/<slug>`）。
+`bootstrap` 里替换的是 axios 的 adapter，管不到这些请求，所以另加一层 `window.fetch` 接管：
+只拦同源且以 `/v1/` 或 `/api/v1/` 开头的请求，其余（字体、图片、外部接口）原样放行。
+
+> 两个容易被演示数据坑到的点：
+> - 批量生图页要求密钥所属分组 **`platform === 'gemini'` 且 `allow_batch_image_generation === true`**；
+> - `BatchImageJob.created_at` 等时间字段是**秒级数字时间戳**，不是 ISO 字符串，写错会显示 `Invalid Date`。
+> - 自定义页按**菜单项 id** 匹配 `/custom/:id`，`custom_menu_items` 里没有对应条目就是「页面不存在」。
 
 ---
 

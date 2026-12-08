@@ -17,6 +17,7 @@ import { apiClient } from '@/api/client'
 import { DEMO_SETTINGS } from './data'
 import { handleDemoRequest } from './handlers'
 import { createDemoAdapter, type DemoRequest } from './adapter'
+import { installFetchShim } from './fetch-shim'
 
 let installed = false
 
@@ -53,10 +54,14 @@ export function installDemo(): void {
   axios.create = ((config?: Record<string, unknown>) =>
     originalCreate({ ...(config ?? {}), adapter })) as typeof axios.create
 
-  // 2) 公开配置：首屏同步可用，不触发 /settings/public 请求
+  // 2) 原生 fetch：少数页面绕过 axios 直连网关（密钥用量查询、批量生图、模型清单、
+  //    自定义页 Markdown），这里一并接管，否则演示站会打到不存在的路径。
+  installFetchShim()
+
+  // 3) 公开配置：首屏同步可用，不触发 /settings/public 请求
   window.__APP_CONFIG__ = { ...DEMO_SETTINGS }
 
-  // 3) 提示条：等 DOM 就绪再插，避免和 Vue 挂载抢节点
+  // 4) 提示条：等 DOM 就绪再插，避免和 Vue 挂载抢节点
   const mountBanner = () => {
     if (document.getElementById('demo-banner')) return
     const banner = document.createElement('div')
