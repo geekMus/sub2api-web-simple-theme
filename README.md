@@ -93,9 +93,24 @@ for production deployment see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
+## Browser support
+
+Production builds target Vite 7's default `baseline-widely-available` baseline:
+
+| Browser | Minimum version |
+| --- | --- |
+| Chrome / Edge | 107 |
+| Firefox | 104 |
+| Safari | 16 |
+
+Internet Explorer is not supported.
+
+---
+
 ## Documentation
 
 > Other docs are currently Chinese-only. English translations are welcome via PR.
+> The full list of every document is in [docs/README.md](docs/README.md).
 
 **Usage & deployment**
 
@@ -116,7 +131,17 @@ for production deployment see [docs/DEPLOY.md](docs/DEPLOY.md).
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contributor guide |
 
 Design system, dependency list, performance baseline, kernel patches, UI requests and other topic docs
-are indexed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+are all indexed in [docs/README.md](docs/README.md).
+
+---
+
+## Contributing
+
+Contributions are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+
+- Bug reports and feature requests: use the [issue templates](.github/ISSUE_TEMPLATE).
+- Pull requests: target the `dev` branch; all CI gates must pass.
+- Security issues: report privately as described in [SECURITY.md](SECURITY.md); never open a public issue.
 
 ---
 

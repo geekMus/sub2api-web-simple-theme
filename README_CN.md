@@ -90,6 +90,20 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
 
 ---
 
+## 浏览器支持
+
+生产构建使用 Vite 7 默认的 `baseline-widely-available` 基线：
+
+| 浏览器 | 最低版本 |
+| --- | --- |
+| Chrome / Edge | 107 |
+| Firefox | 104 |
+| Safari | 16 |
+
+不支持 Internet Explorer。
+
+---
+
 ## 文档
 
 **使用与部署**
@@ -110,8 +124,18 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构、五区分层、数据流、路由 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献者指南 |
 
-设计系统、依赖清单、性能基线、内核补丁、UI 需求等专题文档，
-在 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#专题文档) 里统一索引。
+全部文档（含设计系统、依赖清单、性能基线、契约登记与协作规范）
+统一索引在 [docs/README.md](docs/README.md)。
+
+---
+
+## 参与贡献
+
+欢迎贡献，动手前请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+- 问题反馈与功能建议：使用 [issue 模板](.github/ISSUE_TEMPLATE)。
+- 提交 PR：目标分支是 `dev`，并确保 CI 全部闸门通过。
+- 安全漏洞：按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
 
 ---
 
