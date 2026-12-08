@@ -111,6 +111,10 @@ bun run dev
 | `bun run devstack:status` / `stop` / `reset` / `clean` | 开发栈维护 |
 | `bun run sync:upstream` | 同步上游源码（生成 `src/upstream/**`） |
 | `bun run upstream:info` | 查看当前适配的上游版本与是否有更新 |
+| `bun scripts/dev/assert-layout.ts` | 布局断言（溢出、列数、尺寸、可见性），输出一行 JSON |
+| `bun scripts/dev/visual-diff.ts` | 视觉基线比对，只报告发生变化的页面组合 |
+| `bun scripts/dev/shot.ts` | 无头浏览器截图，支持 `--clip` 裁剪与 `--max-width` 缩图 |
+| `bun scripts/dev/montage.ts` | 多张截图拼成网格图 |
 
 ### 校验
 
@@ -237,6 +241,7 @@ server {
 
 - 版本号为「**上游版本 + 日期**」：`0.2.28-2026.12.08` 表示「基于上游 sub2api v0.2.28，2026-12-08 发布」；同一天再发一次顺延为 `0.2.28-2026.12.08.1`。开发构建为 `0.2.28-2026.12.08+dev`。
 - 合入 `main` 后由 [.github/workflows/release.yml](.github/workflows/release.yml) 自动发版，产物为打包后的源码、打包后的 `dist` 与 `version.json`。提交标题带 `[no-release]` 时只构建不发版。
+- 更新说明由 `scripts/release-notes.mjs` 生成：把上一个 tag 到本次的提交按类型分成 **✨ 新功能 / 🔧 改进 / 🐛 修复 / ⚡ 性能 / 🔒 安全 / 📦 其他**，并附上游基线与完整变更链接。本地预览：`node scripts/release-notes.mjs --version <版本> --dry-run`。
 - 源码包里带着 `VERSION` 与 `version.json`，解压后直接 `bun install && bun run build`，版本号仍是发布时的版本。
 - 版本解析优先级：`APP_VERSION` 环境变量 → 根目录 `VERSION` 文件 → 最近的 git tag → 上游版本 + 今天 + dev。逻辑在 `scripts/lib/version.ts` + `scripts/build-version.ts`。
 - 归属信息由 `bun run attribution:sync` 从 `package.json`、`NOTICE`、`upstream.lock.json` 生成，不要手改生成物。
