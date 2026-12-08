@@ -34,7 +34,9 @@
 .distribution-table-wrap:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 .distribution-table-wrap--limited tbody:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
 
-/* 表头：不纵向滚动，裁掉溢出；横向由 JS 同步表体的 scrollLeft */
+/* 表头：不纵向滚动，裁掉溢出；横向由 JS 同步表体的 scrollLeft。
+   注意 head-inner 必须是可滚动容器（overflow: hidden 也能设 scrollLeft），
+   且内部表格宽度必须与表体表一致，否则列宽会错位。 */
 .distribution-table-head {
   flex: none;
   overflow: hidden;
@@ -44,6 +46,8 @@
 .distribution-table-head-inner {
   /* JS 同步 scrollLeft 的目标；不显示自己的滚动条 */
   overflow: hidden;
+  /* 与表体滚动容器同宽，内部表格才能算出相同列宽 */
+  width: 100%;
 }
 
 /* 表体：唯一纵向滚动容器 */
@@ -68,10 +72,12 @@
 
 /* 列宽按内容决定：内容多宽表格就多宽，超出部分横向滚动，绝不换行/截断。
    表头与表体用同一套 table-layout: auto + 相同内容，列宽自然一致；
-   横向滚动时由 JS 同步 scrollLeft，两张表始终对齐。 */
+   横向滚动时由 JS 同步 scrollLeft，两张表始终对齐。
+
+   关键：两张表都要 width: max-content，宽度只由内容决定、与容器无关，
+   这样表头（无滚动条）与表体（有滚动条）算出的列宽才会完全相同。 */
 .st-root .distribution-table {
-  /* 表格宽度由内容决定（列宽 = 内容宽度），容器不够宽时横向滚动。
-     min-width: 100% 保证内容少时铺满面板，不会缩成一小条。 */
+  /* 宽度只看内容，不看容器：表头与表体因此得到完全相同的列宽 */
   width: max-content;
   min-width: 100%;
   table-layout: auto;
@@ -120,7 +126,11 @@
   z-index: 3;
   text-align: start;
 }
+/* 表头首列也吸左：表体首列是 sticky，表头不吸就会在横向滚动时错位 */
 .st-root .distribution-table > thead > tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 4;
   text-align: start;
   background: var(--st-bg);
 }
