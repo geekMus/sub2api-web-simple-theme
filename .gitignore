@@ -32,6 +32,9 @@ vite.config.d.ts
 # 设计稿 / Logo 探索产物（不入库，仅本地留存）
 .brand-kit/
 
+# 发布源码包自带的版本文件（构建时由 CI 注入，本地不留）
+/VERSION
+
 # 临时文件
 .tmp-*/dump.rdb
 /dump.rdb
