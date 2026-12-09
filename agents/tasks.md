@@ -51,7 +51,7 @@
 | 改上游同步 | `scripts/sync-upstream.ts` |
 | 截图 / 巡检 | `scripts/dev/shot.ts`、`scripts/dev/verify.ts`（见 [verify.md](./verify.md)） |
 | 改开发栈 | `scripts/devstack/**` + `docs/DEVSTACK.md`（命令、端口、环境、日志） |
-| 改在线演示站 | `src/upstream-ext/demo/**` + `docs/DEMO.md` + `.github/workflows/demo.yml` |
+| 改在线演示站 | `src/upstream-ext/demo/**` + `docs/DEMO.md` + `.github/workflows/release.yml` 的 `demo` job |
 | 改文档 | `README.md`、`AGENTS.md`、`agents/**`、`docs/**` |
 
 ## 基线

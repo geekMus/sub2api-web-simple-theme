@@ -74,13 +74,13 @@ gh api repos/actions/deploy-pages/tags --jq '.[0:6][].name'
 1. 本地看 YAML 语法没坏：
 
    ```bash
-   python -c "import yaml;yaml.safe_load(open('.github/workflows/demo.yml',encoding='utf-8'))"
+   python -c "import yaml;yaml.safe_load(open('.github/workflows/release.yml',encoding='utf-8'))"
    ```
 
 2. 推上去跑一次，**确认 Annotations 里 0 warning**：
 
    ```bash
-   gh run list --workflow=demo.yml --limit 1
+   gh run list --workflow=release.yml --limit 1
    gh run view <run-id> --log-failed
    ```
 
@@ -124,6 +124,6 @@ grep -rhn 'uses:' .github/workflows/ | sed -E 's/^[[:space:]]*//' | sort -u
 
 | 时间 | 问题 | 修复 |
 | --- | --- | --- |
-| 2026-12 | `demo.yml` 用 `upload-pages-artifact@v3` + `deploy-pages@v4`，触发 Node 20 弃用警告 | 双双升到 `v5` |
+| 2026-12 | 演示站工作流用 `upload-pages-artifact@v3` + `deploy-pages@v4`，触发 Node 20 弃用警告 | 双双升到 `v5`；随后演示站并入 `release.yml` 的 `demo` job |
 
 > 新增条目请追加在表末，写清「现象 + 根因 + 修复」。
