@@ -251,7 +251,7 @@ function closeOnTab(event: KeyboardEvent) {
         >
           <ListboxRoot ref="listbox" class="select-popover-list" :model-value="listboxValue(modelValue)" highlight-on-hover loop keep-focus-on-value-change>
             <div v-if="isSearchable" class="select-search">
-              <Icon name="search" size="sm" class="text-gray-400" />
+              <Icon name="search" size="sm" class="text-ui-3" />
               <ListboxFilter
                 v-model="searchQuery"
                 role="combobox"
@@ -278,8 +278,8 @@ function closeOnTab(event: KeyboardEvent) {
                 @select="selectOption($event, option)"
               >
                 <slot name="option" :option="option" :selected="isSelected(option)">
-                  <Icon v-if="option?._creatable" name="search" size="sm" class="flex-shrink-0 text-gray-400" />
-                  <span class="select-option-label" :class="{ 'italic text-gray-500 dark:text-dark-300': !!option?._creatable }">{{ getOptionLabel(option) }}</span>
+                  <Icon v-if="option?._creatable" name="search" size="sm" class="flex-shrink-0 text-ui-3" />
+                  <span class="select-option-label" :class="{ 'italic text-ui-2': !!option?._creatable }">{{ getOptionLabel(option) }}</span>
                   <Icon v-if="isSelected(option)" name="check" size="sm" class="text-primary-500" :stroke-width="2" />
                 </slot>
               </ListboxItem>
@@ -299,11 +299,11 @@ function closeOnTab(event: KeyboardEvent) {
   @apply flex w-full items-center justify-between gap-2;
   @apply rounded-xl px-4 py-2.5 text-sm;
   @apply bg-white dark:bg-dark-800;
-  @apply border border-gray-200 dark:border-dark-600;
-  @apply text-gray-900 dark:text-gray-100;
+  @apply border border-line dark:border-dark-600;
+  @apply text-ui dark:text-gray-100;
   @apply transition-all duration-200;
   @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-gray-300 dark:hover:border-dark-500;
+  @apply hover:border-line-2 dark:hover:border-dark-500;
   @apply cursor-pointer;
 }
 
@@ -312,11 +312,11 @@ function closeOnTab(event: KeyboardEvent) {
 }
 
 .select-trigger-error {
-  @apply border-red-500 focus:border-red-500 focus:ring-red-500/30;
+  @apply border-danger focus:border-danger focus:ring-red-500/30;
 }
 
 .select-trigger-disabled {
-  @apply cursor-not-allowed bg-gray-100 opacity-60 dark:bg-dark-900;
+  @apply cursor-not-allowed bg-ui-soft opacity-60 dark:bg-dark-900;
 }
 
 .select-value {
@@ -324,12 +324,12 @@ function closeOnTab(event: KeyboardEvent) {
 }
 
 .select-icon {
-  @apply flex-shrink-0 text-gray-400 dark:text-dark-400;
+  @apply flex-shrink-0 text-ui-3 dark:text-dark-400;
 }
 
 .select-clear {
   @apply flex flex-shrink-0 cursor-pointer items-center justify-center;
-  @apply rounded text-gray-400 transition-colors;
+  @apply rounded text-ui-3 transition-colors;
   @apply hover:text-gray-600 dark:hover:text-gray-200;
 }
 </style>
@@ -339,7 +339,7 @@ function closeOnTab(event: KeyboardEvent) {
   @apply w-max min-w-[200px];
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
-  @apply border border-gray-200 dark:border-dark-700;
+  @apply border border-line dark:border-dark-700;
   @apply shadow-lg shadow-black/10 dark:shadow-black/30;
   @apply overflow-hidden;
   pointer-events: auto !important;
@@ -392,8 +392,8 @@ function closeOnTab(event: KeyboardEvent) {
 
 .select-dropdown-portal .select-search-input {
   @apply flex-1 bg-transparent text-sm;
-  @apply text-gray-900 dark:text-gray-100;
-  @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
+  @apply text-ui dark:text-gray-100;
+  @apply placeholder:text-ui-3 dark:placeholder:text-dark-400;
   @apply focus:outline-none;
 }
 
@@ -404,9 +404,9 @@ function closeOnTab(event: KeyboardEvent) {
 .select-dropdown-portal .select-option {
   @apply flex items-center justify-between gap-2;
   @apply px-4 py-2.5 text-sm;
-  @apply text-gray-700 dark:text-gray-300;
+  @apply text-ui-2 dark:text-gray-300;
   @apply cursor-pointer transition-colors duration-150;
-  @apply hover:bg-gray-50 dark:hover:bg-dark-700;
+  @apply hover:bg-ui-soft dark:hover:bg-dark-700;
   pointer-events: auto !important;
 }
 
@@ -417,7 +417,7 @@ function closeOnTab(event: KeyboardEvent) {
 
 .select-dropdown-portal .select-option-focused,
 .select-popover .select-option[data-highlighted]:not([data-disabled]) {
-  @apply bg-gray-100 dark:bg-dark-700;
+  @apply bg-ui-soft dark:bg-dark-700;
 }
 
 body:has(.st-root) .select-popover .select-option[data-highlighted]:not([data-disabled], .select-option-selected) {
@@ -430,13 +430,13 @@ body:has(.st-root) .select-popover .select-option[data-highlighted]:not([data-di
 
 .select-dropdown-portal .select-option-group {
   @apply cursor-default select-none;
-  @apply bg-gray-50 dark:bg-dark-900;
+  @apply bg-ui-soft dark:bg-dark-900;
   @apply text-[11px] font-bold uppercase tracking-wider;
-  @apply text-gray-500 dark:text-gray-400;
+  @apply text-ui-2 dark:text-gray-400;
 }
 
 .select-dropdown-portal .select-option-group:hover {
-  @apply bg-gray-50 dark:bg-dark-900;
+  @apply bg-ui-soft dark:bg-dark-900;
 }
 
 .select-dropdown-portal .select-option-label {
@@ -445,7 +445,7 @@ body:has(.st-root) .select-popover .select-option[data-highlighted]:not([data-di
 
 .select-dropdown-portal .select-empty {
   @apply px-4 py-8 text-center text-sm;
-  @apply text-gray-500 dark:text-dark-400;
+  @apply text-ui-2 dark:text-dark-400;
 }
 
 .select-dropdown-enter-active,

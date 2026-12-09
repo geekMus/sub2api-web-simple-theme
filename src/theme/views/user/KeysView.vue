@@ -204,7 +204,7 @@
               type="text"
               class="st-input keys__mono"
               :placeholder="t('keys.customKeyPlaceholder')"
-              :class="{ 'border-red-500 dark:border-red-500': customKeyError }"
+              :class="{ 'border-danger': customKeyError }"
             />
             <p v-if="customKeyError" class="keys-hint keys-hint--danger">{{ customKeyError }}</p>
             <p v-else class="keys__hint">{{ t('keys.customKeyHint') }}</p>
