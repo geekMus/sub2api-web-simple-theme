@@ -1,12 +1,29 @@
 <template>
-  <PopoverRoot>
+  <PopoverRoot :open="open" @update:open="(v) => (open = v)">
     <PopoverTrigger as-child>
-      <button type="button" class="ulog-info" :aria-label="t('usage.costDetails')">
+      <button
+        type="button"
+        class="ulog-info"
+        :aria-label="t('usage.costDetails')"
+        @mouseenter="show"
+        @mouseleave="hideSoon"
+        @focus="show"
+        @blur="hideSoon"
+      >
         <Icon name="infoCircle" size="sm" aria-hidden="true" />
       </button>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent class="ulog-pop ulog-pop--cost" side="top" :side-offset="6" align="end">
+      <PopoverContent
+        class="ulog-pop ulog-pop--cost"
+        side="top"
+        :side-offset="8"
+        align="end"
+        :collision-padding="10"
+        @mouseenter="cancelHide"
+        @mouseleave="hideSoon"
+        @open-auto-focus.prevent
+      >
         <p class="ulog-pop__title">{{ t('usage.costDetails') }}</p>
 
         <!-- 各项费用 -->
@@ -50,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { UsageLog } from '@/types'
@@ -61,6 +78,29 @@ import { textInputTokens, textOutputTokens } from '@/utils/imageUsage'
 
 const props = defineProps<{ log: UsageLog }>()
 const { t } = useI18n()
+
+/* 与 Token 明细一致：悬浮即展开，移开短暂延迟后收起。 */
+const open = ref(false)
+let hideTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelHide() {
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+function show() {
+  cancelHide()
+  open.value = true
+}
+function hideSoon() {
+  cancelHide()
+  hideTimer = setTimeout(() => {
+    open.value = false
+    hideTimer = null
+  }, 120)
+}
+onBeforeUnmount(cancelHide)
 
 /** 与表格里的金额格式保持一致 */
 function money(value: number | null | undefined, digits: number): string {

@@ -373,29 +373,38 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
 }
 .ulog__cell-with-info--end { justify-content: flex-end; }
+/* 明细入口：无边框、无底色，只有一枚淡色信息点。
+   平时几乎隐入表格，行悬停/自身悬停/展开时才提亮 —— 不与数据抢注意力。 */
 .ulog__info {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: 0;
-  border-radius: var(--st-r-sm, 4px);
   background: none;
   color: var(--st-ink-3);
   cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.15s ease, color 0.15s ease;
+  opacity: 0.35;
+  transition: opacity var(--st-t, 0.15s) var(--st-ease, ease), color var(--st-t, 0.15s) var(--st-ease, ease);
 }
-.ulog__row:hover .ulog__info { opacity: 1; }
+.ulog__info svg { width: 13px; height: 13px; }
+.ulog__row:hover .ulog__info { opacity: 0.7; }
 .ulog__info:hover,
-.ulog__info[data-state='open'] { opacity: 1; color: var(--st-brand-text); }
-.ulog__info:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; opacity: 1; }
+.ulog__info[data-state='open'] { opacity: 1; color: var(--st-ink-2); }
+.ulog__info:focus-visible {
+  opacity: 1;
+  color: var(--st-brand-text);
+  outline: 2px solid var(--st-brand);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
 
 .ulog__sort {
   display: inline-flex; align-items: center; gap: 4px;
@@ -429,7 +438,9 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
-.ulog__th--tokens, .ulog__td--tokens { min-width: 108px; }
+/* Token 列：数字必须整块不换行（曾经因为列太窄把 "326,7" 折成两行）。
+   宽度按「图标 + 最大 4 位带千分位数字」估算，够 6 位数也能放下。 */
+.ulog__th--tokens, .ulog__td--tokens { min-width: 132px; }
 .ulog__th--cost, .ulog__td--cost { min-width: 96px; }
 .ulog__th--latency, .ulog__td--latency { min-width: 154px; }
 .ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }

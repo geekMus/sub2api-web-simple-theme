@@ -108,9 +108,11 @@ const metrics = computed(() => props.kind === 'latency' ? getLatencyMetrics(prop
 .usage-metrics__item { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
 .usage-metrics__item dt { color: var(--st-ink-2); }
 .usage-metrics__item dd { margin: 0; color: var(--st-ink); font-weight: 550; }
-.usage-metrics--tokens { grid-template-columns: max-content minmax(0, 1fr); gap: 1px 6px; }
-.usage-metrics--tokens dd { overflow-wrap: anywhere; }
-.usage-metrics__icon { display: block; width: 13px; height: 13px; color: var(--st-brand-text); }
+.usage-metrics--tokens { grid-template-columns: max-content max-content; gap: 2px 8px; }
+/* 数字整块不折行：列宽不够时应当撑开列，而不是把 "326,7" 拆成两行 */
+.usage-metrics--tokens dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.usage-metrics--tokens .usage-metrics__item { min-height: 18px; }
+.usage-metrics__icon { display: block; width: 13px; height: 13px; color: var(--st-brand-text); flex: none; }
 [data-metric='input'] .usage-metrics__icon { color: var(--st-ok); }
 [data-metric='output'] .usage-metrics__icon { color: var(--st-warn); }
 [data-metric='cache-write'] .usage-metrics__icon { color: var(--st-ink-2); }

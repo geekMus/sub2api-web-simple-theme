@@ -1,12 +1,29 @@
 <template>
-  <PopoverRoot>
+  <PopoverRoot :open="open" @update:open="(v) => (open = v)">
     <PopoverTrigger as-child>
-      <button type="button" class="ulog-info" :aria-label="t('usage.tokenDetails')">
+      <button
+        type="button"
+        class="ulog-info"
+        :aria-label="t('usage.tokenDetails')"
+        @mouseenter="show"
+        @mouseleave="hideSoon"
+        @focus="show"
+        @blur="hideSoon"
+      >
         <Icon name="infoCircle" size="sm" aria-hidden="true" />
       </button>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent class="ulog-pop" side="top" :side-offset="6" align="end">
+      <PopoverContent
+        class="ulog-pop"
+        side="top"
+        :side-offset="8"
+        align="end"
+        :collision-padding="10"
+        @mouseenter="cancelHide"
+        @mouseleave="hideSoon"
+        @open-auto-focus.prevent
+      >
         <p class="ulog-pop__title">{{ t('usage.tokenDetails') }}</p>
         <dl class="ulog-pop__rows">
           <div v-for="row in rows" :key="row.key" class="ulog-pop__row">
@@ -26,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { UsageLog } from '@/types'
@@ -35,6 +52,30 @@ import { textInputTokens, textOutputTokens } from '@/utils/imageUsage'
 
 const props = defineProps<{ log: UsageLog }>()
 const { t, n } = useI18n()
+
+/* 悬浮即展开，点击也能固定；移开一小段时间后收起，
+   给「从图标移到弹层」留出过渡时间，避免闪断。 */
+const open = ref(false)
+let hideTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelHide() {
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+function show() {
+  cancelHide()
+  open.value = true
+}
+function hideSoon() {
+  cancelHide()
+  hideTimer = setTimeout(() => {
+    open.value = false
+    hideTimer = null
+  }, 120)
+}
+onBeforeUnmount(cancelHide)
 
 /** 明细行：只展示有值的项，避免一堆 0 */
 const rows = computed(() => {
