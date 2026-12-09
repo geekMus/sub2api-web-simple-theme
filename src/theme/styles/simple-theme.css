@@ -1061,10 +1061,16 @@ html:has(body .st-root) :where(
   color: var(--st-brand-text);
 }
 
+/* 键盘聚焦时才给反馈。
+   不用 outline —— 它是矩形/圆环，会把这枚 12px 的小图标整个框住，看起来像多了一圈描边。
+   改用颜色 + 轻微放大，既保留无障碍可见性，又不破坏「只有 hover / 展开两态」的观感。 */
 .ulog-info:focus-visible {
   opacity: 1;
   color: var(--st-brand-text);
-  outline: 2px solid var(--st-brand);
-  outline-offset: 2px;
-  border-radius: 999px;
+  outline: none;
+  transform: scale(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ulog-info:focus-visible { transform: none; }
 }

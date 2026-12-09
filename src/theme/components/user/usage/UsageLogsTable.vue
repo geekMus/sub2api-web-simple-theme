@@ -191,7 +191,7 @@
               </template>
 
               <template v-else-if="col.key === 'cost'">
-                <div class="ulog__cell-with-info justify-end gap-3">
+                <div class="ulog__cell-with-info ulog__cell-with-info--cost">
                   <span
                     v-if="log.long_context_billing_applied"
                     class="ulog__tag-longctx"
@@ -443,8 +443,19 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 /* Token 列：内容左对齐、ⓘ 跟在后面但留出呼吸感。
    不要用 space-between —— 那会把 ⓘ 推到单元格最右，和数字之间拉出一大段空白。 */
 .ulog__cell-with-info--tokens {
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 24px;
+}
+
+/* 费用列：整块贴右。有「长上下文」标签时，标签在最左、金额与 ⓘ 依次靠右；
+   没有标签时金额同样贴右，视觉上始终与列右边缘对齐。 */
+.ulog__cell-with-info--cost {
+  justify-content: flex-end;
+  gap: 12px;
+}
+/* 有长上下文标签时，把标签推到最左，金额与 ⓘ 留在右侧 */
+.ulog__cell-with-info--cost .ulog__tag-longctx {
+  margin-inline-end: auto;
 }
 /* 三行 Token 指标 + 居中的 ⓘ：让 ⓘ 与整块指标垂直居中对齐 */
 .ulog__cell-with-info--tokens .ulog-info { align-self: center; }
@@ -545,14 +556,13 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   color: var(--st-ink-3);
 }
 
+/* 推理强度标签：不加内边距、不留左外边距。
+   加了 padding 会让它比同一列里的「—」往右缩进，看起来像居中；这里保持纯文字，
+   与其它单元格一样贴左对齐。 */
 .ulog__tag {
   display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--st-bg-sink);
-  font-size: 0.68rem;
-  color: var(--st-ink-3);
+  font-size: 0.72rem;
+  color: var(--st-ink-2);
   vertical-align: middle;
 }
 .ulog__tag--reason { margin-left: 6px; }
