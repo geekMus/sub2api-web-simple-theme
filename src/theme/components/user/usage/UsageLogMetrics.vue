@@ -117,7 +117,8 @@ const metrics = computed(() => props.kind === 'latency' ? getLatencyMetrics(prop
 [data-metric='output'] .usage-metrics__icon { color: var(--st-warn); }
 [data-metric='cache-write'] .usage-metrics__icon { color: var(--st-ink-2); }
 .usage-metrics--latency { grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; }
-.usage-metrics--latency .usage-metrics__item { border-inline-start: 2px solid var(--latency-color, var(--st-line-2)); padding-inline-start: 6px; }
+/* 左侧竖条：3px 比原来的 2px 更实，窄屏下也不会「消失」 */
+.usage-metrics--latency .usage-metrics__item { border-inline-start: 3px solid var(--latency-color, var(--st-line-2)); padding-inline-start: 8px; }
 .usage-metrics--latency .usage-metrics__item:first-child { border-start-start-radius: 2px; }
 .usage-metrics--latency .usage-metrics__item:last-child { border-end-start-radius: 2px; }
 .usage-metrics--latency dd { color: var(--latency-color, var(--st-ink)); white-space: nowrap; }

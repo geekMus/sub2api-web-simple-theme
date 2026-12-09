@@ -184,7 +184,7 @@
               </template>
 
               <template v-else-if="col.key === 'tokens'">
-                <div class="ulog__cell-with-info">
+                <div class="ulog__cell-with-info ulog__cell-with-info--tokens">
                   <UsageLogMetrics :log="log" kind="tokens" />
                   <UsageTokenPopover :log="log" />
                 </div>
@@ -406,7 +406,20 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   gap: 8px;
   min-width: 0;
 }
-.ulog__cell-with-info--end { justify-content: flex-end; }
+/* 费用列：金额/标签/ⓘ 之间也留出间距 */
+.ulog__cell-with-info--end {
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Token 列：内容左对齐、ⓘ 跟在后面但留出呼吸感。
+   不要用 space-between —— 那会把 ⓘ 推到单元格最右，和数字之间拉出一大段空白。 */
+.ulog__cell-with-info--tokens {
+  justify-content: flex-start;
+  gap: 16px;
+}
+/* 三行 Token 指标 + 居中的 ⓘ：让 ⓘ 与整块指标垂直居中对齐 */
+.ulog__cell-with-info--tokens .ulog-info { align-self: center; }
 /* 明细入口：无边框、无底色，只有一枚淡色信息点。
    平时几乎隐入表格，行悬停/自身悬停/展开时才提亮 —— 不与数据抢注意力。 */
 /* 明细入口按钮的样式在 simple-theme.css 的 .ulog-info ——
