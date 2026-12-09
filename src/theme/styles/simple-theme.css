@@ -878,13 +878,12 @@ html:has(body .st-root) :where(
 }
 
 .st-pin-end--body {
-  background: var(--st-bg);
+  /* sticky 单元格必须不透明，否则横向滚动时下层内容会透出来。
+     但底色不能写死 —— 直接继承所在行的背景，这样行 hover/选中时
+     固定列与其它单元格永远一致（写死会「一块深一块浅」）。
+     前提：行本身要有不透明背景，见 UsageLogsTable 的 .ulog__row。 */
+  background: inherit;
   z-index: 1;
-}
-
-/* 行悬停/选中时固定列要跟着变色，否则视觉上会「断开」 */
-tr:hover > .st-pin-end--body {
-  background: var(--st-bg-soft);
 }
 
 /* ============================================================================

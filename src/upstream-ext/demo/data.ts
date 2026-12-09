@@ -368,7 +368,8 @@ export function makeUsageLogs(): UsageLog[] {
         total_cost: totalCost,
         actual_cost: actualCost,
         rate_multiplier: rateMultiplier,
-        long_context_billing_applied: false,
+        // 每 5 条来一条长上下文计费，让费用列的「长上下文」标签在演示里可见
+        long_context_billing_applied: i % 5 === 2,
         billing_type: 0,
         request_type: i % 2 === 0 ? 'stream' : 'sync',
         stream: i % 2 === 0,
@@ -388,7 +389,9 @@ export function makeUsageLogs(): UsageLog[] {
         user_agent: 'demo-client/1.0',
         ip_address: '203.0.113.24',
         cache_ttl_overridden: false,
-        billing_mode: null,
+        // 演示里混合三种计费模式：按 token（空值即默认）、按次、按图片。
+        // 全填 null 会让整列都显示「按 Token」，看不出这一列的作用。
+        billing_mode: i % 7 === 3 ? 'per_request' : i % 11 === 5 ? 'image' : null,
         created_at: iso(day, 8 + (i % 12), (i * 7) % 60),
         api_key: i % 3 === 0
           ? { id: 102, name: '测试环境' } as ApiKey

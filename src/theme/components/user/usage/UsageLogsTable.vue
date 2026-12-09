@@ -60,16 +60,23 @@
             <dt>{{ colLabel('latency') }}</dt>
             <dd><UsageLogMetrics :log="log" kind="latency" /></dd>
           </div>
-          <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
+          <div v-if="isShown('billing_mode')" class="ulog__card-fact">
             <dt>{{ colLabel('billing_mode') }}</dt>
-            <dd>{{ billingText(log.billing_mode) }}</dd>
+            <dd>{{ billingText(log) }}</dd>
           </div>
           <div class="ulog__card-fact">
             <dt>
               {{ colLabel('cost') }}
               <UsageCostPopover :log="log" />
             </dt>
-            <dd class="st-num">{{ fmtMoney(log.actual_cost, 4) }}</dd>
+            <dd class="st-num">
+              {{ fmtMoney(log.actual_cost, 4) }}
+              <span
+                v-if="log.long_context_billing_applied"
+                class="ulog__tag-longctx"
+                :title="t('admin.usage.longContextPricingTooltip')"
+              >{{ t('admin.usage.longContext') }}</span>
+            </dd>
           </div>
           <div v-if="isShown('ip_address')" class="ulog__card-fact">
             <dt>{{ colLabel('ip_address') }}</dt>
@@ -173,8 +180,7 @@
               </template>
 
               <template v-else-if="col.key === 'billing_mode'">
-                <span v-if="log.billing_mode" class="ulog__badge ulog__badge--billing">{{ billingText(log.billing_mode) }}</span>
-                <span v-else class="ulog__muted">—</span>
+                <span class="ulog__badge ulog__badge--billing">{{ billingText(log) }}</span>
               </template>
 
               <template v-else-if="col.key === 'tokens'">
@@ -186,6 +192,11 @@
 
               <template v-else-if="col.key === 'cost'">
                 <div class="ulog__cell-with-info ulog__cell-with-info--end">
+                  <span
+                    v-if="log.long_context_billing_applied"
+                    class="ulog__tag-longctx"
+                    :title="t('admin.usage.longContextPricingTooltip')"
+                  >{{ t('admin.usage.longContext') }}</span>
                   <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
                   <UsageCostPopover :log="log" />
                 </div>
@@ -219,6 +230,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
+import { BILLING_MODE_IMAGE, BILLING_MODE_PER_REQUEST, BILLING_MODE_VIDEO, getDisplayBillingMode } from '@/utils/billingMode'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
@@ -306,13 +318,21 @@ function fmtClock(raw: string | null | undefined): string {
   if (!date) return String(raw ?? '').slice(11, 16)
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
-function billingText(mode: string | null | undefined): string {
-  switch (mode) {
-    case 'per_request':
+/**
+ * 计费模式文案。
+ *
+ * 用 getDisplayBillingMode 推导而不是直接读 billing_mode：后端这一列可能为空
+ * （按 token 计费的历史记录、或只回了 image_count 的图片请求），
+ * 直接读会让所有空值都落到 default 显示「按 Token」——图片请求就被误标了。
+ * 上游 UsageTable 也是这么做的。
+ */
+function billingText(log: UsageLog): string {
+  switch (getDisplayBillingMode(log)) {
+    case BILLING_MODE_PER_REQUEST:
       return t('availableChannels.pricing.billingModePerRequest')
-    case 'image':
+    case BILLING_MODE_IMAGE:
       return t('availableChannels.pricing.billingModeImage')
-    case 'video':
+    case BILLING_MODE_VIDEO:
       return t('availableChannels.pricing.billingModeVideo')
     default:
       return t('availableChannels.pricing.billingModeToken')
@@ -415,8 +435,14 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
 .ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
-/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
-.ulog__row { transition: background-color var(--st-t) var(--st-ease); }
+/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感。
+   行必须给不透明底色：固定列（费用）是 sticky + 实色背景，
+   如果行本身透明、只靠容器透出底色，hover 时固定列与其它单元格
+   就会出现「一块深一块浅」的割裂感。 */
+.ulog__row {
+  background: var(--st-bg);
+  transition: background-color var(--st-t) var(--st-ease);
+}
 .ulog__row:hover { background: var(--st-bg-soft); }
 
 .ulog__td {
@@ -492,6 +518,24 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
 .ulog__cost { font-weight: 600; }
+
+/* 长上下文计费标记：贴费用旁边的小琥珀色标签，hover 显示说明。
+   与上游 UsageTable 的 long-context-billing-marker 同一语义。 */
+.ulog__tag-longctx {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--st-warn-line, var(--st-line));
+  background: var(--st-warn-soft, var(--st-bg-sink));
+  color: var(--st-warn, var(--st-ink-2));
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: help;
+}
 
 /* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
 .ulog__cards { display: none; flex-direction: column; gap: 10px; }
