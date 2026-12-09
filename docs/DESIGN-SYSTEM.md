@@ -40,9 +40,9 @@
 - 组合了 `hover` + `focus-visible` + `[data-state]` 的复杂交互态
 - 语义化组件类（`.st-btn`、`.st-card`、`.st-pill`）：它们本身是好的抽象，改成 `@apply` 只是换一层 CSS
 
-**不要用 Tailwind 默认色板**（`gray-*`、`dark-*`、`blue-*` 等）。`simple-theme-compat.css` 会把 `.st-root` 内的历史残留重定向到令牌，但新代码应当直接用上表。
+**不要用 Tailwind 默认色板**（`gray-*`、`dark-*`、`blue-*` 等）。`simple-theme-compat.css` 会把 `.st-root` 内的色板类重定向到令牌作为兜底，新代码直接用上表。
 
-哪些样式该用 Tailwind、哪些必须留在原生 CSS、为什么没有引入 Less/Sass —— 见 [CSS-STRATEGY.md](./CSS-STRATEGY.md)，其中有全量审计数据与判定条件。
+样式分工的完整规则见 [CSS-STRATEGY.md](./CSS-STRATEGY.md)。
 
 ## 组件类
 

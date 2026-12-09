@@ -31,8 +31,8 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | 内核 | `src/api/**`、`src/stores/**`、`src/composables/**`、`src/router/**`、`src/utils/**`、`src/main.ts` 等 | 与上游契约绑定的共享代码 |
 | 工具链 | `scripts/**`、`vite.config.ts`、`eslint.config.js`、`postcss.config.js` | 构建、检查、开发服务用的脚本与配置 |
 
-> 当前清单全部来自项目基线：上游要求的运行时/构建依赖，加上主题层此前已引入的 UI 依赖。
-> 本次首页迭代中临时试过的 3D 地球、流程图、惯性滚动依赖（`three`、`three-globe`、`@vue-flow/core`、`lenis`）均已移除，`package.json` 无残留。
+> 清单包含上游要求的运行时/构建依赖，以及主题层引入的 UI 依赖。
+> 首页不使用 3D、流程图、惯性滚动类依赖。
 
 ## 依赖总表
 
