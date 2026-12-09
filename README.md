@@ -1,4 +1,8 @@
+<div align="center">
+
 # sub2api-web-simple-theme
+
+**在 [sub2api](https://github.com/Wei-Shaw/sub2api) 后端契约之上的一层更有设计感的简约风纯前端主题。**
 
 [![License](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue?style=flat-square)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
@@ -6,14 +10,9 @@
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
-<div align="center">
-
 **中文** | [English](README_EN.md)
 
 </div>
-
-在 [sub2api](https://github.com/Wei-Shaw/sub2api) 后端契约之上的一层**更有设计感的简约风纯前端主题**。
-普通用户看到的是本项目实现的 Simple Theme；管理端保持上游原版，逐像素一致。
 
 - **纯前端**：不碰后端业务逻辑，不做代理、不写数据库，只消费 `/api/v1`。
 - **可独立部署**：构建产物是静态文件，任何静态服务器 + 反向代理即可上线。
@@ -25,6 +24,7 @@
 
 ## 特性
 
+- **管理端零改动**：普通用户看到的是本项目实现的 Simple Theme；管理端逐像素保持上游原版，不做任何裁剪。
 - **账户与密钥**：单密钥调用网关已接入的全部模型；密钥支持卡片 / 表格视图、分组、状态筛选、
   批量操作与快捷导入（Magpie / CC Switch）；可生成对外分享的用量查询链接。
 - **用量与观测**：仪表盘（余额、今日 / 累计用量、模型分布、Token 趋势、最近调用、渠道状态）；

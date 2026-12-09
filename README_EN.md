@@ -1,4 +1,8 @@
+<div align="center">
+
 # sub2api-web-simple-theme
+
+**A minimalist, design-forward frontend theme built on top of the [sub2api](https://github.com/Wei-Shaw/sub2api) backend contract.**
 
 [![License](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue?style=flat-square)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
@@ -6,14 +10,9 @@
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
-<div align="center">
-
 [中文](README.md) | **English**
 
 </div>
-
-A **minimalist, design-forward frontend theme** built on top of the [sub2api](https://github.com/Wei-Shaw/sub2api) backend contract.
-End users see the Simple Theme implemented by this project; the admin console stays pixel-identical to upstream.
 
 - **Frontend only**: no backend business logic, no proxying, no database — it only consumes `/api/v1`.
 - **Independently deployable**: the build output is static files; any static server plus a reverse proxy is enough.
@@ -25,6 +24,8 @@ Tech stack: Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1
 
 ## Features
 
+- **Admin console untouched**: end users see the Simple Theme implemented by this project; the admin console stays
+  pixel-identical to upstream, with nothing trimmed.
 - **Accounts & keys**: one key calls every model the gateway exposes; keys support card / table views, groups,
   status filters, batch actions and quick import (Magpie / CC Switch); shareable usage-query links per key.
 - **Usage & observability**: dashboard (balance, today / total usage, model distribution, token trend, recent calls,
