@@ -19,6 +19,29 @@
 
 禁止在组件中写死十六进制色值；需要透明或混合色时使用 `color-mix()`。
 
+## Tailwind 工具类
+
+令牌已映射为 Tailwind 工具类（`tailwind.config.js` 的 `colors.ui` 等），值指向上面的 CSS 变量，因此**跟随主题切换**：
+
+| 用途 | 工具类 |
+| --- | --- |
+| 文字 | `text-ui`、`text-ui-2`、`text-ui-3`、`text-ui-faint` |
+| 表面 | `bg-ui-bg`、`bg-ui-soft`、`bg-ui-sink`、`bg-ui-elev`、`bg-ui-canvas` |
+| 描边 | `border-line`、`border-line-2` |
+| 品牌 | `text-brand`、`text-brand-text`、`bg-brand-soft`、`border-brand-line` |
+| 状态 | `text-ok` / `text-warn` / `text-danger` 及对应 `bg-*-soft` |
+| 圆角 / 阴影 / 动效 | `rounded-st-*`、`shadow-st-*`、`duration-st-fast`、`ease-st-ease` |
+
+**布局优先用 Tailwind**（`flex`、`grid`、`gap-*`、`p-*`、`items-*` 等），不要再为此新开 CSS 块。
+
+**以下场景仍用 `.st-*` 或原生 CSS**，因为 Tailwind 表达不了或反而更难读：
+
+- 需要 `color-mix()`、多层渐变、`@keyframes` 的效果
+- 组合了 `hover` + `focus-visible` + `[data-state]` 的复杂交互态
+- 语义化组件类（`.st-btn`、`.st-card`、`.st-pill`）：它们本身是好的抽象，改成 `@apply` 只是换一层 CSS
+
+**不要用 Tailwind 默认色板**（`gray-*`、`dark-*`、`blue-*` 等）。`simple-theme-compat.css` 会把 `.st-root` 内的历史残留重定向到令牌，但新代码应当直接用上表。
+
 ## 组件类
 
 | 类型 | 类名 |
