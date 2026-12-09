@@ -76,6 +76,24 @@ bun run dev
 
 用法见 [agents/verify.md](../agents/verify.md)。
 
+### 编辑器（VSCode）
+
+仓库自带 `.vscode/settings.json` 与 `extensions.json`，打开项目时会提示安装推荐插件：
+
+| 插件 | 作用 |
+| --- | --- |
+| `bradlc.vscode-tailwindcss` | Tailwind 语法与补全；**缺了它 `@tailwind` 会报 Unknown at rule** |
+| `vue.volar` | Vue 3 语言支持 |
+| `dbaeumer.vscode-eslint` | 与 `bun run lint:check` 同一套规则 |
+| `editorconfig.editorconfig` | 按 `.editorconfig` 统一缩进与换行 |
+
+`settings.json` 关掉了内置的 `css.validate`：`@tailwind` / `@apply` / `@layer` 是 Tailwind 的
+自定义 at-rule，不是标准 CSS，内置语言服务不认识它们，必然报 `Unknown at rule`。
+关掉之后由 Tailwind 插件接管校验，既能消除误报，又不影响真正的 CSS 报错。
+
+个人配置放 `.vscode/settings.local.json` 或其它文件，`.gitignore` 只放行
+`settings.json` / `extensions.json` / `launch.json` 这三个共享文件。
+
 ---
 
 ## 3. 提交前必须过闸门
