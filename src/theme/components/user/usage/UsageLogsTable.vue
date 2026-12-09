@@ -416,7 +416,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
    不要用 space-between —— 那会把 ⓘ 推到单元格最右，和数字之间拉出一大段空白。 */
 .ulog__cell-with-info--tokens {
   justify-content: flex-start;
-  gap: 16px;
+  gap: 24px;
 }
 /* 三行 Token 指标 + 居中的 ⓘ：让 ⓘ 与整块指标垂直居中对齐 */
 .ulog__cell-with-info--tokens .ulog-info { align-self: center; }

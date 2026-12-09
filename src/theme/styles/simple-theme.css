@@ -58,6 +58,8 @@
   --st-r-lg: 18px;
   --st-r-xl: 26px;
 
+  /* 固定列左侧渐变阴影的颜色（亮色：淡淡的灰） */
+  --st-pin-shadow: rgba(16, 18, 24, 0.18);
   --st-shadow-1: 0 1px 2px rgba(16, 18, 24, 0.06);
   --st-shadow-2: 0 1px 3px rgba(16, 18, 24, 0.07), 0 10px 30px -16px rgba(16, 18, 24, 0.22);
   --st-shadow-3: 0 4px 14px rgba(16, 18, 24, 0.09), 0 40px 80px -40px rgba(16, 18, 24, 0.32);
@@ -127,6 +129,8 @@
   --st-danger: #f87171;
   --st-danger-soft: rgba(248, 113, 113, 0.12);
 
+  /* 固定列左侧渐变阴影（暗色：比亮色重一点，否则在深色上看不出来） */
+  --st-pin-shadow: rgba(0, 0, 0, 0.55);
   --st-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
   --st-shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 16px 40px -22px rgba(0, 0, 0, 0.8);
   --st-shadow-3: 0 8px 24px rgba(0, 0, 0, 0.55), 0 48px 96px -48px rgba(0, 0, 0, 0.95);
@@ -873,7 +877,12 @@ html:has(body .st-root) :where(
   position: sticky;
   right: 0;
   background: var(--st-bg-soft);
-  box-shadow: inset 1px 0 0 var(--st-line);
+  /* 左边缘：1px 实线分隔 + 一道向左淡出的渐变阴影。
+     阴影的作用不是装饰 —— 窄屏下固定列会盖住右侧内容（如「延迟」列的 TPS），
+     这道影子提示「左边还有内容被压在下面」，避免看成内容被截断。 */
+  box-shadow:
+    inset 1px 0 0 var(--st-line),
+    -12px 0 16px -12px var(--st-pin-shadow);
   z-index: 3;
 }
 
@@ -883,6 +892,8 @@ html:has(body .st-root) :where(
      固定列与其它单元格永远一致（写死会「一块深一块浅」）。
      前提：行本身要有不透明背景，见 UsageLogsTable 的 .ulog__row。 */
   background: inherit;
+  /* 表体只需要阴影，分隔线由表头那条贯穿即可，避免每行都画一条竖线显得碎 */
+  box-shadow: -12px 0 16px -12px var(--st-pin-shadow);
   z-index: 1;
 }
 
