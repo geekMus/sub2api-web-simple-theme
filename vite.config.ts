@@ -278,6 +278,20 @@ export default defineConfig(() => {
       },
       // 某些编辑工具会写原子替换临时目录，chokidar 监听它会 EBUSY 崩掉 dev server
       watch: {
+        /**
+         * Windows 上必须开轮询，否则「原子替换写入」会漏掉变更。
+         *
+         * 很多编辑器/工具保存文件时不是就地写入，而是「写临时文件 → rename 覆盖」。
+         * rename 之后原 inode 消失，chokidar 3.x（vite 7 内置）在 Windows 上会
+         * 失去监听目标，后续改动**完全收不到事件** —— 表现就是「改了代码，页面没变，
+         * 重启 dev server 才生效」，而且只有部分文件会中招（取决于是否被 rename 过）。
+         *
+         * 轮询按 mtime 判断，不依赖 inode，因此对这种写入方式稳定生效。
+         * 代价是空闲时每秒几次 stat：本仓库源码规模下 CPU 占用可忽略。
+         */
+        usePolling: true,
+        interval: 300,
+        binaryInterval: 600,
         ignored: [
           '**/.*.tmpdir/**',
           '**/*.tmp',
