@@ -5,18 +5,20 @@
  * 由 src/main.ts 在构建期通过 `import.meta.env.VITE_DEMO === '1'` 条件动态导入，
  * 生产构建里这段代码永远不会执行（单独成 chunk，不下载）。
  *
- * 做两件事：
+ * 做三件事：
  *   1. 把 axios 的传输层换成内存实现 —— 覆盖已存在的实例（apiClient）、全局默认
  *      （tokenRefresh 里直接 import 的 axios），并接管之后 create 出来的实例；
  *      src/api/** 一行都不用改；
- *   2. 预置 window.__APP_CONFIG__，让首屏直接拿到公开配置，不闪、不发请求。
+ *   2. 预置 window.__APP_CONFIG__，让首屏直接拿到公开配置，不闪、不发请求；
+ *   3. 把演示账号挂到 window.__DEMO_CREDENTIALS__，登录页据此预填表单
+ *      （读取方见 src/theme/utils/demoLogin.ts）。
  *
  * 不在页面底部挂常驻提示条：演示说明统一交给「演示站说明」公告，
  * 那条公告每个浏览器只弹一次（已读状态落在 localStorage，见 ./data.ts）。
  */
 import axios from 'axios'
 import { apiClient } from '@/api/client'
-import { DEMO_SETTINGS } from './data'
+import { DEMO_EMAIL, DEMO_PASSWORD, DEMO_SETTINGS } from './data'
 import { handleDemoRequest } from './handlers'
 import { createDemoAdapter, type DemoRequest } from './adapter'
 import { installFetchShim } from './fetch-shim'
@@ -62,4 +64,7 @@ export function installDemo(): void {
 
   // 3) 公开配置：首屏同步可用，不触发 /settings/public 请求
   window.__APP_CONFIG__ = { ...DEMO_SETTINGS }
+
+  // 4) 演示账号：登录页读取后预填邮箱与密码，访客只需点「登录」
+  window.__DEMO_CREDENTIALS__ = { email: DEMO_EMAIL, password: DEMO_PASSWORD }
 }

@@ -17,6 +17,7 @@
 - 演示站去掉底部常驻提示条：说明统一交给「演示站说明」公告，该公告写明演示账号与
   [源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。
 - README 改为默认中文：`README.md` 是中文入口（GitHub 仓库页默认展示），英文移到 `README_EN.md`。
+- 演示站登录页默认填好演示账号（`demo@local.com` / `demo123`），访客只需点「登录」。
 
 ### 修复
 

@@ -14,7 +14,7 @@
 | 数据 | 浏览器内存（`src/upstream-ext/demo/**`），不连任何真实后端 |
 | 交互 | 可登录、可增删改 API 密钥、可兑换、可下单（都只改内存） |
 | 更新节奏 | 跟随 `main`：push 到 main 后由 `.github/workflows/demo.yml` 自动构建并部署 |
-| 演示账号 | `demo@local.com` / `demo123`（登录页任意邮箱+6 位以上密码也能进） |
+| 演示账号 | `demo@local.com` / `demo123`；登录页**默认已填好**，点一下「登录」即可（任意邮箱+6 位以上密码也能进） |
 
 演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
 [源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。该公告**每个浏览器只弹一次**——
@@ -35,6 +35,7 @@ src/main.ts（compose 区）
             ├─ axios.defaults.adapter = demoAdapter       // 全局默认（tokenRefresh 直接用 axios）
             ├─ axios.create 包装                          // 之后创建的实例
             ├─ window.__APP_CONFIG__ = 演示公开配置        // 首屏不请求、不闪
+            ├─ window.__DEMO_CREDENTIALS__ = 演示账号      // 登录页据此预填
             └─ （不挂底部提示条，说明走「演示站说明」公告）
 ```
 
@@ -46,7 +47,7 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 
 | 文件 | 作用 |
 | --- | --- |
-| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置 |
+| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置与演示账号（`window.__DEMO_CREDENTIALS__`） |
 | `src/upstream-ext/demo/adapter.ts` | 传输层：拼 URL、信封、错误与取消语义 |
 | `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
 | `src/upstream-ext/demo/fetch-shim.ts` | 接管**绕过 axios 的原生 fetch**：`/v1/**` 与 `/api/v1/pages/**` |
@@ -102,6 +103,15 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 ```
 
 演示环境**不需要** `bun run dev`（那会起真实后端、PostgreSQL、Redis）。
+
+### 登录页预填
+
+演示站里登录页默认填好 `demo@local.com` / `demo123`，访客只需点「登录」。
+
+- 数据流向：`bootstrap.ts` 写 `window.__DEMO_CREDENTIALS__` → `src/theme/utils/demoLogin.ts` 读取 →
+  `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
+- 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
+- 已勾选「记住账号」存下的邮箱优先，不会被演示账号覆盖；密码不落 localStorage。
 
 ### 验收脚本
 
