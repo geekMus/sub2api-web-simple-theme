@@ -6,6 +6,80 @@
    管理后台走 AppLayout，不在 .st-root 内，完全不受影响。
    ========================================================================== */
 
+
+/* ============================================================================
+   Tailwind 色板 → 设计令牌 重定向
+   ----------------------------------------------------------------------------
+   用户端历史组件里还残留大量 bg-gray-50 / text-gray-900 / dark:bg-dark-800 这类
+   Tailwind 色板类。它们是编译期固化的十六进制值，不跟随亮色/暗色与三套强调色。
+
+   与其逐个改组件（800+ 处，且新代码还会再写），不如在 CSS 层把它们重定向到
+   --st-* 令牌：作用域限定在 .st-root 内，管理后台走 AppLayout、不在这个作用域，
+   完全不受影响 —— 与上面兼容层同一思路。
+
+   注意：这里用 !important 是必要的。Tailwind 的工具类由 utilities 层生成，
+   而本文件在它之后加载但同为单类选择器；不提高优先级无法稳定覆盖。
+   作用域已限定 .st-root，不会外泄。
+   ========================================================================== */
+
+/* ---- 中性：文字 ---- */
+.st-root .text-gray-900, .st-root .text-gray-800, .st-root .text-gray-950, .st-root .text-slate-900 { color: var(--st-ink) !important; }
+.st-root .text-gray-700, .st-root .text-gray-600, .st-root .text-gray-500, .st-root .text-slate-700, .st-root .text-slate-500 { color: var(--st-ink-2) !important; }
+.st-root .text-gray-400, .st-root .text-gray-300, .st-root .text-gray-200, .st-root .text-zinc-800, .st-root .text-zinc-700 { color: var(--st-ink-3) !important; }
+
+/* ---- 中性：背景 ---- */
+.st-root .bg-white { background-color: var(--st-bg) !important; }
+.st-root .bg-gray-50, .st-root .bg-gray-100, .st-root .bg-slate-50, .st-root .bg-slate-100, .st-root .bg-zinc-100 { background-color: var(--st-bg-soft) !important; }
+.st-root .bg-gray-200, .st-root .bg-gray-300, .st-root .bg-slate-200, .st-root .bg-zinc-200, .st-root .bg-zinc-300 { background-color: var(--st-bg-sink) !important; }
+.st-root .bg-gray-900, .st-root .bg-gray-950 { background-color: var(--st-ink) !important; }
+
+/* ---- 中性：描边与分隔 ---- */
+.st-root .border-gray-100, .st-root .border-gray-200, .st-root .border-slate-200 { border-color: var(--st-line) !important; }
+.st-root .border-gray-300, .st-root .border-slate-300, .st-root .border-dark-500 { border-color: var(--st-line-2) !important; }
+.st-root .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+.st-root .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--st-line) !important; }
+.st-root .ring-gray-100, .st-root .ring-gray-200, .st-root .ring-gray-900 { --tw-ring-color: var(--st-line) !important; }
+
+/* ---- hover 中性 ---- */
+.st-root .hover\:bg-gray-50:hover, .st-root .hover\:bg-gray-100:hover { background-color: var(--st-bg-soft) !important; }
+.st-root .hover\:text-gray-600:hover, .st-root .hover\:text-gray-900:hover { color: var(--st-ink-2) !important; }
+
+/* ---- 语义：warn（amber/yellow） ---- */
+.st-root .bg-amber-50, .st-root .bg-amber-100, .st-root .bg-amber-200, .st-root .bg-yellow-50 { background-color: var(--st-warn-soft) !important; }
+.st-root .bg-amber-400, .st-root .bg-amber-500, .st-root .bg-amber-600 { background-color: var(--st-warn) !important; }
+.st-root .text-amber-500, .st-root .text-amber-600, .st-root .text-amber-700, .st-root .text-amber-800, .st-root .text-amber-900, .st-root .text-yellow-500 { color: var(--st-warn) !important; }
+.st-root .border-amber-200, .st-root .border-amber-300, .st-root .border-yellow-500 { border-color: var(--st-warn) !important; }
+
+/* ---- 语义：ok（green/emerald） ---- */
+.st-root .bg-green-50, .st-root .bg-green-100, .st-root .bg-emerald-50, .st-root .bg-emerald-100 { background-color: var(--st-ok-soft) !important; }
+.st-root .bg-green-400, .st-root .bg-green-500, .st-root .bg-green-600, .st-root .bg-emerald-400, .st-root .bg-emerald-500 { background-color: var(--st-ok) !important; }
+.st-root .text-green-400, .st-root .text-green-500, .st-root .text-green-600, .st-root .text-green-700, .st-root .text-green-800,
+.st-root .text-emerald-500, .st-root .text-emerald-600, .st-root .text-emerald-700 { color: var(--st-ok) !important; }
+.st-root .border-green-200, .st-root .border-emerald-200 { border-color: var(--st-ok) !important; }
+
+/* ---- 语义：danger（red/rose） ---- */
+.st-root .bg-red-50, .st-root .bg-red-100, .st-root .bg-red-200, .st-root .bg-rose-50, .st-root .bg-rose-100 { background-color: var(--st-danger-soft) !important; }
+.st-root .bg-red-400, .st-root .bg-red-500, .st-root .bg-red-600, .st-root .bg-red-700 { background-color: var(--st-danger) !important; }
+.st-root .text-red-300, .st-root .text-red-400, .st-root .text-red-500, .st-root .text-red-600, .st-root .text-red-700, .st-root .text-red-800,
+.st-root .text-rose-500, .st-root .text-rose-600, .st-root .text-rose-700, .st-root .text-rose-800 { color: var(--st-danger) !important; }
+.st-root .border-red-200, .st-root .border-red-500 { border-color: var(--st-danger) !important; }
+.st-root .ring-red-100, .st-root .ring-red-500 { --tw-ring-color: var(--st-danger) !important; }
+
+/* ---- 品牌：blue/indigo 等 → brand ---- */
+.st-root .bg-blue-50, .st-root .bg-blue-100, .st-root .bg-indigo-50, .st-root .bg-indigo-100 { background-color: var(--st-brand-soft) !important; }
+.st-root .bg-blue-500, .st-root .bg-blue-600, .st-root .bg-indigo-500, .st-root .bg-indigo-600 { background-color: var(--st-brand) !important; }
+.st-root .text-blue-500, .st-root .text-blue-600, .st-root .text-indigo-500, .st-root .text-indigo-600 { color: var(--st-brand-text) !important; }
+.st-root .border-sky-200, .st-root .border-blue-200, .st-root .border-indigo-200 { border-color: var(--st-brand-line) !important; }
+
+/* ---- 暗色变体：令牌已自带切换，把这些 dark: 覆盖为透明/继承 ---- */
+/* Tailwind 的 dark: 类会写入实际颜色，这里在 .dark 作用域内覆盖回令牌值 */
+.dark .st-root .dark\:bg-dark-900, .dark .st-root .dark\:bg-dark-800, .dark .st-root .dark\:bg-dark-700 { background-color: transparent !important; }
+.dark .st-root .dark\:text-gray-100, .dark .st-root .dark\:text-gray-200, .dark .st-root .dark\:text-gray-300,
+.dark .st-root .dark\:text-gray-400, .dark .st-root .dark\:text-gray-500,
+.dark .st-root .dark\:text-dark-100, .dark .st-root .dark\:text-dark-200, .dark .st-root .dark\:text-dark-300,
+.dark .st-root .dark\:text-dark-400, .dark .st-root .dark\:text-dark-500 { color: inherit !important; }
+.dark .st-root .dark\:border-dark-600, .dark .st-root .dark\:border-dark-700 { border-color: var(--st-line) !important; }
+
 .st-root .card {
   position: relative;
   border-radius: var(--st-r-lg);
