@@ -10,7 +10,7 @@
         @focus="show"
         @blur="hideSoon"
       >
-        <Icon name="infoCircle" size="sm" aria-hidden="true" />
+        <Icon name="infoCircle" size="xs" :stroke-width="3" aria-hidden="true" />
       </button>
     </PopoverTrigger>
     <PopoverPortal>

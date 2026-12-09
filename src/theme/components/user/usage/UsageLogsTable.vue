@@ -50,7 +50,10 @@
             <dd>{{ log.group?.name || '—' }}</dd>
           </div>
           <div v-if="isShown('tokens')" class="ulog__card-fact">
-            <dt>{{ colLabel('tokens') }}</dt>
+            <dt>
+              {{ colLabel('tokens') }}
+              <UsageTokenPopover :log="log" />
+            </dt>
             <dd><UsageLogMetrics :log="log" kind="tokens" /></dd>
           </div>
           <div v-if="isShown('latency')" class="ulog__card-fact">
@@ -60,6 +63,13 @@
           <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
             <dt>{{ colLabel('billing_mode') }}</dt>
             <dd>{{ billingText(log.billing_mode) }}</dd>
+          </div>
+          <div class="ulog__card-fact">
+            <dt>
+              {{ colLabel('cost') }}
+              <UsageCostPopover :log="log" />
+            </dt>
+            <dd class="st-num">{{ fmtMoney(log.actual_cost, 4) }}</dd>
           </div>
           <div v-if="isShown('ip_address')" class="ulog__card-fact">
             <dt>{{ colLabel('ip_address') }}</dt>
@@ -379,25 +389,13 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__cell-with-info--end { justify-content: flex-end; }
 /* 明细入口：无边框、无底色，只有一枚淡色信息点。
    平时几乎隐入表格，行悬停/自身悬停/展开时才提亮 —— 不与数据抢注意力。 */
-.ulog__info {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--st-ink-3);
-  cursor: pointer;
-  opacity: 0.35;
-  transition: opacity var(--st-t, 0.15s) var(--st-ease, ease), color var(--st-t, 0.15s) var(--st-ease, ease);
-}
-.ulog__info svg { width: 13px; height: 13px; }
-.ulog__row:hover .ulog__info { opacity: 0.7; }
-.ulog__info:hover,
-.ulog__info[data-state='open'] { opacity: 1; color: var(--st-ink-2); }
+/* 明细入口按钮的样式在 simple-theme.css 的 .ulog-info ——
+   按钮渲染在子组件里，本组件的 scoped 属性不会加到子组件元素上，写这里匹配不到。
+   这里只保留行/卡片语境下的微调。 */
+.ulog__row:hover :deep(.ulog-info) { opacity: 0.7; }
+/* 卡片模式：图标跟在标签文字后面，垂直居中不撑高行 */
+.ulog__card-fact dt { display: inline-flex; align-items: center; gap: 4px; }
+.ulog__card-fact dt :deep(.ulog-info) { opacity: 0.6; }
 .ulog__info:focus-visible {
   opacity: 1;
   color: var(--st-brand-text);
