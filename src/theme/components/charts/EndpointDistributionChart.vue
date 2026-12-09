@@ -46,7 +46,7 @@
             </table>
           </div>
         </div>
-        <div class="distribution-table-scroll">
+        <div ref="tableScrollEl" class="distribution-table-scroll" :class="{ 'is-scrolled': pinShadowVisible }">
           <table class="distribution-table st-num" role="table">
             <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
@@ -112,12 +112,35 @@ const emit = defineEmits<{
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
+
+/**
+ * 首列吸左，只有横向滚动、右侧内容被压到它下面时才显示右边缘阴影。
+ * 与使用记录表固定列、以及 Element Plus / Ant Design 的行为一致：
+ * 没有内容被遮就不该有影子。
+ */
+const tableScrollEl = ref<HTMLElement | null>(null)
+const pinShadowVisible = ref(false)
+function updatePinShadow() {
+  const el = tableScrollEl.value
+  if (!el) { pinShadowVisible.value = false; return }
+  // 允许 1px 误差：缩放比例下 scrollLeft 常与目标值差零点几像素
+  pinShadowVisible.value = el.scrollLeft > 1
+}
+
 onMounted(() => {
-  if (typeof MutationObserver === 'undefined') return
-  themeObserver = new MutationObserver(() => { themeTick.value++ })
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  if (typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(() => { themeTick.value++ })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  }
+  updatePinShadow()
+  tableScrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
+  window.addEventListener('resize', updatePinShadow, { passive: true })
 })
-onUnmounted(() => { themeObserver?.disconnect() })
+onUnmounted(() => {
+  themeObserver?.disconnect()
+  tableScrollEl.value?.removeEventListener('scroll', updatePinShadow)
+  window.removeEventListener('resize', updatePinShadow)
+})
 
 const readToken = (name: string, fallback: string): string => {
   void themeTick.value

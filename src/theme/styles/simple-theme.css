@@ -899,7 +899,10 @@ html:has(body .st-root) :where(
    现在改成用伪元素在整列左边缘铺一条竖向渐变：
    - 高度铺满单元格本身（sticky 列高度=行高），相邻行的伪元素首尾相接；
    - 渐变方向改为横向（左淡右浓），纵向不再有分段感。 */
-.st-pin-end--body::before {
+/* 阴影只在「固定列左侧确实压着内容」时出现（由 JS 判断滚动位置加 --shadow）。
+   内容没溢出、或已经滚到最右端时都不显示 —— 与 Element Plus / Ant Design
+   的表格固定列行为一致：没有内容被遮就不该有影子。 */
+.st-pin-end--shadow.st-pin-end--body::before {
   content: '';
   position: absolute;
   inset-block: 0;
@@ -911,6 +914,17 @@ html:has(body .st-root) :where(
     var(--st-pin-shadow),
     transparent
   );
+  /* 出现/消失不要生硬 */
+  animation: st-pin-shadow-in 0.15s var(--st-ease, ease);
+}
+
+@keyframes st-pin-shadow-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-pin-end--shadow.st-pin-end--body::before { animation: none; }
 }
 
 /* ============================================================================

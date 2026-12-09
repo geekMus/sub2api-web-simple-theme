@@ -98,7 +98,7 @@
       </article>
     </div>
 
-    <div class="ulog__scroll">
+    <div ref="scrollEl" class="ulog__scroll">
       <table class="ulog__table">
         <thead>
           <tr>
@@ -106,7 +106,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-end': col.key === 'cost' }]"
+              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-end': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
               :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
             >
               <button
@@ -128,7 +128,7 @@
             <td
               v-for="col in columns"
               :key="col.key"
-              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-end st-pin-end--body': col.key === 'cost' }]"
+              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-end st-pin-end--body': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
             >
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
@@ -226,7 +226,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
@@ -238,6 +238,37 @@ import UsageLogMetrics from './UsageLogMetrics.vue'
 import UsageTokenPopover from './UsageTokenPopover.vue'
 import UsageCostPopover from './UsageCostPopover.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+
+/**
+ * 固定列（费用）在最右侧，只有横向滚动时它左侧才有内容被压住。
+ * 按主流表格组件（Element Plus / Ant Design）的做法：
+ *   只有「滚动条还没到最右端」时才显示阴影 —— 滚到最右就说明没有内容被遮了。
+ * 容器不需要滚动（内容没超出）时，也自然不显示。
+ */
+const scrollEl = ref<HTMLElement | null>(null)
+const showPinShadow = ref(false)
+
+function updatePinShadow() {
+  const el = scrollEl.value
+  if (!el) {
+    showPinShadow.value = false
+    return
+  }
+  // 允许 1px 误差：缩放比例下 scrollLeft + clientWidth 常与 scrollWidth 差零点几像素
+  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+  showPinShadow.value = !atEnd
+}
+
+onMounted(() => {
+  updatePinShadow()
+  scrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
+  window.addEventListener('resize', updatePinShadow, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  scrollEl.value?.removeEventListener('scroll', updatePinShadow)
+  window.removeEventListener('resize', updatePinShadow)
+})
 
 interface Column { key: string; label: string }
 
