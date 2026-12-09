@@ -16,7 +16,10 @@
 | 更新节奏 | 跟随 `main`：push 到 main 后由 `.github/workflows/demo.yml` 自动构建并部署 |
 | 演示账号 | `demo@local.com` / `demo123`（登录页任意邮箱+6 位以上密码也能进） |
 
-演示站底部常驻一条提示条，明确「数据只在浏览器内存、刷新重置」。
+演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
+[源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。该公告**每个浏览器只弹一次**——
+已读状态记在 `localStorage`（键 `sub2api-demo:read-announcements`），刷新不会重弹，
+之后可在顶栏公告铃铛里随时回看。
 
 ---
 
@@ -32,7 +35,7 @@ src/main.ts（compose 区）
             ├─ axios.defaults.adapter = demoAdapter       // 全局默认（tokenRefresh 直接用 axios）
             ├─ axios.create 包装                          // 之后创建的实例
             ├─ window.__APP_CONFIG__ = 演示公开配置        // 首屏不请求、不闪
-            └─ 底部演示提示条
+            └─ （不挂底部提示条，说明走「演示站说明」公告）
 ```
 
 axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截器、`{code,data}` 拆包、401 刷新这些逻辑全部照常，所以**页面代码一行都不用改**。
@@ -43,7 +46,7 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 
 | 文件 | 作用 |
 | --- | --- |
-| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置、挂提示条 |
+| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置 |
 | `src/upstream-ext/demo/adapter.ts` | 传输层：拼 URL、信封、错误与取消语义 |
 | `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
 | `src/upstream-ext/demo/fetch-shim.ts` | 接管**绕过 axios 的原生 fetch**：`/v1/**` 与 `/api/v1/pages/**` |
@@ -135,7 +138,7 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 | **深链接的 HTTP 状态码是 404** | Pages 没有服务端 rewrite，深链接靠 `404.html` 兜底渲染，**页面正常显示但状态码是 404**。这是 GitHub Pages 的固有行为，不是故障；真实部署用 Nginx 的 `try_files` 就没有这个问题 |
 | 资源路径必须带 base 前缀 | 子路径部署时写死 `/xxx` 会解析到域名根而 404。站点图标这类运行时注入的地址要用 `${import.meta.env.BASE_URL}` 拼接（`site_logo` 已按此处理） |
 | 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已用 `ls dist/assets | grep bootstrap` 验证为 NONE） |
-| 数据不持久 | 刷新即重置，这是设计而非缺陷 |
+| 数据不持久 | 刷新即重置，这是设计而非缺陷；只有公告「已读」落在 `localStorage`，否则说明公告每次刷新都会重弹 |
 | 管理端不可用 | 演示只覆盖用户端 |
 
 ---

@@ -7,6 +7,16 @@
 
 ## [未发布]
 
+### 变更
+
+- 演示站去掉底部常驻提示条：说明统一交给「演示站说明」公告，该公告写明演示账号与
+  [源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。
+
+### 修复
+
+- 演示站「演示站说明」公告每次刷新都重新弹出：已读状态改存 `localStorage`
+  （键 `sub2api-demo:read-announcements`），每个浏览器只弹一次。
+
 ## [0.2.28-2026.12.08]
 
 首个公开版本，基于上游 sub2api `v0.2.28`（commit `aa5d53fe`）。
