@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**中文**（默认） | [English](README_EN.md)
+**中文** | [English](README_EN.md)
 
 </div>
 
