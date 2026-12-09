@@ -296,13 +296,16 @@ const rememberAccount = ref(false)
 
 /**
  * 演示站：把演示账号填进表单，访客只需点「登录」。
- * 非演示环境 readDemoLoginCredentials() 返回 null，这里什么都不做；
- * 已记住的邮箱优先（用户自己的账号不该被演示账号覆盖）。
+ *
+ * 非演示环境 readDemoLoginCredentials() 返回 null，这里什么都不做。
+ * 演示环境里**无条件覆盖**两个字段：
+ * - 退出登录后再进登录页，仍然是预填好的（这正是演示站要的效果）；
+ * - 不会因为「记住账号」留下的旧邮箱而只填一半（邮箱有值、密码空）。
+ *   演示站里没有真实账号，「记住账号」的旧值没有保留价值。
  */
 function prefillDemoCredentials(): void {
   const demo = readDemoLoginCredentials()
   if (!demo) return
-  if (formData.email.trim()) return
   formData.email = demo.email
   formData.password = demo.password
 }

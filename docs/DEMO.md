@@ -112,7 +112,9 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 - 数据流向：`bootstrap.ts` 写 `window.__DEMO_CREDENTIALS__` → `src/theme/utils/demoLogin.ts` 读取 →
   `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
 - 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
-- 已勾选「记住账号」存下的邮箱优先，不会被演示账号覆盖；密码不落 localStorage。
+- 演示环境里**无条件覆盖**两个字段：退出登录后再进登录页、或之前勾过「记住账号」，看到的
+  依然是填好的演示账号（不会出现「邮箱有值、密码为空」的半填状态）。
+- 预填只写内存里的表单，不写 `localStorage`；密码也从不落盘。
 
 ### 首页页脚仓库入口
 
