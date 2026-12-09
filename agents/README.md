@@ -27,8 +27,8 @@
 
 | 文档 | 什么时候改 |
 | --- | --- |
-| [README.md](../README.md) | 英文入口：项目定位、特性、文档索引（只做入口，不写细节） |
-| [README_CN.md](../README_CN.md) | 中文入口；改 README 时两份同步 |
+| [README.md](../README.md) | 中文入口（GitHub 默认展示）：项目定位、特性、文档索引（只做入口，不写细节） |
+| [README_EN.md](../README_EN.md) | 英文入口；改 README 时两份同步 |
 | [docs/README.md](../docs/README.md) | 全部文档索引；新增或改名文档必须同步这里 |
 | [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) | 开发命令、闸门、目录结构、构建与发版 |
 | [docs/DEPLOY.md](../docs/DEPLOY.md) | 生产部署：构建、托管、反向代理、升级回滚 |
