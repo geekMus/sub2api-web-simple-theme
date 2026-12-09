@@ -18,7 +18,7 @@
  */
 import axios from 'axios'
 import { apiClient } from '@/api/client'
-import { DEMO_EMAIL, DEMO_PASSWORD, DEMO_SETTINGS } from './data'
+import { DEMO_EMAIL, DEMO_PASSWORD, makeDemoSettings } from './data'
 import { handleDemoRequest } from './handlers'
 import { createDemoAdapter, type DemoRequest } from './adapter'
 import { installFetchShim } from './fetch-shim'
@@ -62,8 +62,9 @@ export function installDemo(): void {
   //    自定义页 Markdown），这里一并接管，否则演示站会打到不存在的路径。
   installFetchShim()
 
-  // 3) 公开配置：首屏同步可用，不触发 /settings/public 请求
-  window.__APP_CONFIG__ = { ...DEMO_SETTINGS }
+  // 3) 公开配置：首屏同步可用，不触发 /settings/public 请求。
+  //    用 makeDemoSettings() 而非 DEMO_SETTINGS —— 版本号要等 DOM 就绪才能读。
+  window.__APP_CONFIG__ = makeDemoSettings()
 
   // 4) 演示账号：登录页读取后预填邮箱与密码，访客只需点「登录」
   window.__DEMO_CREDENTIALS__ = { email: DEMO_EMAIL, password: DEMO_PASSWORD }

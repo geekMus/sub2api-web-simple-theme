@@ -27,6 +27,28 @@ import type {
 // 仓库地址不写第二份：直接取归属信息里的常量，公告里的链接与首页页脚同源。
 import { ATTRIBUTION } from '@/utils/attribution'
 
+/**
+ * 本项目的构建版本号（如 `0.2.28-2026.12.09`）。
+ *
+ * 直接读 build-version.ts 注入的 `#app-version-info`，不 import
+ * `@/utils/attribution` 的 APP_VERSION —— 那个模块在顶层读 DOM，
+ * 与 data.ts 互相引用时求值顺序会让 APP_VERSION 变成 undefined，
+ * 把整个 DEMO_SETTINGS 对象搞坏（曾导致侧边栏版本为空、公告渲染报错）。
+ *
+ * 开发环境没有这个节点，回退到 'dev'（与 attribution.ts 的兜底一致）。
+ */
+function runtimeVersion(): string {
+  if (typeof document === 'undefined') return 'dev'
+  const node = document.getElementById('app-version-info')
+  if (!node?.textContent) return 'dev'
+  try {
+    const info = JSON.parse(node.textContent) as { frontendVersion?: string }
+    return info.frontendVersion || 'dev'
+  } catch {
+    return 'dev'
+  }
+}
+
 /** 演示账号（只存在于浏览器内存） */
 export const DEMO_EMAIL = 'demo@local.com'
 export const DEMO_PASSWORD = 'demo123'
@@ -94,7 +116,12 @@ export const DEMO_SETTINGS: PublicSettings = {
   github_oauth_enabled: false,
   google_oauth_enabled: false,
   backend_mode_enabled: false,
-  version: 'demo',
+  // 侧边栏底部显示的「后端版本」。演示站没有后端，这里放本项目的真实发布版本，
+  // 与 Release、页脚、公告里的版本号保持一致（ConsoleShell 会给纯数字开头补 v）。
+  // 注意：这里不能直接写 runtimeVersion() —— DEMO_SETTINGS 是模块级常量，
+  // 求值时机早于 index.html 里 #app-version-info 的注入位置，读到的是空。
+  // 真实取值在 bootstrap.ts 调 makeDemoSettings() 时完成。
+  version: '',
   balance_low_notify_enabled: false,
   account_quota_notify_enabled: false,
   balance_low_notify_threshold: 0,
@@ -462,6 +489,17 @@ export function aggregateGroups(logs: UsageLog[]): GroupStat[] {
   return Array.from(byGroup.values()).sort((a, b) => b.requests - a.requests)
 }
 
+/**
+ * 演示用的公开配置。
+ *
+ * 为什么是函数而不是直接用 DEMO_SETTINGS：版本号要等 DOM 里的
+ * `#app-version-info` 就绪才能读（它在 index.html 中位于模块脚本之后），
+ * 而模块级常量求值时还拿不到。bootstrap.ts 在 mount 前调用本函数。
+ */
+export function makeDemoSettings(): PublicSettings {
+  return { ...DEMO_SETTINGS, version: runtimeVersion() }
+}
+
 /** 演示公告 */
 export function makeAnnouncements(): UserAnnouncement[] {
   return [
@@ -473,6 +511,7 @@ export function makeAnnouncements(): UserAnnouncement[] {
         '',
         '- 演示账号：' + DEMO_EMAIL + ' / ' + DEMO_PASSWORD,
         '- 源码仓库：[' + ATTRIBUTION.name + '](' + ATTRIBUTION.repository + ')',
+        '- 当前版本：`' + runtimeVersion() + '`',
         '',
         '它展示的是 sub2api-web-simple-theme 的用户端界面。',
       ].join('\n'),

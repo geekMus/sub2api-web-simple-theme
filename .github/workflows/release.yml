@@ -303,9 +303,72 @@ jobs:
             echo "- **版本：** v${VERSION}"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # 演示站：发布成功后，用**同一个版本号**部署 GitHub Pages。
+  #
+  # 为什么不单独用 push 触发：演示站版本号来自 git tag，而 tag 是 publish 阶段
+  # 建 release 时才产生的。若与 release 并行启动，build-version.ts 的
+  # `git describe --tags` 读不到本次 tag，演示站会退化成 +dev。
+  # 放在这里用 APP_VERSION 显式传版本号，彻底消除竞态。
+  demo:
+    name: 部署演示站
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DEMO_BASE: /${{ github.event.repository.name }}/
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: 安装 Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 构建演示产物（子路径 + 演示数据）
+        env:
+          VITE_DEMO: '1'
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bun scripts/sync-attribution.ts
+          bunx vue-tsc --noEmit
+          bunx vite build --base "${DEMO_BASE}" --outDir dist --emptyOutDir
+          bun scripts/build-version.ts
+          # GitHub Pages 没有服务端 rewrite：深链接刷新会拿到 404，
+          # 复制一份 index.html 让 SPA 接管路由。
+          cp dist/index.html dist/404.html
+          echo "base=${DEMO_BASE}"
+          grep -o '"frontendVersion":[^,]*' dist/version.json
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - name: 发布到 GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
+
   report:
     name: 发布门槛
-    needs: [prepare, build, publish]
+    needs: [prepare, build, publish, demo]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -315,6 +378,7 @@ jobs:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
+          DEMO_RESULT: ${{ needs.demo.result }}
           PUBLISH_DECISION: ${{ needs.prepare.outputs.publish }}
           VERSION: ${{ needs.prepare.outputs.version }}
           REASON: ${{ needs.prepare.outputs.reason }}
@@ -326,6 +390,7 @@ jobs:
             echo "- **阶段 1（计算版本）：** ${PREPARE_RESULT}"
             echo "- **阶段 2（构建产物）：** ${BUILD_RESULT}"
             echo "- **阶段 3（发布）：** ${PUBLISH_RESULT}"
+            echo "- **阶段 4（演示站）：** ${DEMO_RESULT}"
             echo
             echo "- **本次版本：** v${VERSION:-（未计算）}"
             echo "- **发布判断：** ${REASON:-（无）}"
@@ -341,7 +406,12 @@ jobs:
               echo "::error::构建或发布阶段未成功。"
               exit 1
             fi
-            echo "已成功发布 v${VERSION}。"
+            # 演示站失败不回滚已发布的 Release，但要显式标红，避免无人察觉
+            if [[ "${DEMO_RESULT}" != "success" ]]; then
+              echo "::error::Release 已发布，但演示站部署未成功（${DEMO_RESULT}）。"
+              exit 1
+            fi
+            echo "已成功发布 v${VERSION}，演示站已更新。"
           else
             echo "本次不发版（${REASON:-未指定原因}）。"
           fi

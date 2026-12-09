@@ -13,7 +13,7 @@
 | 形态 | 纯静态 SPA，托管在 GitHub Pages 的**项目站点**（子路径 `/sub2api-web-simple-theme/`） |
 | 数据 | 浏览器内存（`src/upstream-ext/demo/**`），不连任何真实后端 |
 | 交互 | 可登录、可增删改 API 密钥、可兑换、可下单（都只改内存） |
-| 更新节奏 | 跟随 `main`：push 到 main 后由 `.github/workflows/demo.yml` 自动构建并部署 |
+| 更新节奏 | **与发版强绑定**：只在 `release.yml` 发布成功后部署，版本号直接取 release 算出的版本 |
 | 演示账号 | `demo@local.com` / `demo123`；登录页**默认已填好**，点一下「登录」即可（任意邮箱+6 位以上密码也能进） |
 
 演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
@@ -147,9 +147,13 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 
 ## 5. 部署
 
-工作流：[`.github/workflows/demo.yml`](../.github/workflows/demo.yml)
+工作流：[`.github/workflows/release.yml`](../.github/workflows/release.yml) 的 `demo` job
 
-- 触发：push 到 `main`，或手动 `workflow_dispatch`
+- 触发：**只有** `release.yml` 发布成功后（`needs: [prepare, publish]`）才执行，没有独立触发
+- **为什么不单独建工作流**：演示站版本号来自 git tag，而 tag 由 release 的「建草稿」步骤创建。
+  独立工作流与 release 并行启动时，`build-version.ts` 的 `git describe --tags` 读不到本次 tag，
+  演示站会退化成 `<上游版本>-<日期>+dev`。放在 release 里用 `APP_VERSION` 显式传版本号，彻底消除竞态。
+- 版本号三处一致：侧边栏底部、演示公告、`/version.json`，都等于本次 Release 的版本
 - 构建：`VITE_DEMO=1` + `--base /<repo>/`（命令行传参，**不改** `vite.config.ts` 与 `package.json`）
 - 产物：`dist/`，额外复制 `dist/404.html` 供 SPA 深链接回退
 - 部署：`actions/upload-pages-artifact` → `actions/deploy-pages`
@@ -178,5 +182,5 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 | `src/upstream-ext/demo/**` | 新增，可改（ext 区） |
 | `src/main.ts` | 加了一段条件动态导入（compose 区，可改） |
 | `src/vite-env.d.ts` | 补 `VITE_DEMO` 类型声明 |
-| `.github/workflows/demo.yml` | 新增工作流 |
+| `.github/workflows/release.yml` | 新增 `demo` job（部署演示站） |
 | `src/api/**`、`src/types/**`、`src/upstream/**`、`vite.config.ts`、`package.json` | **未改动** |
