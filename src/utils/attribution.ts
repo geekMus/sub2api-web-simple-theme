@@ -9,10 +9,11 @@
  *
  * 常量由 `scripts/sync-attribution.ts` 从 package.json / NOTICE / upstream.lock.json
  * 生成到 `attribution.generated.ts`，这里只负责运行时展示，避免多处硬编码。
- * 只用于两处不可见位置：
+ * 使用位置：
  * - `index.html` 的注释 / meta / body data 属性（构建产物同样保留）；
- * - 浏览器控制台启动 banner。
- * 不要把这些文案放进页面可见区域，避免影响用户界面。
+ * - 浏览器控制台启动 banner；
+ * - 首页页脚的仓库入口与演示站公告里的源码链接（只取 repository 字段，
+ *   用户自己部署时也指向本项目，不会暴露成私有地址）。
  */
 import { ATTRIBUTION } from './attribution.generated'
 
