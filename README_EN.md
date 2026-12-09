@@ -4,21 +4,18 @@
 
 **A minimalist, design-forward frontend theme built on top of the [sub2api](https://github.com/Wei-Shaw/sub2api) backend contract.**
 
+[![Live Demo](https://img.shields.io/badge/live%20demo-online-2ea44f?style=flat-square)](https://geekmus.github.io/sub2api-web-simple-theme/)
 [![License](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue?style=flat-square)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
 [![Upstream](https://img.shields.io/badge/upstream-sub2api%20v0.2.28-6b7280?style=flat-square)](https://github.com/Wei-Shaw/sub2api)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
+Tech stack: Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3
+
 [中文](README.md) | **English**
 
 </div>
-
-- **Frontend only**: no backend business logic, no proxying, no database — it only consumes `/api/v1`.
-- **Independently deployable**: the build output is static files; any static server plus a reverse proxy is enough.
-- **Traceable upstream**: versions look like `0.2.28-2026.12.08`, so you can tell at a glance which sub2api release it is based on.
-
-Tech stack: Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3.
 
 ---
 
@@ -26,6 +23,9 @@ Tech stack: Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1
 
 - **Admin console untouched**: end users see the Simple Theme implemented by this project; the admin console stays
   pixel-identical to upstream, with nothing trimmed.
+- **Frontend only**: no backend business logic, no proxying, no database — it only consumes `/api/v1`.
+- **Independently deployable**: the build output is static files; any static server plus a reverse proxy is enough.
+- **Traceable upstream**: versions look like `0.2.28-2026.12.08`, so you can tell at a glance which sub2api release it is based on.
 - **Accounts & keys**: one key calls every model the gateway exposes; keys support card / table views, groups,
   status filters, batch actions and quick import (Magpie / CC Switch); shareable usage-query links per key.
 - **Usage & observability**: dashboard (balance, today / total usage, model distribution, token trend, recent calls,
@@ -83,7 +83,7 @@ The first start downloads the dev-stack components (PostgreSQL, Redis, backend b
 > These three accounts **only exist in the local dev stack**, created by `scripts/devstack/seed-users.ts`.
 > Replace them with a real account system in production.
 
-Just want to look at the UI without a backend:
+Just want to look at the UI without a backend — run the local demo, or open the [live demo](https://geekmus.github.io/sub2api-web-simple-theme/) directly:
 
 ```bash
 bun run dev:demo     # in-browser memory data, resets on refresh
@@ -164,6 +164,8 @@ include any backend service. It is not affiliated with, or endorsed by, the
   from them are borne by the parties involved.
 - **Upstream copyright**: copyright of the upstream UI and kernel belongs to its authors;
   licensing and attribution follow [NOTICE](NOTICE).
+
+---
 
 ## Version & License
 

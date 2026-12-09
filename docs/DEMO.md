@@ -21,6 +21,32 @@
 已读状态记在 `localStorage`（键 `sub2api-demo:read-announcements`），刷新不会重弹，
 之后可在顶栏公告铃铛里随时回看。
 
+### 登录页预填
+
+演示站里登录页默认填好 `demo@local.com` / `demo123`，访客只需点「登录」。
+
+- 数据流向：`bootstrap.ts` 写 `window.__DEMO_CREDENTIALS__` → `src/theme/utils/demoLogin.ts` 读取 →
+  `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
+- 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
+- 演示环境里**无条件覆盖**两个字段：退出登录后再进登录页、或之前勾过「记住账号」，看到的
+  依然是填好的演示账号（不会出现「邮箱有值、密码为空」的半填状态）。
+- 预填只写内存里的表单，不写 `localStorage`；密码也从不落盘。
+
+### 首页页脚仓库入口
+
+演示站首页页脚在版权下方挂一个 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
+**只在演示构建出现**，开发环境与生产发布都没有：
+
+| 构建 | 判断 | 产物里有没有 |
+| --- | --- | --- |
+| `bun run dev:demo` / GitHub Pages | `import.meta.env.VITE_DEMO === '1'` | 有 |
+| `bun run dev`、`dev:web` | 同上，为 `undefined` | 没有 |
+| `bun run build`（发布） | 同上，为 `undefined` | 没有 |
+
+实现：`HomeView.vue` 的 `showRepoLink` 在构建期就是常量，非演示构建里 `DemoRepoLink` 恒为 `null`，
+`defineAsyncComponent` 的 `import()` 因此不会被引用 —— 组件、样式和 `GitHubMark` 图标都不会进普通产物
+（已在产物里确认：生产包无 `home-foot__repo`、无 `DemoRepoLink-*`、无 `GitHubMark-*`）。
+
 ---
 
 ## 2. 为什么这么做（而不是改 src/api）
@@ -105,32 +131,6 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 
 演示环境**不需要** `bun run dev`（那会起真实后端、PostgreSQL、Redis）。
 
-### 登录页预填
-
-演示站里登录页默认填好 `demo@local.com` / `demo123`，访客只需点「登录」。
-
-- 数据流向：`bootstrap.ts` 写 `window.__DEMO_CREDENTIALS__` → `src/theme/utils/demoLogin.ts` 读取 →
-  `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
-- 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
-- 演示环境里**无条件覆盖**两个字段：退出登录后再进登录页、或之前勾过「记住账号」，看到的
-  依然是填好的演示账号（不会出现「邮箱有值、密码为空」的半填状态）。
-- 预填只写内存里的表单，不写 `localStorage`；密码也从不落盘。
-
-### 首页页脚仓库入口
-
-演示站首页页脚在版权下方挂一个 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
-**只在演示构建出现**，开发环境与生产发布都没有：
-
-| 构建 | 判断 | 产物里有没有 |
-| --- | --- | --- |
-| `bun run dev:demo` / GitHub Pages | `import.meta.env.VITE_DEMO === '1'` | 有 |
-| `bun run dev`、`dev:web` | 同上，为 `undefined` | 没有 |
-| `bun run build`（发布） | 同上，为 `undefined` | 没有 |
-
-实现：`HomeView.vue` 的 `showRepoLink` 在构建期就是常量，非演示构建里 `DemoRepoLink` 恒为 `null`，
-`defineAsyncComponent` 的 `import()` 因此不会被引用 —— 组件、样式和 `GitHubMark` 图标都不会进普通产物
-（已用 `grep dist/assets` 验证：生产包无 `home-foot__repo`、无 `DemoRepoLink-*`、无 `GitHubMark-*`）。
-
 ### 验收脚本
 
 匿名页直接巡检（无需登录态）：
@@ -165,7 +165,7 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 | 401 会跳绝对路径 | `src/api/client.ts` 的 `window.location.href = '/login'` 在子路径下会跳丢；演示站**永不返回 401** |
 | **深链接的 HTTP 状态码是 404** | Pages 没有服务端 rewrite，深链接靠 `404.html` 兜底渲染，**页面正常显示但状态码是 404**。这是 GitHub Pages 的固有行为，不是故障；真实部署用 Nginx 的 `try_files` 就没有这个问题 |
 | 资源路径必须带 base 前缀 | 子路径部署时写死 `/xxx` 会解析到域名根而 404。站点图标这类运行时注入的地址要用 `${import.meta.env.BASE_URL}` 拼接（`site_logo` 已按此处理） |
-| 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已用 `ls dist/assets | grep bootstrap` 验证为 NONE） |
+| 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已在产物里确认没有 `bootstrap-*.js`） |
 | 数据不持久 | 刷新即重置，这是设计而非缺陷；只有公告「已读」落在 `localStorage`，否则说明公告每次刷新都会重弹 |
 | 管理端不可用 | 演示只覆盖用户端 |
 

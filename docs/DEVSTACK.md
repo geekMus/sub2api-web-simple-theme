@@ -137,6 +137,7 @@ bun run upstream:info                     # 当前版本与上游最新 tag
 - 初始化失败：查看 `.devstack/logs/backend.log`，重置后重跑。
 - 路径含非 ASCII 字符时 PostgreSQL 便携版无法初始化，请把项目移到纯 ASCII 路径。
 - 端口冲突：先确认占用进程，再用 `bun run devstack:stop` 停止本项目会话。
+
 ## 演示数据
 
 首次启动会为 **USD 演示用户**（`usd@local.com`）铺设一批真实用量：

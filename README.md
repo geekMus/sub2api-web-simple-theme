@@ -4,27 +4,27 @@
 
 **在 [sub2api](https://github.com/Wei-Shaw/sub2api) 后端契约之上的一层更有设计感的简约风纯前端主题。**
 
+[![Live Demo](https://img.shields.io/badge/live%20demo-online-2ea44f?style=flat-square)](https://geekmus.github.io/sub2api-web-simple-theme/)
 [![License](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue?style=flat-square)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
 [![Upstream](https://img.shields.io/badge/upstream-sub2api%20v0.2.28-6b7280?style=flat-square)](https://github.com/Wei-Shaw/sub2api)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
+技术栈：Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3
+
 **中文** | [English](README_EN.md)
 
 </div>
-
-- **纯前端**：不碰后端业务逻辑，不做代理、不写数据库，只消费 `/api/v1`。
-- **可独立部署**：构建产物是静态文件，任何静态服务器 + 反向代理即可上线。
-- **上游可追溯**：版本号形如 `0.2.28-2026.12.08`，一眼看出基于哪个 sub2api 上游。
-
-技术栈：Vue 3 + TypeScript + Vite 7 + Pinia + Tailwind CSS + Reka UI + Bun 1.3。
 
 ---
 
 ## 特性
 
 - **管理端零改动**：普通用户看到的是本项目实现的 Simple Theme；管理端逐像素保持上游原版，不做任何裁剪。
+- **纯前端**：不碰后端业务逻辑，不做代理、不写数据库，只消费 `/api/v1`。
+- **可独立部署**：构建产物是静态文件，任何静态服务器 + 反向代理即可上线。
+- **上游可追溯**：版本号形如 `0.2.28-2026.12.08`，一眼看出基于哪个 sub2api 上游。
 - **账户与密钥**：单密钥调用网关已接入的全部模型；密钥支持卡片 / 表格视图、分组、状态筛选、
   批量操作与快捷导入（Magpie / CC Switch）；可生成对外分享的用量查询链接。
 - **用量与观测**：仪表盘（余额、今日 / 累计用量、模型分布、Token 趋势、最近调用、渠道状态）；
@@ -79,7 +79,7 @@ bun run dev
 
 > 这三个账号**只存在于本地开发栈**，由 `scripts/devstack/seed-users.ts` 创建。部署到生产必须换成真实账号体系。
 
-只想看界面、不想起后端：
+只想看界面、不想起后端 —— 可以起本地演示站，也可以直接打开[在线演示](https://geekmus.github.io/sub2api-web-simple-theme/)：
 
 ```bash
 bun run dev:demo     # 浏览器内存数据，刷新即重置
@@ -153,6 +153,8 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
   以本项目名义或基于本项目开展的商业活动，与本项目及开发者无关；
   由此产生的一切纠纷、损失与法律责任，由实施方自行承担。
 - **上游版权**：上游 UI 与内核版权归其作者所有，授权与归属以 [NOTICE](NOTICE) 为准。
+
+---
 
 ## 版本与许可
 
