@@ -859,3 +859,93 @@ html:has(body .st-root) :where(
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* ============================================================================
+   表格固定列（横向滚动时始终可见）
+   ----------------------------------------------------------------------------
+   用法：给 th 加 .st-pin-end，给对应的 td 加 .st-pin-end + .st-pin-end--body。
+   表头单元格本身可能已经 sticky(top)，这里用 right 再叠一个方向即可共存。
+
+   为什么表头/表体分开：两者背景不同（表头 bg-soft、表体 bg），
+   且固定列必须有**不透明**背景，否则横向滚动时内容会透出来。
+   ========================================================================== */
+.st-pin-end {
+  position: sticky;
+  right: 0;
+  background: var(--st-bg-soft);
+  box-shadow: inset 1px 0 0 var(--st-line);
+  z-index: 3;
+}
+
+.st-pin-end--body {
+  background: var(--st-bg);
+  z-index: 1;
+}
+
+/* 行悬停/选中时固定列要跟着变色，否则视觉上会「断开」 */
+tr:hover > .st-pin-end--body {
+  background: var(--st-bg-soft);
+}
+
+/* ============================================================================
+   使用记录 · 明细弹层（Token 明细 / 费用明细）
+   ----------------------------------------------------------------------------
+   两个 Popover 共用：左列标签、右列数值，分隔线用 --st-line。
+   ========================================================================== */
+.ulog-pop {
+  z-index: 60;
+  min-width: 200px;
+  padding: 10px 12px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md);
+  background: var(--st-bg);
+  box-shadow: var(--st-shadow-2, var(--st-shadow-1));
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--st-ink);
+}
+
+.ulog-pop__title {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--st-ink-3);
+}
+
+.ulog-pop__rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.ulog-pop__rows--sep {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--st-line);
+}
+
+.ulog-pop__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ulog-pop__row dt {
+  color: var(--st-ink-2);
+  white-space: nowrap;
+}
+
+.ulog-pop__row dd {
+  margin: 0;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.ulog-pop__strong { color: var(--st-brand-text); }
+.ulog-pop__price { color: var(--st-brand-text); }
+.ulog-pop__tier { color: var(--st-brand-text); }
+.ulog-pop__mult { color: var(--st-warn, var(--st-ink)); }
+.ulog-pop__actual { color: var(--st-ok, var(--st-ink)); }

@@ -435,6 +435,7 @@ export default {
     resetNow: '现在',
     resetPending: '待刷新',
     accountMultiplier: '账号倍率',
+    rateMultiplier: '倍率',
     avgDuration: '平均耗时',
     inSelectedRange: '所选范围内',
     perRequest: '每次请求',

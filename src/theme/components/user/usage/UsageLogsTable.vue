@@ -89,7 +89,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="'ulog__th ulog__th--' + col.key"
+              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-end': col.key === 'cost' }]"
               :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
             >
               <button
@@ -108,7 +108,11 @@
         </thead>
         <tbody>
           <tr v-for="log in logs" :key="log.id" class="ulog__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, log)">
-            <td v-for="col in columns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+            <td
+              v-for="col in columns"
+              :key="col.key"
+              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-end st-pin-end--body': col.key === 'cost' }]"
+            >
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
                   <b class="st-num">{{ fmtDate(log.created_at) }}</b>
@@ -164,11 +168,17 @@
               </template>
 
               <template v-else-if="col.key === 'tokens'">
-                <UsageLogMetrics :log="log" kind="tokens" />
+                <div class="ulog__cell-with-info">
+                  <UsageLogMetrics :log="log" kind="tokens" />
+                  <UsageTokenPopover :log="log" />
+                </div>
               </template>
 
               <template v-else-if="col.key === 'cost'">
-                <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+                <div class="ulog__cell-with-info ulog__cell-with-info--end">
+                  <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+                  <UsageCostPopover :log="log" />
+                </div>
               </template>
 
               <template v-else-if="col.key === 'latency'">
@@ -203,6 +213,8 @@ import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UsageLogMetrics from './UsageLogMetrics.vue'
+import UsageTokenPopover from './UsageTokenPopover.vue'
+import UsageCostPopover from './UsageCostPopover.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 
 interface Column { key: string; label: string }
@@ -355,6 +367,35 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   border-bottom: 1px solid var(--st-line);
 }
 .ulog__th--cost { text-align: right; }
+
+/* 单元格内「内容 + 明细入口」：入口靠右、垂直居中，不撑高行高 */
+.ulog__cell-with-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ulog__cell-with-info--end { justify-content: flex-end; }
+.ulog__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--st-r-sm, 4px);
+  background: none;
+  color: var(--st-ink-3);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.ulog__row:hover .ulog__info { opacity: 1; }
+.ulog__info:hover,
+.ulog__info[data-state='open'] { opacity: 1; color: var(--st-brand-text); }
+.ulog__info:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; opacity: 1; }
 
 .ulog__sort {
   display: inline-flex; align-items: center; gap: 4px;

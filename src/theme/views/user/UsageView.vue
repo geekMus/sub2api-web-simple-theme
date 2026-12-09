@@ -995,6 +995,9 @@ const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'endpoint']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
 const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v4'].join('-')
 
+/* 费用列固定在表格最右侧（横向滚动时始终可见），因此不参与「显示字段」开关。 */
+const PINNED_COLUMNS = ['cost']
+
 /* 列定义顺序供表格、加载骨架和字段菜单共用。 */
 const allColumns = computed<Column[]>(() => [
   { key: 'created_at', label: t('usage.time'), sortable: true },
@@ -1005,15 +1008,17 @@ const allColumns = computed<Column[]>(() => [
   { key: 'ip_address', label: 'IP', sortable: false },
   { key: 'tokens', label: t('usage.tokens'), sortable: false },
   { key: 'latency', label: t('usage.latency'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
   { key: 'stream', label: t('usage.type'), sortable: false },
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
   { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
+  { key: 'cost', label: t('usage.cost'), sortable: false },
 ])
 
 const hiddenColumns = reactive<Set<string>>(new Set())
-const toggleableColumns = computed(() => allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key)))
+const toggleableColumns = computed(() =>
+  allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key) && !PINNED_COLUMNS.includes(col.key))
+)
 const visibleColumns = computed(() =>
   allColumns.value.filter((col) => ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key))
 )
