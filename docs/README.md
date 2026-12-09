@@ -2,7 +2,7 @@
 
 本目录所有文档的一览。
 
-- 第一次接触项目：读根目录 [README](../README.md)（[中文](../README_CN.md)）。
+- 第一次接触项目：读根目录 [README](../README.md)（[English](../README_EN.md)）。
 - 要改代码：从 [DEVELOPMENT.md](./DEVELOPMENT.md) 开始。
 - 要部署上线：直接看 [DEPLOY.md](./DEPLOY.md)。
 

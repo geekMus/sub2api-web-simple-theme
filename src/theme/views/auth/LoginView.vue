@@ -209,6 +209,7 @@ import type {
 } from '@/types'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateReferralCodes } from '@/utils/oauthAffiliate'
+import { readDemoLoginCredentials } from '@/theme/utils/demoLogin'
 
 const { t } = useI18n()
 const { c } = useAuthCopy()
@@ -293,6 +294,22 @@ const formData = reactive({
 const REMEMBER_EMAIL_KEY = 'st-login-remember-email'
 const rememberAccount = ref(false)
 
+/**
+ * 演示站：把演示账号填进表单，访客只需点「登录」。
+ *
+ * 非演示环境 readDemoLoginCredentials() 返回 null，这里什么都不做。
+ * 演示环境里**无条件覆盖**两个字段：
+ * - 退出登录后再进登录页，仍然是预填好的（这正是演示站要的效果）；
+ * - 不会因为「记住账号」留下的旧邮箱而只填一半（邮箱有值、密码空）。
+ *   演示站里没有真实账号，「记住账号」的旧值没有保留价值。
+ */
+function prefillDemoCredentials(): void {
+  const demo = readDemoLoginCredentials()
+  if (!demo) return
+  formData.email = demo.email
+  formData.password = demo.password
+}
+
 function loadRememberedEmail(): void {
   try {
     const stored = localStorage.getItem(REMEMBER_EMAIL_KEY)
@@ -366,6 +383,7 @@ watch(validationToastMessage, (value, previousValue) => {
 
 onMounted(async () => {
   loadRememberedEmail()
+  prefillDemoCredentials()
 
   const expiredFlag = sessionStorage.getItem('auth_expired')
   if (expiredFlag) {

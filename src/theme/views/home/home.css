@@ -407,8 +407,16 @@ html.dark .fin {
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
 
-/* 底部版权：正常信息，居中一行 */
-.home-foot { border-top: 1px solid var(--st-line); padding-block: 16px; text-align: center; }
+/* 底部版权：正常信息，居中一行。
+   演示构建会在下方追加仓库入口（样式随 ./DemoRepoLink.vue 走，不进普通产物）。 */
+.home-foot {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--st-line);
+  padding-block: 18px;
+  text-align: center;
+}
 .home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
 
 @media (max-width: 1023px) {

@@ -24,6 +24,8 @@ import type {
   UserSubscription,
   UsageLog,
 } from '@/types'
+// 仓库地址不写第二份：直接取归属信息里的常量，公告里的链接与首页页脚同源。
+import { ATTRIBUTION } from '@/utils/attribution'
 
 /** 演示账号（只存在于浏览器内存） */
 export const DEMO_EMAIL = 'demo@local.com'
@@ -466,8 +468,14 @@ export function makeAnnouncements(): UserAnnouncement[] {
     {
       id: 12,
       title: '演示站说明',
-      content:
-        '这是一个只跑在浏览器内存里的演示站：所有数据都是假的，刷新页面会回到初始状态。\n\n它展示的是 sub2api-web-simple-theme 的用户端界面，不连接任何真实后端。',
+      content: [
+        '这是一个只跑在浏览器内存里的演示站：所有数据都是假的，刷新页面会回到初始状态，不连接任何真实后端。',
+        '',
+        '- 演示账号：' + DEMO_EMAIL + ' / ' + DEMO_PASSWORD,
+        '- 源码仓库：[' + ATTRIBUTION.name + '](' + ATTRIBUTION.repository + ')',
+        '',
+        '它展示的是 sub2api-web-simple-theme 的用户端界面。',
+      ].join('\n'),
       notify_mode: 'popup',
       starts_at: iso(1),
       created_at: iso(1),
@@ -521,9 +529,38 @@ export function makeSubscriptionProgress(): SubscriptionProgress[] {
   ]
 }
 
-/** 演示公告已读状态（内存里记哪些已读） */
+/**
+ * 公告已读状态的本地存储键。
+ *
+ * 演示站刷新即重置，唯独「已读」要跨刷新记住：否则每刷新一次，
+ * 「演示站说明」就会再弹一次，把演示页面挡住。
+ */
+const READ_ANNOUNCEMENT_STORAGE_KEY = 'sub2api-demo:read-announcements'
+
+/** 演示公告已读状态（读 localStorage，保证同一浏览器只弹一次） */
 export function makeReadAnnouncementIds(): Set<number> {
-  return new Set<number>()
+  if (typeof window === 'undefined') return new Set<number>()
+  try {
+    const raw = window.localStorage.getItem(READ_ANNOUNCEMENT_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    if (!Array.isArray(parsed)) return new Set<number>()
+    return new Set(parsed.filter((id): id is number => typeof id === 'number'))
+  } catch {
+    // 隐私模式等场景读不到 localStorage：退化成「刷新后重弹」，不影响页面
+    return new Set<number>()
+  }
+}
+
+/** 记住一条已读公告（写 localStorage；写失败只影响「不再重弹」，不影响演示） */
+export function rememberReadAnnouncementId(id: number): void {
+  if (typeof window === 'undefined') return
+  try {
+    const ids = makeReadAnnouncementIds()
+    ids.add(id)
+    window.localStorage.setItem(READ_ANNOUNCEMENT_STORAGE_KEY, JSON.stringify([...ids]))
+  } catch {
+    /* 忽略：存储不可用时公告会再弹一次，属于可接受降级 */
+  }
 }
 
 /** 演示用量统计（供 /usage/stats 用，按日期范围粗算） */

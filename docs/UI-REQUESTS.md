@@ -55,7 +55,6 @@
 - 现状替代方案：无，缺类型会退化成默认图标
 - 状态：已支持（类型补在 `src/types/index.ts`）
 
-
 ## 2026-12-05 `PublicSettings` 购买订阅开关
 
 - 页面/组件：充值中心、订阅入口（`src/utils/siteBillingMode.ts`、`src/upstream-ext/payment/PaymentView.vue`）

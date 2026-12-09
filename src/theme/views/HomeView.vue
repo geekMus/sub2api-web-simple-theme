@@ -161,8 +161,10 @@
           </div>
           </div>
         </div>
+        <!-- 页脚：版权一行；仓库入口只在演示构建里异步加载（见 DemoRepoLink） -->
         <footer class="home-foot">
           <p class="home-foot__copy">© {{ new Date().getFullYear() }} {{ siteName }}</p>
+          <component :is="DemoRepoLink" v-if="showRepoLink" />
         </footer>
       </section>
     </div>
@@ -170,7 +172,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useUserPalette } from '@/theme/components/shell/userPalette'
@@ -217,6 +219,17 @@ const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.is
 // 未登录默认进登录页（与顶栏一致），需要注册的入口在登录页内
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
 const siteName = computed(() => appStore.siteName || 'Sub2API')
+/**
+ * 页脚仓库入口只在**演示站**展示（GitHub Pages live demo 与 `bun run dev:demo`）。
+ *
+ * VITE_DEMO 由 vite.config.ts 在构建期 define 成字面量：演示构建是 '1'，
+ * 开发与发布构建是 undefined，所以非演示构建里连这个异步组件都不会被引用，
+ * 产物中既没有它的模板，也没有它的样式与 GitHub 图标。
+ */
+const showRepoLink = import.meta.env.VITE_DEMO === '1'
+const DemoRepoLink = showRepoLink
+  ? defineAsyncComponent(() => import('./home/DemoRepoLink.vue'))
+  : null
 /** 首屏事实标签：数字 + 说明，替代原先的标签行与数据条 */
 const facts = computed(() => [
   { num: '3', label: c('home.statProtocols') },

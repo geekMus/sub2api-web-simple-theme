@@ -14,9 +14,38 @@
 | 数据 | 浏览器内存（`src/upstream-ext/demo/**`），不连任何真实后端 |
 | 交互 | 可登录、可增删改 API 密钥、可兑换、可下单（都只改内存） |
 | 更新节奏 | 跟随 `main`：push 到 main 后由 `.github/workflows/demo.yml` 自动构建并部署 |
-| 演示账号 | `demo@local.com` / `demo123`（登录页任意邮箱+6 位以上密码也能进） |
+| 演示账号 | `demo@local.com` / `demo123`；登录页**默认已填好**，点一下「登录」即可（任意邮箱+6 位以上密码也能进） |
 
-演示站底部常驻一条提示条，明确「数据只在浏览器内存、刷新重置」。
+演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
+[源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。该公告**每个浏览器只弹一次**——
+已读状态记在 `localStorage`（键 `sub2api-demo:read-announcements`），刷新不会重弹，
+之后可在顶栏公告铃铛里随时回看。
+
+### 登录页预填
+
+演示站里登录页默认填好 `demo@local.com` / `demo123`，访客只需点「登录」。
+
+- 数据流向：`bootstrap.ts` 写 `window.__DEMO_CREDENTIALS__` → `src/theme/utils/demoLogin.ts` 读取 →
+  `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
+- 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
+- 演示环境里**无条件覆盖**两个字段：退出登录后再进登录页、或之前勾过「记住账号」，看到的
+  依然是填好的演示账号（不会出现「邮箱有值、密码为空」的半填状态）。
+- 预填只写内存里的表单，不写 `localStorage`；密码也从不落盘。
+
+### 首页页脚仓库入口
+
+演示站首页页脚在版权下方挂一个 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
+**只在演示构建出现**，开发环境与生产发布都没有：
+
+| 构建 | 判断 | 产物里有没有 |
+| --- | --- | --- |
+| `bun run dev:demo` / GitHub Pages | `import.meta.env.VITE_DEMO === '1'` | 有 |
+| `bun run dev`、`dev:web` | 同上，为 `undefined` | 没有 |
+| `bun run build`（发布） | 同上，为 `undefined` | 没有 |
+
+实现：`HomeView.vue` 的 `showRepoLink` 在构建期就是常量，非演示构建里 `DemoRepoLink` 恒为 `null`，
+`defineAsyncComponent` 的 `import()` 因此不会被引用 —— 组件、样式和 `GitHubMark` 图标都不会进普通产物
+（已在产物里确认：生产包无 `home-foot__repo`、无 `DemoRepoLink-*`、无 `GitHubMark-*`）。
 
 ---
 
@@ -32,7 +61,8 @@ src/main.ts（compose 区）
             ├─ axios.defaults.adapter = demoAdapter       // 全局默认（tokenRefresh 直接用 axios）
             ├─ axios.create 包装                          // 之后创建的实例
             ├─ window.__APP_CONFIG__ = 演示公开配置        // 首屏不请求、不闪
-            └─ 底部演示提示条
+            ├─ window.__DEMO_CREDENTIALS__ = 演示账号      // 登录页据此预填
+            └─ （不挂底部提示条，说明走「演示站说明」公告）
 ```
 
 axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截器、`{code,data}` 拆包、401 刷新这些逻辑全部照常，所以**页面代码一行都不用改**。
@@ -43,11 +73,12 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 
 | 文件 | 作用 |
 | --- | --- |
-| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置、挂提示条 |
+| `src/upstream-ext/demo/bootstrap.ts` | 安装器：替换 adapter、注入公开配置与演示账号（`window.__DEMO_CREDENTIALS__`） |
 | `src/upstream-ext/demo/adapter.ts` | 传输层：拼 URL、信封、错误与取消语义 |
 | `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
 | `src/upstream-ext/demo/fetch-shim.ts` | 接管**绕过 axios 的原生 fetch**：`/v1/**` 与 `/api/v1/pages/**` |
 | `src/upstream-ext/demo/data.ts` | 种子数据：用户、密钥、用量、订阅、公告、分组 |
+| `src/theme/utils/demoLogin.ts` | 读取 `window.__DEMO_CREDENTIALS__`，供登录页预填 |
 
 ---
 
@@ -134,8 +165,8 @@ bun scripts/dev/verify.ts '/home,/login' --themes=light --sizes=1440x900
 | 401 会跳绝对路径 | `src/api/client.ts` 的 `window.location.href = '/login'` 在子路径下会跳丢；演示站**永不返回 401** |
 | **深链接的 HTTP 状态码是 404** | Pages 没有服务端 rewrite，深链接靠 `404.html` 兜底渲染，**页面正常显示但状态码是 404**。这是 GitHub Pages 的固有行为，不是故障；真实部署用 Nginx 的 `try_files` 就没有这个问题 |
 | 资源路径必须带 base 前缀 | 子路径部署时写死 `/xxx` 会解析到域名根而 404。站点图标这类运行时注入的地址要用 `${import.meta.env.BASE_URL}` 拼接（`site_logo` 已按此处理） |
-| 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已用 `ls dist/assets | grep bootstrap` 验证为 NONE） |
-| 数据不持久 | 刷新即重置，这是设计而非缺陷 |
+| 生产包体积 | demo 代码单独成 chunk（`bootstrap-*.js`），生产构建不含它（已在产物里确认没有 `bootstrap-*.js`） |
+| 数据不持久 | 刷新即重置，这是设计而非缺陷；只有公告「已读」落在 `localStorage`，否则说明公告每次刷新都会重弹 |
 | 管理端不可用 | 演示只覆盖用户端 |
 
 ---

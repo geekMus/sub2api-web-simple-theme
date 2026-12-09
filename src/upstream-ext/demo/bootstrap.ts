@@ -10,11 +10,15 @@
  *      （tokenRefresh 里直接 import 的 axios），并接管之后 create 出来的实例；
  *      src/api/** 一行都不用改；
  *   2. 预置 window.__APP_CONFIG__，让首屏直接拿到公开配置，不闪、不发请求；
- *   3. 底部挂一条「演示数据」提示，说明数据只在浏览器内存里、刷新重置。
+ *   3. 把演示账号挂到 window.__DEMO_CREDENTIALS__，登录页据此预填表单
+ *      （读取方见 src/theme/utils/demoLogin.ts）。
+ *
+ * 不在页面底部挂常驻提示条：演示说明统一交给「演示站说明」公告，
+ * 那条公告每个浏览器只弹一次（已读状态落在 localStorage，见 ./data.ts）。
  */
 import axios from 'axios'
 import { apiClient } from '@/api/client'
-import { DEMO_SETTINGS } from './data'
+import { DEMO_EMAIL, DEMO_PASSWORD, DEMO_SETTINGS } from './data'
 import { handleDemoRequest } from './handlers'
 import { createDemoAdapter, type DemoRequest } from './adapter'
 import { installFetchShim } from './fetch-shim'
@@ -34,7 +38,7 @@ function resolveOrFallback(request: DemoRequest): unknown {
   return isCollection ? { items: [], total: 0, page: 1, page_size: 20, pages: 1 } : {}
 }
 
-/** 安装演示环境：替换 adapter、注入公开配置、挂提示条 */
+/** 安装演示环境：替换 adapter、注入公开配置 */
 export function installDemo(): void {
   if (installed) return
   installed = true
@@ -61,36 +65,6 @@ export function installDemo(): void {
   // 3) 公开配置：首屏同步可用，不触发 /settings/public 请求
   window.__APP_CONFIG__ = { ...DEMO_SETTINGS }
 
-  // 4) 提示条：等 DOM 就绪再插，避免和 Vue 挂载抢节点
-  const mountBanner = () => {
-    if (document.getElementById('demo-banner')) return
-    const banner = document.createElement('div')
-    banner.id = 'demo-banner'
-    banner.setAttribute('role', 'note')
-    banner.textContent =
-      '演示站：数据只存在于浏览器内存，刷新即重置；不连接任何真实后端。演示账号 demo@local.com / demo123'
-    banner.style.cssText = [
-      'position:fixed',
-      'left:50%',
-      'bottom:14px',
-      'transform:translateX(-50%)',
-      'z-index:2147483000',
-      'max-width:calc(100vw - 24px)',
-      'padding:8px 14px',
-      'border-radius:999px',
-      'border:1px solid rgba(120,120,140,.35)',
-      'background:rgba(20,20,26,.86)',
-      'color:#f2f3f7',
-      'font:12px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif',
-      'text-align:center',
-      'pointer-events:none',
-      'box-shadow:0 6px 24px rgba(0,0,0,.28)',
-    ].join(';')
-    document.body.appendChild(banner)
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountBanner, { once: true })
-  } else {
-    mountBanner()
-  }
+  // 4) 演示账号：登录页读取后预填邮箱与密码，访客只需点「登录」
+  window.__DEMO_CREDENTIALS__ = { email: DEMO_EMAIL, password: DEMO_PASSWORD }
 }

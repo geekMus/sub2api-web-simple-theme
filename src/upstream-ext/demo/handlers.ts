@@ -27,7 +27,9 @@ import {
   makeSubscriptionProgress,
   makeSubscriptions,
   makeUsageLogs,
+  makeReadAnnouncementIds,
   makeUser,
+  rememberReadAnnouncementId,
   ymd,
 } from './data'
 
@@ -47,7 +49,8 @@ const state: DemoState = {
   keys: makeKeys(),
   usageLogs: makeUsageLogs(),
   announcements: makeAnnouncements(),
-  readAnnouncementIds: new Set<number>(),
+  // 已读状态从 localStorage 恢复：刷新后「演示站说明」不再重复弹出
+  readAnnouncementIds: makeReadAnnouncementIds(),
   subscriptions: makeSubscriptions(),
   nextKeyId: 200,
 }
@@ -876,7 +879,10 @@ export function handleDemoRequest(request: DemoRequest): unknown {
   }
   const readMatch = /^\/announcements\/(\d+)\/read$/.exec(p)
   if (readMatch) {
-    state.readAnnouncementIds.add(Number(readMatch[1]))
+    const id = Number(readMatch[1])
+    state.readAnnouncementIds.add(id)
+    // 已读状态写进 localStorage：演示站刷新即重置，但公告只该弹一次
+    rememberReadAnnouncementId(id)
     return { message: 'ok' }
   }
 
