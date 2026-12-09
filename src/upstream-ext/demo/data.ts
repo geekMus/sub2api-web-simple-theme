@@ -569,34 +569,36 @@ export function makeSubscriptionProgress(): SubscriptionProgress[] {
 }
 
 /**
- * 公告已读状态的本地存储键。
+ * 公告已读状态的存储键。
  *
- * 演示站刷新即重置，唯独「已读」要跨刷新记住：否则每刷新一次，
- * 「演示站说明」就会再弹一次，把演示页面挡住。
+ * 用 sessionStorage 而不是 localStorage，语义正好是想要的：
+ *   - 同一标签页内刷新：sessionStorage 保留 → 不再重复弹，不挡演示；
+ *   - 新开标签页 / 新窗口进来：sessionStorage 是全新的 → 再弹一次。
+ * 换句话说「每次进入站点弹一次」，而不是「这个浏览器只弹一次」。
  */
 const READ_ANNOUNCEMENT_STORAGE_KEY = 'sub2api-demo:read-announcements'
 
-/** 演示公告已读状态（读 localStorage，保证同一浏览器只弹一次） */
+/** 演示公告已读状态（读 sessionStorage，同一标签页内只弹一次） */
 export function makeReadAnnouncementIds(): Set<number> {
   if (typeof window === 'undefined') return new Set<number>()
   try {
-    const raw = window.localStorage.getItem(READ_ANNOUNCEMENT_STORAGE_KEY)
+    const raw = window.sessionStorage.getItem(READ_ANNOUNCEMENT_STORAGE_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : []
     if (!Array.isArray(parsed)) return new Set<number>()
     return new Set(parsed.filter((id): id is number => typeof id === 'number'))
   } catch {
-    // 隐私模式等场景读不到 localStorage：退化成「刷新后重弹」，不影响页面
+    // 隐私模式等场景读不到 sessionStorage：退化成「刷新后重弹」，不影响页面
     return new Set<number>()
   }
 }
 
-/** 记住一条已读公告（写 localStorage；写失败只影响「不再重弹」，不影响演示） */
+/** 记住一条已读公告（写 sessionStorage；写失败只影响「不再重弹」，不影响演示） */
 export function rememberReadAnnouncementId(id: number): void {
   if (typeof window === 'undefined') return
   try {
     const ids = makeReadAnnouncementIds()
     ids.add(id)
-    window.localStorage.setItem(READ_ANNOUNCEMENT_STORAGE_KEY, JSON.stringify([...ids]))
+    window.sessionStorage.setItem(READ_ANNOUNCEMENT_STORAGE_KEY, JSON.stringify([...ids]))
   } catch {
     /* 忽略：存储不可用时公告会再弹一次，属于可接受降级 */
   }

@@ -9,7 +9,8 @@
  *   - 认不出的路径一律返回空壳（列表给分页壳、对象给 {}），保证任何漏网页面都不白屏；
  *   - 不返回 401：client.ts 里 401 会 window.location.href = '/login'（绝对路径），
  *     在 GitHub Pages 子路径下会跳丢，所以演示站永远认为「已登录」；
- *   - 登录接受任意邮箱/密码，方便访客随手点进来。
+ *   - 登录只接受演示账号（登录页已预填，访客点一下即可），
+ *     输错时返回 400 并把错误显示在登录框上，与真实站点行为一致。
  */
 import type { ApiKey, User, UserAnnouncement, UserSubscription } from '@/types'
 import { DemoHttpError, type DemoRequest } from './adapter'
@@ -549,9 +550,16 @@ export function handleDemoRequest(request: DemoRequest): unknown {
   // ==================== 鉴权 ====================
   if (p === '/auth/login' && method === 'POST') {
     const input = asRecord(body)
-    // 演示站：任意邮箱密码都能进；给个提示用的固定账号
-    if (str(input.email) === '' || str(input.password) === '') {
+    const email = str(input.email).trim().toLowerCase()
+    const password = str(input.password)
+    if (email === '' || password === '') {
       throw new DemoHttpError(400, '请填写邮箱和密码', 'INVALID_CREDENTIALS')
+    }
+    // 只接受演示账号，行为与真实站点一致（登录页已预填，访客点一下即可）。
+    // 用 400 而不是 401：401 会触发 client.ts 的 window.location.href = '/login'，
+    // 在 GitHub Pages 子路径下会跳丢；400 只会把错误显示在登录框上。
+    if (email !== DEMO_EMAIL || password !== DEMO_PASSWORD) {
+      throw new DemoHttpError(400, '邮箱或密码错误（演示账号见登录页提示）', 'INVALID_CREDENTIALS')
     }
     return authResponse()
   }
