@@ -42,6 +42,7 @@ bun run dev
 
 | 命令 | 作用 |
 | --- | --- |
+| `bun run devstack` | 子命令入口（等同 `devstack --help`） |
 | `bun run devstack:status` | 服务状态、组件检测、下载源 |
 | `bun run devstack:stop` | 优雅停止当前会话 |
 | `bun run devstack:reset` | 清空数据库与后端数据，保留二进制 |
@@ -96,7 +97,9 @@ bun run typecheck
 | `bun run check:scrollbars` | 改滚动条相关样式 |
 | `bun run check:i18n` | 改文案或语言包 |
 | `bun run check:deps` | 增删依赖（空置依赖报错） |
+| `bun run check:workflows` | 改 `.github/workflows/**`（action 版本） |
 | `bun run attribution:check` | 改包名、许可证、上游锁文件 |
+| `bun run typecheck:scripts` | 只改 `scripts/**` 时可替代全量 typecheck |
 
 本项目**不写单元测试**，不要引入测试框架。CI（`.github/workflows/quality-checks.yml`）在 push 到 `dev` 与 PR 时跑全部闸门。
 
