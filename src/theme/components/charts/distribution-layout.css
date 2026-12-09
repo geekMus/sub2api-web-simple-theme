@@ -104,12 +104,26 @@
 }
 .st-root .distribution-table > tbody > tr.distribution-row > td:first-child { border-radius: 10px 0 0 10px; }
 .st-root .distribution-table > tbody > tr.distribution-row > td:last-child { border-radius: 0 10px 10px 0; }
-/* 首列吸左：表体横向滚动时名称列保持可见；表头同列由 JS 宽度对齐，不需要 sticky */
+/* 首列吸左：表体横向滚动时名称列保持可见；表头同列由 JS 宽度对齐，不需要 sticky。
+   左列被压住时会盖住右侧内容，用 ::after 在它右边缘投一条横向渐变，
+   提示「这边还有内容」，与使用记录表固定列的阴影保持同一套视觉语言。
+   渐变用 --st-pin-shadow 令牌，亮暗两套自动跟随。 */
 .st-root .distribution-table > tbody > tr > :first-child {
   position: sticky;
   left: 0;
   z-index: 3;
   text-align: start;
+  /* 阴影伪元素以本单元格为定位上下文 */
+  isolation: isolate;
+}
+.st-root .distribution-table > tbody > tr > :first-child::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  width: 14px;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--st-pin-shadow), transparent);
 }
 /* 表头首列也吸左，才能与表体首列（sticky）逐像素对齐 */
 .st-root .distribution-table > thead > tr > :first-child {
