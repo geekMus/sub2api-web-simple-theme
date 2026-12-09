@@ -517,7 +517,13 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__tag--reason { margin-left: 6px; }
 
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
-.ulog__cost { font-weight: 600; }
+/* 费用：绿色，与「这是花了多少钱」的语义一致（上游 UsageTable 也是 text-green）。
+   用 .ulog__td--cost 提高权重，压过 .ulog__td 的 color: var(--st-ink)。 */
+.ulog__cost {
+  font-weight: 600;
+  color: var(--st-ok);
+}
+.ulog__td--cost .ulog__cost { color: var(--st-ok); }
 
 /* 长上下文计费标记：贴费用旁边的小琥珀色标签，hover 显示说明。
    与上游 UsageTable 的 long-context-billing-marker 同一语义。 */

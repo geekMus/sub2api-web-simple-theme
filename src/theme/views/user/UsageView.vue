@@ -247,7 +247,7 @@
           </div>
 
           <!-- 明细表：骨架与真实表格共用同一个容器，数据到达后原地替换，避免整块跳动 -->
-          <div v-else class="logs" :aria-busy="showLogsSkeleton">
+          <div v-else class="logs" :aria-busy="showLogsSkeleton" :class="{ 'logs--paging': pagingLogs }">
             <div v-if="showLogsSkeleton" class="ulog-sk" aria-hidden="true">
               <!-- 真实表格在有 IP 时会出现「批量获取归属地」工具条，骨架照它的高度留位 -->
               <div class="ulog-sk__geo">
@@ -292,27 +292,31 @@
               </div>
             </div>
 
-            <UsageLogsTable
-              v-else
-              :logs="usageLogs"
-              :columns="visibleColumns"
-              :time-sort-order="sortState.sort_order"
-              @toggle-time-sort="toggleTimeSort"
-              @ipGeoBatchFailed="handleIpGeoBatchFailed"
-              @row-context-menu="openLogContextMenu"
-            >
-              <template v-if="pagination.total > 0" #footer>
-                <div class="logs__pager">
-                  <Pagination
-                    :page="pagination.page"
-                    :total="pagination.total"
-                    :page-size="pagination.page_size"
-                    @update:page="handlePageChange"
-                    @update:pageSize="handlePageSizeChange"
-                  />
-                </div>
-              </template>
-            </UsageLogsTable>
+            <template v-else>
+              <div v-if="pagingLogs" class="logs__loading" role="status" :aria-label="t('common.loading')">
+                <span class="logs__spinner" aria-hidden="true"></span>
+              </div>
+              <UsageLogsTable
+                :logs="usageLogs"
+                :columns="visibleColumns"
+                :time-sort-order="sortState.sort_order"
+                @toggle-time-sort="toggleTimeSort"
+                @ipGeoBatchFailed="handleIpGeoBatchFailed"
+                @row-context-menu="openLogContextMenu"
+              >
+                <template v-if="pagination.total > 0" #footer>
+                  <div class="logs__pager">
+                    <Pagination
+                      :page="pagination.page"
+                      :total="pagination.total"
+                      :page-size="pagination.page_size"
+                      @update:page="handlePageChange"
+                      @update:pageSize="handlePageSizeChange"
+                    />
+                  </div>
+                </template>
+              </UsageLogsTable>
+            </template>
           </div>
         </template>
 
@@ -431,7 +435,14 @@ function fmtCompact(value: number | null | undefined): string {
 const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value)
 
 /** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
+/**
+ * 首次加载：整块换成骨架屏。
+ * 翻页/换筛选：保留旧表格但加遮罩（见 pagingLogs），避免整片闪白。
+ */
 const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length === 0)
+
+/** 已有数据时的加载（翻页、改筛选）：表格上方盖一层半透明遮罩 + 转圈 */
+const pagingLogs = computed(() => loading.value && usageLogs.value.length > 0)
 
 const summaryCards = computed(() => {
   const stats = usageStats.value
@@ -1372,6 +1383,34 @@ onUnmounted(() => {
      整行高出 16px，和下一行的模型分布对不齐。 */
   .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: 176px; min-height: 0; }
 }
+/* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
+   首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
+   否则点了翻页表格毫无反应，看不出请求正在进行。 */
+.logs { position: relative; }
+.logs__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: var(--st-r-lg);
+  background: color-mix(in srgb, var(--st-bg) 55%, transparent);
+  backdrop-filter: blur(1px);
+  pointer-events: none;
+}
+.logs__spinner {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--st-line-2);
+  border-top-color: var(--st-brand-text);
+  border-radius: 50%;
+  animation: logs-spin 0.7s linear infinite;
+}
+@keyframes logs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .logs__spinner { animation-duration: 2s; }
+}
+
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 /* 浮层根节点 Teleport 到 body，结构样式需要全局选择器；Reka 负责视口避让 */
