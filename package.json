@@ -15,9 +15,9 @@
   },
   "scripts": {
     "dev": "bun scripts/devstack/run.ts",
-    "dev:web": "bun scripts/devstack/run.ts --frontend-only",
+    "dev:web": "vite",
     "dev:backend": "bun scripts/devstack/run.ts --backend-only",
-    "dev:demo": "bun scripts/dev/demo.ts",
+    "dev:demo": "VITE_DEMO=1 vite",
     "dev:reset": "bun scripts/dev/dev-reset.ts",
     "devstack": "bun scripts/devstack/index.ts",
     "devstack:status": "bun scripts/devstack/index.ts status",

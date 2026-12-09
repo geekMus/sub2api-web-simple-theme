@@ -276,29 +276,14 @@ export default defineConfig(() => {
           './src/theme/views/HomeView.vue',
         ],
       },
-      // 某些编辑工具会写原子替换临时目录，chokidar 监听它会 EBUSY 崩掉 dev server
       watch: {
         /**
-         * 编辑器「原子替换」保存的兼容处理。
+         * 只排除「监听了会让 dev server 崩掉」的目录，其余全部走 Vite 默认行为。
          *
-         * 很多编辑器/工具保存文件时不是就地写入，而是「写临时文件 → rename 覆盖」。
-         * rename 之后原 inode 消失，chokidar 在 Windows 上会把它看成「删除 + 新增」，
-         * Vite 因此漏掉 change 事件 —— 表现就是「改了代码页面没变，重启才生效」。
-         *
-         * chokidar 自带的 `atomic` 就是为这件事设计的：把 unlink 事件延迟 ~100ms，
-         * 如果紧接着来了 add 事件，就合并成一次 change 派发。
-         * 它**默认开启**，但条件是 `!usePolling && !useFsEvents` ——
-         * 所以这里绝不能开 usePolling，否则等于亲手关掉正确的修复机制。
-         * （usePolling 是 WSL2 场景的官方兜底方案，代价是持续高 CPU，本项目用不到。）
-         *
-         * awaitWriteFinish 再兜一层：等文件大小稳定后再派发，避免读到写了一半的内容。
-         * 阈值取 80ms，比 chokidar 默认的 2000ms 短得多，不会拖慢热更新手感。
+         * 不要在这里加 usePolling：它是 WSL2 的兜底方案，代价是持续高 CPU；
+         * 也不要加 atomic / awaitWriteFinish，chokidar 默认已经处理编辑器原子替换，
+         * 叠加这些选项反而会把连续保存的事件攒批，让热更新慢一拍。
          */
-        atomic: true,
-        awaitWriteFinish: {
-          stabilityThreshold: 80,
-          pollInterval: 20,
-        },
         ignored: [
           '**/.*.tmpdir/**',
           '**/*.tmp',
