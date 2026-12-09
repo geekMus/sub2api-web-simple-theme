@@ -52,6 +52,7 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 | `src/upstream-ext/demo/handlers.ts` | 内存后端：约 40 个用户端端点 + 兜底 |
 | `src/upstream-ext/demo/fetch-shim.ts` | 接管**绕过 axios 的原生 fetch**：`/v1/**` 与 `/api/v1/pages/**` |
 | `src/upstream-ext/demo/data.ts` | 种子数据：用户、密钥、用量、订阅、公告、分组 |
+| `src/theme/utils/demoLogin.ts` | 读取 `window.__DEMO_CREDENTIALS__`，供登录页预填 |
 
 ---
 
@@ -112,6 +113,21 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
   `LoginView.vue` 在 `onMounted` 里填表。主题区不能 import ext 区（四区规则），所以走 window 全局。
 - 生产构建不会执行 `bootstrap.ts`，全局始终 undefined，登录页与原来完全一致（不预填）。
 - 已勾选「记住账号」存下的邮箱优先，不会被演示账号覆盖；密码不落 localStorage。
+
+### 首页页脚仓库入口
+
+演示站首页页脚在版权下方挂一个 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
+**只在演示构建出现**，开发环境与生产发布都没有：
+
+| 构建 | 判断 | 产物里有没有 |
+| --- | --- | --- |
+| `bun run dev:demo` / GitHub Pages | `import.meta.env.VITE_DEMO === '1'` | 有 |
+| `bun run dev`、`dev:web` | 同上，为 `undefined` | 没有 |
+| `bun run build`（发布） | 同上，为 `undefined` | 没有 |
+
+实现：`HomeView.vue` 的 `showRepoLink` 在构建期就是常量，非演示构建里 `DemoRepoLink` 恒为 `null`，
+`defineAsyncComponent` 的 `import()` 因此不会被引用 —— 组件、样式和 `GitHubMark` 图标都不会进普通产物
+（已用 `grep dist/assets` 验证：生产包无 `home-foot__repo`、无 `DemoRepoLink-*`、无 `GitHubMark-*`）。
 
 ### 验收脚本
 

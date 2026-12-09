@@ -9,8 +9,9 @@
 
 ### 新增
 
-- 首页页脚增加 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
-  地址取自归属常量 `ATTRIBUTION.repository`，不在页面里硬编码。
+- 演示站首页页脚增加 GitHub 仓库入口（GitHub 图标 + `owner/repo` + 「源码仓库」），
+  地址取自归属常量 `ATTRIBUTION.repository`；**只在演示构建出现**（`VITE_DEMO=1`），
+  开发环境与生产发布构建都不含该入口，产物里也没有对应组件、样式与图标。
 
 ### 变更
 

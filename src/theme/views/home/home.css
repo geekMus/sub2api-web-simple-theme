@@ -407,9 +407,8 @@ html.dark .fin {
 .fin__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
 
-/* 底部：版权一行 + 仓库入口一行，居中竖排。
-   仓库入口做成「描边胶囊」：安静地待在版权下方，hover/focus 才提亮，
-   不跟上方收尾区的 CTA 抢注意力（GitHub 等主流开源项目的常见做法）。 */
+/* 底部版权：正常信息，居中一行。
+   演示构建会在下方追加仓库入口（样式随 ./DemoRepoLink.vue 走，不进普通产物）。 */
 .home-foot {
   display: grid;
   justify-items: center;
@@ -419,28 +418,6 @@ html.dark .fin {
   text-align: center;
 }
 .home-foot__copy { margin: 0; font-family: var(--st-font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--st-ink-3); }
-.home-foot__repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 4px 11px;
-  border: 1px solid var(--st-line);
-  border-radius: 999px;
-  background: var(--st-bg);
-  color: var(--st-ink-3);
-  font-size: 0.74rem;
-  line-height: 1.4;
-  text-decoration: none;
-  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
-}
-.home-foot__repo:hover,
-.home-foot__repo:focus-visible { color: var(--st-ink); border-color: var(--st-line-2); background: var(--st-bg-soft); }
-.home-foot__repo:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.home-foot__repo-icon { width: 14px; height: 14px; flex: none; }
-.home-foot__repo-name { font-family: var(--st-font-mono); letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-foot__repo-tag { flex: none; color: var(--st-ink-3); }
-.home-foot__repo-tag::before { content: '·'; margin-right: 6px; }
 
 @media (max-width: 1023px) {
   .hero { min-height: calc(100vh - 61px); min-height: calc(100svh - 61px); }
