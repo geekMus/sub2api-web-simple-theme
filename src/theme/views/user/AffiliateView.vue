@@ -218,7 +218,7 @@
 
           <!-- 邀请列表 -->
           <section class="st-card st-card--pad aff__card" :aria-busy="showSkeleton">
-            <div class="aff__list-head">
+            <div class="flex items-center justify-between gap-3">
               <template v-if="showSkeleton">
                 <span class="st-skeleton aff__sk aff__sk--h2"></span>
                 <span class="st-skeleton aff__sk aff__sk--pill"></span>
@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
 .aff__tips li + li { border-top: 1px dashed var(--st-line); }
 
 /* ---- 邀请人列表 ---- */
-.aff__list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
 .aff__invitees { margin-top: 2px; }
 .aff__invitee { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-inline: 8px; }
 .aff__invitee-main { min-width: 0; }

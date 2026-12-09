@@ -72,7 +72,7 @@ const rows = computed(() => props.data.slice(0, 4).map((log) => ({
           <span class="dash-recent__tokens st-num">{{ row.tokens }} {{ t('dashboard.tokens') }}</span>
           <span class="dash-recent__cost st-num">
             <span :title="c('usercore.actual')"><span class="sr-only">{{ c('usercore.actual') }} </span>${{ row.actualCost }}</span>
-            <span class="dash-recent__cost-secondary">
+            <span class="inline-flex items-baseline gap-1">
               <span class="dash-recent__cost-separator" aria-hidden="true">/</span>
               <span class="dash-recent__cost-standard" :title="c('usercore.standard')"><span class="sr-only">{{ c('usercore.standard') }} </span>${{ row.standardCost }}</span>
             </span>
@@ -189,7 +189,7 @@ const rows = computed(() => props.data.slice(0, 4).map((log) => ({
   white-space: nowrap;
 }
 
-.dash-recent__cost-secondary { display: inline-flex; align-items: baseline; gap: 4px; }
+
 .dash-recent__cost-separator { color: var(--st-ink-3); font-weight: 400; }
 .dash-recent__skeleton-row { height: 36px; }
 

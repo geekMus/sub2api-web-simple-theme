@@ -5,8 +5,8 @@
     width="wide"
     @close="emit('close')"
   >
-    <div v-if="item" class="ann-detail">
-      <div class="ann-detail__meta">
+    <div v-if="item" class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3">
         <span class="st-pill st-pill--dot">{{ t('announcements.title') }}</span>
         <span class="ann-detail__date st-num">{{ formatFullDate(item.created_at) }}</span>
       </div>
@@ -45,8 +45,8 @@ function formatFullDate(value: string | null | undefined): string {
 </script>
 
 <style scoped>
-.ann-detail { display: flex; flex-direction: column; gap: 12px; }
-.ann-detail__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+
 .ann-detail__date { font-size: 0.74rem; color: var(--st-ink-3); }
 .ann-detail__body {
   max-height: min(58vh, 520px);

@@ -69,8 +69,8 @@
 
     <!-- Refund Dialog -->
     <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
-      <div v-if="refundTarget" class="orders__refund">
-        <div class="st-card st-card--soft st-card--pad orders__refund-sum">
+      <div v-if="refundTarget" class="flex flex-col gap-3.5">
+        <div class="st-card st-card--soft st-card--pad flex flex-col">
           <div class="st-row orders__row">
             <span class="st-row__meta">{{ t('payment.orders.orderId') }}</span>
             <span class="orders__val orders__val--mono">#{{ refundTarget.id }}</span>
@@ -301,8 +301,8 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 
 .orders__dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .orders__dialog-actions .st-btn { min-height: 44px; }
-.orders__refund { display: flex; flex-direction: column; gap: 14px; }
-.orders__refund-sum { display: flex; flex-direction: column; }
+
+
 .orders__textarea { width: 100%; min-height: 96px; resize: vertical; }
 
 @media (max-width: 640px) {

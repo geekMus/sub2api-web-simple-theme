@@ -67,7 +67,7 @@
     <div v-else class="st-list">
       <div v-for="credential in credentials" :key="credential.id" class="st-row profile-credential">
         <div class="profile-credential__main">
-          <div class="profile-credential__name">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Icon name="key" size="sm" class="profile-credential__icon" />
             <span class="st-row__title profile-credential__label">{{ credential.name }}</span>
             <span v-if="credential.backup" class="st-pill st-pill--ok">{{ t('profile.passkey.synced') }}</span>
@@ -79,7 +79,7 @@
             </template>
           </p>
         </div>
-        <div class="profile-credential__actions">
+        <div class="flex flex-wrap gap-1.5">
           <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="busy" @click="renamePasskey(credential)">
             {{ t('common.edit') }}
           </button>
@@ -96,7 +96,7 @@
       <div class="st-card st-card--pad profile-sheet__panel">
         <h3 class="st-display-3">{{ t('profile.passkey.deleteTitle') }}</h3>
         <p class="st-body profile-sheet__body">{{ t('profile.passkey.deleteConfirm', { name: deleteTarget?.name ?? '' }) }}</p>
-        <form class="profile-form" @submit.prevent="confirmDelete">
+        <form class="flex flex-col gap-3.5 min-w-0" @submit.prevent="confirmDelete">
           <div>
             <label for="passkey-delete-password" class="st-label">{{ t('profile.currentPassword') }}</label>
             <input
@@ -284,14 +284,14 @@ watch(
 }
 .profile-inline-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; padding: 16px; border: 1px solid var(--st-line); border-radius: var(--st-r-md); background: var(--st-bg-soft); }
 .profile-inline-form__grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-.profile-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
 .profile-form__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .profile-credential { grid-template-columns: minmax(0, 1fr); align-items: start; }
 .profile-credential__main { min-width: 0; }
-.profile-credential__name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+
 .profile-credential__icon { color: var(--st-ink-3); flex: none; }
 .profile-credential__label { min-width: 0; overflow-wrap: anywhere; }
-.profile-credential__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .profile-btn-danger { color: var(--st-danger); }
 .profile-btn-danger:hover { background: var(--st-danger-soft); color: var(--st-danger); }
 .profile-sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }

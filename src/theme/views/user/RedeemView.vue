@@ -6,7 +6,7 @@
         <div class="redeem__main">
           <div class="st-card st-card--halo redeem__card st-reveal" style="--i: 2">
             <div class="redeem__summary">
-              <div class="redeem__balance">
+              <div class="flex flex-col gap-0.5 min-w-0">
                 <span class="st-stat__label">{{ t('redeem.currentBalance') }}</span>
                 <span class="redeem__amount st-num">${{ user?.balance?.toFixed(2) || '0.00' }}</span>
               </div>
@@ -15,9 +15,9 @@
               </span>
             </div>
 
-            <form class="redeem__form" @submit.prevent="handleRedeem">
+            <form class="flex flex-col gap-2" @submit.prevent="handleRedeem">
               <div class="redeem__row">
-                <div class="redeem__field">
+                <div class="relative flex items-center flex-1 min-w-0">
                   <Icon name="gift" size="md" class="redeem__icon" />
                   <input
                     id="code"
@@ -47,10 +47,10 @@
             <transition name="fade">
               <div v-if="redeemResult" class="notice notice--ok">
                 <span class="notice__mark"><Icon name="checkCircle" size="lg" /></span>
-                <div class="notice__body">
+                <div class="flex flex-col gap-1.5 min-w-0 items-start">
                   <h2 class="notice__title">{{ t('redeem.redeemSuccess') }}</h2>
                   <p class="st-body">{{ redeemResult.message }}</p>
-                  <div class="notice__list">
+                  <div class="flex flex-col w-full mt-0.5">
                     <div v-if="redeemResult.type === 'balance'" class="notice__row">
                       <span class="notice__label">{{ t('redeem.added') }}</span>
                       <span class="notice__val st-num">${{ redeemResult.value.toFixed(2) }}</span>
@@ -81,7 +81,7 @@
 
           </div>
 
-          <section class="hist st-reveal" style="--i: 4">
+          <section class="st-reveal flex flex-col gap-3 min-w-0" style="--i: 4">
             <div class="hist__head">
               <div class="hist__title-btn">
                 <span class="hist__title-wrap">
@@ -117,7 +117,7 @@
                 <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="fetchHistory(historyPage)">{{ c('redeem.retry') }}</button>
               </div>
 
-              <div v-if="loadingHistory" class="hist__loading">
+              <div v-if="loadingHistory" class="flex flex-col gap-2">
                 <div v-for="i in 4" :key="i" class="st-skeleton hist__sk"></div>
               </div>
 
@@ -126,7 +126,7 @@
                 <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.historyEmptyCta') }}</button>
               </div>
 
-              <div v-else-if="history.length > 0" class="hist__list">
+              <div v-else-if="history.length > 0" class="flex flex-col gap-2">
                 <div
                   v-for="item in history"
                   :key="(item as any).id ?? (getHistoryItemTitle(item) + String(item.created_at))"
@@ -135,7 +135,7 @@
                   @contextmenu.prevent.stop="openHistoryContextMenu($event, item)"
                 >
                   <span class="hist__dot" aria-hidden="true"></span>
-                  <span class="hist__text">
+                  <span class="flex flex-col gap-px min-w-0 flex-1">
                     <span class="hist__item-title">{{ getHistoryItemTitle(item) }}</span>
                     <span class="hist__item-time">{{ formatDateTime(item.created_at) }}</span>
                   </span>
@@ -413,7 +413,7 @@ onMounted(() => {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
   padding-bottom: 16px; border-bottom: 1px solid var(--st-line);
 }
-.redeem__balance { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
 .redeem__amount {
   font-family: var(--st-font-display);
   font-size: clamp(1.9rem, 3.4vw, 2.5rem);
@@ -431,12 +431,12 @@ onMounted(() => {
 .redeem__chip b { color: var(--st-ink); font-weight: 600; }
 
 /* ---- 表单：输入框与按钮同行 ---- */
-.redeem__form { display: flex; flex-direction: column; gap: 8px; }
+
 .redeem__row { display: flex; flex-direction: column; gap: 10px; }
 @media (min-width: 640px) {
   .redeem__row { flex-direction: row; align-items: stretch; }
 }
-.redeem__field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+
 .redeem__icon { position: absolute; left: 16px; color: var(--st-ink-3); pointer-events: none; }
 .redeem__input {
   height: 52px;
@@ -465,9 +465,9 @@ onMounted(() => {
 .notice__mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; }
 .notice--ok .notice__mark { background: var(--st-brand); color: var(--st-brand-ink); }
 
-.notice__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
+
 .notice__title { margin: 0; font-family: var(--st-font-display); font-size: 1rem; font-weight: 650; color: var(--st-ink); }
-.notice__list { display: flex; flex-direction: column; width: 100%; margin-top: 2px; }
+
 .notice__row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 6px 0; font-size: 0.84rem;
@@ -477,7 +477,7 @@ onMounted(() => {
 .notice__val { color: var(--st-ink); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 
 /* ---- 兑换记录 ---- */
-.hist { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
 .hist__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .hist__title-btn {
   display: flex; align-items: center; gap: 10px;
@@ -506,7 +506,7 @@ onMounted(() => {
 .hist__body { display: block; }
 .hist__error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--st-danger); font-size: 0.84rem; }
 .hist__error span { flex: 1; min-width: 180px; color: var(--st-ink-2); }
-.hist__loading { display: flex; flex-direction: column; gap: 8px; }
+
 .hist__sk { height: 52px; border-radius: var(--st-r-md); }
 .hist__empty {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -516,7 +516,7 @@ onMounted(() => {
 }
 
 /* 真正的卡片列表：行间留白 + 圆角 + 描边 */
-.hist__list { display: flex; flex-direction: column; gap: 8px; }
+
 .hist__item {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px;
@@ -530,7 +530,7 @@ onMounted(() => {
 .hist__item--concurrency .hist__dot { background: #3b82f6; }
 .hist__item--sub .hist__dot { background: #8b5cf6; }
 .hist__item--admin .hist__dot { background: var(--st-ink-3); }
-.hist__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+
 .hist__item-title { font-size: 0.88rem; font-weight: 500; color: var(--st-ink); }
 .hist__item-time { font-size: 0.74rem; color: var(--st-ink-3); }
 .hist__tag {

@@ -157,10 +157,10 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 </script>
 
 <template>
-  <section class="dash-service st-card st-card--pad" :aria-busy="state === 'loading' || refreshing">
+  <section class="st-card st-card--pad flex flex-col gap-2 min-w-0" :aria-busy="state === 'loading' || refreshing">
     <header class="dash-service__head">
       <h2 class="st-display-3">{{ t('nav.channelStatus') }}</h2>
-      <div v-if="enabled" class="dash-service__actions">
+      <div v-if="enabled" class="flex flex-none items-center gap-1">
         <button
           v-if="state !== 'failed'"
           type="button"
@@ -180,7 +180,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
     <time v-if="state === 'ready' && updatedAt" class="dash-service__window" :datetime="updatedAt" :title="formatDateTime(updatedAt)">
       {{ t('monitorCommon.updatedAt', { time: formatTime(updatedAt) }) }}
     </time>
-    <div v-if="state === 'loading'" class="dash-service__loading" :aria-label="t('common.loading')">
+    <div v-if="state === 'loading'" class="grid gap-2" :aria-label="t('common.loading')">
       <span v-for="i in 3" :key="i" class="st-skeleton dash-service__bar"></span>
     </div>
     <p v-else-if="state === 'disabled'" class="dash-service__message" role="status">{{ t('channelMonitorV2.settings.modeClosed') }}</p>
@@ -247,7 +247,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 </template>
 
 <style scoped>
-.dash-service { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
 .dash-service__head {
   display: flex;
   align-items: center;
@@ -257,7 +257,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
   padding-bottom: 6px;
   border-bottom: 1px solid var(--st-line);
 }
-.dash-service__actions { display: flex; flex: none; align-items: center; gap: 4px; }
+
 .dash-service__refresh { width: 32px; height: 32px; }
 .dash-service__refresh:disabled { opacity: 0.55; cursor: wait; }
 .dash-service__link {
@@ -273,7 +273,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
 .dash-service__link:hover { color: var(--st-brand-text); background: var(--st-bg-soft); }
 .dash-service__link:focus-visible, .dash-service__refresh:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .dash-service__message { display: grid; justify-items: start; gap: 8px; color: var(--st-ink-2); font-size: 0.85rem; }
-.dash-service__loading { display: grid; gap: 8px; }
+
 .dash-service__bar { height: 24px; border-radius: var(--st-r-xs); }
 .dash-service__window { color: var(--st-ink-2); font-size: 0.76rem; }
 .dash-service__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

@@ -14,7 +14,7 @@
     :aria-label="ariaLabel"
     :title="repoUrl"
   >
-    <GitHubMark class="home-foot__repo-icon" />
+    <GitHubMark class="w-3.5 h-3.5 flex-none" />
     <span class="home-foot__repo-name">{{ repoOwnerRepo }}</span>
     <span class="home-foot__repo-tag">{{ label }}</span>
   </a>
@@ -58,7 +58,7 @@ const ariaLabel = computed(() => c('home.footerRepoAria'))
   background: var(--st-bg-soft);
 }
 .home-foot__repo:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.home-foot__repo-icon { width: 14px; height: 14px; flex: none; }
+
 .home-foot__repo-name {
   font-family: var(--st-font-mono);
   letter-spacing: 0.02em;

@@ -81,7 +81,7 @@
                 </svg>
               </button>
               <span class="cc__page-ico" aria-hidden="true">
-                <span v-if="activeItem?.iconSvg" class="cc__custom-ico cc__custom-ico--heading" v-html="activeItem.iconSvg"></span>
+                <span v-if="activeItem?.iconSvg" class="cc__custom-ico w-4 h-4" v-html="activeItem.iconSvg"></span>
                 <Icon v-else :name="pageIcon" size="sm" :stroke-width="1.6" />
               </span>
               <h1 class="cc__page-title" :title="pageTitle">{{ pageTitle }}</h1>
@@ -1024,7 +1024,7 @@ onBeforeUnmount(() => {
 }
 .cc__top-right { flex: none; }
 .cc__custom-ico { display: grid; place-items: center; width: 18px; height: 18px; }
-.cc__custom-ico--heading { width: 16px; height: 16px; }
+
 .cc__custom-ico :deep(svg) { width: 100%; height: 100%; }
 .cc__page-head,
 .cc__user-trigger {

@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
               <Icon name="bell" size="sm" aria-hidden="true" />
               {{ t('announcements.title') }}
             </span>
-            <span class="dash__notice-copy">
+            <span class="flex items-baseline gap-2.5 min-w-0">
               <strong v-if="latestAnnouncement" class="dash__notice-title">{{ latestAnnouncement.title }}</strong>
               <span v-else class="dash__notice-placeholder" role="status">{{ t(announcementStore.loading ? 'common.loading' : 'announcements.empty') }}</span>
               <span v-if="announcementText" ref="noticeTextEl" class="dash__notice-text" :class="{ 'dash__notice-text--scroll': noticeScrolling }">
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   white-space: nowrap;
 }
-.dash__notice-copy { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+
 .dash__notice-title, .dash__notice-text, .dash__notice-placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash__notice-title { flex: none; max-width: 60%; color: var(--st-ink); font-size: 0.86rem; }
 .dash__notice-text, .dash__notice-arrow { color: var(--st-ink-2); }

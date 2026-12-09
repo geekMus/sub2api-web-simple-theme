@@ -154,7 +154,7 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body dt-surface divide-y divide-line bg-ui-bg">
+      <tbody class="dt-surface divide-y divide-line bg-ui-bg relative z-0">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5">
@@ -961,10 +961,7 @@ defineExpose({
 }
 
 /* 表体保持在表头下方 */
-.table-body {
-  position: relative;
-  z-index: 0;
-}
+
 
 /* 所有表头单元格固定在顶部 */
 .sticky-header-cell {

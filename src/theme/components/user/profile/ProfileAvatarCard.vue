@@ -1,6 +1,6 @@
 <template>
   <div :class="props.embedded ? 'profile-embed' : 'st-card st-card--pad profile-panel'">
-    <header v-if="!props.embedded" class="profile-block__head">
+    <header v-if="!props.embedded" class="flex flex-col gap-1.5 mb-4">
       <h2 class="st-display-3">{{ t('profile.avatar.title') }}</h2>
       <p class="st-body">{{ t('profile.avatar.description') }}</p>
     </header>
@@ -9,10 +9,10 @@
         <img v-if="avatarPreviewUrl" data-testid="profile-avatar-preview" :src="avatarPreviewUrl" :alt="displayName" />
         <span v-else>{{ avatarInitial }}</span>
       </div>
-      <div class="profile-avatar__body">
+      <div class="flex flex-col gap-2 min-w-0">
         <p class="st-display-4">{{ props.embedded ? t('profile.avatar.title') : displayName }}</p>
         <p class="st-body profile-avatar__hint">{{ t('profile.avatar.uploadHint') }}</p>
-        <div class="profile-avatar__actions">
+        <div class="flex flex-wrap gap-2 mt-1">
           <label class="st-btn st-btn--quiet st-btn--sm profile-avatar__upload">
             <input
               data-testid="profile-avatar-file-input"
@@ -258,7 +258,7 @@ async function handleAvatarDelete() {
 .profile-hero__metrics { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; padding-top: 18px; border-top: 1px solid var(--st-line); }
 .profile-hero__metrics dt { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .profile-hero__metrics dd { margin: 4px 0 0; font-family: var(--st-font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-.profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+
 .profile-basics { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .profile-basics__cell { min-width: 0; padding: 16px; border: 1px solid var(--st-line); border-radius: var(--st-r-md); background: var(--st-bg-soft); }
 .profile-source { grid-template-columns: auto minmax(0, 1fr); }
@@ -284,9 +284,9 @@ async function handleAvatarDelete() {
   .profile-embed .profile-avatar { flex-direction: row; align-items: flex-start; }
 }
 .profile-avatar__pic img { width: 100%; height: 100%; object-fit: cover; }
-.profile-avatar__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
 .profile-avatar__hint { font-size: 0.84rem; }
-.profile-avatar__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
 .profile-avatar__upload { position: relative; cursor: pointer; }
 .profile-avatar__upload:focus-within { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 .profile-avatar__file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }

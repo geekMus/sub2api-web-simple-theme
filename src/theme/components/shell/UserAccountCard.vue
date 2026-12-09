@@ -1,11 +1,11 @@
 <template>
   <div v-bind="$attrs" class="uac" :role="palette === undefined ? 'menu' : 'group'" :aria-label="c('nav.account')">
-    <div class="uac__head">
+    <div class="flex items-center gap-2.5 p-2.5">
       <span class="uac__avatar" aria-hidden="true">
         <img v-if="avatarUrl" :src="avatarUrl" alt="" />
         <span v-else>{{ initial }}</span>
       </span>
-      <span class="uac__who">
+      <span class="flex flex-col gap-px min-w-0">
         <span class="uac__name">{{ displayName }}</span>
         <span class="uac__mail">{{ user?.email }}</span>
       </span>
@@ -13,7 +13,7 @@
 
     <div class="uac__balance">
       <span class="uac__balance-label">{{ c('nav.balance') }}</span>
-      <div class="uac__balance-row">
+      <div class="flex items-center justify-between gap-2.5">
         <span class="uac__balance-num st-num">{{ money }}</span>
         <!-- 只有「余额充值」真可用时才显示充值快捷键：
              充值中心可能仅因订阅/已购订阅而存在（subscription_only、支付关闭），此时里面没有充值入口。 -->
@@ -54,7 +54,7 @@
               </svg>
             </span>
             <span class="uac__label">{{ c('console.palette.label') }}</span>
-            <span class="uac__palette-current">
+            <span class="inline-flex items-center gap-1.5 min-w-0">
               <span class="uac__palette-dot" :style="{ backgroundColor: `var(--st-palette-${palette})` }" aria-hidden="true"></span>
               <span class="uac__palette-name">{{ c(`console.palette.${palette}`) }}</span>
             </span>
@@ -66,7 +66,7 @@
         <PopoverPortal>
           <PopoverContent class="uac__palette-panel" align="end" :side-offset="8" :collision-padding="12">
             <p class="uac__palette-panel-title">{{ c('console.palette.label') }}</p>
-            <div class="uac__palette-grid" role="radiogroup" :aria-label="c('console.palette.label')">
+            <div class="grid gap-0.5" role="radiogroup" :aria-label="c('console.palette.label')">
               <button
                 v-for="option in paletteOptions"
                 :key="option"
@@ -178,7 +178,7 @@ function selectPalette(option: UserPalette) {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
 }
-.uac__head { display: flex; align-items: center; gap: 10px; padding: 10px; }
+
 .uac__avatar {
   display: grid;
   place-items: center;
@@ -194,7 +194,7 @@ function selectPalette(option: UserPalette) {
   font-weight: 600;
 }
 .uac__avatar img { width: 100%; height: 100%; object-fit: cover; }
-.uac__who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+
 .uac__name {
   overflow: hidden;
   color: var(--st-ink);
@@ -222,7 +222,7 @@ function selectPalette(option: UserPalette) {
 }
 .dark .uac__balance { background: var(--st-bg-soft); }
 .uac__balance-label { color: var(--st-ink-3); font-size: 0.7rem; letter-spacing: 0.04em; }
-.uac__balance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 .uac__balance-num {
   color: var(--st-ink);
   font-family: var(--st-font-display);
@@ -279,7 +279,7 @@ function selectPalette(option: UserPalette) {
   text-align: start;
   cursor: pointer;
 }
-.uac__palette-current { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+
 .uac__palette-dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--st-line-2); border-radius: 50%; }
 .uac__palette-name {
   min-width: 0;
@@ -306,7 +306,7 @@ function selectPalette(option: UserPalette) {
   font-size: 0.72rem;
   letter-spacing: 0.06em;
 }
-.uac__palette-grid { display: grid; gap: 2px; }
+
 .uac__logout {
   display: flex;
   align-items: center;

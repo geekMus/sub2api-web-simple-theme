@@ -39,7 +39,7 @@ function focusSelectedPalette(event: Event) {
           @open-auto-focus="focusSelectedPalette"
         >
           <div class="palette-menu">
-            <DropdownMenuRadioGroup v-model="palette" class="palette-menu__choices">
+            <DropdownMenuRadioGroup v-model="palette" class="grid gap-0.5">
               <DropdownMenuRadioItem
                 v-for="option in paletteOptions"
                 :key="option"
@@ -91,7 +91,7 @@ function focusSelectedPalette(event: Event) {
   font: 0.82rem var(--st-font-body);
   box-shadow: var(--st-shadow-3);
 }
-.palette-menu__choices { display: grid; gap: 2px; }
+
 .palette-option { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 6px 8px; border-radius: var(--st-r-xs); text-align: start; }
 .palette-option:hover, .palette-option[data-highlighted], .palette-option[aria-checked='true'] { background: var(--st-bg-soft); }
 .palette-option__check { margin-inline-start: auto; color: var(--st-brand-text); }

@@ -15,7 +15,7 @@
         </div>
 
         <div v-else-if="success" class="stripe-pop__state">
-          <div class="stripe-pop__mark">
+          <div class="w-14 h-14">
             <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
             </svg>
@@ -177,7 +177,7 @@ function startPolling() {
 .stripe-pop__sk { height: 14px; border-radius: var(--st-r-xs); }
 .stripe-pop__sk--wide { width: 100%; }
 .stripe-pop__sk--short { width: 64%; }
-.stripe-pop__mark { width: 56px; height: 56px; }
+
 .stripe-pop__btn { min-height: 44px; }
 </style>
 
@@ -190,15 +190,7 @@ function startPolling() {
 .stripe-pop__state { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .stripe-pop__state--loading { padding-block: 20px; }
 
-.stripe-pop__mark {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--st-ok-soft);
-  color: var(--st-ok);
-}
+
 .stripe-pop__error {
   width: 100%;
   padding: 10px 12px;

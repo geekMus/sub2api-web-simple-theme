@@ -2,7 +2,7 @@
   <div class="profile-info">
     <div data-testid="profile-basics-panel" class="profile-basics">
       <section data-testid="profile-overview-hero" class="st-card st-card--pad profile-hero">
-        <div class="profile-hero__top">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="profile-hero__avatar">
             <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" />
             <span v-else>{{ avatarInitial }}</span>
@@ -70,7 +70,7 @@
 
       <div data-testid="profile-side-column" class="profile-columns__side">
         <section v-if="sourceHints.length" class="st-card st-card--pad">
-          <header class="profile-block__head">
+          <header class="flex flex-col gap-1.5 mb-4">
             <h3 class="st-display-3">{{ t('profile.linkedProfileSources') }}</h3>
             <p class="st-body">{{ t('profile.linkedProfileSourcesDescription') }}</p>
           </header>
@@ -301,7 +301,7 @@ const sourceHints = computed(() => {
 .profile-columns__main { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 .profile-columns__side { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); min-width: 0; }
 .profile-hero { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; }
-.profile-hero__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
 .profile-hero__avatar {
   display: grid; place-items: center; flex: none;
   width: 54px; height: 54px; border-radius: var(--st-r-md);
@@ -321,7 +321,7 @@ const sourceHints = computed(() => {
 .profile-hero__metrics > div { display: grid; grid-template-rows: 1fr auto; }
 .profile-hero__metrics dt { font-size: 0.73rem; color: var(--st-ink-2); }
 .profile-hero__metrics dd { margin: 4px 0 0; font-family: var(--st-font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-.profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+
 .profile-basics { display: grid; grid-template-columns: 1fr; gap: var(--st-console-gap, 16px); }
 .profile-basics__cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .profile-basics > .st-card { padding: clamp(14px, 1.45vw, 21px); }

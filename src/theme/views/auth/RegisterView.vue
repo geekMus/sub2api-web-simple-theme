@@ -2,7 +2,7 @@
   <AuthLayout :compact="registrationClosed || settingsPending">
     <!-- 设置未就绪：先给骨架屏，等最终状态确定再渲染，避免展示后跳变 -->
     <div v-if="settingsPending" class="auth-skeleton" aria-busy="true" aria-live="polite">
-      <div class="auth-skeleton__head">
+      <div class="flex flex-col gap-2.5 mb-1">
         <span class="st-skeleton auth-skeleton__line auth-skeleton__line--xs"></span>
         <span class="st-skeleton auth-skeleton__line auth-skeleton__line--lg"></span>
         <span class="st-skeleton auth-skeleton__line auth-skeleton__line--md"></span>
@@ -1075,7 +1075,7 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 <style scoped>
 /* ---- 设置加载中的骨架屏：与表单同尺寸，避免布局跳动 ---- */
 .auth-skeleton { display: flex; flex-direction: column; gap: 18px; }
-.auth-skeleton__head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+
 .auth-skeleton__field { display: flex; flex-direction: column; gap: 8px; }
 .auth-skeleton__line { display: block; height: 12px; border-radius: 6px; }
 .auth-skeleton__line--xs { width: 28%; height: 10px; }

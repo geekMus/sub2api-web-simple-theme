@@ -24,7 +24,7 @@
             <span class="stat__top">
               <template v-if="showStatsSkeleton">
                 <span class="st-skeleton stat__sk stat__sk--label"></span>
-                <span class="st-skeleton stat__sk stat__sk--tag"></span>
+                <span class="st-skeleton stat__sk w-10 h-3"></span>
               </template>
               <template v-else>
                 <span class="st-stat__label">{{ card.label }}</span>
@@ -227,7 +227,7 @@
         <template v-if="activeTab === 'usage'">
           <div v-if="loadError" class="st-card st-card--pad error-state">
             <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
-            <div class="error-state__copy">
+            <div class="flex flex-col gap-1">
               <h2 class="st-display-3">{{ c('usage.errorTitle') }}</h2>
               <p class="st-body">{{ c('usage.errorBody') }}</p>
             </div>
@@ -320,7 +320,7 @@
           </div>
         </template>
 
-        <div v-else-if="errorViewEnabled" class="st-card errors-card">
+        <div v-else-if="errorViewEnabled" class="st-card overflow-hidden p-2">
           <UserErrorRequestsTable
             :rows="errorRows"
             :total="errorTotal"
@@ -1258,7 +1258,7 @@ onUnmounted(() => {
 
 .stat__sk { display: block; border-radius: 6px; }
 .stat__sk--label { width: 62px; height: 12px; }
-.stat__sk--tag { width: 40px; height: 12px; }
+
 .stat__sk--value { width: min(100%, 92px); height: clamp(21px, 1.65vw, 25px); }
 .stat__sk--hint { width: min(100%, 84px); height: 12px; }
 
@@ -1489,14 +1489,14 @@ onUnmounted(() => {
 
 .error-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .error-state__mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--st-danger-soft); color: var(--st-danger); }
-.error-state__copy { display: flex; flex-direction: column; gap: 4px; }
+
 .error-state .st-btn { margin-top: 4px; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-block: clamp(40px, 6vw, 72px); }
 .empty__mark { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 4px; border-radius: 50%; border: 1px solid var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); }
 .empty .st-body { max-width: 42ch; }
 .empty .st-btn { margin-top: 8px; }
-.errors-card { overflow: hidden; padding: 8px; }
+
 
 .st-pill { font-size: 0.75rem; }
 

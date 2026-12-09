@@ -23,7 +23,7 @@
     <!-- 移动端用卡片展示记录。 -->
     <div class="ulog__cards">
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
-        <header class="ulog__card-head">
+        <header class="flex items-baseline justify-between gap-3 min-w-0">
           <span class="ulog__card-time st-num">
             <b>{{ fmtDate(log.created_at) }}</b>
             <span>{{ fmtClock(log.created_at) }}</span>
@@ -191,7 +191,7 @@
               </template>
 
               <template v-else-if="col.key === 'cost'">
-                <div class="ulog__cell-with-info ulog__cell-with-info--end">
+                <div class="ulog__cell-with-info justify-end gap-3">
                   <span
                     v-if="log.long_context_billing_applied"
                     class="ulog__tag-longctx"
@@ -438,10 +438,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   min-width: 0;
 }
 /* 费用列：金额/标签/ⓘ 之间也留出间距 */
-.ulog__cell-with-info--end {
-  justify-content: flex-end;
-  gap: 12px;
-}
+
 
 /* Token 列：内容左对齐、ⓘ 跟在后面但留出呼吸感。
    不要用 space-between —— 那会把 ⓘ 推到单元格最右，和数字之间拉出一大段空白。 */
@@ -598,7 +595,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   box-shadow: var(--st-shadow-1);
   min-width: 0;
 }
-.ulog__card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+
 .ulog__card-time { display: inline-flex; align-items: baseline; gap: 6px; font-size: 0.78rem; color: var(--st-ink-3); }
 .ulog__card-time b { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); }
 .ulog__card-cost { flex: none; font-size: 0.95rem; font-weight: 700; color: var(--st-ink); }

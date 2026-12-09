@@ -42,6 +42,8 @@
 
 **不要用 Tailwind 默认色板**（`gray-*`、`dark-*`、`blue-*` 等）。`simple-theme-compat.css` 会把 `.st-root` 内的历史残留重定向到令牌，但新代码应当直接用上表。
 
+哪些样式该用 Tailwind、哪些必须留在原生 CSS、为什么没有引入 Less/Sass —— 见 [CSS-STRATEGY.md](./CSS-STRATEGY.md)，其中有全量审计数据与判定条件。
+
 ## 组件类
 
 | 类型 | 类名 |

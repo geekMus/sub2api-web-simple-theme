@@ -102,7 +102,7 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
     :class="{ 'contact-row--stacked': props.stacked }"
     :aria-label="lc('客服联系方式', 'Support contact')"
   >
-    <div class="contact-row__channels">
+    <div class="flex flex-col gap-1.5 flex-1 min-w-0">
       <div v-for="channel in parsed.channels" :key="channel.kind" class="contact-row__channel">
         <span class="contact-row__identity">
           <span class="contact-row__glyph" aria-hidden="true">
@@ -213,7 +213,7 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
   border-radius: var(--st-r-md);
   background: var(--st-bg);
 }
-.contact-row__channels { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+
 /* 信息组与操作组分成两列：宽卡片时按钮靠右同一行；窄卡片（如兑换页 300px 侧栏）
    由容器查询自动把操作组换到下一行并靠左，避免两个按钮孤零零飘在右下角。 */
 .contact-row__channel {
