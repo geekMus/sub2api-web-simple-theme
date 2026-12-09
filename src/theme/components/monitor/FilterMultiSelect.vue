@@ -37,11 +37,11 @@
           >
             <button
               type="button"
-              class="dropdown-item select-option select-option-group flex w-full items-center justify-between border-b border-line px-4 py-2 text-left text-sm font-semibold text-ui-2 hover:bg-ui-soft dark:hover:bg-dark-700"
+              class="dropdown-item select-option select-option-group flex w-full items-center justify-between border-b border-line px-4 py-2 text-left text-sm font-semibold text-ui-2 hover:bg-ui-soft"
               @click="clear"
             >
               <span>{{ allLabel }}</span>
-              <Icon v-if="modelValue.length === 0" name="check" size="sm" class="text-primary-500" />
+              <Icon v-if="modelValue.length === 0" name="check" size="sm" class="text-brand-text" />
             </button>
 
             <div class="filter-dropdown__list">
@@ -50,17 +50,17 @@
               :key="option.value"
               type="button"
               role="option"
-              class="dropdown-item select-option flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-ui-2 hover:bg-ui-soft dark:hover:bg-dark-700"
+              class="dropdown-item select-option flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-ui-2 hover:bg-ui-soft"
               :class="modelValue.includes(option.value) ? 'select-option-selected' : ''"
               :aria-selected="modelValue.includes(option.value)"
               @click="toggle(option.value)"
             >
               <span class="flex min-w-0 flex-1 items-center gap-2">
                 <span
-                  class="checkbox flex h-4 w-4 items-center justify-center rounded border border-line-2 bg-ui-bg text-primary-500"
-                  :class="modelValue.includes(option.value) ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30' : ''"
+                  class="checkbox flex h-4 w-4 items-center justify-center rounded border border-line-2 bg-ui-bg text-brand-text"
+                  :class="modelValue.includes(option.value) ? 'border-brand bg-brand-soft' : ''"
                 >
-                  <Icon v-if="modelValue.includes(option.value)" name="check" size="sm" class="text-primary-500" />
+                  <Icon v-if="modelValue.includes(option.value)" name="check" size="sm" class="text-brand-text" />
                 </span>
                 <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
               </span>

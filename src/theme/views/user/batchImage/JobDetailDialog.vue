@@ -114,7 +114,7 @@
                   <button
                     v-else-if="vm.canLoadItemPreview(item)"
                     type="button"
-                    class="flex h-full w-full items-center justify-center text-ui-2 transition-colors hover:bg-ui-soft hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 dark:hover:bg-dark-700"
+                    class="flex h-full w-full items-center justify-center text-ui-2 transition-colors hover:bg-ui-soft hover:text-brand-text disabled:cursor-wait disabled:opacity-70"
                     :disabled="vm.previewLoadingIds.has(vm.itemPreviewKey(item))"
                     :title="vm.previewErrorIds.has(vm.itemPreviewKey(item)) ? vm.t('batchImage.detail.previewReload') : vm.t('batchImage.detail.previewLoad')"
                     @click="vm.loadItemPreview(item)"

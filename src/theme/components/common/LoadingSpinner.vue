@@ -39,7 +39,7 @@ const sizeClasses = computed(() => {
 
 const colorClass = computed(() => {
   const colors: Record<SpinnerColor, string> = {
-    primary: 'text-primary-500',
+    primary: 'text-brand-text',
     secondary: 'text-ui-2',
     white: 'text-white',
     gray: 'text-ui-3'

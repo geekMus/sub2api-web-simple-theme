@@ -18,7 +18,7 @@
         <div v-if="step === 0" class="space-y-6">
           <!-- Loading verification method -->
           <div v-if="methodLoading" class="flex items-center justify-center py-8">
-            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand"></div>
           </div>
 
           <template v-else>
@@ -97,7 +97,7 @@
                 </code>
                 <button
                   type="button"
-                  class="rounded p-1.5 text-ui-2 hover:bg-ui-soft dark:hover:bg-dark-700"
+                  class="rounded p-1.5 text-ui-2 hover:bg-ui-soft"
                   @click="copySecret"
                 >
                   <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
@@ -140,7 +140,7 @@
                   maxlength="1"
                   inputmode="numeric"
                   pattern="[0-9]"
-                  class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
+                  class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-brand focus:ring-brand"
                   @input="handleCodeInput($event, index)"
                   @keydown="handleKeydown($event, index)"
                   @paste="handlePaste"

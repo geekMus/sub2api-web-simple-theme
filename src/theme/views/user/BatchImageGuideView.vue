@@ -95,7 +95,7 @@
           <template #header-select>
             <input
               type="checkbox"
-              class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+              class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
               :checked="allVisibleSelected"
               :indeterminate="someVisibleSelected"
               :aria-label="t('common.selectAll')"
@@ -106,7 +106,7 @@
           <template #cell-select="{ row }">
             <input
               type="checkbox"
-              class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+              class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
               :checked="selectedJobIds.has(row.id)"
               :aria-label="t('batchImage.list.selectJob', { name: row.task_name || defaultTaskName(row.created_at) })"
               @change="toggleJobSelection(row.id, ($event.target as HTMLInputElement).checked)"
@@ -119,14 +119,14 @@
 	              <button
 	                v-if="row.child_count > 0 && !row.is_child"
 	                type="button"
-	                class="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-ui-2 transition-colors hover:bg-ui-soft hover:text-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
+	                class="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-ui-2 transition-colors hover:bg-ui-soft hover:text-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 	                :title="expandedParentIds.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count }, row.child_count)"
 	                @click.stop="toggleChildRows(row.id)"
 	              >
 	                <Icon :name="expandedParentIds.has(row.id) ? 'chevronDown' : 'chevronRight'" size="xs" />
 	              </button>
 	              <span v-else class="w-6 flex-shrink-0" />
-	              <button type="button" class="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:bg-ui-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700" @click="selectJob(row.id)">
+	              <button type="button" class="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:bg-ui-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand" @click="selectJob(row.id)">
 	                <span
 	                  class="flex min-w-0 items-center gap-2 text-sm font-medium"
 	                  :class="row.task_name ? 'text-ui dark:text-white' : 'text-ui-2'"
@@ -191,7 +191,7 @@
 	            <div class="flex items-center justify-center gap-1">
               <button
                 type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ui-2 transition-colors hover:bg-ui-soft hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ui-2 transition-colors hover:bg-ui-soft hover:text-brand-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 :title="t('batchImage.actions.viewDetail')"
                 @click="selectJob(row.id)"
               >
@@ -200,7 +200,7 @@
               </button>
               <button
                 type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 :class="canDownload(row) ? 'text-ui-2 hover:bg-ok-soft hover:text-ok' : 'text-ui-3'"
                 :disabled="!canDownload(row) || downloading"
                 :title="t('batchImage.actions.downloadZip')"
@@ -216,7 +216,7 @@
               <div v-if="canRetry(row) || canDeleteRecord(row)">
                 <button
                   type="button"
-                  class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ui-2 transition-colors hover:bg-ui-soft hover:text-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
+                  class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-ui-2 transition-colors hover:bg-ui-soft hover:text-ui focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   :class="{ 'bg-ui-soft text-ui dark:text-white': moreMenuOpen && moreMenuJob?.id === row.id }"
                   :title="t('batchImage.actions.moreActions')"
                   @click.stop="toggleMoreMenu(row, $event)"
@@ -343,13 +343,13 @@
           <span class="text-xs font-medium text-ui-2">{{ t('batchImage.promptPopover.title') }}</span>
           <button
             type="button"
-            class="rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:text-primary-300 dark:hover:bg-primary-900/20"
+            class="rounded-md px-2 py-1 text-xs font-medium text-brand-text transition-colors hover:bg-brand-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             @click="copyPromptPopover"
           >
             {{ t('common.copy') }}
           </button>
         </div>
-          <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">
+          <p class="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-brand-soft selection:text-brand-text">
             {{ promptPopover.text }}
           </p>
         </div>

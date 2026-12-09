@@ -55,7 +55,7 @@
               <!-- Close button -->
               <button
                 @click="removeToast(toast.id)"
-                class="-m-1 flex-shrink-0 rounded p-1 text-ui-3 transition-colors hover:bg-ui-soft hover:text-ui-2 dark:hover:bg-dark-700 dark:hover:text-ui-3"
+                class="-m-1 flex-shrink-0 rounded p-1 text-ui-3 transition-colors hover:bg-ui-soft hover:text-ui-2 dark:hover:text-ui-3"
                 aria-label="Close notification"
               >
                 <Icon name="x" size="sm" />

@@ -5,8 +5,8 @@
 
       <div class="relative w-full max-w-md transform rounded-xl bg-ui-bg p-6 shadow-xl transition-all">
         <div class="mb-6 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-            <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft">
+            <svg class="h-6 w-6 text-brand-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
             </svg>
           </div>
@@ -40,7 +40,7 @@
               inputmode="numeric"
               pattern="[0-9]"
               autocomplete="off"
-              class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
+              class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-brand focus:ring-brand"
               :disabled="verifying"
               @input="handleCodeInput($event, index)"
               @keydown="handleKeydown($event, index)"
@@ -48,7 +48,7 @@
             />
           </div>
           <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-ui-2">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-500"></div>
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-brand"></div>
             {{ t('common.verifying') }}
           </div>
         </div>

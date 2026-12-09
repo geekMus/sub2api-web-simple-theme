@@ -12,7 +12,7 @@
       <!-- Mobile pagination -->
       <PaginationPrev
         :aria-label="t('pagination.previous')"
-        class="relative inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-600"
+        class="relative inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ t('pagination.previous') }}
       </PaginationPrev>
@@ -21,7 +21,7 @@
       </span>
       <PaginationNext
         :aria-label="t('pagination.next')"
-        class="relative ml-3 inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-600"
+        class="relative ml-3 inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ t('pagination.next') }}
       </PaginationNext>
@@ -81,7 +81,7 @@
       >
         <!-- Previous button -->
         <PaginationPrev
-          class="relative inline-flex items-center rounded-l-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-600"
+          class="relative inline-flex items-center rounded-l-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
           :aria-label="t('pagination.previous')"
         >
           <Icon name="chevronLeft" size="md" />
@@ -93,7 +93,7 @@
             :value="pageNum"
             :aria-label="t('pagination.goToPage', { page: pageNum })"
             :class="[pageButtonClass, pageNum === page
-              ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
+              ? 'z-10 border-brand bg-brand-soft text-brand-text'
               : inactivePageClass]"
           />
           <PaginationEllipsis v-else as="button" type="button" disabled aria-hidden="true"
@@ -102,7 +102,7 @@
 
         <!-- Next button -->
         <PaginationNext
-          class="relative inline-flex items-center rounded-r-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-600"
+          class="relative inline-flex items-center rounded-r-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
           :aria-label="t('pagination.next')"
         >
           <Icon name="chevronRight" size="md" />

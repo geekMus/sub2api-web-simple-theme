@@ -36,7 +36,7 @@
         <label class="flex items-center gap-2 text-sm font-medium text-ui-2 dark:text-ui-3">
           <input
             type="checkbox"
-            class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+            class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
             :checked="allVisibleSelected"
             :indeterminate="someVisibleSelected"
             data-test="select-all-mobile"
@@ -49,14 +49,14 @@
         v-for="(row, index) in sortedData"
         :key="resolveRowKey(row, index)"
         class="dt-surface rounded-lg border border-line bg-ui-bg p-4"
-        :class="{ 'cursor-pointer': clickableRows, 'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index) }"
+        :class="{ 'cursor-pointer': clickableRows, 'border-brand bg-brand-soft': selectable && isRowSelected(row, index) }"
         @click="clickableRows && emit('rowClick', row)"
       >
         <div class="space-y-3">
           <div v-if="selectable" class="flex justify-end">
             <input
               type="checkbox"
-              class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+              class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
               :checked="isRowSelected(row, index)"
               :aria-label="getRowSelectionLabel(row, index)"
               data-test="select-row"
@@ -103,7 +103,7 @@
           >
             <input
               type="checkbox"
-              class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+              class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
               :checked="allVisibleSelected"
               :indeterminate="someVisibleSelected"
               :aria-label="t('common.selectAll')"
@@ -202,13 +202,13 @@
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
             class="hover:bg-ui-soft"
-            :class="{ 'cursor-pointer': clickableRows, 'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index) }"
+            :class="{ 'cursor-pointer': clickableRows, 'bg-brand-soft': selectable && isRowSelected(item.row, item.index) }"
             @click="clickableRows && emit('rowClick', item.row)"
           >
             <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5 text-center">
               <input
                 type="checkbox"
-                class="h-4 w-4 rounded border-line-2 text-primary-600 focus:ring-primary-500"
+                class="h-4 w-4 rounded border-line-2 text-brand-text focus:ring-brand"
                 :checked="isRowSelected(item.row, item.index)"
                 :aria-label="getRowSelectionLabel(item.row, item.index)"
                 data-test="select-row"
@@ -537,7 +537,7 @@ const applySortState = (state: PersistedSortState | null) => {
 
 const getSortIndicatorClass = (key: string, order: 'asc' | 'desc') => {
   return sortKey.value === key && sortOrder.value === order
-    ? 'text-primary-600 dark:text-primary-400'
+    ? 'text-brand-text'
     : 'text-ui-3 transition-colors '
 }
 

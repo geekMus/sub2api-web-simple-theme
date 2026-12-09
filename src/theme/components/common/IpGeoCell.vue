@@ -2,7 +2,7 @@
   <div v-if="entry.status === 'idle'" class="mt-0.5 text-xs">
     <button
       type="button"
-      class="text-primary-600 underline decoration-dashed underline-offset-2 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+      class="text-brand-text underline decoration-dashed underline-offset-2 hover:text-brand-text"
       @click="handleFetch"
     >
       {{ t('usage.ipGeo.fetch') }}
@@ -27,7 +27,7 @@
   <div v-else-if="entry.status === 'success'" class="mt-0.5 flex items-center gap-1 text-xs">
     <button
       type="button"
-      class="truncate text-ui-2 underline decoration-dotted underline-offset-2 hover:text-primary-600 dark:hover:text-primary-400"
+      class="truncate text-ui-2 underline decoration-dotted underline-offset-2 hover:text-brand-text"
       :title="tooltipText"
       @click="handleOpenDetail"
     >
@@ -35,7 +35,7 @@
     </button>
     <button
       type="button"
-      class="text-ui-3 hover:text-primary-600 dark:hover:text-primary-400"
+      class="text-ui-3 hover:text-brand-text"
       :title="t('usage.ipGeo.refreshTitle')"
       @click="handleRefresh"
     >

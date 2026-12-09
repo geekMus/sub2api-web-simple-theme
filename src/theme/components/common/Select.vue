@@ -280,7 +280,7 @@ function closeOnTab(event: KeyboardEvent) {
                 <slot name="option" :option="option" :selected="isSelected(option)">
                   <Icon v-if="option?._creatable" name="search" size="sm" class="flex-shrink-0 text-ui-3" />
                   <span class="select-option-label" :class="{ 'italic text-ui-2': !!option?._creatable }">{{ getOptionLabel(option) }}</span>
-                  <Icon v-if="isSelected(option)" name="check" size="sm" class="text-primary-500" :stroke-width="2" />
+                  <Icon v-if="isSelected(option)" name="check" size="sm" class="text-brand-text" :stroke-width="2" />
                 </slot>
               </ListboxItem>
               <div v-if="filteredOptions.length === 0" class="select-empty">

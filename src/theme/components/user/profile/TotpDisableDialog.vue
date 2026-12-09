@@ -21,7 +21,7 @@
 
         <!-- Loading verification method -->
         <div v-if="methodLoading" class="flex items-center justify-center py-8">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand"></div>
         </div>
 
         <form v-else @submit.prevent="handleDisable" class="space-y-4">

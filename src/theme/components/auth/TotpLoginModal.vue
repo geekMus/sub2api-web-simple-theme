@@ -6,8 +6,8 @@
       <div class="relative w-full max-w-md transform rounded-xl bg-ui-bg p-6 shadow-xl transition-all">
         <!-- Header -->
         <div class="mb-6 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-            <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft">
+            <svg class="h-6 w-6 text-brand-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
             </svg>
           </div>
@@ -46,7 +46,7 @@
               inputmode="numeric"
               pattern="[0-9]"
               autocomplete="off"
-              class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
+              class="h-12 w-10 rounded-lg border border-line-2 text-center text-lg font-semibold focus:border-brand focus:ring-brand"
               :disabled="verifying"
               @input="handleCodeInput($event, index)"
               @keydown="handleKeydown($event, index)"
@@ -55,7 +55,7 @@
           </div>
           <!-- Loading indicator -->
           <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-ui-2">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-500"></div>
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-brand"></div>
             {{ t('common.verifying') }}
           </div>
         </div>
