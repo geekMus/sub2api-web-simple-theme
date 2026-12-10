@@ -65,7 +65,8 @@
 
 ```bash
 bun install
-bun run dev
+bun run dev      # 终端 1：后端栈
+bun run server   # 终端 2：前端
 ```
 
 前端 http://localhost:3000 ，后端 http://127.0.0.1:8891 。
@@ -82,7 +83,7 @@ bun run dev
 只想看界面、不想起后端 —— 可以起本地演示站，也可以直接打开[在线演示](https://geekmus.github.io/sub2api-web-simple-theme/)：
 
 ```bash
-bun run dev:demo     # 浏览器内存数据，刷新即重置
+bun run server:demo     # 浏览器内存数据，刷新即重置
 ```
 
 完整开发环境、命令与闸门见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；

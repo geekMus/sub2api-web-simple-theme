@@ -3,10 +3,10 @@
  * scripts/devstack/run.ts —— 开发启动统一入口
  * ============================================
  *
- * 三条命令共用这里：
- *   bun dev          前端 + 后端栈
- *   bun dev:web      只前端
- *   bun dev:backend  只后端栈（PG + Redis + 后端）
+ * 本文件负责后端栈；前端由 `bun server`（原生 vite）独立启动：
+ *   bun dev          后端栈（PG + Redis + 后端）
+ *   bun dev:web      前端（兼容别名，等价 bun server）
+ *   bun dev:backend  同 bun dev（兼容别名）
  *
  * 启动流程（后端栈）：
  *   1. 检测：端口 / 路径 / 组件是否已就位（纯本地，不联网）；

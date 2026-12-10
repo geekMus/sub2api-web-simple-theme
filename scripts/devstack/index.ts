@@ -2,7 +2,7 @@
 /**
  * scripts/devstack/index.ts —— 开发栈维护命令
  *
- * 日常启动只用三条命令：bun dev / dev:web / dev:backend（见 run.ts）。
+ * 日常启动用两条命令：bun dev（后端栈）/ bun server（前端），见 run.ts 与 package.json。
  * 这里只放维护操作：
  *   bun scripts/devstack/index.ts stop     请求当前会话优雅退出
  *   bun scripts/devstack/index.ts status   服务状态 + 组件检测 + 下载源
@@ -82,7 +82,7 @@ async function printStatus(): Promise<void> {
     console.log('')
   }
 
-  console.log('  ' + c.dim('bun dev 启动 · bun dev:web 只前端 · bun dev:backend 只后端栈'))
+  console.log('  ' + c.dim('bun dev 起后端栈 · bun server 起前端'))
   console.log('')
 }
 
@@ -139,11 +139,11 @@ try {
     case 'help':
     case '--help':
     case '-h':
-      console.log('日常启动：bun dev | bun dev:web | bun dev:backend')
+      console.log('日常启动：bun dev（后端栈）| bun server（前端）')
       console.log('维护命令：bun scripts/devstack/index.ts <stop|status|reset|clean>')
       break
     default:
-      fail('未知命令：' + command + '（日常启动请用 bun dev / dev:web / dev:backend）')
+      fail('未知命令：' + command + '（日常启动请用 bun dev / bun server）')
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))

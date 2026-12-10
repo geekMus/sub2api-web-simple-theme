@@ -68,7 +68,8 @@ Requires **Bun 1.3+**; the frontend also needs **Node.js 22.18+** on `PATH` (Vit
 
 ```bash
 bun install
-bun run dev
+bun run dev      # terminal 1: backend stack
+bun run server   # terminal 2: frontend
 ```
 
 Frontend at http://localhost:3000 , backend at http://127.0.0.1:8891 .
@@ -86,7 +87,7 @@ The first start downloads the dev-stack components (PostgreSQL, Redis, backend b
 Just want to look at the UI without a backend — run the local demo, or open the [live demo](https://geekmus.github.io/sub2api-web-simple-theme/) directly:
 
 ```bash
-bun run dev:demo     # in-browser memory data, resets on refresh
+bun run server:demo     # in-browser memory data, resets on refresh
 ```
 
 For the full dev environment, commands and gates see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md);

@@ -8,14 +8,13 @@
 
 | 命令 | 作用 |
 | --- | --- |
-| `bun run dev` | 前端、后端、PostgreSQL、Redis |
-| `bun run dev:web` | 只启动前端，不要求后端可用 |
-| `bun run dev:backend` | 只启动 PostgreSQL、Redis 和后端 |
-| `bun run dev:demo` | 只启动前端 + **浏览器内存演示数据**（见 [DEMO.md](./DEMO.md)），不需要任何后端 |
+| `bun run dev` | 后端栈：PostgreSQL、Redis、后端 |
+| `bun run server` | 前端：标准 Vite dev server，代理到后端 |
+| `bun run server:demo` | 前端 + **浏览器内存演示数据**（见 [DEMO.md](./DEMO.md)），不需要任何后端 |
 
-命令都在当前终端前台运行，`Ctrl+C` 停止本次会话启动的服务。
+前后端分开启动，各占一个终端。命令都在当前终端前台运行，`Ctrl+C` 停止本次会话启动的服务。
 
-> `dev:demo` 不下载、不启动任何后端组件，纯前端进程；日志里的
+> `server:demo` 不下载、不启动任何后端组件，纯前端进程；日志里的
 > 「无法获取公开配置，将回退到 API 调用」是预期现象（演示数据在浏览器内存里，不需要后端配置）。
 
 ## 地址与端口
