@@ -114,7 +114,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-end': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
+              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow, 'st-pin-end': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
               :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
             >
               <button
@@ -136,7 +136,7 @@
             <td
               v-for="col in columns"
               :key="col.key"
-              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-end st-pin-end--body': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
+              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--body': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow, 'st-pin-end': col.key === 'cost', 'st-pin-end--body': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
             >
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
@@ -263,14 +263,17 @@ import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
  */
 const scrollEl = ref<HTMLElement | null>(null)
 const showPinShadow = ref(false)
+const showStartPinShadow = ref(false)
 let pinResizeObserver: ResizeObserver | null = null
 
 function updatePinShadow() {
   const el = scrollEl.value
   if (!el) {
     showPinShadow.value = false
+    showStartPinShadow.value = false
     return
   }
+  showStartPinShadow.value = el.scrollLeft > 0
   // 允许 1px 误差：缩放比例下 scrollLeft + clientWidth 常与 scrollWidth 差零点几像素
   const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
   showPinShadow.value = !atEnd

@@ -101,7 +101,7 @@
       </article>
     </div>
 
-    <div class="ulog__scroll">
+    <div ref="scrollEl" class="ulog__scroll">
       <table class="ulog__table">
         <thead>
           <tr>
@@ -109,7 +109,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="['ulog__th', 'ulog__th--' + col.key]"
+              :class="['ulog__th', 'ulog__th--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
               :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
             >
               <button
@@ -151,7 +151,7 @@
                 v-for="col in columns"
                 :key="col.key"
                 class="ulog__td"
-                :class="'ulog__td--' + col.key"
+                :class="['ulog__td--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--body': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
               >
                 <template v-if="col.key === 'key_name'">
                   <span v-if="row.key_name" class="ulog__key" :title="row.key_name">{{ row.key_name }}</span>
@@ -257,7 +257,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
 import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
@@ -415,6 +415,37 @@ const pendingGeoCount = computed(
   () => geoIps.value.filter((ip) => ['idle', 'error'].includes(getEntry(ip).status)).length,
 )
 
+const scrollEl = ref<HTMLElement | null>(null)
+const showStartPinShadow = ref(false)
+let pinResizeObserver: ResizeObserver | null = null
+
+function updateStartPinShadow() {
+  const el = scrollEl.value
+  if (!el) {
+    showStartPinShadow.value = false
+    return
+  }
+  showStartPinShadow.value = el.scrollLeft > 0
+}
+
+onMounted(() => {
+  updateStartPinShadow()
+  scrollEl.value?.addEventListener('scroll', updateStartPinShadow, { passive: true })
+  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
+    pinResizeObserver = new ResizeObserver(updateStartPinShadow)
+    pinResizeObserver.observe(scrollEl.value)
+  } else {
+    window.addEventListener('resize', updateStartPinShadow, { passive: true })
+  }
+})
+
+onBeforeUnmount(() => {
+  scrollEl.value?.removeEventListener('scroll', updateStartPinShadow)
+  window.removeEventListener('resize', updateStartPinShadow)
+  pinResizeObserver?.disconnect()
+  pinResizeObserver = null
+})
+
 const geoLoading = ref(false)
 async function runGeoBatch() {
   geoLoading.value = true
@@ -438,18 +469,18 @@ function openDetail(id: number) {
 <style scoped src="./usage/usage-log-table.css"></style>
 
 <style scoped>
-.ulog__table { min-width: 1280px; }
-.ulog__th--key_name, .ulog__td--key_name { min-width: 148px; }
+.ulog__table { min-width: 1180px; }
+.ulog__th--key_name, .ulog__td--key_name { min-width: 118px; }
+.ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--model, .ulog__td--model { min-width: 160px; }
-.ulog__th--endpoint, .ulog__td--endpoint { min-width: 180px; }
-.ulog__th--client_ip, .ulog__td--client_ip { min-width: 150px; }
-.ulog__th--group, .ulog__td--group { min-width: 130px; }
-.ulog__th--type, .ulog__td--type { min-width: 84px; white-space: nowrap; }
+.ulog__th--status, .ulog__td--status { min-width: 84px; }
+.ulog__th--client_ip, .ulog__td--client_ip { min-width: 146px; }
+.ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
+.ulog__th--type, .ulog__td--type { min-width: 76px; white-space: nowrap; }
 .ulog__th--platform, .ulog__td--platform { min-width: 104px; }
 .ulog__th--category, .ulog__td--category { min-width: 112px; }
-.ulog__th--status, .ulog__td--status { min-width: 84px; }
-.ulog__th--message, .ulog__td--message { min-width: 260px; }
-.ulog__th--created_at, .ulog__td--created_at { min-width: 104px; white-space: nowrap; }
+.ulog__th--message, .ulog__td--message { min-width: 240px; }
+.ulog__th--created_at, .ulog__td--created_at { min-width: 78px; white-space: nowrap; }
 .ulog__th--user_agent, .ulog__td--user_agent { min-width: 180px; }
 
 .ulog__badge--danger { border-color: transparent; background: var(--st-danger-soft); color: var(--st-danger); }

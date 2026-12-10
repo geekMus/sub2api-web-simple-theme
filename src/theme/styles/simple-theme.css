@@ -884,6 +884,36 @@ html:has(body .st-root) :where(
    为什么表头/表体分开：两者背景不同（表头 bg-soft、表体 bg），
    且固定列必须有**不透明**背景，否则横向滚动时内容会透出来。
    ========================================================================== */
+.st-pin-start {
+  position: sticky;
+  left: 0;
+  background: var(--st-bg-soft);
+  /* 右边缘画 1px 分隔线；渐变阴影交给 --body 的伪元素统一投射。 */
+  box-shadow: inset -1px 0 0 var(--st-line);
+  z-index: 3;
+}
+
+.st-pin-start--body {
+  /* 继承行背景，保证 hover 时固定列与其它单元格一致。 */
+  background: inherit;
+  z-index: 1;
+}
+
+.st-pin-start--shadow.st-pin-start--body::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -14px;
+  width: 14px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    var(--st-pin-shadow),
+    transparent
+  );
+  animation: st-pin-shadow-in 0.15s var(--st-ease, ease);
+}
+
 .st-pin-end {
   position: sticky;
   right: 0;
