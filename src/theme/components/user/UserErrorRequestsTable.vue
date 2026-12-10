@@ -25,8 +25,7 @@
       <article
         v-for="row in rows"
         :key="'m-' + row.id"
-        class="ulog__card ulog__card--clickable"
-        @click="openDetail(row.id)"
+        class="ulog__card"
       >
         <header class="flex items-baseline justify-between gap-3 min-w-0">
           <span class="ulog__card-time st-num">
@@ -72,7 +71,10 @@
           </div>
           <div v-if="isShown('platform')" class="ulog__card-fact">
             <dt>{{ colLabel('platform') }}</dt>
-            <dd>{{ row.platform || '—' }}</dd>
+            <dd class="ulog__platform">
+              <ProviderIcon v-if="row.platform" :provider="row.platform" :size="14" />
+              <span>{{ row.platform ? platformLabel(row.platform) : '—' }}</span>
+            </dd>
           </div>
           <div v-if="isShown('category')" class="ulog__card-fact">
             <dt>{{ colLabel('category') }}</dt>
@@ -80,7 +82,9 @@
           </div>
           <div v-if="isShown('message')" class="ulog__card-fact ulog__card-fact--wide">
             <dt>{{ colLabel('message') }}</dt>
-            <dd>{{ row.message || '—' }}</dd>
+            <dd>
+              <button type="button" class="ulog__message-link" @click="openDetail(row.id)">{{ row.message || '—' }}</button>
+            </dd>
           </div>
           <div v-if="isShown('user_agent')" class="ulog__card-fact ulog__card-fact--wide">
             <dt>{{ colLabel('user_agent') }}</dt>
@@ -97,7 +101,7 @@
       </article>
     </div>
 
-    <div ref="scrollEl" class="ulog__scroll">
+    <div class="ulog__scroll">
       <table class="ulog__table">
         <thead>
           <tr>
@@ -105,7 +109,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="['ulog__th', 'ulog__th--' + col.key, { 'st-pin-end': col.key === 'key_name', 'st-pin-end--shadow': col.key === 'key_name' && showPinShadow }]"
+              :class="['ulog__th', 'ulog__th--' + col.key]"
               :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
             >
               <button
@@ -141,16 +145,13 @@
             <tr
               v-for="row in rows"
               :key="row.id"
-              class="ulog__row ulog__row--clickable"
-              tabindex="0"
-              @click="openDetail(row.id)"
-              @keydown.enter="openDetail(row.id)"
+              class="ulog__row"
             >
               <td
                 v-for="col in columns"
                 :key="col.key"
                 class="ulog__td"
-                :class="['ulog__td--' + col.key, { 'st-pin-end': col.key === 'key_name', 'st-pin-end--body': col.key === 'key_name', 'st-pin-end--shadow': col.key === 'key_name' && showPinShadow }]"
+                :class="'ulog__td--' + col.key"
               >
                 <template v-if="col.key === 'key_name'">
                   <span v-if="row.key_name" class="ulog__key" :title="row.key_name">{{ row.key_name }}</span>
@@ -198,15 +199,15 @@
                 </template>
 
                 <template v-else-if="col.key === 'platform'">
-                  <span class="ulog__platform" :title="row.platform || ''">
-                    <i class="ulog__platform-dot" :class="platformTone(row.platform)" aria-hidden="true"></i>
-                    <span>{{ row.platform || '—' }}</span>
+                  <span v-if="row.platform" class="ulog__platform" :title="row.platform">
+                    <ProviderIcon :provider="row.platform" :size="14" />
+                    <span>{{ platformLabel(row.platform) }}</span>
                   </span>
+                  <span v-else class="ulog__muted">—</span>
                 </template>
 
                 <template v-else-if="col.key === 'category'">
-                  <span v-if="row.category" class="ulog__cat" :class="categoryTone(row.category)">{{ categoryLabel(row.category) }}</span>
-                  <span v-else class="ulog__muted">—</span>
+                  <span class="ulog__text">{{ categoryLabel(row.category) }}</span>
                 </template>
 
                 <template v-else-if="col.key === 'status'">
@@ -217,9 +218,8 @@
                 </template>
 
                 <template v-else-if="col.key === 'message'">
-                  <span class="ulog__message" :title="row.message || ''">
-                    <Icon name="exclamationCircle" size="xs" class="ulog__message-icon" :class="{ 'ulog__message-icon--danger': row.status_code >= 500 }" />
-                    <span class="ulog__message-text">{{ row.message || '—' }}</span>
+                  <span class="ulog__message">
+                    <button type="button" class="ulog__message-link" :title="row.message || ''" @click="openDetail(row.id)">{{ row.message || '—' }}</button>
                   </span>
                 </template>
 
@@ -257,10 +257,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
-import Icon from '@/theme/components/icons/Icon.vue'
+import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
@@ -268,6 +268,7 @@ import UserErrorDetailModal from '@/theme/components/user/UserErrorDetailModal.v
 import { useBillingCopy } from '@/composables/copy/billing'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 import { mapErrorSortKey, numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges'
+import { platformLabel } from '@/utils/platformColors'
 import type { UserErrorRequest } from '@/types'
 import type { Column } from '@/theme/components/common/types'
 
@@ -296,22 +297,21 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { c } = useBillingCopy()
 
-// 列序对齐用户端用量明细：时间 → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
-// → 状态 → 错误信息 → UA，密钥名称固定在最右侧（与用量明细的费用列同位置）。
-// 只有时间和状态码可排序。
+// 列序：时间 → API 密钥 → 分组 → 模型 → 状态码 → IP → 其余列。
+// 只有时间列可排序。
 const allColumns = computed<Column[]>(() => [
   { key: 'created_at', label: t('usage.errors.time'), sortable: true },
-  { key: 'status', label: t('usage.errors.status'), sortable: true },
-  { key: 'model', label: t('usage.errors.model') },
-  { key: 'endpoint', label: t('usage.errors.endpoint') },
-  { key: 'client_ip', label: 'IP' },
+  { key: 'key_name', label: t('usage.errors.keyName') },
   { key: 'group', label: t('admin.usage.group') },
+  { key: 'model', label: t('usage.errors.model') },
+  { key: 'status', label: t('usage.errors.status') },
+  { key: 'client_ip', label: 'IP' },
+  { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
   { key: 'message', label: t('usage.errors.message') },
   { key: 'user_agent', label: t('usage.userAgent') },
-  { key: 'key_name', label: t('usage.errors.keyName') },
 ])
 
 const columns = computed<Column[]>(() =>
@@ -407,19 +407,6 @@ function isStreamRequestType(row: UserErrorRequest): boolean {
   return kind === 'stream' || kind === 'ws_v2' || kind === 'live'
 }
 
-function platformTone(platform: string): string {
-  return ['openai', 'anthropic', 'gemini'].includes(platform)
-    ? 'ulog__platform-dot--' + platform
-    : 'ulog__platform-dot--default'
-}
-
-function categoryTone(category: string): string {
-  if (['auth', 'upstream', 'service_unavailable', 'cyber'].includes(category)) return 'ulog__cat--danger'
-  if (['rate_limit', 'invalid_request'].includes(category)) return 'ulog__cat--warn'
-  if (['quota', 'internal'].includes(category)) return 'ulog__cat--brand'
-  return 'ulog__cat--muted'
-}
-
 const geoIps = computed(() =>
   Array.from(new Set(props.rows.map((row) => row.client_ip).filter((ip): ip is string => Boolean(ip)))),
 )
@@ -438,38 +425,6 @@ async function runGeoBatch() {
     geoLoading.value = false
   }
 }
-
-const scrollEl = ref<HTMLElement | null>(null)
-const showPinShadow = ref(false)
-let pinResizeObserver: ResizeObserver | null = null
-
-function updatePinShadow() {
-  const el = scrollEl.value
-  if (!el) {
-    showPinShadow.value = false
-    return
-  }
-  // 右侧固定列：只有内容还没滚到最右端时，左侧才有内容被它压住。
-  showPinShadow.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
-
-onMounted(() => {
-  updatePinShadow()
-  scrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
-  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
-    pinResizeObserver = new ResizeObserver(updatePinShadow)
-    pinResizeObserver.observe(scrollEl.value)
-  } else {
-    window.addEventListener('resize', updatePinShadow, { passive: true })
-  }
-})
-
-onBeforeUnmount(() => {
-  scrollEl.value?.removeEventListener('scroll', updatePinShadow)
-  window.removeEventListener('resize', updatePinShadow)
-  pinResizeObserver?.disconnect()
-  pinResizeObserver = null
-})
 
 const showDetail = ref(false)
 const selectedId = ref<number | null>(null)
@@ -518,37 +473,25 @@ function openDetail(id: number) {
 .ulog__status--neutral { background: var(--st-bg-soft); color: var(--st-ink-2); }
 .ulog__status-dot { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
 
-.ulog__platform { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--st-ink-2); }
-.ulog__platform-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--st-ink-3); }
-.ulog__platform-dot--openai { background: var(--st-ok); }
-.ulog__platform-dot--anthropic { background: var(--st-warn); }
-.ulog__platform-dot--gemini { background: var(--st-brand); }
-.ulog__platform-dot--default { background: var(--st-ink-3); }
+.ulog__platform { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.78rem; color: var(--st-ink-2); }
+.ulog__platform :deep(svg) { flex: none; }
 
-.ulog__cat {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  line-height: 1.5;
+.ulog__message { display: flex; min-width: 0; max-width: 300px; }
+.ulog__message-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--st-ink-2);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-.ulog__cat--danger { background: var(--st-danger-soft); color: var(--st-danger); }
-.ulog__cat--warn { background: var(--st-warn-soft); color: var(--st-warn); }
-.ulog__cat--brand { background: var(--st-brand-soft); color: var(--st-brand-text); }
-.ulog__cat--muted { background: var(--st-bg-soft); color: var(--st-ink-2); }
-
-.ulog__message { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 300px; color: var(--st-ink-2); }
-.ulog__message-icon { flex: none; color: var(--st-warn); }
-.ulog__message-icon--danger { color: var(--st-danger); }
-.ulog__message-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-
-
-.ulog__row--clickable { cursor: pointer; }
-.ulog__card--clickable { cursor: pointer; }
+.ulog__message-link:hover { color: var(--st-brand-text); text-decoration: underline; }
+.ulog__message-link:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 .ulog__sk { display: block; height: 12px; width: 70%; border-radius: 4px; }
 .ulog__td--empty { padding: 34px 14px; text-align: center; }
 .logs__pager :deep(.st-pagination) { padding-inline: 14px; }

@@ -1147,24 +1147,24 @@ const loadSavedColumns = () => {
 }
 
 // 错误请求 tab 独立列设置(机制同用量列设置,存储互不影响)
-const ERR_ALWAYS_VISIBLE = ['key_name', 'status', 'created_at']
+const ERR_ALWAYS_VISIBLE = ['status', 'created_at']
 const ERR_DEFAULT_HIDDEN_COLUMNS = ['user_agent']
 const ERR_HIDDEN_COLUMNS_KEY = 'user-usage-error-hidden-columns'
 
 // key 须与 UserErrorRequestsTable 的 allColumns 一致
 const errAllColumns = computed<Column[]>(() => [
   { key: 'created_at', label: t('usage.errors.time') },
-  { key: 'status', label: t('usage.errors.status') },
-  { key: 'model', label: t('usage.errors.model') },
-  { key: 'endpoint', label: t('usage.errors.endpoint') },
-  { key: 'client_ip', label: 'IP' },
+  { key: 'key_name', label: t('usage.errors.keyName') },
   { key: 'group', label: t('admin.usage.group') },
+  { key: 'model', label: t('usage.errors.model') },
+  { key: 'status', label: t('usage.errors.status') },
+  { key: 'client_ip', label: 'IP' },
+  { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
   { key: 'message', label: t('usage.errors.message') },
   { key: 'user_agent', label: t('usage.userAgent') },
-  { key: 'key_name', label: t('usage.errors.keyName') },
 ])
 
 const errHiddenColumns = reactive<Set<string>>(new Set())
