@@ -527,8 +527,12 @@ const ABOVE_FOLD_CHARTS: readonly ChartKey[] = ['trend', 'endpoint']
 const BELOW_FOLD_CHARTS: readonly ChartKey[] = ['model', 'group']
 const chartRevealed = ref({ trend: false, endpoint: false, model: false, group: false })
 const distributionRowEl = ref<HTMLElement | null>(null)
-/** 待执行的放行帧；reset 与卸载时一起取消 */
+/** 待执行的放行帧与让路计时器；reset 与卸载时一起取消 */
 const chartRevealFrames = new Set<number>()
+const chartRevealTimers = new Set<number>()
+/** 用户刚动过手时让路到这个时刻（performance.now 口径） */
+let revealPausedUntil = 0
+const REVEAL_PAUSE_MS = 400
 let distributionObserver: IntersectionObserver | null = null
 
 const errorRows = ref<UserErrorRequest[]>([])
@@ -853,14 +857,34 @@ const applyFilters = () => {
 function resetChartReveal(): void {
   chartRevealFrames.forEach((handle) => cancelAnimationFrame(handle))
   chartRevealFrames.clear()
+  chartRevealTimers.forEach((timer) => window.clearTimeout(timer))
+  chartRevealTimers.clear()
   distributionObserver?.disconnect()
   distributionObserver = null
   chartRevealed.value = { trend: false, endpoint: false, model: false, group: false }
 }
 
+/**
+ * 用户一动手就让路：单张图的初始化是 80~150ms 的任务，点侧栏切换时它们会把胶囊
+ * 动画的「首次提交」顶到过渡结束之后（实测连点 5 次里有 1 次一帧到位、看起来是硬切）。
+ * 这里把还没跑的放行帧推迟到交互静下来之后，用户不操作时图表照常补齐。
+ */
+function noteUserInteraction(): void {
+  revealPausedUntil = performance.now() + REVEAL_PAUSE_MS
+}
+
 function scheduleRevealFrame(run: () => void): void {
   const handle = requestAnimationFrame(() => {
     chartRevealFrames.delete(handle)
+    const wait = revealPausedUntil - performance.now()
+    if (wait > 0) {
+      const timer = window.setTimeout(() => {
+        chartRevealTimers.delete(timer)
+        scheduleRevealFrame(run)
+      }, wait)
+      chartRevealTimers.add(timer)
+      return
+    }
     run()
   })
   chartRevealFrames.add(handle)
@@ -1317,6 +1341,9 @@ onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
   enterLoadingState()
+  // 图表放行要让开用户的点击/键盘：见 scheduleRevealFrame
+  window.addEventListener('pointerdown', noteUserInteraction, { capture: true, passive: true })
+  window.addEventListener('keydown', noteUserInteraction, { capture: true })
   /**
    * 先让外壳和各区块自己的骨架画出去，再去取数。
    *
@@ -1340,7 +1367,9 @@ onUnmounted(() => {
   // 被推迟的取数要一起取消：否则切走之后它还会发一轮请求、改一轮状态，
   // 正好压在下一次切换的过渡上，看起来就是「没有过渡、硬切」。
   cancelAnimationFrame(firstPaintFrame)
-  // 没跑的放行帧与「滚到再放行」的观察者一起收掉
+  window.removeEventListener('pointerdown', noteUserInteraction, { capture: true })
+  window.removeEventListener('keydown', noteUserInteraction, { capture: true })
+  // 没跑的放行帧、让路计时器与「滚到再放行」的观察者一起收掉
   resetChartReveal()
   if (firstPaintTimer !== undefined) {
     clearTimeout(firstPaintTimer)
