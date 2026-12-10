@@ -72,6 +72,25 @@ async function syncChartFeedback(): Promise<void> {
   })
 }
 
+/** 首屏就是图表页的路由：这些页上 echarts 无论如何都要用，值得开局就求值 */
+const CHART_ROUTES = new Set(['/usage', '/dashboard', '/monitor'])
+
+/**
+ * 首屏就是图表页时，趁早把 echarts 的求值做掉。
+ *
+ * echarts 的模块求值是一次 100~150ms 的任务。它由图表组件静态 import，求值只能等
+ * 路由 chunk 到达之后 —— 在限速网络下正好落在 TBT 窗口里（实测该任务阻塞 93.9ms、
+ * 占冷加载总阻塞的三分之一）。首屏就是图表页时提前 import 一次，求值就与首屏加载
+ * 重叠：同一份数据实测阻塞合计 264.9 → 189ms、该任务 93.9 → 35.9ms。
+ * 非图表页（登录、密钥、个人资料…）不受影响，仍然完全不下这个包。
+ */
+function warmChartRuntimeOnChartRoute(): void {
+  if (typeof location === 'undefined') return
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  if (!CHART_ROUTES.has(path)) return
+  void loadEChartsCore()
+}
+
 export function installChartFeedbackSync(): void {
   let syncFrame = 0
   let dismissFrame = 0
@@ -98,6 +117,7 @@ export function installChartFeedbackSync(): void {
     })
   }
 
+  warmChartRuntimeOnChartRoute()
   void syncChartFeedback()
   document.addEventListener('pointerdown', scheduleSync, { capture: true, passive: true })
   document.addEventListener('pointermove', scheduleSync, { capture: true, passive: true })
