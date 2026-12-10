@@ -42,6 +42,14 @@ function onPointerLeave(event: PointerEvent) {
   }, 120)
 }
 
+function onCloseAutoFocus(event: Event) {
+  const content = event.target
+  // A hover preview must not move focus to its trigger when dismissed.
+  if (content instanceof HTMLElement && !content.contains(content.ownerDocument.activeElement)) {
+    event.preventDefault()
+  }
+}
+
 onBeforeUnmount(cancelHoverClose)
 </script>
 
@@ -70,6 +78,7 @@ onBeforeUnmount(cancelHoverClose)
         @pointerenter="onContentEnter"
         @pointerleave="onPointerLeave"
         @open-auto-focus.prevent
+        @close-auto-focus="onCloseAutoFocus"
       >
         <slot />
       </PopoverContent>
