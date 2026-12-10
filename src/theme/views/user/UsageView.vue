@@ -320,20 +320,19 @@
           </div>
         </template>
 
-        <div v-else-if="errorViewEnabled" class="st-card overflow-hidden p-2">
-          <UserErrorRequestsTable
-            :rows="errorRows"
-            :total="errorTotal"
-            :loading="errorLoading"
-            :page="errorPage"
-            :page-size="errorPageSize"
-            :visible-column-keys="errVisibleColumnKeys"
-            @sort="onErrorSort"
-            @update:page="onErrorPage"
-            @update:pageSize="onErrorPageSize"
-            @ipGeoBatchFailed="handleIpGeoBatchFailed"
-          />
-        </div>
+        <UserErrorRequestsTable
+          v-else-if="errorViewEnabled"
+          :rows="errorRows"
+          :loading="errorLoading"
+          :total="errorTotal"
+          :page="errorPage"
+          :page-size="errorPageSize"
+          :visible-column-keys="errVisibleColumnKeys"
+          @sort="onErrorSort"
+          @update:page="onErrorPage"
+          @update:pageSize="onErrorPageSize"
+          @ipGeoBatchFailed="handleIpGeoBatchFailed"
+        />
       </div>
     </section>
   </UserShell>
