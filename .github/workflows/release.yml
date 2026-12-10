@@ -132,6 +132,32 @@ jobs:
           echo "本次版本：v$VERSION"
           echo "发布判断：$REASON"
 
+      - name: 阶段 1 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          UPSTREAM: ${{ steps.version.outputs.upstream }}
+          PUBLISH: ${{ steps.version.outputs.publish }}
+          REASON: ${{ steps.version.outputs.reason }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 1：计算版本号"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **上游版本：** ${UPSTREAM:-未获取}"
+            echo "- **本次版本：** ${VERSION:+v}${VERSION:-未计算}"
+            echo "- **标签：** ${TAG:-未计算}"
+            echo "- **发布判断：** ${REASON:-未获取}"
+            if [[ "${JOB_STATUS}" != "success" ]]; then
+              echo "- **后续处理：** 构建阶段不会执行。"
+            elif [[ "${PUBLISH}" != "true" ]]; then
+              echo "- **后续处理：** 本次不发布，构建与发布阶段会跳过。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: 构建产物
     needs: prepare
@@ -215,6 +241,29 @@ jobs:
           path: release/*
           if-no-files-found: error
 
+      - name: 阶段 2 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SRC_ASSET: ${{ steps.pack.outputs.src_asset }}
+          DIST_ASSET: ${{ steps.pack.outputs.dist_asset }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 2：构建产物"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **版本：** v${VERSION:-未计算}"
+            echo "- **源码包：** ${SRC_ASSET:-未生成}"
+            echo "- **部署包：** ${DIST_ASSET:-未生成}"
+            if [[ "${JOB_STATUS}" == "success" ]]; then
+              echo "- **结论：** 构建产物与 version.json 已打包并上传 artifact。"
+            else
+              echo "- **结论：** 构建产物未完成，发布阶段不会执行。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     name: 发布 Release
     needs: [prepare, build]
@@ -294,6 +343,7 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         shell: bash
         run: |
           {
@@ -301,6 +351,10 @@ jobs:
             echo
             echo "- **整体结果：** ${JOB_STATUS}"
             echo "- **版本：** v${VERSION}"
+            echo "- **标签：** ${TAG:-未获取}"
+            if [[ "${JOB_STATUS}" == "success" ]]; then
+              echo "- **Release：** https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # 演示站：发布成功后，用**同一个版本号**部署 GitHub Pages。
