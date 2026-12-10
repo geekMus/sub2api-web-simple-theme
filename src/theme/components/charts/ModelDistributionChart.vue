@@ -670,7 +670,9 @@ const formatCost = (value: number | null | undefined): string => {
   .chart-table td::before { content: attr(data-label); margin-right: 4px; font-size: 0.75rem; color: var(--st-ink-3); }
   .chart-table td:first-child::before { content: none; }
 }
-.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 190px; padding: 8px 0; }
+/* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
+   以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
+.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
 .chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
 .chart-skeleton__row:nth-child(1) { width: 62%; }
 .chart-skeleton__row:nth-child(2) { width: 88%; }

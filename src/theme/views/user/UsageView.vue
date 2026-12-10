@@ -1392,7 +1392,12 @@ onUnmounted(() => {
 .usage-range__granularity { margin-inline-start: auto; }
 
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px clamp(12px, 1.35vw, 18px); }
+/*
+ * min-height 与「有数据时」的行高对齐：骨架态每格 81.3px、真实态 87.2px（实测），
+ * 差 5.9px 会把下面整个图表区推下去 6px —— 进入页面时那一下「高度变一下」主要就是它。
+ * 取 88px：两态都被这个下限兜住，真实内容更高时也只会按内容长。
+ */
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 88px; padding: 10px clamp(12px, 1.35vw, 18px); }
 .stat:nth-child(even) { border-inline-start: 1px solid var(--st-line); }
 .stat:nth-child(n + 3) { border-top: 1px solid var(--st-line); }
 .stat__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; min-height: 18px; }
@@ -1460,9 +1465,10 @@ onUnmounted(() => {
   border-top: 1px solid var(--st-line);
   line-height: 0;
 }
-/* 内容层锁高 37.2px（真实行内容高 = 等宽行 19.2 + 间距 2 + 归属地行 16），
-   同时消掉行内盒的行距，避免单元格被多撑 1px */
-.ulog-sk__cell { display: flex; align-items: center; height: 37.2px; line-height: 1; }
+/* 内容层锁高 53.8px：真实数据行实测 75.8px（内边距 11px×2 + 内容 53.8，时间/IP/费用等多列都是两行），
+   以前按 37.2px（60px 行）算，10 行骨架比真实矮 280px —— 数据落地时整块往下顶一屏。
+   首行若有额外工具行会再高 ~25px，属残留小差。line-height: 1 用来消掉行内盒行距 */
+.ulog-sk__cell { display: flex; align-items: center; height: 53.8px; line-height: 1; }
 .ulog-sk__row:first-child .ulog-sk__td { border-top: 0; }
 .ulog-sk__td--created_at { white-space: nowrap; }
 .ulog-sk__th--created_at, .ulog-sk__td--created_at { min-width: 78px; }
