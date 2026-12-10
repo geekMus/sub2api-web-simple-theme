@@ -1225,21 +1225,40 @@ const switchToErrors = () => {
   if (errorRows.value.length === 0) void loadErrors()
 }
 
+/**
+ * 先把各区块的 loading 打开，再去取数。
+ *
+ * 取数被推迟到首帧绘制之后（见 onMounted），而各 loader 是在自己开头才置 loading 的。
+ * 如果这里不先打开：首帧渲染的是「暂无数据 / 空态」，数据到了又整体突然出现，很突兀。
+ */
+function enterLoadingState(): void {
+  loading.value = true
+  statsLoading.value = true
+  endpointStatsLoading.value = true
+  chartsLoading.value = true
+  modelStatsLoading.value = true
+  if (activeTab.value === 'errors') errorLoading.value = true
+}
+
+let firstPaintFrame = 0
+let firstPaintTimer: ReturnType<typeof setTimeout> | undefined
+
 onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
+  enterLoadingState()
   /**
-   * 先把页面画出来（外壳 + 各区块自己的骨架），再去取数。
+   * 先让外壳和各区块自己的骨架画出去，再去取数。
    *
-   * 本页的每个区块都有自己的骨架（指标卡、表格、图表），数据到了谁就自己替换谁。
-   * 但如果取数和挂载挤在同一个任务里，页面要等这个任务跑完才能绘制——后端响应快时
-   * 尤其明显：骨架一帧都没出现过，整页愣一下才出来。
+   * 每个区块都有自己的骨架（指标卡、表格、图表），数据到了谁就替换谁。但如果取数和
+   * 挂载挤在同一个任务里，浏览器要等这个任务跑完才能绘制——后端响应快时尤其明显：
+   * 骨架一帧都没出现过。
    *
-   * rAF 里再套一个 setTimeout(0)：rAF 排在当前帧渲染之前，setTimeout 又排在这一帧
-   * 绘制之后，这样首帧一定先把骨架画出去。
+   * rAF 排在当前帧渲染之前，setTimeout 又排在这一帧绘制之后，这样首帧一定先画骨架。
    */
-  requestAnimationFrame(() => {
-    setTimeout(() => {
+  firstPaintFrame = requestAnimationFrame(() => {
+    firstPaintTimer = setTimeout(() => {
+      firstPaintTimer = undefined
       void loadFilterOptions()
       refreshData()
     }, 0)
@@ -1248,6 +1267,13 @@ onMounted(() => {
 
 
 onUnmounted(() => {
+  // 被推迟的取数要一起取消：否则切走之后它还会发一轮请求、改一轮状态，
+  // 正好压在下一次切换的过渡上，看起来就是「没有过渡、硬切」。
+  cancelAnimationFrame(firstPaintFrame)
+  if (firstPaintTimer !== undefined) {
+    clearTimeout(firstPaintTimer)
+    firstPaintTimer = undefined
+  }
   abortController?.abort()
 })
 </script>
