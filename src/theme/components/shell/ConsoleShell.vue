@@ -301,7 +301,6 @@ const railGroups = computed<ConsoleNavGroup[]>(() => {
       label: c('console.groups.workspace'),
       items: [
         { to: '/dashboard', label: c('nav.overview') },
-        { to: '/keys', label: c('nav.passes') },
         ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
         ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
         // 使用记录是「查明细」的入口，放到工作台分组最后
@@ -312,6 +311,8 @@ const railGroups = computed<ConsoleNavGroup[]>(() => {
       key: 'models',
       label: c('console.groups.models'),
       items: [
+        // API 密钥是「拿模型 / 渠道去调用」的入口，和模型、渠道同组，排第一位
+        { to: '/keys', label: c('nav.passes') },
         ...(caps.modelPlaza.value ? [{ to: '/model-plaza', label: t('modelPlaza.title') }] : []),
         ...(caps.availableChannels.value ? [{ to: '/available-channels', label: c('nav.channels') }] : []),
         ...(caps.channelMonitor.value ? [{ to: '/monitor', label: t('nav.channelStatus') }] : []),
