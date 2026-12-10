@@ -579,12 +579,27 @@ function preloadRouteView(to: string): void {
  * 用捕获阶段拦 router-link 的点击（defaultPrevented 后 RouterLink 自己会跳过），
  * 中键 / 组合键 / 新标签页照旧交给浏览器。
  */
+/**
+ * RouterLink 渲染出的 href 自带应用 base（子路径部署时形如 `/sub2api-web-simple-theme/keys`），
+ * 但 router.push() 自己还会再加一次 base；直接拿 href 去 push 会变成双 base。
+ * 这里只把应用 base 剥掉，得到路由自身的 path 再交给 router。
+ */
+function routePathFromHref(href: string): string {
+  const base = import.meta.env.BASE_URL
+  if (!base || base === '/') return href
+  const normalizedBase = base.endsWith('/') ? base.slice(0, -1) : base
+  if (!normalizedBase) return href
+  if (href === normalizedBase) return '/'
+  if (href.startsWith(normalizedBase + '/')) return href.slice(normalizedBase.length)
+  return href
+}
+
 function onNavCapture(event: MouseEvent): void {
   if (event.defaultPrevented || event.button !== 0) return
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const anchor = (event.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
   if (!anchor || (anchor.target && anchor.target !== '_self')) return
-  const to = anchor.getAttribute('href') ?? ''
+  const to = routePathFromHref(anchor.getAttribute('href') ?? '')
   if (!to.startsWith('/')) return
   // 点到当前项：交给 RouterLink 自己处理（等价于原地导航），不做推迟
   if (isActive(to)) return
