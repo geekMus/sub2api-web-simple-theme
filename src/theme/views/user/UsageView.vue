@@ -62,7 +62,7 @@
             </article>
           </div>
 
-          <div class="charts__distribution">
+          <div ref="distributionRowEl" class="charts__distribution">
             <article class="st-card st-card--pad chart chart--distribution">
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
@@ -511,17 +511,25 @@ const modelStatsLoading = ref(false)
 const endpointStatsLoading = ref(false)
 const exporting = ref(false)
 /**
- * 图表逐帧挂载。
+ * 图表分两段挂载。
  *
- * 4 张图表的首次初始化原来挤在同一个任务里：实测那一段 286~370ms、阻塞 234~317ms，
- * 其中 ECharts 自身 102ms，它读设计令牌又触发 42ms 强制样式解析 —— 期间浏览器
- * 一次绘制机会都没有（LoAF 的 renderStart 落在任务末尾）。
- * 这里按帧放行：每帧只初始化一张图，帧与帧之间浏览器能绘制。
- * 实测这一段从 286ms（阻塞 235ms、强制布局 172ms）降到 150ms（阻塞 99ms、强制布局 26ms）；
- * 代价是四张图在约 0.4s 内依次出现（每张一个任务），而不是一次全部到位。
+ * 四张图的首次初始化原来挤在同一个任务里：实测那一段 286~370ms、阻塞 234~317ms
+ * （ECharts 自身 102ms，读设计令牌又触发 42ms 强制样式解析），期间浏览器一次绘制
+ * 机会都没有；单张图初始化本身也是 80~150ms 的任务。
+ *
+ * 所以：① 视口里的两张按帧放行，帧与帧之间浏览器能绘制；② 视口外的那一行
+ * （模型 / 分组分布，首屏通常看不到）等滚到附近再放行 —— 看不到的图表不该占用
+ * 切换窗口的 CPU，快速连点时尤其明显（第二次点击的胶囊动画会被这些任务推迟）。
+ * 实测首屏那一段从 286ms（阻塞 235ms、强制布局 172ms）降到 150ms（阻塞 99ms、强制布局 26ms）。
  */
+type ChartKey = 'trend' | 'endpoint' | 'model' | 'group'
+const ABOVE_FOLD_CHARTS: readonly ChartKey[] = ['trend', 'endpoint']
+const BELOW_FOLD_CHARTS: readonly ChartKey[] = ['model', 'group']
 const chartRevealed = ref({ trend: false, endpoint: false, model: false, group: false })
-let chartRevealFrame = 0
+const distributionRowEl = ref<HTMLElement | null>(null)
+/** 待执行的放行帧；reset 与卸载时一起取消 */
+const chartRevealFrames = new Set<number>()
+let distributionObserver: IntersectionObserver | null = null
 
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
@@ -841,26 +849,52 @@ const applyFilters = () => {
   resetErrorRows()
 }
 
-/** 重新开始时先把四张图收回骨架；已排队的帧要取消，避免上一轮把新的提前放出来 */
+/** 重新开始时先把四张图收回骨架，并取消没跑的放行帧与观察者 */
 function resetChartReveal(): void {
-  if (chartRevealFrame) {
-    cancelAnimationFrame(chartRevealFrame)
-    chartRevealFrame = 0
-  }
+  chartRevealFrames.forEach((handle) => cancelAnimationFrame(handle))
+  chartRevealFrames.clear()
+  distributionObserver?.disconnect()
+  distributionObserver = null
   chartRevealed.value = { trend: false, endpoint: false, model: false, group: false }
 }
 
-/** 逐帧放行；顺序只决定先看到哪一张，四条都在 4 帧内出来 */
-function runChartReveal(): void {
-  const order = ['trend', 'endpoint', 'model', 'group'] as const
+function scheduleRevealFrame(run: () => void): void {
+  const handle = requestAnimationFrame(() => {
+    chartRevealFrames.delete(handle)
+    run()
+  })
+  chartRevealFrames.add(handle)
+}
+
+/** 逐帧放行：一次只初始化一张图，帧与帧之间浏览器能绘制 */
+function revealChartsByFrame(keys: readonly ChartKey[]): void {
   const step = (index: number): void => {
-    chartRevealFrame = 0
-    const key = order[index]
+    const key = keys[index]
     if (!key) return
     chartRevealed.value[key] = true
-    if (index + 1 < order.length) chartRevealFrame = requestAnimationFrame(() => step(index + 1))
+    if (index + 1 < keys.length) scheduleRevealFrame(() => step(index + 1))
   }
-  chartRevealFrame = requestAnimationFrame(() => step(0))
+  scheduleRevealFrame(() => step(0))
+}
+
+/**
+ * 视口里的两张先放行；下面一行等滚到附近（提前 240px）再放行。
+ * 没有 IntersectionObserver 时退回「全部按帧放行」，不会把图表留在骨架上。
+ */
+function startChartReveal(): void {
+  revealChartsByFrame(ABOVE_FOLD_CHARTS)
+  const row = distributionRowEl.value
+  if (!row || typeof IntersectionObserver === 'undefined') {
+    revealChartsByFrame(BELOW_FOLD_CHARTS)
+    return
+  }
+  distributionObserver = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return
+    distributionObserver?.disconnect()
+    distributionObserver = null
+    revealChartsByFrame(BELOW_FOLD_CHARTS)
+  }, { rootMargin: '240px' })
+  distributionObserver.observe(row)
 }
 
 const refreshData = () => {
@@ -869,7 +903,7 @@ const refreshData = () => {
   // 图表数据到齐后再逐帧放行；各 loader 自己吞掉错误，allSettled 保证不会卡在骨架
   const chartLoads = [loadStats(), loadModelStats(), loadChartData()]
   if (activeTab.value === 'errors') void loadErrors()
-  void Promise.allSettled(chartLoads).then(runChartReveal)
+  void Promise.allSettled(chartLoads).then(startChartReveal)
 }
 
 const resetFilters = () => {
@@ -1306,7 +1340,8 @@ onUnmounted(() => {
   // 被推迟的取数要一起取消：否则切走之后它还会发一轮请求、改一轮状态，
   // 正好压在下一次切换的过渡上，看起来就是「没有过渡、硬切」。
   cancelAnimationFrame(firstPaintFrame)
-  if (chartRevealFrame) cancelAnimationFrame(chartRevealFrame)
+  // 没跑的放行帧与「滚到再放行」的观察者一起收掉
+  resetChartReveal()
   if (firstPaintTimer !== undefined) {
     clearTimeout(firstPaintTimer)
     firstPaintTimer = undefined
