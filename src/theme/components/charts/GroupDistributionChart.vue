@@ -117,7 +117,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
-import { CHART_ENTRANCE_ANIMATION } from '@/theme/utils/chartAnimation'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
 import { createSeriesColorMap } from './seriesColors'
@@ -330,8 +329,6 @@ const doughnutOption = computed(() => {
   const asCost = props.metric === 'actual_cost'
   return {
     animation: !themeUpdating.value,
-    // 入场直接出图、更新保留 300ms 过渡（原因见 src/theme/utils/chartAnimation.ts）
-    ...CHART_ENTRANCE_ANIMATION,
     color: colors,
     tooltip: {
       trigger: 'item',
