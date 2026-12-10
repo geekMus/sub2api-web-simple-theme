@@ -60,7 +60,50 @@ export default {
         },
         paper: {
           DEFAULT: '#f6f4ef', soft: '#efece4', deep: '#e6e1d6'
-        }
+        },
+        /**
+         * simple-theme 设计令牌映射为 Tailwind 工具类。
+         *
+         * 值全部指向 CSS 变量（src/theme/styles/simple-theme.css 的 --st-*），
+         * 所以 text-ink / bg-soft / border-line 会跟随亮色、暗色和三套强调色
+         * 实时切换，而上面那些写死的十六进制色板不会。
+         *
+         * 用户端 src/theme 下的新代码请优先用这一组，不要用 gray 系列或 dark 系列：
+         * 后者是硬编码值，切主题时不跟着变（DESIGN-SYSTEM.md 禁止写死色值）。
+         */
+        // 用 ui- 前缀避免与已有色板（ink 50-950、dark 50-950）冲突；
+        // 这些全部指向 --st-* 变量，切主题自动跟随。
+        ui: {
+          DEFAULT: 'var(--st-ink)',
+          bg: 'var(--st-bg)',
+          soft: 'var(--st-bg-soft)',
+          sink: 'var(--st-bg-sink)',
+          elev: 'var(--st-bg-elev)',
+          canvas: 'var(--st-canvas)',
+          2: 'var(--st-ink-2)',
+          3: 'var(--st-ink-3)',
+          faint: 'var(--st-ink-faint)',
+        },
+        brand: {
+          DEFAULT: 'var(--st-brand)',
+          text: 'var(--st-brand-text)',
+          soft: 'var(--st-brand-soft)',
+          line: 'var(--st-brand-line)',
+        },
+        line: {
+          DEFAULT: 'var(--st-line)',
+          2: 'var(--st-line-2)',
+        },
+        ok: { DEFAULT: 'var(--st-ok)', soft: 'var(--st-ok-soft)' },
+        warn: { DEFAULT: 'var(--st-warn)', soft: 'var(--st-warn-soft)' },
+        danger: { DEFAULT: 'var(--st-danger)', soft: 'var(--st-danger-soft)' },
+      },
+      transitionTimingFunction: {
+        'st-ease': 'var(--st-ease)',
+      },
+      transitionDuration: {
+        'st-fast': 'var(--st-t-fast)',
+        st: 'var(--st-t)',
       },
       fontFamily: {
         display: [
@@ -89,7 +132,11 @@ export default {
         'glow-lg': '0 0 40px rgba(20, 184, 166, 0.35)',
         card: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06)',
         'card-hover': '0 10px 40px rgba(0, 0, 0, 0.08)',
-        'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.1)'
+        'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+        // simple-theme 阴影令牌（亮暗两套自动切换）
+        'st-1': 'var(--st-shadow-1)',
+        'st-2': 'var(--st-shadow-2)',
+        'st-3': 'var(--st-shadow-3)',
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
@@ -144,7 +191,13 @@ export default {
         xs: '2px'
       },
       borderRadius: {
-        '4xl': '2rem'
+        '4xl': '2rem',
+        // simple-theme 圆角令牌（跟随 --st-r-*，亮暗与强调色无关但保持单一来源）
+        'st-xs': 'var(--st-r-xs)',
+        'st-sm': 'var(--st-r-sm)',
+        'st-md': 'var(--st-r-md)',
+        'st-lg': 'var(--st-r-lg)',
+        'st-xl': 'var(--st-r-xl)',
       }
     }
   },

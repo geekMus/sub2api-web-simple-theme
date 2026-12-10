@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-box distribution-panel">
+  <div ref="rootEl" class="chart-box distribution-panel">
     <div class="chart-box__head">
       <h3 class="chart-box__title">{{ title || t('usage.endpointDistribution') }}</h3>
       <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
@@ -46,7 +46,7 @@
             </table>
           </div>
         </div>
-        <div class="distribution-table-scroll">
+        <div class="distribution-table-scroll" :class="{ 'is-scrolled': pinShadowVisible }">
           <table class="distribution-table st-num" role="table">
             <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
@@ -112,12 +112,56 @@ const emit = defineEmits<{
 
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
+
+/**
+ * 首列吸左，只有横向滚动、右侧内容被压到它下面时才显示右边缘阴影。
+ * 与使用记录表固定列、以及 Element Plus / Ant Design 的行为一致：
+ * 没有内容被遮就不该有影子。
+ */
+const pinShadowVisible = ref(false)
+
+/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开 */
+const rootEl = ref<HTMLElement | null>(null)
+
+/**
+ * 判断首列右侧该不该有阴影：横向滚过以后，右侧内容才会被压到固定列下面。
+ *
+ * scroll 事件不冒泡，但会在捕获阶段经过 document，所以在 document 上挂一个
+ * capture 监听，再把事件目标和本组件根节点比对，就能只响应自己的那张表 ——
+ * 不用依赖 ref 何时绑定到元素（表格是 v-if 渲染的，ref 经常在手挂时还是 null）。
+ */
+function onAnyScroll(event: Event) {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) return
+  if (!target.classList.contains('distribution-table-scroll')) return
+  const root = rootEl.value
+  if (root && !root.contains(target)) return
+  // 允许 1px 误差：缩放比例下 scrollLeft 常与目标值差零点几像素
+  pinShadowVisible.value = target.scrollLeft > 1
+}
+
+/** 首屏或数据到位后同步一次状态（此时可能已经滚过） */
+function syncPinShadow() {
+  const root = rootEl.value
+  if (!root) return
+  const el = root.querySelector<HTMLElement>('.distribution-table-scroll')
+  pinShadowVisible.value = !!el && el.scrollLeft > 1
+}
+
 onMounted(() => {
-  if (typeof MutationObserver === 'undefined') return
-  themeObserver = new MutationObserver(() => { themeTick.value++ })
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  if (typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(() => { themeTick.value++ })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  }
+  syncPinShadow()
+  document.addEventListener('scroll', onAnyScroll, { capture: true, passive: true })
+  window.addEventListener('resize', syncPinShadow, { passive: true })
 })
-onUnmounted(() => { themeObserver?.disconnect() })
+onUnmounted(() => {
+  themeObserver?.disconnect()
+  document.removeEventListener('scroll', onAnyScroll, { capture: true })
+  window.removeEventListener('resize', syncPinShadow)
+})
 
 const readToken = (name: string, fallback: string): string => {
   void themeTick.value

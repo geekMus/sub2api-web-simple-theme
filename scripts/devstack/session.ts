@@ -1,7 +1,7 @@
 /**
  * scripts/devstack/session.ts —— 会话互斥与远程停止
  *
- * 同一工作区同一时刻只允许一个后端栈会话；独立前端按端口各占一个会话。
+ * 同一工作区同一时刻只允许一个后端栈会话。
  * 维护命令（stop / reset）通过会话套接字请求持有者自行优雅退出。
  */
 
@@ -14,8 +14,9 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { PATHS } from './paths.ts'
 
-function address(name: string): string {
-  const scope = name === 'stack' ? PATHS.devstack : PATHS.root + ':' + name
+/** 会话端点：按工作区路径哈希，一个工作区对应一个端点。 */
+function address(): string {
+  const scope = PATHS.devstack
   const key = process.platform === 'win32' ? scope.toLowerCase() : scope
   const id = createHash('sha256').update(key).digest('hex').slice(0, 24)
   if (process.platform === 'win32') return '\\\\.\\pipe\\sub2api-dev-' + id
@@ -32,9 +33,9 @@ interface SessionInfo {
   stopping: boolean
 }
 
-export async function openSession(name: string, onStop?: () => void): Promise<() => Promise<void>> {
+export async function openSession(onStop?: () => void): Promise<() => Promise<void>> {
   const id = randomUUID()
-  const endpoint = address(name)
+  const endpoint = address()
   const connections = new Set<Socket>()
   const server = createServer((socket: Socket) => {
     connections.add(socket)
@@ -47,9 +48,12 @@ export async function openSession(name: string, onStop?: () => void): Promise<()
       if (request.length > 16) return socket.destroy()
       if (!request.endsWith('\n')) return
       const stopping = request === 'stop\n' && Boolean(onStop)
-      socket.end(JSON.stringify({ id, stopping }) + '\n')
-      // stopping 只在 onStop 存在时为 true
-      if (stopping) onStop!()
+      // 先让应答真正刷出去再触发停止：onStop 会进入收尾并 destroy 本连接，
+      // 同步触发会把还没发完的应答一起截断，客户端只能看到半截 JSON。
+      socket.end(JSON.stringify({ id, stopping }) + '\n', () => {
+        // stopping 只在 onStop 存在时为 true
+        if (stopping) onStop!()
+      })
     })
   })
   const listen = () =>
@@ -65,8 +69,8 @@ export async function openSession(name: string, onStop?: () => void): Promise<()
       })
     })
 
-  const label = name === 'stack' ? '后端开发栈' : '独立前端（' + name.replace(/^frontend:/, '') + ' 端口）'
-  const stopHint = name === 'stack' ? 'bun run devstack:stop' : 'bun run dev:reset --port ' + name.replace(/^frontend:/, '')
+  const label = '后端开发栈'
+  const stopHint = 'bun run devstack:stop'
 
   try {
     try {
@@ -126,7 +130,11 @@ async function querySession(endpoint: string, command: string): Promise<SessionI
     socket.once('connect', () => socket.write(command + '\n'))
     socket.on('data', (chunk) => { response += chunk.toString('utf8') })
     socket.once('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') resolve(null)
+      // ENOENT / ECONNREFUSED：管道不存在或没人监听 → 没有会话
+      // EPIPE / ECONNRESET：连上了但对端在应答前被销毁 → 会话正在退出，同样视为没有会话。
+      // 退出流程会 destroy 掉所有连接，等待停止时每 150ms 轮询一次 status，
+      // 必然会撞上这个窗口；把它当错误抛出去会让 devstack:stop 以退出码 1 收场。
+      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED' || error.code === 'EPIPE' || error.code === 'ECONNRESET') resolve(null)
       else reject(error)
     })
     socket.once('end', () => {
@@ -140,8 +148,8 @@ async function querySession(endpoint: string, command: string): Promise<SessionI
 }
 
 /** 请求当前会话停止并等它真的退出；没有会话返回 false */
-export async function requestSessionStop(name: string): Promise<boolean> {
-  const endpoint = address(name)
+export async function requestSessionStop(): Promise<boolean> {
+  const endpoint = address()
   const session = await querySession(endpoint, 'stop')
   if (!session) return false
   if (!session.stopping) throw new Error('开发栈维护命令仍在运行，请等待它完成')

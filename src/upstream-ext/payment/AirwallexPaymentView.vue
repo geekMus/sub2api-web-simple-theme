@@ -10,7 +10,7 @@
         </div>
 
         <div v-else-if="errorMessage" class="st-card st-card--pad awx__card">
-          <div class="awx__mark">
+          <div class="w-14 h-14">
             <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <circle cx="12" cy="12" r="9" />
               <path stroke-linecap="round" d="M12 8v5m0 3.5h.01" />
@@ -152,7 +152,7 @@ onMounted(async () => {
 .awx__sk { height: 14px; border-radius: var(--st-r-xs); }
 .awx__sk--mark { width: 48px; height: 48px; border-radius: 50%; }
 .awx__sk--wide { width: 70%; }
-.awx__mark { width: 56px; height: 56px; }
+
 .awx__btn { min-height: 48px; }
 </style>
 
@@ -160,15 +160,7 @@ onMounted(async () => {
 .awx { padding-top: clamp(8px, 1vw, 12px); }
 .awx__wrap { max-width: 460px; }
 .awx__card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-width: 0; }
-.awx__mark {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--st-danger-soft);
-  color: var(--st-danger);
-}
+
 .awx__spin {
   width: 30px;
   height: 30px;

@@ -1,6 +1,6 @@
 <template>
-  <div :class="props.embedded ? 'profile-embed' : 'st-card st-card--pad profile-panel'">
-    <header v-if="!props.embedded" class="profile-block__head">
+  <div :class="props.embedded ? 'flex flex-col gap-3 min-w-0' : 'st-card st-card--pad profile-panel'">
+    <header v-if="!props.embedded" class="flex flex-col gap-1.5 mb-4">
       <h2 class="st-display-3">{{ t('profile.changePassword') }}</h2>
     </header>
     <form class="profile-form" @submit.prevent="handleChangePassword">
@@ -93,14 +93,14 @@ const handleChangePassword = async () => {
 .profile-hero__metrics { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; padding-top: 18px; border-top: 1px solid var(--st-line); }
 .profile-hero__metrics dt { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--st-ink-3); }
 .profile-hero__metrics dd { margin: 4px 0 0; font-family: var(--st-font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-.profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+
 .profile-basics { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .profile-basics__cell { min-width: 0; padding: 16px; border: 1px solid var(--st-line); border-radius: var(--st-r-md); background: var(--st-bg-soft); }
 .profile-source { grid-template-columns: auto minmax(0, 1fr); }
 .profile-source__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--st-bg-sink); color: var(--st-ink-3); }
 .profile-source__text { font-size: 0.86rem; color: var(--st-ink-2); overflow-wrap: anywhere; }
 .profile-panel { min-width: 0; }
-.profile-embed { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
 .profile-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .profile-form__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 .profile-hint { margin-top: 6px; font-size: 0.75rem; line-height: 1.6; color: var(--st-ink-3); }

@@ -24,7 +24,7 @@
             <span class="stat__top">
               <template v-if="showStatsSkeleton">
                 <span class="st-skeleton stat__sk stat__sk--label"></span>
-                <span class="st-skeleton stat__sk stat__sk--tag"></span>
+                <span class="st-skeleton stat__sk w-10 h-3"></span>
               </template>
               <template v-else>
                 <span class="st-stat__label">{{ card.label }}</span>
@@ -227,7 +227,7 @@
         <template v-if="activeTab === 'usage'">
           <div v-if="loadError" class="st-card st-card--pad error-state">
             <span class="error-state__mark"><Icon name="exclamationCircle" size="lg" /></span>
-            <div class="error-state__copy">
+            <div class="flex flex-col gap-1">
               <h2 class="st-display-3">{{ c('usage.errorTitle') }}</h2>
               <p class="st-body">{{ c('usage.errorBody') }}</p>
             </div>
@@ -247,7 +247,7 @@
           </div>
 
           <!-- 明细表：骨架与真实表格共用同一个容器，数据到达后原地替换，避免整块跳动 -->
-          <div v-else class="logs" :aria-busy="showLogsSkeleton">
+          <div v-else class="logs" :aria-busy="showLogsSkeleton" :class="{ 'logs--paging': pagingLogs }">
             <div v-if="showLogsSkeleton" class="ulog-sk" aria-hidden="true">
               <!-- 真实表格在有 IP 时会出现「批量获取归属地」工具条，骨架照它的高度留位 -->
               <div class="ulog-sk__geo">
@@ -292,31 +292,35 @@
               </div>
             </div>
 
-            <UsageLogsTable
-              v-else
-              :logs="usageLogs"
-              :columns="visibleColumns"
-              :time-sort-order="sortState.sort_order"
-              @toggle-time-sort="toggleTimeSort"
-              @ipGeoBatchFailed="handleIpGeoBatchFailed"
-              @row-context-menu="openLogContextMenu"
-            >
-              <template v-if="pagination.total > 0" #footer>
-                <div class="logs__pager">
-                  <Pagination
-                    :page="pagination.page"
-                    :total="pagination.total"
-                    :page-size="pagination.page_size"
-                    @update:page="handlePageChange"
-                    @update:pageSize="handlePageSizeChange"
-                  />
-                </div>
-              </template>
-            </UsageLogsTable>
+            <template v-else>
+              <div v-if="pagingLogs" class="logs__loading" role="status" :aria-label="t('common.loading')">
+                <span class="logs__spinner" aria-hidden="true"></span>
+              </div>
+              <UsageLogsTable
+                :logs="usageLogs"
+                :columns="visibleColumns"
+                :time-sort-order="sortState.sort_order"
+                @toggle-time-sort="toggleTimeSort"
+                @ipGeoBatchFailed="handleIpGeoBatchFailed"
+                @row-context-menu="openLogContextMenu"
+              >
+                <template v-if="pagination.total > 0" #footer>
+                  <div class="logs__pager">
+                    <Pagination
+                      :page="pagination.page"
+                      :total="pagination.total"
+                      :page-size="pagination.page_size"
+                      @update:page="handlePageChange"
+                      @update:pageSize="handlePageSizeChange"
+                    />
+                  </div>
+                </template>
+              </UsageLogsTable>
+            </template>
           </div>
         </template>
 
-        <div v-else-if="errorViewEnabled" class="st-card errors-card">
+        <div v-else-if="errorViewEnabled" class="st-card overflow-hidden p-2">
           <UserErrorRequestsTable
             :rows="errorRows"
             :total="errorTotal"
@@ -431,7 +435,14 @@ function fmtCompact(value: number | null | undefined): string {
 const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value)
 
 /** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
+/**
+ * 首次加载：整块换成骨架屏。
+ * 翻页/换筛选：保留旧表格但加遮罩（见 pagingLogs），避免整片闪白。
+ */
 const showLogsSkeleton = computed(() => loading.value && usageLogs.value.length === 0)
+
+/** 已有数据时的加载（翻页、改筛选）：表格上方盖一层半透明遮罩 + 转圈 */
+const pagingLogs = computed(() => loading.value && usageLogs.value.length > 0)
 
 const summaryCards = computed(() => {
   const stats = usageStats.value
@@ -995,6 +1006,9 @@ const DEFAULT_HIDDEN_COLUMNS = ['user_agent', 'endpoint']
 /* key 带版本号：默认值调整后老用户的本地缓存不该继续生效 */
 const HIDDEN_COLUMNS_KEY = ['user', 'usage', 'hidden', 'columns', 'v4'].join('-')
 
+/* 费用列固定在表格最右侧（横向滚动时始终可见），因此不参与「显示字段」开关。 */
+const PINNED_COLUMNS = ['cost']
+
 /* 列定义顺序供表格、加载骨架和字段菜单共用。 */
 const allColumns = computed<Column[]>(() => [
   { key: 'created_at', label: t('usage.time'), sortable: true },
@@ -1005,15 +1019,17 @@ const allColumns = computed<Column[]>(() => [
   { key: 'ip_address', label: 'IP', sortable: false },
   { key: 'tokens', label: t('usage.tokens'), sortable: false },
   { key: 'latency', label: t('usage.latency'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
   { key: 'stream', label: t('usage.type'), sortable: false },
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
   { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
+  { key: 'cost', label: t('usage.cost'), sortable: false },
 ])
 
 const hiddenColumns = reactive<Set<string>>(new Set())
-const toggleableColumns = computed(() => allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key)))
+const toggleableColumns = computed(() =>
+  allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key) && !PINNED_COLUMNS.includes(col.key))
+)
 const visibleColumns = computed(() =>
   allColumns.value.filter((col) => ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key))
 )
@@ -1242,7 +1258,7 @@ onUnmounted(() => {
 
 .stat__sk { display: block; border-radius: 6px; }
 .stat__sk--label { width: 62px; height: 12px; }
-.stat__sk--tag { width: 40px; height: 12px; }
+
 .stat__sk--value { width: min(100%, 92px); height: clamp(21px, 1.65vw, 25px); }
 .stat__sk--hint { width: min(100%, 84px); height: 12px; }
 
@@ -1367,6 +1383,34 @@ onUnmounted(() => {
      整行高出 16px，和下一行的模型分布对不齐。 */
   .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: 176px; min-height: 0; }
 }
+/* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
+   首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
+   否则点了翻页表格毫无反应，看不出请求正在进行。 */
+.logs { position: relative; }
+.logs__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: var(--st-r-lg);
+  background: color-mix(in srgb, var(--st-bg) 55%, transparent);
+  backdrop-filter: blur(1px);
+  pointer-events: none;
+}
+.logs__spinner {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--st-line-2);
+  border-top-color: var(--st-brand-text);
+  border-radius: 50%;
+  animation: logs-spin 0.7s linear infinite;
+}
+@keyframes logs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .logs__spinner { animation-duration: 2s; }
+}
+
 .logs__head { margin-bottom: 12px; }
 .st-colset { position: relative; }
 /* 浮层根节点 Teleport 到 body，结构样式需要全局选择器；Reka 负责视口避让 */
@@ -1445,14 +1489,14 @@ onUnmounted(() => {
 
 .error-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .error-state__mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--st-danger-soft); color: var(--st-danger); }
-.error-state__copy { display: flex; flex-direction: column; gap: 4px; }
+
 .error-state .st-btn { margin-top: 4px; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-block: clamp(40px, 6vw, 72px); }
 .empty__mark { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 4px; border-radius: 50%; border: 1px solid var(--st-brand-line); background: var(--st-brand-soft); color: var(--st-brand-text); }
 .empty .st-body { max-width: 42ch; }
 .empty .st-btn { margin-top: 8px; }
-.errors-card { overflow: hidden; padding: 8px; }
+
 
 .st-pill { font-size: 0.75rem; }
 

@@ -1133,7 +1133,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
               <div v-else-if="selectedPlan" class="pay__grid">
                 <div class="pay__col">
                   <div class="st-card st-card--pad pay__card">
-                    <div class="pay__plan-head">
+                    <div class="flex flex-wrap items-center gap-2">
                       <span class="pay__badge" :class="planBadgeClass">{{ platformLabel(selectedPlan.group_platform || '') }}</span>
                       <h2 class="st-display-3 pay__plan-name">{{ selectedPlan.name }}</h2>
                     </div>
@@ -1233,8 +1233,8 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
                   <h2 class="st-display-4">{{ t('payment.activeSubscription') }}</h2>
                   <div class="st-list">
                     <div v-for="sub in activeSubscriptions" :key="sub.id" class="st-row pay__sub">
-                      <div class="pay__sub-main">
-                        <div class="pay__sub-title">
+                      <div class="flex flex-col gap-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
                           <span class="pay__sub-name">{{ sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</span>
                           <span class="st-pill pay__sub-platform" :class="platformBadgeLightClass(sub.group?.platform || '')">{{ platformLabel(sub.group?.platform || '') }}</span>
                         </div>
@@ -1271,7 +1271,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
               <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
             <h3 class="st-display-3 pay__modal-title">{{ t('payment.selectPlan') }}</h3>
-            <div class="pay__modal-body">
+            <div class="flex flex-col gap-4 min-h-0 overflow-y-auto">
               <SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" />
             </div>
           </div>
@@ -1406,7 +1406,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 .pay__row-value--muted { color: var(--st-ink-faint); text-decoration: line-through; }
 .pay__row-value--accent { color: var(--st-brand-text); font-weight: 500; }
 
-.pay__plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .pay__badge {
   display: inline-flex;
   align-items: center;
@@ -1460,8 +1460,8 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 @keyframes pay-spin { to { transform: rotate(360deg); } }
 
 .pay__sub { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 4px; }
-.pay__sub-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pay__sub-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+
 .pay__sub-name { font-size: 0.88rem; font-weight: 500; color: var(--st-ink); overflow-wrap: anywhere; }
 .pay__sub-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--st-ink-faint); }
 
@@ -1491,7 +1491,7 @@ watch([loading, activeTab, showOwnedSubscriptions, () => route.query.group], ([p
 }
 .pay__modal-close { position: absolute; top: 10px; right: 10px; }
 .pay__modal-title { padding-right: 36px; }
-.pay__modal-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
+
 .pay__preview-mask {
   position: fixed;
   inset: 0;

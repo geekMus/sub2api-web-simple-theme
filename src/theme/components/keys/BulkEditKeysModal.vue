@@ -8,7 +8,7 @@
     @close="close"
   >
     <form id="bulk-edit-keys-form" class="bulk-stack" @submit.prevent="submit">
-      <div class="bulk-intro">
+      <div class="flex flex-col gap-1">
         <p class="st-display-4">{{ t('keys.bulkEdit.selectedCount', { count: pendingKeys.length }) }}</p>
         <p class="st-body">{{ t('keys.bulkEdit.hint') }}</p>
       </div>
@@ -298,7 +298,7 @@ const submit = async () => {
 <style scoped>
 .bulk-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .bulk-stack--tight { gap: 8px; }
-.bulk-intro { display: flex; flex-direction: column; gap: 4px; }
+
 .bulk-check {
   display: flex; align-items: center; gap: 8px;
   font-size: 0.86rem; font-weight: 500; color: var(--st-ink);

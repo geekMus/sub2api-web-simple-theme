@@ -10,8 +10,8 @@
               <p class="st-body">{{ t('mcp.connectionDescription') }}</p>
             </div>
 
-            <div class="mcp__endpoint-block">
-              <div class="mcp__endpoint-head">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2.5">
                 <span class="st-label mcp__endpoint-label">{{ t('mcp.endpoint') }}</span>
                 <span class="mcp__state-pill" :class="endpoint ? 'mcp__state-pill--on' : 'mcp__state-pill--off'">
                   <span class="mcp__state-dot" aria-hidden="true"></span>
@@ -74,7 +74,7 @@
 
           <!-- 授权列表 -->
           <section class="st-card st-card--pad mcp__grants" aria-labelledby="mcp-grants-title" :aria-busy="loading">
-            <div class="mcp__grants-head">
+            <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="mcp__grants-copy">
                 <h2 id="mcp-grants-title" class="st-display-3">{{ t('mcp.grantsTitle') }}</h2>
                 <p class="st-body">{{ t('mcp.grantsDescription') }}</p>
@@ -119,9 +119,9 @@
               <p class="mcp__empty-title">{{ t('mcp.empty') }}</p>
               <p class="mcp__empty-hint">{{ lc('连接一次，授权记录就会出现在这里，之后可以随时撤销。', 'Connect once and the authorization shows up here, ready to revoke whenever you want.') }}</p>
             </div>
-            <ul v-else class="st-list mcp__list">
+            <ul v-else class="st-list flex flex-col gap-2 mt-0.5">
               <li v-for="grant in grants" :key="grant.id" class="st-row mcp__row" :data-grant-id="grant.id">
-                <div class="mcp__row-main">
+                <div class="min-w-0 flex flex-col gap-1.5">
                   <div class="mcp__row-title">
                     <span class="mcp__client">{{ grant.client_name }}</span>
                     <span class="st-pill">{{ grant.scope === 'admin' ? t('mcp.adminScope') : t('mcp.userScope') }}</span>
@@ -153,7 +153,7 @@
       <p class="mcp__dialog-text">{{ t('mcp.revokeConfirm', { name: revokeTarget?.client_name || '' }) }}</p>
       <p v-if="revokeError" role="alert" class="mcp__error-text">{{ revokeError }}</p>
       <template #footer>
-        <div class="mcp__dialog-actions">
+        <div class="flex justify-end gap-2">
           <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="revoking" @click="closeRevoke">{{ t('common.cancel') }}</button>
           <button data-testid="confirm-revoke" type="button" class="st-btn st-btn--primary st-btn--sm" :disabled="revoking || loading" @click="revokeGrant">
             {{ revoking ? t('common.processing') : t('mcp.revoke') }}
@@ -308,8 +308,8 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp__connect-head { display: flex; flex-direction: column; gap: 6px; }
 .mcp__connect-head .st-body { font-size: 0.86rem; }
 
-.mcp__endpoint-block { display: flex; flex-direction: column; gap: 8px; }
-.mcp__endpoint-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+
 .mcp__endpoint-label { margin-bottom: 0; }
 .mcp__state-pill {
   display: inline-flex;
@@ -388,7 +388,7 @@ onBeforeUnmount(() => { unmounted = true })
 
 /* ---- 授权列表 ---- */
 .mcp__grants { display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 16px); height: 100%; }
-.mcp__grants-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
 .mcp__grants-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mcp__grants-copy .st-body { font-size: 0.85rem; max-width: 56ch; }
 
@@ -429,7 +429,7 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp__empty-title { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.65; color: var(--st-ink-2); max-width: 38ch; }
 .mcp__empty-hint { font-size: 0.78rem; line-height: 1.65; color: var(--st-ink-3); max-width: 40ch; }
 
-.mcp__list { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+
 .mcp__row {
   display: flex;
   align-items: flex-start;
@@ -442,7 +442,7 @@ onBeforeUnmount(() => { unmounted = true })
   transition: border-color var(--st-t) var(--st-ease), background-color var(--st-t) var(--st-ease);
 }
 .mcp__row:hover { border-color: var(--st-line-2); background: var(--st-bg-soft); }
-.mcp__row-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
 .mcp__row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .mcp__client { font-size: 0.92rem; font-weight: 600; color: var(--st-ink); overflow-wrap: anywhere; }
 .mcp__state { font-size: 0.74rem; font-weight: 550; }
@@ -487,7 +487,7 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp__sk-btn { flex: none; width: 79px; height: 44px; border-radius: 999px; }
 
 .mcp__dialog-text { font-size: 0.88rem; line-height: 1.7; color: var(--st-ink-2); }
-.mcp__dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 
 @media (max-width: 640px) {
   .mcp__endpoint { flex-direction: column; }

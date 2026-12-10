@@ -1,10 +1,10 @@
 <template>
   <BaseDialog :show="vm.show" :title="vm.t('batchImage.detail.title')" width="extra-wide" @close="vm.close">
     <div v-if="vm.job" class="space-y-4">
-      <div class="rounded-lg border border-gray-200 bg-gray-50/70 px-4 py-3 dark:border-dark-700 dark:bg-dark-900/40">
+      <div class="rounded-lg border border-line bg-ui-soft px-4 py-3">
         <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           <div class="min-w-0 text-center">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ vm.t('common.status') }}</p>
+            <p class="text-xs text-ui-2">{{ vm.t('common.status') }}</p>
             <div class="mt-1 flex justify-center">
               <span :class="vm.statusBadgeClass(vm.displayJob || vm.job)" class="badge whitespace-nowrap">
                 {{ vm.statusLabel(vm.displayJob || vm.job) }}
@@ -12,20 +12,20 @@
             </div>
           </div>
           <div class="min-w-0 text-center">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ vm.hasChildJobs(vm.job.id) ? vm.t('batchImage.detail.aggregatedResult') : vm.t('batchImage.detail.result') }}</p>
+            <p class="text-xs text-ui-2">{{ vm.hasChildJobs(vm.job.id) ? vm.t('batchImage.detail.aggregatedResult') : vm.t('batchImage.detail.result') }}</p>
             <p class="mt-1 flex items-center justify-center gap-2 font-medium tabular-nums">
-              <span class="text-emerald-600 dark:text-emerald-300">{{ (vm.displayJob || vm.job).success_count }}</span>
-              <span class="text-gray-300 dark:text-dark-500">/</span>
-              <span :class="(vm.displayJob || vm.job).fail_count > 0 ? 'text-red-600 dark:text-red-300' : 'text-gray-400 dark:text-gray-500'">{{ (vm.displayJob || vm.job).fail_count }}</span>
+              <span class="text-ok">{{ (vm.displayJob || vm.job).success_count }}</span>
+              <span class="text-ui-3">/</span>
+              <span :class="(vm.displayJob || vm.job).fail_count > 0 ? 'text-danger' : 'text-ui-3'">{{ (vm.displayJob || vm.job).fail_count }}</span>
             </p>
           </div>
           <div class="min-w-0 text-center">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ vm.t('batchImage.detail.cost') }}</p>
-            <p class="mt-1 truncate font-medium text-gray-900 dark:text-white">{{ vm.costLabel(vm.displayJob || vm.job) }}</p>
+            <p class="text-xs text-ui-2">{{ vm.t('batchImage.detail.cost') }}</p>
+            <p class="mt-1 truncate font-medium text-ui dark:text-white">{{ vm.costLabel(vm.displayJob || vm.job) }}</p>
           </div>
           <div class="min-w-0 text-center">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ vm.t('batchImage.detail.downloadStatus') }}</p>
-            <p class="mt-1 truncate font-medium text-gray-900 dark:text-white">
+            <p class="text-xs text-ui-2">{{ vm.t('batchImage.detail.downloadStatus') }}</p>
+            <p class="mt-1 truncate font-medium text-ui dark:text-white">
               {{ vm.job.downloaded_at ? vm.formatDate(vm.job.downloaded_at) : vm.t('batchImage.list.notDownloaded') }}
             </p>
           </div>
@@ -33,15 +33,15 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ vm.t('batchImage.detail.items') }}</h3>
+        <h3 class="text-sm font-semibold text-ui dark:text-white">{{ vm.t('batchImage.detail.items') }}</h3>
         <button type="button" class="btn btn-secondary btn-sm" :disabled="vm.refreshing || vm.loadingItems" @click="vm.refreshDetail">
           <Icon name="refresh" size="sm" class="mr-1.5" :class="vm.refreshing || vm.loadingItems ? 'animate-spin' : ''" />
           {{ vm.t('common.refresh') }}
         </button>
       </div>
 
-      <div v-if="vm.items.length" class="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
-        <table class="w-full min-w-[860px] table-fixed divide-y divide-gray-200 text-sm dark:divide-dark-700">
+      <div v-if="vm.items.length" class="overflow-x-auto rounded-lg border border-line bg-ui-bg">
+        <table class="w-full min-w-[860px] table-fixed divide-y divide-line text-sm">
           <colgroup>
             <col class="w-[18%]" />
             <col class="w-[34%]" />
@@ -49,16 +49,16 @@
             <col class="w-[10%]" />
             <col class="w-[26%]" />
           </colgroup>
-          <thead class="bg-gray-50 dark:bg-dark-800/80">
+          <thead class="bg-ui-soft">
             <tr>
-              <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">Custom ID</th>
-              <th class="px-3 py-3 text-left text-sm font-medium text-gray-500 dark:text-gray-400">Prompt</th>
-              <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ vm.t('common.status') }}</th>
-              <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ vm.t('batchImage.detail.preview') }}</th>
-              <th class="px-3 py-3 text-center text-sm font-medium text-gray-500 dark:text-gray-400">{{ vm.t('batchImage.detail.result') }}</th>
+              <th class="px-3 py-3 text-center text-sm font-medium text-ui-2">Custom ID</th>
+              <th class="px-3 py-3 text-left text-sm font-medium text-ui-2">Prompt</th>
+              <th class="px-3 py-3 text-center text-sm font-medium text-ui-2">{{ vm.t('common.status') }}</th>
+              <th class="px-3 py-3 text-center text-sm font-medium text-ui-2">{{ vm.t('batchImage.detail.preview') }}</th>
+              <th class="px-3 py-3 text-center text-sm font-medium text-ui-2">{{ vm.t('batchImage.detail.result') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
+          <tbody class="divide-y divide-line">
             <tr
               v-for="item in vm.items"
               :key="vm.itemPreviewKey(item)"
@@ -68,13 +68,13 @@
               <td class="px-3 py-2.5 text-center">
                 <span
                   class="block min-w-0 truncate font-mono text-sm"
-                  :class="vm.isRecoveredOriginalFailure(item) ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-white'"
+                  :class="vm.isRecoveredOriginalFailure(item) ? 'text-ui-3' : 'text-ui dark:text-white'"
                   :title="item.custom_id"
                 >
                   {{ item.custom_id }}
                 </span>
               </td>
-              <td class="px-3 py-2.5 text-left" :class="vm.isRecoveredOriginalFailure(item) ? 'text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'">
+              <td class="px-3 py-2.5 text-left" :class="vm.isRecoveredOriginalFailure(item) ? 'text-ui-3' : 'text-ui-2'">
                 <div
                   class="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-none"
                   tabindex="0"
@@ -96,7 +96,7 @@
                 </span>
               </td>
               <td class="px-3 py-2.5 text-center">
-                <div class="mx-auto h-12 w-12 overflow-hidden rounded-md border border-gray-200 bg-gray-50 dark:border-dark-700 dark:bg-dark-800">
+                <div class="mx-auto h-12 w-12 overflow-hidden rounded-md border border-line bg-ui-soft">
                   <button
                     v-if="vm.itemPreviewUrls[vm.itemPreviewKey(item)] && !vm.previewErrorIds.has(vm.itemPreviewKey(item))"
                     type="button"
@@ -114,14 +114,14 @@
                   <button
                     v-else-if="vm.canLoadItemPreview(item)"
                     type="button"
-                    class="flex h-full w-full items-center justify-center text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 dark:text-gray-400 dark:hover:bg-dark-700"
+                    class="flex h-full w-full items-center justify-center text-ui-2 transition-colors hover:bg-ui-soft hover:text-brand-text disabled:cursor-wait disabled:opacity-70"
                     :disabled="vm.previewLoadingIds.has(vm.itemPreviewKey(item))"
                     :title="vm.previewErrorIds.has(vm.itemPreviewKey(item)) ? vm.t('batchImage.detail.previewReload') : vm.t('batchImage.detail.previewLoad')"
                     @click="vm.loadItemPreview(item)"
                   >
                     <Icon :name="vm.previewLoadingIds.has(vm.itemPreviewKey(item)) ? 'refresh' : 'eye'" size="sm" :class="vm.previewLoadingIds.has(vm.itemPreviewKey(item)) ? 'animate-spin' : ''" />
                   </button>
-                  <div v-else class="flex h-full w-full items-center justify-center text-gray-400" :title="item.image_count > 0 ? vm.t('batchImage.detail.previewUnavailable') : vm.t('batchImage.detail.noImage')">
+                  <div v-else class="flex h-full w-full items-center justify-center text-ui-3" :title="item.image_count > 0 ? vm.t('batchImage.detail.previewUnavailable') : vm.t('batchImage.detail.noImage')">
                     <Icon name="document" size="sm" />
                   </div>
                 </div>
@@ -139,12 +139,12 @@
           </tbody>
         </table>
       </div>
-      <div v-else class="rounded-lg border border-dashed border-gray-200 py-10 text-center dark:border-dark-700">
-        <Icon name="refresh" size="lg" class="mx-auto mb-3 text-gray-400" :class="vm.loadingItems ? 'animate-spin' : ''" />
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
+      <div v-else class="rounded-lg border border-dashed border-line py-10 text-center">
+        <Icon name="refresh" size="lg" class="mx-auto mb-3 text-ui-3" :class="vm.loadingItems ? 'animate-spin' : ''" />
+        <p class="text-sm font-medium text-ui-2">
           {{ vm.loadingItems ? vm.t('batchImage.detail.loadingItems') : vm.t('batchImage.detail.noItems') }}
         </p>
-        <p v-if="!vm.loadingItems" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p v-if="!vm.loadingItems" class="mt-1 text-sm text-ui-2">
           {{ vm.t('batchImage.detail.noItemsHint') }}
         </p>
       </div>

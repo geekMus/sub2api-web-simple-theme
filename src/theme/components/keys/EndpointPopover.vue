@@ -64,9 +64,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="allEndpoints.length > 0" class="keys-ep" data-testid="endpoint-popover">
+  <div v-if="allEndpoints.length > 0" class="flex flex-col gap-2 min-w-0 max-w-full" data-testid="endpoint-popover">
     <div v-for="(item, index) in allEndpoints" :key="index" class="keys-ep__chip">
-      <div class="keys-ep__heading">
+      <div class="flex items-center gap-2 min-w-0 max-w-full">
         <span class="keys-ep__name">{{ item.name }}</span>
         <span v-if="item.isDefault" class="keys-ep__tag">{{ t('keys.endpoints.default') }}</span>
       </div>
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.keys-ep { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
+
 .keys-ep__chip {
   display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0;
   max-width: 100%; min-height: 48px; padding: 8px 12px;
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
   transition: border-color var(--st-t) var(--st-ease);
 }
 .keys-ep__chip:hover { border-color: var(--st-line-2); }
-.keys-ep__heading { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+
 .keys-ep__name { color: var(--st-ink); font-weight: 550; overflow-wrap: anywhere; }
 .keys-ep__tag {
   flex: none; padding: 1px 6px; border-radius: 5px;

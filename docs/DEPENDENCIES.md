@@ -31,8 +31,8 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | 内核 | `src/api/**`、`src/stores/**`、`src/composables/**`、`src/router/**`、`src/utils/**`、`src/main.ts` 等 | 与上游契约绑定的共享代码 |
 | 工具链 | `scripts/**`、`vite.config.ts`、`eslint.config.js`、`postcss.config.js` | 构建、检查、开发服务用的脚本与配置 |
 
-> 当前清单全部来自项目基线：上游要求的运行时/构建依赖，加上主题层此前已引入的 UI 依赖。
-> 本次首页迭代中临时试过的 3D 地球、流程图、惯性滚动依赖（`three`、`three-globe`、`@vue-flow/core`、`lenis`）均已移除，`package.json` 无残留。
+> 清单包含上游要求的运行时/构建依赖，以及主题层引入的 UI 依赖。
+> 首页不使用 3D、流程图、惯性滚动类依赖。
 
 ## 依赖总表
 
@@ -77,7 +77,7 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | `tailwindcss` | ^3.4.0 | 开发 | 主题 | `tailwind.config.js` | 1 处引用 |
 | `theme-switch-animation` | 0.5.1 | 运行时 | 内核 | `src/utils/theme-transition.ts` | 1 处引用 |
 | `typescript` | 6.0.3 | 开发 | — | — | 类型检查与编译，走 CLI（tsc / vue-tsc） |
-| `vite` | ^7.3.8 | 开发 | 工具链 | `scripts/devstack/vite-worker.ts`<br>`vite.config.ts` | 3 处引用 |
+| `vite` | ^7.3.8 | 开发 | 工具链 | `vite.config.ts`<br>`package.json` | 2 处引用 |
 | `vite-plugin-checker` | ^1.1.0 | 开发 | 工具链 | `vite.config.ts` | 1 处引用 |
 | `vue` | ^3.5.46 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/App.vue`<br>`src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts` | 445 处引用 |
 | `vue-chartjs` | ^5.3.7 | 运行时 | 上游 | `src/upstream/components/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/payment/DailyRevenueChart.vue` | 16 处引用 |

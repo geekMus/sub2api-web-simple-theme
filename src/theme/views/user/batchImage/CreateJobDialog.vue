@@ -23,7 +23,7 @@
             class="form-select w-full"
             @update:model-value="vm.setFormApiKey"
           />
-          <p v-if="!vm.loadingKeys && vm.geminiApiKeys.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
+          <p v-if="!vm.loadingKeys && vm.geminiApiKeys.length === 0" class="input-hint text-warn">
             {{ vm.t('batchImage.create.noKeysHint') }}
           </p>
         </div>
@@ -37,17 +37,17 @@
             class="form-select w-full"
             @update:model-value="vm.setFormModel"
           />
-          <p v-if="vm.modelLoadError" class="input-hint text-amber-600 dark:text-amber-400">
+          <p v-if="vm.modelLoadError" class="input-hint text-warn">
             {{ vm.modelLoadError }}
           </p>
-          <p v-else-if="vm.selectedApiKey && !vm.loadingModels && vm.availableBatchImageModels.length === 0" class="input-hint text-amber-600 dark:text-amber-400">
+          <p v-else-if="vm.selectedApiKey && !vm.loadingModels && vm.availableBatchImageModels.length === 0" class="input-hint text-warn">
             {{ vm.batchImageText('noModelsHint') }}
           </p>
         </div>
 
         <div>
           <label class="input-label">{{ vm.t('batchImage.create.imageSize') }}</label>
-          <div class="input flex items-center bg-gray-50 text-gray-600 dark:bg-dark-900 dark:text-gray-300">
+          <div class="input flex items-center bg-ui-soft text-ui-2">
             1K
           </div>
           <p class="input-hint">{{ vm.t('batchImage.create.imageSizeHint') }}</p>
@@ -65,7 +65,7 @@
 
         <div>
           <label class="input-label">{{ vm.t('batchImage.create.estimatedOutput') }}</label>
-          <div class="input flex items-center bg-gray-50 text-gray-600 dark:bg-dark-900 dark:text-gray-300">
+          <div class="input flex items-center bg-ui-soft text-ui-2">
             {{ vm.t('batchImage.create.estimatedOutputValue', { images: vm.estimatedOutputCount, prompts: vm.promptRows.length }) }}
           </div>
         </div>
@@ -74,14 +74,14 @@
       <div class="space-y-3">
         <div class="flex items-center justify-between gap-3">
           <label class="input-label mb-0">Prompt</label>
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ vm.t('batchImage.create.promptAdded', { count: vm.promptRows.length }) }}</span>
+          <span class="text-xs text-ui-2">{{ vm.t('batchImage.create.promptAdded', { count: vm.promptRows.length }) }}</span>
         </div>
-        <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-700">
+        <div class="rounded-lg border border-line p-3">
           <textarea
             :value="vm.promptDraft"
             @input="vm.onPromptDraftInput"
             rows="3"
-            class="h-[76px] w-full resize-y rounded-md border border-gray-300 px-3 py-2 text-sm leading-5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-100 dark:focus:border-primary-500 dark:focus:ring-primary-900/40"
+            class="h-[76px] w-full resize-y rounded-md border border-line-2 px-3 py-2 text-sm leading-5 outline-none focus:border-brand focus:ring-2 focus:ring-brand"
             :placeholder="vm.t('batchImage.create.promptPlaceholder')"
           />
           <div class="mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_112px_132px_112px] md:items-center">
@@ -124,46 +124,46 @@
             <span
               v-for="(ref, refIndex) in vm.referenceImageDrafts"
               :key="`${ref.name}-${refIndex}`"
-              class="inline-flex max-w-full items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-200"
+              class="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-ui-soft px-2 py-1 text-xs text-ui-2"
             >
               <span class="max-w-[180px] truncate">{{ ref.name }}</span>
-              <button type="button" class="text-gray-400 hover:text-red-600" :title="vm.t('batchImage.create.removeReferenceImage')" @click="vm.removeReferenceImageDraft(refIndex)">
+              <button type="button" class="text-ui-3 hover:text-danger" :title="vm.t('batchImage.create.removeReferenceImage')" @click="vm.removeReferenceImageDraft(refIndex)">
                 <Icon name="x" size="xs" />
               </button>
             </span>
           </div>
-          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p class="mt-2 text-xs text-ui-2">
             {{ vm.t('batchImage.create.limitsHint', { maxPerItem: vm.maxOutputsPerItem, maxPerJob: vm.maxOutputsPerJob, refLimit: vm.selectedModelReferenceLimit }) }}
           </p>
         </div>
-        <div v-if="vm.promptRows.length" class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-700">
+        <div v-if="vm.promptRows.length" class="overflow-hidden rounded-lg border border-line">
           <div
             v-for="(row, index) in vm.promptRows"
             :key="row.localId"
-            class="flex items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-b-0 dark:border-dark-700"
+            class="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0"
           >
-            <span class="w-20 flex-shrink-0 font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.custom_id }}</span>
-            <p class="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">{{ row.prompt }}</p>
-            <span v-if="row.output_count > 1" class="flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
+            <span class="w-20 flex-shrink-0 font-mono text-xs text-ui-2">{{ row.custom_id }}</span>
+            <p class="min-w-0 flex-1 truncate text-sm text-ui">{{ row.prompt }}</p>
+            <span v-if="row.output_count > 1" class="flex-shrink-0 text-xs text-ui-2">
               x{{ row.output_count }}
             </span>
-            <span v-if="row.reference_images.length" class="flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
+            <span v-if="row.reference_images.length" class="flex-shrink-0 text-xs text-ui-2">
               {{ vm.t('batchImage.create.referenceCount', { n: row.reference_images.length }, row.reference_images.length) }}
             </span>
-            <button type="button" class="btn-ghost btn-icon flex-shrink-0 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20" :title="vm.t('common.delete')" @click="vm.removePromptRow(index)">
+            <button type="button" class="btn-ghost btn-icon flex-shrink-0 text-danger hover:bg-danger-soft dark:hover:bg-danger-soft" :title="vm.t('common.delete')" @click="vm.removePromptRow(index)">
               <Icon name="trash" size="sm" />
             </button>
           </div>
         </div>
-        <div v-else class="rounded-lg border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400">
+        <div v-else class="rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-ui-2">
           {{ vm.t('batchImage.create.noPrompts') }}
         </div>
       </div>
 
-      <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+      <div class="rounded-lg border border-warn bg-warn-soft p-3 text-sm leading-6 text-warn">
         {{ vm.t('batchImage.create.cancelNotice') }}
       </div>
-      <div v-if="vm.submitting" class="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm leading-6 text-sky-800 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">
+      <div v-if="vm.submitting" class="rounded-lg border border-brand-line bg-brand-soft p-3 text-sm leading-6 text-brand-text dark:text-sky-100">
         {{ vm.t('batchImage.create.submittingNotice') }}
       </div>
     </form>

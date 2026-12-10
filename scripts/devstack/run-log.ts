@@ -5,9 +5,9 @@ import { finished } from 'node:stream/promises'
 import { PATHS } from './paths.ts'
 import type { RunLog } from './types.ts'
 
-/** 后端栈独占启动日志；独立前端能同时开多个，各自记录。 */
-export function startRunLog(command: string, { standaloneFrontend = false }: { standaloneFrontend?: boolean } = {}): RunLog {
-  const path = join(PATHS.logs, standaloneFrontend ? 'dev-frontend-' + process.pid + '.log' : 'dev-start.log')
+/** 后端栈独占启动日志（同一工作区同时只允许一个会话，文件名固定）。 */
+export function startRunLog(command: string): RunLog {
+  const path = join(PATHS.logs, 'dev-start.log')
   let stream: WriteStream | undefined
   let flushed: Promise<void> | undefined
   try {

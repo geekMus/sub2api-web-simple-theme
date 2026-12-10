@@ -1,7 +1,7 @@
 <template>
   <BaseDialog :show="show" :title="t('keys.quickImport')" width="normal" @close="handleClose">
-    <div class="quick-import">
-      <div class="quick-import__list">
+    <div class="flex flex-col gap-2.5">
+      <div class="flex flex-col gap-2">
         <button
           type="button"
           class="quick-import__option"
@@ -157,8 +157,8 @@ function handleClose(): void {
 </script>
 
 <style scoped>
-.quick-import { display: flex; flex-direction: column; gap: 10px; }
-.quick-import__list { display: flex; flex-direction: column; gap: 8px; }
+
+
 .quick-import__option {
   display: flex;
   align-items: center;

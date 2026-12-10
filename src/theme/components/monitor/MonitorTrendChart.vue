@@ -1,6 +1,6 @@
 <template>
   <section
-    class="card monitor-chart flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !border-0 !p-6 shadow-sm ring-1 ring-gray-900/5"
+    class="card monitor-chart flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !border-0 !p-6 shadow-sm ring-1 ring-line"
   >
     <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
@@ -46,7 +46,7 @@
         class="h-[280px] sm:h-[300px]"
         @wheel="onChartWheel"
       >
-        <VChart class="monitor-chart__echart" :option="chartOption" autoresize role="img" :aria-label="t('channelMonitorV2.chart.title')" />
+        <VChart class="w-full h-full" :option="chartOption" autoresize role="img" :aria-label="t('channelMonitorV2.chart.title')" />
       </div>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <EmptyState
@@ -279,5 +279,5 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
   color: var(--st-ink-2);
 }
 .monitor-chart__reset:hover { border-color: var(--st-line-2); color: var(--st-ink); }
-.monitor-chart__echart { width: 100%; height: 100%; }
+
 </style>

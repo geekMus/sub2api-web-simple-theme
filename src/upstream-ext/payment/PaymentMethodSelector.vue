@@ -16,7 +16,7 @@
         @click="method.available && emit('select', method.type)"
       >
         <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="pm__icon" />
-        <span class="pm__copy">
+        <span class="flex flex-col items-start gap-0.5 min-w-0">
           <span data-testid="payment-method-label" class="pm__label truncate">{{ methodLabel(method) }}</span>
           <span v-if="method.fee_rate > 0" class="pm__fee">{{ t('payment.fee') }} {{ method.fee_rate }}%</span>
         </span>
@@ -113,7 +113,7 @@ function methodSelectedClass(_type: string): string {
 .pm__btn--off { opacity: 0.45; cursor: not-allowed; }
 .pm__btn:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
 .pm__icon { width: 26px; height: 26px; flex-shrink: 0; object-fit: contain; }
-.pm__copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+
 .pm__label { width: 100%; font-size: 0.86rem; font-weight: 500; line-height: 1.3; }
 .pm__fee { font-size: 0.75rem; color: var(--st-ink-faint); white-space: nowrap; }
 

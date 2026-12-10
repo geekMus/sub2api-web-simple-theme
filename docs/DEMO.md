@@ -40,7 +40,7 @@
 | 构建 | 判断 | 产物里有没有 |
 | --- | --- | --- |
 | `bun run dev:demo` / GitHub Pages | `import.meta.env.VITE_DEMO === '1'` | 有 |
-| `bun run dev`、`dev:web` | 同上，为 `undefined` | 没有 |
+| `bun run dev` | 同上，为 `undefined` | 没有 |
 | `bun run build`（发布） | 同上，为 `undefined` | 没有 |
 
 实现：`HomeView.vue` 的 `showRepoLink` 在构建期就是常量，非演示构建里 `DemoRepoLink` 恒为 `null`，
@@ -129,7 +129,7 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 # 然后用任意静态服务器把 .tmp-demo-dist 挂在 /sub2api-web-simple-theme/ 下
 ```
 
-演示环境**不需要** `bun run dev`（那会起真实后端、PostgreSQL、Redis）。
+演示环境**不需要** `bun run server`（那会起真实后端、PostgreSQL、Redis）。
 
 ### 验收脚本
 

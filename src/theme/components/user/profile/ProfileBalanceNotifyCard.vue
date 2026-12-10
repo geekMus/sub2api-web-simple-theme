@@ -5,8 +5,8 @@
       <p class="st-body">{{ t('profile.balanceNotify.description') }}</p>
     </header>
 
-    <div class="profile-body">
-      <div class="profile-switch-row">
+    <div class="flex flex-col gap-5 min-w-0">
+      <div class="flex items-center justify-between gap-3.5">
         <span class="st-label profile-switch-row__label">{{ t('profile.balanceNotify.enabled') }}</span>
         <label class="profile-switch">
           <input type="checkbox" v-model="notifyEnabled" class="profile-switch__input" @change="handleToggle" />
@@ -360,9 +360,9 @@ async function verifySavedEmail(email: string) {
 .profile-embed { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .profile-block__head--tight { margin-bottom: 4px; }
-.profile-body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
 .profile-field { min-width: 0; }
-.profile-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+
 .profile-switch-row__label { margin-bottom: 0; }
 .profile-switch { position: relative; display: inline-flex; align-items: center; flex: none; cursor: pointer; }
 .profile-switch__input { position: absolute; width: 1px; height: 1px; opacity: 0; }

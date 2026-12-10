@@ -4,7 +4,7 @@
       <ol class="guide__steps">
         <li v-for="step in [1, 2, 3, 4]" :key="step" class="guide__step">
           <span class="guide__num st-num">{{ step }}</span>
-          <div class="guide__step-copy">
+          <div class="min-w-0 flex flex-col gap-1">
             <p class="guide__step-title">{{ c(`guide.step${step}Title`) }}</p>
             <p class="guide__step-body">{{ t(`batchImage.guide.step${step}`).replace(/^\d+\.\s*/, '') }}</p>
           </div>
@@ -12,8 +12,8 @@
       </ol>
 
       <section class="guide__skill">
-        <div class="guide__skill-head">
-          <div class="guide__skill-copy">
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
+          <div class="min-w-0 flex flex-col gap-1">
             <p class="guide__step-title">{{ t('batchImage.guide.skillTitle') }}</p>
             <p class="guide__step-body">{{ t('batchImage.guide.skillDesc') }}</p>
           </div>
@@ -26,7 +26,7 @@
       </section>
     </div>
     <template #footer>
-      <div class="guide__foot">
+      <div class="flex justify-end">
         <button type="button" class="st-btn st-btn--ghost" @click="emit('close')">{{ t('common.close') }}</button>
       </div>
     </template>
@@ -81,12 +81,12 @@ const { c } = useMiscCopy()
   font-size: 11.5px;
   font-weight: 600;
 }
-.guide__step-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
 .guide__step-title { font-size: 0.85rem; font-weight: 600; color: var(--st-ink); }
 .guide__step-body { font-size: 0.79rem; line-height: 1.65; color: var(--st-ink-2); overflow-wrap: anywhere; }
 .guide__skill { display: flex; flex-direction: column; gap: 10px; padding-top: clamp(16px, 2.4vw, 22px); border-top: 1px solid var(--st-line); }
-.guide__skill-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.guide__skill-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
+
 .guide__code {
   display: block;
   margin: 0;
@@ -103,7 +103,7 @@ const { c } = useMiscCopy()
   word-break: break-word;
   color: var(--st-ink-2);
 }
-.guide__foot { display: flex; justify-content: flex-end; }
+
 @media (max-width: 720px) {
   .guide__steps { grid-template-columns: 1fr; }
   .guide .st-btn { min-height: 44px; }

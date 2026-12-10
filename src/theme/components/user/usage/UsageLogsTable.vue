@@ -23,7 +23,7 @@
     <!-- 移动端用卡片展示记录。 -->
     <div class="ulog__cards">
       <article v-for="log in logs" :key="'m-' + log.id" class="ulog__card">
-        <header class="ulog__card-head">
+        <header class="flex items-baseline justify-between gap-3 min-w-0">
           <span class="ulog__card-time st-num">
             <b>{{ fmtDate(log.created_at) }}</b>
             <span>{{ fmtClock(log.created_at) }}</span>
@@ -34,7 +34,15 @@
         <div class="ulog__card-model">
           <i class="ulog__model-dot" aria-hidden="true"></i>
           <span class="ulog__model">{{ log.model || '—' }}</span>
-          <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          <span
+            v-if="log.reasoning_effort"
+            class="ulog__effort"
+            :data-level="effortLevel(log.reasoning_effort)"
+            :title="formatReasoningEffort(log.reasoning_effort)"
+          >
+            <span class="ulog__effort-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="ulog__effort-text">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          </span>
           <span v-if="log.stream !== undefined" class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
             {{ log.stream ? t('usage.stream') : t('usage.sync') }}
           </span>
@@ -50,16 +58,33 @@
             <dd>{{ log.group?.name || '—' }}</dd>
           </div>
           <div v-if="isShown('tokens')" class="ulog__card-fact">
-            <dt>{{ colLabel('tokens') }}</dt>
+            <dt>
+              {{ colLabel('tokens') }}
+              <UsageTokenPopover :log="log" />
+            </dt>
             <dd><UsageLogMetrics :log="log" kind="tokens" /></dd>
           </div>
           <div v-if="isShown('latency')" class="ulog__card-fact">
             <dt>{{ colLabel('latency') }}</dt>
             <dd><UsageLogMetrics :log="log" kind="latency" /></dd>
           </div>
-          <div v-if="isShown('billing_mode') && log.billing_mode" class="ulog__card-fact">
+          <div v-if="isShown('billing_mode')" class="ulog__card-fact">
             <dt>{{ colLabel('billing_mode') }}</dt>
-            <dd>{{ billingText(log.billing_mode) }}</dd>
+            <dd>{{ billingText(log) }}</dd>
+          </div>
+          <div class="ulog__card-fact">
+            <dt>
+              {{ colLabel('cost') }}
+              <UsageCostPopover :log="log" />
+            </dt>
+            <dd class="st-num">
+              {{ fmtMoney(log.actual_cost, 4) }}
+              <span
+                v-if="log.long_context_billing_applied"
+                class="ulog__tag-longctx"
+                :title="t('admin.usage.longContextPricingTooltip')"
+              >{{ t('admin.usage.longContext') }}</span>
+            </dd>
           </div>
           <div v-if="isShown('ip_address')" class="ulog__card-fact">
             <dt>{{ colLabel('ip_address') }}</dt>
@@ -81,7 +106,7 @@
       </article>
     </div>
 
-    <div class="ulog__scroll">
+    <div ref="scrollEl" class="ulog__scroll">
       <table class="ulog__table">
         <thead>
           <tr>
@@ -89,7 +114,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="'ulog__th ulog__th--' + col.key"
+              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-end': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
               :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
             >
               <button
@@ -108,7 +133,11 @@
         </thead>
         <tbody>
           <tr v-for="log in logs" :key="log.id" class="ulog__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, log)">
-            <td v-for="col in columns" :key="col.key" :class="'ulog__td ulog__td--' + col.key">
+            <td
+              v-for="col in columns"
+              :key="col.key"
+              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-end st-pin-end--body': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
+            >
               <template v-if="col.key === 'created_at'">
                 <span class="ulog__time">
                   <b class="st-num">{{ fmtDate(log.created_at) }}</b>
@@ -129,7 +158,15 @@
               </template>
 
               <template v-else-if="col.key === 'reasoning_effort'">
-                <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                <span
+                  v-if="log.reasoning_effort"
+                  class="ulog__effort"
+                  :data-level="effortLevel(log.reasoning_effort)"
+                  :title="formatReasoningEffort(log.reasoning_effort)"
+                >
+                  <span class="ulog__effort-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span class="ulog__effort-text">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                </span>
                 <span v-else class="ulog__muted">—</span>
               </template>
 
@@ -159,16 +196,26 @@
               </template>
 
               <template v-else-if="col.key === 'billing_mode'">
-                <span v-if="log.billing_mode" class="ulog__badge ulog__badge--billing">{{ billingText(log.billing_mode) }}</span>
-                <span v-else class="ulog__muted">—</span>
+                <span class="ulog__badge ulog__badge--billing">{{ billingText(log) }}</span>
               </template>
 
               <template v-else-if="col.key === 'tokens'">
-                <UsageLogMetrics :log="log" kind="tokens" />
+                <div class="ulog__cell-with-info ulog__cell-with-info--tokens">
+                  <UsageLogMetrics :log="log" kind="tokens" />
+                  <UsageTokenPopover :log="log" />
+                </div>
               </template>
 
               <template v-else-if="col.key === 'cost'">
-                <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+                <div class="ulog__cell-with-info ulog__cell-with-info--cost">
+                  <span
+                    v-if="log.long_context_billing_applied"
+                    class="ulog__tag-longctx"
+                    :title="t('admin.usage.longContextPricingTooltip')"
+                  >{{ t('admin.usage.longContext') }}</span>
+                  <span class="ulog__cost st-num">{{ fmtMoney(log.actual_cost, 4) }}</span>
+                  <UsageCostPopover :log="log" />
+                </div>
               </template>
 
               <template v-else-if="col.key === 'latency'">
@@ -195,15 +242,49 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
+import { BILLING_MODE_IMAGE, BILLING_MODE_PER_REQUEST, BILLING_MODE_VIDEO, getDisplayBillingMode } from '@/utils/billingMode'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UsageLogMetrics from './UsageLogMetrics.vue'
+import UsageTokenPopover from './UsageTokenPopover.vue'
+import UsageCostPopover from './UsageCostPopover.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+
+/**
+ * 固定列（费用）在最右侧，只有横向滚动时它左侧才有内容被压住。
+ * 按主流表格组件（Element Plus / Ant Design）的做法：
+ *   只有「滚动条还没到最右端」时才显示阴影 —— 滚到最右就说明没有内容被遮了。
+ * 容器不需要滚动（内容没超出）时，也自然不显示。
+ */
+const scrollEl = ref<HTMLElement | null>(null)
+const showPinShadow = ref(false)
+
+function updatePinShadow() {
+  const el = scrollEl.value
+  if (!el) {
+    showPinShadow.value = false
+    return
+  }
+  // 允许 1px 误差：缩放比例下 scrollLeft + clientWidth 常与 scrollWidth 差零点几像素
+  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+  showPinShadow.value = !atEnd
+}
+
+onMounted(() => {
+  updatePinShadow()
+  scrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
+  window.addEventListener('resize', updatePinShadow, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  scrollEl.value?.removeEventListener('scroll', updatePinShadow)
+  window.removeEventListener('resize', updatePinShadow)
+})
 
 interface Column { key: string; label: string }
 
@@ -284,17 +365,36 @@ function fmtClock(raw: string | null | undefined): string {
   if (!date) return String(raw ?? '').slice(11, 16)
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
-function billingText(mode: string | null | undefined): string {
-  switch (mode) {
-    case 'per_request':
+/**
+ * 计费模式文案。
+ *
+ * 用 getDisplayBillingMode 推导而不是直接读 billing_mode：后端这一列可能为空
+ * （按 token 计费的历史记录、或只回了 image_count 的图片请求），
+ * 直接读会让所有空值都落到 default 显示「按 Token」——图片请求就被误标了。
+ * 上游 UsageTable 也是这么做的。
+ */
+function billingText(log: UsageLog): string {
+  switch (getDisplayBillingMode(log)) {
+    case BILLING_MODE_PER_REQUEST:
       return t('availableChannels.pricing.billingModePerRequest')
-    case 'image':
+    case BILLING_MODE_IMAGE:
       return t('availableChannels.pricing.billingModeImage')
-    case 'video':
+    case BILLING_MODE_VIDEO:
       return t('availableChannels.pricing.billingModeVideo')
     default:
       return t('availableChannels.pricing.billingModeToken')
   }
+}
+
+/** 推理强度 → 1–4 级，用于标签上的刻度。先判 xhigh / max，否则 high 会先命中。 */
+function effortLevel(effort: string | null | undefined): number {
+  const raw = (effort ?? '').toString().trim().toLowerCase()
+  if (!raw) return 0
+  if (raw.includes('max') || raw.includes('xhigh') || raw.includes('extra')) return 4
+  if (raw.includes('high')) return 3
+  if (raw.includes('medium') || raw.includes('med')) return 2
+  if (raw.includes('low') || raw.includes('min')) return 1
+  return 0
 }
 
 function fmtMoney(value: number | null | undefined, digits = 2): string {
@@ -356,6 +456,53 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 }
 .ulog__th--cost { text-align: right; }
 
+/* 单元格内「内容 + 明细入口」：入口靠右、垂直居中，不撑高行高 */
+.ulog__cell-with-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+/* 费用列：金额/标签/ⓘ 之间也留出间距 */
+
+
+/* Token 列：内容左对齐、ⓘ 跟在后面但留出呼吸感。
+   不要用 space-between —— 那会把 ⓘ 推到单元格最右，和数字之间拉出一大段空白。 */
+.ulog__cell-with-info--tokens {
+  justify-content: space-between;
+  gap: 24px;
+}
+
+/* 费用列：整块贴右。有「长上下文」标签时，标签在最左、金额与 ⓘ 依次靠右；
+   没有标签时金额同样贴右，视觉上始终与列右边缘对齐。 */
+.ulog__cell-with-info--cost {
+  justify-content: flex-end;
+  gap: 12px;
+}
+/* 有长上下文标签时，把标签推到最左，金额与 ⓘ 留在右侧 */
+.ulog__cell-with-info--cost .ulog__tag-longctx {
+  margin-inline-end: auto;
+}
+/* 三行 Token 指标 + 居中的 ⓘ：让 ⓘ 与整块指标垂直居中对齐 */
+.ulog__cell-with-info--tokens .ulog-info { align-self: center; }
+/* 明细入口：无边框、无底色，只有一枚淡色信息点。
+   平时几乎隐入表格，行悬停/自身悬停/展开时才提亮 —— 不与数据抢注意力。 */
+/* 明细入口按钮的样式在 simple-theme.css 的 .ulog-info ——
+   按钮渲染在子组件里，本组件的 scoped 属性不会加到子组件元素上，写这里匹配不到。
+   这里只保留行/卡片语境下的微调。 */
+.ulog__row:hover :deep(.ulog-info) { opacity: 0.7; }
+/* 卡片模式：图标跟在标签文字后面，垂直居中不撑高行 */
+.ulog__card-fact dt { display: inline-flex; align-items: center; gap: 4px; }
+.ulog__card-fact dt :deep(.ulog-info) { opacity: 0.6; }
+.ulog__info:focus-visible {
+  opacity: 1;
+  color: var(--st-brand-text);
+  outline: 2px solid var(--st-brand);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
 .ulog__sort {
   display: inline-flex; align-items: center; gap: 4px;
   color: var(--st-ink-2);
@@ -367,8 +514,14 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
 .ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
-/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感 */
-.ulog__row { transition: background-color var(--st-t) var(--st-ease); }
+/* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感。
+   行必须给不透明底色：固定列（费用）是 sticky + 实色背景，
+   如果行本身透明、只靠容器透出底色，hover 时固定列与其它单元格
+   就会出现「一块深一块浅」的割裂感。 */
+.ulog__row {
+  background: var(--st-bg);
+  transition: background-color var(--st-t) var(--st-ease);
+}
 .ulog__row:hover { background: var(--st-bg-soft); }
 
 .ulog__td {
@@ -383,12 +536,14 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__th--created_at, .ulog__td--created_at { min-width: 78px; }
 .ulog__th--api_key, .ulog__td--api_key { min-width: 118px; }
 .ulog__th--model, .ulog__td--model { min-width: 160px; }
-.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 84px; }
+.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 106px; }
 .ulog__th--ip_address, .ulog__td--ip_address { min-width: 146px; }
 .ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
 .ulog__th--billing_mode, .ulog__td--billing_mode { min-width: 84px; }
-.ulog__th--tokens, .ulog__td--tokens { min-width: 108px; }
+/* Token 列：数字必须整块不换行（曾经因为列太窄把 "326,7" 折成两行）。
+   宽度按「图标 + 最大 4 位带千分位数字」估算，够 6 位数也能放下。 */
+.ulog__th--tokens, .ulog__td--tokens { min-width: 132px; }
 .ulog__th--cost, .ulog__td--cost { min-width: 96px; }
 .ulog__th--latency, .ulog__td--latency { min-width: 154px; }
 .ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
@@ -428,20 +583,75 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   color: var(--st-ink-3);
 }
 
-.ulog__tag {
-  display: inline-block;
-  margin-left: 6px;
+/* 推理强度标签：与分组的品牌色胶囊区分开 —— 方角、等宽大写、带 4 格等级刻度。
+   扫列时看刻度就能比较强弱，不必逐个读文字。 */
+.ulog__effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--st-bg-sink);
+  border-radius: 5px;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
   font-size: 0.68rem;
-  color: var(--st-ink-3);
+  line-height: 1.5;
+  white-space: nowrap;
   vertical-align: middle;
 }
-.ulog__tag--reason { margin-left: 6px; }
+.ulog__effort-text {
+  font-family: var(--st-font-mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.ulog__effort-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 9px;
+}
+.ulog__effort-bars i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--st-line-2);
+}
+.ulog__effort-bars i:nth-child(1) { height: 3px; }
+.ulog__effort-bars i:nth-child(2) { height: 5px; }
+.ulog__effort-bars i:nth-child(3) { height: 7px; }
+.ulog__effort-bars i:nth-child(4) { height: 9px; }
+.ulog__effort[data-level='1'] .ulog__effort-bars i:nth-child(-n + 1),
+.ulog__effort[data-level='2'] .ulog__effort-bars i:nth-child(-n + 2),
+.ulog__effort[data-level='3'] .ulog__effort-bars i:nth-child(-n + 3),
+.ulog__effort[data-level='4'] .ulog__effort-bars i:nth-child(-n + 4) {
+  background: var(--st-ink-2);
+}
 
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
-.ulog__cost { font-weight: 600; }
+/* 费用：绿色，与「这是花了多少钱」的语义一致（上游 UsageTable 也是 text-green）。
+   用 .ulog__td--cost 提高权重，压过 .ulog__td 的 color: var(--st-ink)。 */
+.ulog__cost {
+  font-weight: 600;
+  color: var(--st-ok);
+}
+.ulog__td--cost .ulog__cost { color: var(--st-ok); }
+
+/* 长上下文计费标记：贴费用旁边的小琥珀色标签，hover 显示说明。
+   与上游 UsageTable 的 long-context-billing-marker 同一语义。 */
+.ulog__tag-longctx {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--st-warn-line, var(--st-line));
+  background: var(--st-warn-soft, var(--st-bg-sink));
+  color: var(--st-warn, var(--st-ink-2));
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: help;
+}
 
 /* ---- 移动端卡片列表：默认隐藏，窄屏替代表格 ---- */
 .ulog__cards { display: none; flex-direction: column; gap: 10px; }
@@ -454,7 +664,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   box-shadow: var(--st-shadow-1);
   min-width: 0;
 }
-.ulog__card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+
 .ulog__card-time { display: inline-flex; align-items: baseline; gap: 6px; font-size: 0.78rem; color: var(--st-ink-3); }
 .ulog__card-time b { font-size: 0.86rem; font-weight: 600; color: var(--st-ink); }
 .ulog__card-cost { flex: none; font-size: 0.95rem; font-weight: 700; color: var(--st-ink); }

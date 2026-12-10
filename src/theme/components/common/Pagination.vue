@@ -12,16 +12,16 @@
       <!-- Mobile pagination -->
       <PaginationPrev
         :aria-label="t('pagination.previous')"
-        class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
+        class="relative inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ t('pagination.previous') }}
       </PaginationPrev>
-      <span class="text-sm text-gray-700 dark:text-gray-300">
+      <span class="text-sm text-ui-2">
         {{ t('pagination.pageOf', { page, total: totalPages }) }}
       </span>
       <PaginationNext
         :aria-label="t('pagination.next')"
-        class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
+        class="relative ml-3 inline-flex items-center rounded-md border border-line-2 bg-ui-bg px-4 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ t('pagination.next') }}
       </PaginationNext>
@@ -81,7 +81,7 @@
       >
         <!-- Previous button -->
         <PaginationPrev
-          class="relative inline-flex items-center rounded-l-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
+          class="relative inline-flex items-center rounded-l-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
           :aria-label="t('pagination.previous')"
         >
           <Icon name="chevronLeft" size="md" />
@@ -93,7 +93,7 @@
             :value="pageNum"
             :aria-label="t('pagination.goToPage', { page: pageNum })"
             :class="[pageButtonClass, pageNum === page
-              ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
+              ? 'z-10 border-brand bg-brand-soft text-brand-text'
               : inactivePageClass]"
           />
           <PaginationEllipsis v-else as="button" type="button" disabled aria-hidden="true"
@@ -102,7 +102,7 @@
 
         <!-- Next button -->
         <PaginationNext
-          class="relative inline-flex items-center rounded-r-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
+          class="relative inline-flex items-center rounded-r-md border border-line-2 bg-ui-bg px-2 py-2 text-sm font-medium text-ui-2 hover:bg-ui-soft disabled:cursor-not-allowed disabled:opacity-50"
           :aria-label="t('pagination.next')"
         >
           <Icon name="chevronRight" size="md" />
@@ -173,7 +173,7 @@ const pageSizeSelectOptions = computed(() => {
 
 const jumpPage = ref('')
 const pageButtonClass = 'relative inline-flex items-center border px-4 py-2 text-sm font-medium'
-const inactivePageClass = 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600'
+const inactivePageClass = 'border-line-2 bg-ui-bg text-ui-2 hover:bg-ui-soft dark:hover:bg-dark-600'
 
 // Keep the theme's compact window at the first and last pages.
 const visiblePages = computed(() => {

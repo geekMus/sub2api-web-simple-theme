@@ -119,7 +119,9 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 
 ## 样式与组件
 
-- `src/theme/styles/simple-theme.css` 提供 `--st-*` 令牌与 `.st-*` 组件类；Tailwind 只做布局与扫描。
+- `src/theme/styles/simple-theme.css` 提供 `--st-*` 令牌与 `.st-*` 组件类。
+- Tailwind 承担布局（flex/grid/间距/尺寸），并把设计令牌映射成工具类：`text-ui`、`bg-ui-soft`、`border-line`、`text-brand-text`、`text-ok/warn/danger`、`rounded-st-*`、`shadow-st-*`。这些工具类的值指向 CSS 变量，因此跟随亮色/暗色与三套强调色实时切换。
+- 用户端不要用 Tailwind 默认色板（`gray-*`、`dark-*`、`blue-*` 等）：它们是编译期固化的十六进制值，不跟随主题。历史残留由 `simple-theme-compat.css` 在 `.st-root` 作用域内重定向到令牌，管理端不受影响。
 - Reka UI 负责弹窗、下拉、分段选择、分页、菜单等交互语义。
 - 用户端统一使用不透明表面，**不使用毛玻璃 / 背景模糊**。
 

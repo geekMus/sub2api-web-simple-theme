@@ -8,7 +8,12 @@ dist-ssr/
 coverage/
 *.log
 .DS_Store
-.vscode/
+# 编辑器：只忽略个人配置，共享的 settings/extensions 进版本库
+# （.vscode/settings.json 关掉内置 CSS 校验，避免 @tailwind 报 Unknown at rule）
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
 .idea/
 
 # 自包含开发栈：上游仓库 / PostgreSQL / Redis / 后端二进制与数据

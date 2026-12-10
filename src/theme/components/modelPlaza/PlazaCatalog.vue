@@ -206,7 +206,7 @@ function resetFilters() {
 </script>
 
 <template>
-  <div class="plaza-catalog">
+  <div class="grid gap-4 min-w-0">
     <div v-if="loading" role="status" class="catalog-grid">
       <span class="sr-only">{{ t('modelPlaza.loading') }}</span>
       <div v-for="index in 6" :key="index" class="st-skeleton catalog-placeholder" aria-hidden="true"></div>
@@ -235,7 +235,7 @@ function resetFilters() {
               :aria-pressed="vendor.id === selectedVendor"
               @click="selectedVendor = vendor.id"
             >
-              <span class="catalog-filter__icon" aria-hidden="true">
+              <span class="grid flex-none place-items-center w-4" aria-hidden="true">
                 <ProviderIcon v-if="vendor.id !== null" :provider="vendor.id" :size="15" />
                 <Icon v-else name="grid" size="sm" />
               </span>
@@ -266,7 +266,7 @@ function resetFilters() {
       </div>
 
       <div v-if="cards.length" class="catalog-grid">
-        <article v-for="card in cards" :key="card.key" class="st-card catalog-card">
+        <article v-for="card in cards" :key="card.key" class="st-card flex flex-col gap-3 min-w-0 p-3.5">
           <header class="catalog-card__header">
             <span class="catalog-card__mark" aria-hidden="true">
               <ProviderIcon :provider="card.vendor" :size="21" />
@@ -323,7 +323,7 @@ function resetFilters() {
     </template>
 
     <BaseDialog :show="activeCard !== null" :title="activeCard?.name ?? ''" width="wide" @close="closeModel">
-      <div v-if="activeCard && activeGroup" class="catalog-dialog">
+      <div v-if="activeCard && activeGroup" class="grid gap-3 min-w-0">
         <div v-if="activeCard.offers.length > 1" class="catalog-dialog__groups" role="group" :aria-label="c('plaza.filter.group')">
           <button
             v-for="offer in activeCard.offers"
@@ -342,7 +342,7 @@ function resetFilters() {
 </template>
 
 <style scoped>
-.plaza-catalog { display: grid; gap: 16px; min-width: 0; }
+
 .catalog-notes {
   display: flex;
   align-items: start;
@@ -392,7 +392,7 @@ function resetFilters() {
   background: var(--st-brand-soft);
   color: var(--st-ink);
 }
-.catalog-filter__icon { display: grid; flex: none; place-items: center; width: 16px; }
+
 .catalog-filter__count {
   min-width: 1.25rem;
   padding-inline: 4px;
@@ -413,7 +413,7 @@ function resetFilters() {
 .catalog-placeholder { min-height: 176px; border-radius: var(--st-r-md); }
 .catalog-state { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--st-ink-2); text-align: center; }
 
-.catalog-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; }
+
 .catalog-card__header { display: flex; align-items: center; gap: 9px; }
 .catalog-card__mark {
   display: grid;
@@ -463,7 +463,7 @@ function resetFilters() {
   text-align: start;
 }
 .catalog-card__details:hover { text-decoration: underline; }
-.catalog-dialog { display: grid; gap: 12px; min-width: 0; }
+
 .catalog-dialog__groups .st-btn { height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {

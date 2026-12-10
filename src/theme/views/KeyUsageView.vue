@@ -8,8 +8,8 @@
           </header>
 
           <div class="st-card st-card--pad st-card--halo ku-query st-reveal" style="--i: 2">
-            <form class="ku-form" @submit.prevent="queryKey">
-              <div class="ku-field">
+            <form class="flex flex-col gap-2.5" @submit.prevent="queryKey">
+              <div class="relative flex items-center min-w-0">
                 <span class="ku-field__icon"><Icon name="lock" size="md" /></span>
                 <input
                   v-model="apiKey"
@@ -40,7 +40,7 @@
             <div v-if="showDatePicker" class="ku-range">
               <SegmentedControl :model-value="currentRange" :options="dateRanges.map(range => ({ value: range.key, label: range.label }))"
                 :label="t('usage.timeRange')" @update:model-value="setDateRange" />
-              <div v-if="currentRange === 'custom'" class="ku-range__custom">
+              <div v-if="currentRange === 'custom'" class="flex flex-wrap items-center gap-2">
                 <input v-model="customStartDate" type="date" class="st-input ku-date" />
                 <span class="ku-range__sep">—</span>
                 <input v-model="customEndDate" type="date" class="st-input ku-date" />
@@ -50,7 +50,7 @@
           </div>
         </div>
 
-        <div v-if="queryError" class="st-card st-card--pad ku-error">
+        <div v-if="queryError" class="st-card st-card--pad flex flex-wrap items-center gap-3">
           <span class="ku-error__mark"><Icon name="exclamationCircle" size="lg" /></span>
           <div class="ku-error__copy">
             <h2 class="st-display-3">{{ c('keyUsage.errorTitle') }}</h2>
@@ -59,7 +59,7 @@
           <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="queryKey">{{ c('keyUsage.retry') }}</button>
         </div>
 
-        <div v-if="showResults" class="ku-results">
+        <div v-if="showResults" class="flex flex-col gap-4">
           <div v-if="showLoading" class="ku-skeleton" aria-busy="true">
             <div class="st-card st-card--pad ku-skeleton__ring">
               <span class="st-skeleton sk-line sk-line--sm"></span>
@@ -69,7 +69,7 @@
               <span class="st-skeleton sk-line sk-line--sm"></span>
               <span class="st-skeleton ku-sk-circle"></span>
             </div>
-            <div class="st-card st-card--pad ku-skeleton__block">
+            <div class="st-card st-card--pad flex flex-col gap-3">
               <span v-for="i in 4" :key="i" class="st-skeleton sk-line sk-line--full"></span>
             </div>
           </div>
@@ -80,7 +80,7 @@
                 <p class="st-eyebrow">{{ c('keyUsage.resultTitle') }}</p>
                 <h2 class="st-display-3">{{ statusInfo?.label || t('keyUsage.walletBalance') }}</h2>
               </div>
-              <div class="ku-status">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="st-pill st-pill--dot" :class="statusInfo?.isActive ? 'st-pill--ok' : 'st-pill--danger'">
                   {{ statusInfo?.statusText }}
                 </span>
@@ -91,10 +91,10 @@
               <article
                 v-for="(ring, i) in ringItems"
                 :key="i"
-                class="st-card st-card--pad st-card--lift ku-ring-card st-reveal"
+                class="st-card st-card--pad st-card--lift st-reveal flex flex-col gap-2.5 min-w-0"
                 :style="{ '--i': i + 1 }"
               >
-                <header class="ku-ring-card__head">
+                <header class="flex items-center justify-between gap-2.5">
                   <h2 class="st-eyebrow">{{ ring.title }}</h2>
                   <Icon
                     :name="ring.iconType === 'clock' ? 'clock' : ring.iconType === 'calendar' ? 'calendar' : 'dollar'"
@@ -102,7 +102,7 @@
                     class="st-muted"
                   />
                 </header>
-                <div class="ku-ring-wrap">
+                <div class="relative grid place-items-center">
                   <svg class="ku-ring" viewBox="0 0 160 160" aria-hidden="true">
                     <circle cx="80" cy="80" r="68" fill="none" :stroke="ringTrackColor" stroke-width="10" />
                     <circle
@@ -177,7 +177,7 @@
             </section>
 
             <section v-if="showDailyUsage" class="st-card ku-card st-reveal">
-              <header class="ku-card__head ku-card__head--row">
+              <header class="ku-card__head flex flex-wrap items-center justify-between gap-2.5">
                 <h2 class="st-display-4">{{ t('keyUsage.dailyDetail') }}</h2>
                 <SegmentedControl :model-value="dailyUsageDays" :options="dailyUsageOptions"
                   :label="t('keyUsage.dailyDetail')" @update:model-value="setDailyUsageDays" />
@@ -495,11 +495,11 @@ const detailRows = computed<DetailRow[]>(() => {
 
   if (data.mode === 'quota_limited') {
     if (data.quota) {
-      const remainColor = data.quota.remaining <= 0 ? 'text-rose-500'
-        : data.quota.remaining < data.quota.limit * 0.1 ? 'text-amber-500'
-        : 'text-emerald-500'
+      const remainColor = data.quota.remaining <= 0 ? 'text-danger'
+        : data.quota.remaining < data.quota.limit * 0.1 ? 'text-warn'
+        : 'text-ok'
       rows.push({
-        iconBg: 'bg-emerald-500/10', iconColor: 'text-emerald-500', iconSvg: ICON_SHIELD,
+        iconBg: 'bg-ok-soft', iconColor: 'text-ok', iconSvg: ICON_SHIELD,
         label: t('keyUsage.remainingQuota'), value: usd(data.quota.remaining), valueClass: remainColor,
       })
     }
@@ -510,7 +510,7 @@ const detailRows = computed<DetailRow[]>(() => {
         expiryStr += daysLeft > 0 ? ` ${t('keyUsage.daysLeft', { days: daysLeft })}` : daysLeft === 0 ? ` ${t('keyUsage.todayExpires')}` : ''
       }
       rows.push({
-        iconBg: 'bg-amber-500/10', iconColor: 'text-amber-500', iconSvg: ICON_CALENDAR,
+        iconBg: 'bg-warn-soft', iconColor: 'text-warn', iconSvg: ICON_CALENDAR,
         label: t('keyUsage.expiresAt'), value: expiryStr, valueClass: '',
       })
     }
@@ -524,7 +524,7 @@ const detailRows = computed<DetailRow[]>(() => {
           valueStr += ` (⟳ ${resetStr})`
         }
         rows.push({
-          iconBg: 'bg-primary-500/10', iconColor: 'text-primary-500', iconSvg: ICON_DOLLAR,
+          iconBg: 'bg-brand', iconColor: 'text-brand-text', iconSvg: ICON_DOLLAR,
           label: `${t('keyUsage.usedQuota')} (${windowMap[rl.window] || rl.window})`,
           value: valueStr,
           valueClass: getUsageColor(pct),
@@ -533,7 +533,7 @@ const detailRows = computed<DetailRow[]>(() => {
     }
   } else {
     rows.push({
-      iconBg: 'bg-emerald-500/10', iconColor: 'text-emerald-500', iconSvg: ICON_CHECK,
+      iconBg: 'bg-ok-soft', iconColor: 'text-ok', iconSvg: ICON_CHECK,
       // 订阅功能关闭后这一行只会是「钱包余额」，标签改用不带「订阅」字样的「计费方式」。
       label: subscriptionFeatureEnabled.value ? t('keyUsage.subscriptionType') : t('keyUsage.billingType'),
       value: data.planName || t('keyUsage.walletBalance'), valueClass: '',
@@ -544,37 +544,37 @@ const detailRows = computed<DetailRow[]>(() => {
       if (sub.daily_limit_usd > 0) {
         const pct = (sub.daily_usage_usd / sub.daily_limit_usd) * 100
         rows.push({
-          iconBg: 'bg-primary-500/10', iconColor: 'text-primary-500', iconSvg: ICON_DOLLAR,
+          iconBg: 'bg-brand', iconColor: 'text-brand-text', iconSvg: ICON_DOLLAR,
           label: `${t('keyUsage.usedQuota')} (${locale.value === 'zh' ? '日' : 'D'})`, value: `${usd(sub.daily_usage_usd)} / ${usd(sub.daily_limit_usd)}`, valueClass: getUsageColor(pct),
         })
       }
       if (sub.weekly_limit_usd > 0) {
         const pct = (sub.weekly_usage_usd / sub.weekly_limit_usd) * 100
         rows.push({
-          iconBg: 'bg-indigo-500/10', iconColor: 'text-indigo-500', iconSvg: ICON_DOLLAR,
+          iconBg: 'bg-brand-soft', iconColor: 'text-brand-text', iconSvg: ICON_DOLLAR,
           label: `${t('keyUsage.usedQuota')} (${locale.value === 'zh' ? '周' : 'W'})`, value: `${usd(sub.weekly_usage_usd)} / ${usd(sub.weekly_limit_usd)}`, valueClass: getUsageColor(pct),
         })
       }
       if (sub.monthly_limit_usd > 0) {
         const pct = (sub.monthly_usage_usd / sub.monthly_limit_usd) * 100
         rows.push({
-          iconBg: 'bg-emerald-500/10', iconColor: 'text-emerald-500', iconSvg: ICON_DOLLAR,
+          iconBg: 'bg-ok-soft', iconColor: 'text-ok', iconSvg: ICON_DOLLAR,
           label: `${t('keyUsage.usedQuota')} (${locale.value === 'zh' ? '月' : 'M'})`, value: `${usd(sub.monthly_usage_usd)} / ${usd(sub.monthly_limit_usd)}`, valueClass: getUsageColor(pct),
         })
       }
       if (sub.expires_at) {
         rows.push({
-          iconBg: 'bg-amber-500/10', iconColor: 'text-amber-500', iconSvg: ICON_CALENDAR,
+          iconBg: 'bg-warn-soft', iconColor: 'text-warn', iconSvg: ICON_CALENDAR,
           label: t('keyUsage.subscriptionExpires'), value: formatDate(sub.expires_at), valueClass: '',
         })
       }
     }
 
     const remainColor = data.remaining != null
-      ? (data.remaining <= 0 ? 'text-rose-500' : data.remaining < 10 ? 'text-amber-500' : 'text-emerald-500')
+      ? (data.remaining <= 0 ? 'text-danger' : data.remaining < 10 ? 'text-warn' : 'text-ok')
       : ''
     rows.push({
-      iconBg: 'bg-emerald-500/10', iconColor: 'text-emerald-500', iconSvg: ICON_SHIELD,
+      iconBg: 'bg-ok-soft', iconColor: 'text-ok', iconSvg: ICON_SHIELD,
       label: t('keyUsage.remainingQuota'), value: data.remaining != null ? usd(data.remaining) : '-', valueClass: remainColor,
     })
   }
@@ -741,8 +741,8 @@ onUnmounted(() => {
 .ku-head { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ku-head .st-display-2 { margin-top: 2px; }
 .ku-query { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 520px; }
-.ku-form { display: flex; flex-direction: column; gap: 10px; }
-.ku-field { position: relative; display: flex; align-items: center; min-width: 0; }
+
+
 .ku-field__icon { position: absolute; left: 15px; display: grid; place-items: center; color: var(--st-ink-3); pointer-events: none; }
 .ku-input { height: 54px; padding-left: 46px; padding-right: 48px; font-family: var(--st-font-mono); font-size: 0.94rem; letter-spacing: 0.02em; }
 .ku-eye { position: absolute; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--st-ink-3); cursor: pointer; transition: background-color var(--st-t) var(--st-ease), color var(--st-t) var(--st-ease); }
@@ -752,31 +752,31 @@ onUnmounted(() => {
 @keyframes ku-spin { to { transform: rotate(360deg); } }
 .ku-hint { font-size: 0.75rem; line-height: 1.6; color: var(--st-ink-3); }
 .ku-range { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--st-line); }
-.ku-range__custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .ku-range__sep { color: var(--st-ink-3); }
 .ku-date { width: auto; min-width: 138px; padding: 7px 10px; font-size: 0.82rem; }
 
-.ku-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
 .ku-error__mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--st-danger-soft); color: var(--st-danger); flex-shrink: 0; }
 .ku-error__copy { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; }
-.ku-results { display: flex; flex-direction: column; gap: 16px; }
+
 .ku-results__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
 .ku-results__head h2 { margin: 4px 0 0; }
-.ku-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 
 .ku-skeleton { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .ku-skeleton__ring { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 230px; }
 .ku-sk-circle { width: 170px; height: 170px; border-radius: 50%; }
-.ku-skeleton__block { display: flex; flex-direction: column; gap: 12px; }
+
 .sk-line { display: block; height: 12px; border-radius: 999px; }
 .sk-line--sm { width: 34%; }
 .sk-line--full { width: 100%; }
 
 .ku-rings { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .ku-rings--one, .ku-rings--two { width: 100%; max-width: 100%; margin-inline: 0; }
-.ku-ring-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.ku-ring-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ku-ring-wrap { position: relative; display: grid; place-items: center; }
+
+
+
 .ku-ring { width: min(200px, 72vw); height: auto; }
 .progress-ring { transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1); transform: rotate(-90deg); transform-origin: 50% 50%; }
 .ku-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 36px; text-align: center; }
@@ -788,7 +788,7 @@ onUnmounted(() => {
 
 .ku-card { overflow: hidden; }
 .ku-card__head { padding: 16px 20px; border-bottom: 1px solid var(--st-line); }
-.ku-card__head--row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
 .ku-card .st-list { padding-inline: 20px; }
 .ku-row { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0; }
 .ku-row__label { min-width: 0; font-size: 0.86rem; color: var(--st-ink-2); }

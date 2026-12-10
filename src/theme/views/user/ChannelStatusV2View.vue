@@ -247,14 +247,14 @@
         />
         <div
           v-else-if="loading"
-          class="st-card monitor-v2__chart-skeleton flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-gray-900/5"
+          class="st-card monitor-v2__chart-skeleton flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-line"
         >
           <span class="st-muted animate-pulse">{{ t('common.loading') }}</span>
         </div>
       </div>
 
       <section ref="detailPanel" :style="detailPanelHeight ? { minHeight: detailPanelHeight + 'px' } : undefined">
-        <div class="card monitor-v2__panel flex min-h-0 flex-col overflow-hidden !rounded-3xl !border-0 shadow-sm ring-1 ring-gray-900/5">
+        <div class="card monitor-v2__panel flex min-h-0 flex-col overflow-hidden !rounded-3xl !border-0 shadow-sm ring-1 ring-line">
           <div class="monitor-v2__panel-head border-b px-5 pt-4 sm:px-6">
             <nav class="tabs w-full max-w-md sm:w-auto" role="tablist" :aria-label="t('channelMonitorV2.tabs.aria')" @keydown="onDetailTabKeydown">
               <button

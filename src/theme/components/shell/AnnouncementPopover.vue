@@ -1,5 +1,5 @@
 <template>
-  <div class="ann">
+  <div class="relative flex flex-none items-center">
     <PopoverRoot :open="open" @update:open="onOpenChange">
       <PopoverTrigger as-child>
         <button
@@ -41,7 +41,7 @@
           <ul v-else class="ann__list">
             <li v-for="item in announcements" :key="item.id">
               <button type="button" class="ann__item" @click="openDetail(item)">
-                <span class="ann__row">
+                <span class="flex items-center gap-2 min-w-0">
                   <span class="ann__dot" :class="{ 'ann__dot--on': !item.read_at }" aria-hidden="true"></span>
                   <span class="ann__item-title">{{ item.title }}</span>
                   <span class="ann__item-date st-num">{{ formatDate(item.created_at) }}</span>
@@ -136,7 +136,7 @@ function excerpt(content: string): string {
 </script>
 
 <style scoped>
-.ann { position: relative; display: flex; flex: none; align-items: center; }
+
 .ann__btn {
   position: relative;
   display: grid; place-items: center;
@@ -191,7 +191,7 @@ function excerpt(content: string): string {
 }
 .ann__item:hover { background: var(--st-bg-soft); }
 .ann__item:focus-visible { outline: 2px solid var(--st-brand); outline-offset: -2px; }
-.ann__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
 .ann__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--st-line-2); }
 .ann__dot--on { background: var(--st-brand); box-shadow: 0 0 0 3px var(--st-brand-soft); }
 .ann__item-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 550; color: var(--st-ink); }

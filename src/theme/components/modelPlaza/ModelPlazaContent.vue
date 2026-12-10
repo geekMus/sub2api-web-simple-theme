@@ -33,7 +33,7 @@
         </div>
         <div v-if="minRate != null" class="plaza__stat st-stat">
           <dt class="st-stat__label">{{ c('plaza.price.rate') }}</dt>
-          <dd class="plaza__stat-inline">
+          <dd class="flex items-baseline gap-0.5">
             <span class="st-stat__value st-num">{{ minRate }}</span>
             <span class="st-stat__unit">x</span>
           </dd>
@@ -49,7 +49,7 @@
 
     <!-- 加载：骨架 -->
     <div v-if="loading" class="plaza__skeleton" aria-busy="true" aria-live="polite">
-      <div class="plaza__skeleton-stats">
+      <div class="flex gap-8">
         <div v-for="i in 3" :key="i" class="st-skeleton plaza__skeleton-stat"></div>
       </div>
       <div class="plaza__skeleton-filters st-skeleton"></div>
@@ -244,7 +244,7 @@ function resetFilters() {
 .plaza__stat { min-width: 84px; }
 .plaza__stat dt { margin: 0; }
 .plaza__stat dd { margin: 0; }
-.plaza__stat-inline { display: flex; align-items: baseline; gap: 2px; }
+
 
 @media (min-width: 880px) {
   .plaza__hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
@@ -313,7 +313,7 @@ function resetFilters() {
 .plaza__state-title { font-size: 0.95rem; line-height: 1.6; color: var(--st-ink-2); max-width: 40ch; }
 
 .plaza__skeleton { display: flex; flex-direction: column; gap: 18px; }
-.plaza__skeleton-stats { display: flex; gap: 32px; }
+
 .plaza__skeleton-stat { height: 54px; width: min(30%, 140px); border-radius: var(--st-r-sm); }
 .plaza__skeleton-filters { height: 168px; border-radius: var(--st-r-lg); }
 .plaza__skeleton-grid {

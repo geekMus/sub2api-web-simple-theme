@@ -2,7 +2,7 @@
 /**
  * scripts/devstack/index.ts —— 开发栈维护命令
  *
- * 日常启动只用三条命令：bun dev / dev:web / dev:backend（见 run.ts）。
+ * 日常启动用两条命令：bun dev（前端）/ bun server（后端栈），见 run.ts 与 package.json。
  * 这里只放维护操作：
  *   bun scripts/devstack/index.ts stop     请求当前会话优雅退出
  *   bun scripts/devstack/index.ts status   服务状态 + 组件检测 + 下载源
@@ -20,12 +20,12 @@ import { fail, isPortBusy, log } from './util.ts'
 import { ICON, c, icon, padEnd } from './ui.ts'
 
 async function stop(): Promise<void> {
-  if (await requestSessionStop('stack')) log.ok('后端栈会话已停止')
+  if (await requestSessionStop()) log.ok('后端栈会话已停止')
   else log.dim('当前开发栈没有受管会话')
 }
 
 async function withExclusiveStack(run: () => Promise<void>): Promise<void> {
-  const release = await openSession('stack')
+  const release = await openSession()
   try {
     await run()
   } finally {
@@ -43,16 +43,17 @@ function serviceLine(up: boolean, label: string, address: string, note = ''): st
 }
 
 async function printStatus(): Promise<void> {
-  const [pg, rd, be] = await Promise.all((['postgres', 'redis', 'backend'] as const).map((name) => isPortBusy(getPort(name))))
+  const [pg, rd, mk, be] = await Promise.all((['postgres', 'redis', 'mock', 'backend'] as const).map((name) => isPortBusy(getPort(name))))
   console.log('')
   console.log('  ' + c.bold('服务状态'))
   console.log('')
   console.log(serviceLine(pg, 'PostgreSQL', '127.0.0.1:' + getPort('postgres')))
   console.log(serviceLine(rd, 'Redis', '127.0.0.1:' + getPort('redis')))
+  console.log(serviceLine(mk, '模型上游', '127.0.0.1:' + getPort('mock'), '本地桩'))
   console.log(serviceLine(be, '后端', 'http://127.0.0.1:' + getPort('backend')))
   console.log('')
 
-  console.log('  ' + c.bold('组件检测') + '  ' + c.dim('（bun dev 启动时会自动补下缺失项）'))
+  console.log('  ' + c.bold('组件检测') + '  ' + c.dim('（bun server 启动时会自动补下缺失项）'))
   console.log('')
   const detected = detectComponents()
   const componentLine = (label: string, ready: boolean, hint: string): string => {
@@ -82,7 +83,7 @@ async function printStatus(): Promise<void> {
     console.log('')
   }
 
-  console.log('  ' + c.dim('bun dev 启动 · bun dev:web 只前端 · bun dev:backend 只后端栈'))
+  console.log('  ' + c.dim('bun dev 起前端 · bun server 起后端栈'))
   console.log('')
 }
 
@@ -97,7 +98,7 @@ async function reset(): Promise<void> {
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
   rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
   rmSync(join(PATHS.backend, '.installed'), { force: true })
-  log.ok('已清空（二进制保留，下次 bun dev 会重新初始化并重建开发账号）')
+  log.ok('已清空（二进制保留，下次 bun server 会重新初始化并重建开发账号）')
 }
 
 async function clean(): Promise<void> {
@@ -139,11 +140,11 @@ try {
     case 'help':
     case '--help':
     case '-h':
-      console.log('日常启动：bun dev | bun dev:web | bun dev:backend')
+      console.log('日常启动：bun dev（前端）| bun server（后端栈）')
       console.log('维护命令：bun scripts/devstack/index.ts <stop|status|reset|clean>')
       break
     default:
-      fail('未知命令：' + command + '（日常启动请用 bun dev / dev:web / dev:backend）')
+      fail('未知命令：' + command + '（日常启动请用 bun dev / bun server）')
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))

@@ -4,7 +4,7 @@
       <span v-if="index != null" class="shelf__idx st-num" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
 
       <div class="shelf__headline">
-        <div class="shelf__badges">
+        <div class="flex flex-wrap items-center gap-2">
           <GroupBadge
             :name="group.name"
             :platform="group.platform as GroupPlatform"
@@ -133,7 +133,7 @@ const longContextNote = computed(() => {
   color: var(--st-brand-text);
 }
 .shelf__headline { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.shelf__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .shelf__desc {
   margin: 0;
   font-size: 0.88rem;

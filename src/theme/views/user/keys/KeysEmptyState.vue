@@ -5,7 +5,7 @@
   </div>
 
   <div v-else class="keys__empty" data-test="keys-empty">
-    <svg class="keys__empty-art" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
+    <svg class="mb-1 max-w-full h-auto" viewBox="0 0 220 140" width="220" height="140" fill="none" aria-hidden="true">
       <rect x="26" y="34" width="120" height="76" rx="16" stroke="var(--st-line-strong)" stroke-width="1.5" />
       <path d="M26 62h120" stroke="var(--st-line-strong)" stroke-width="1.5" />
       <circle cx="44" cy="48" r="3" fill="var(--st-line-strong)" />
@@ -68,7 +68,7 @@ const { c } = useUserCoreCopy()
   border-radius: var(--st-r-xl); border: 1px dashed var(--st-line-2);
   background: radial-gradient(ellipse 60% 70% at 50% 0%, color-mix(in srgb, var(--st-brand) 7%, transparent), transparent 72%);
 }
-.keys__empty-art { margin-bottom: 4px; max-width: 100%; height: auto; }
+
 .keys__empty-title { margin-top: 4px; }
 .keys__empty-body { font-size: 0.9rem; max-width: 44ch; }
 </style>

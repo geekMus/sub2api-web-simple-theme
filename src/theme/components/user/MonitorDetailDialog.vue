@@ -5,18 +5,18 @@
     width="wide"
     @close="$emit('close')"
   >
-    <div v-if="loading" class="py-8 text-center text-sm text-gray-500">
+    <div v-if="loading" class="py-8 text-center text-sm text-ui-2">
       {{ t('common.loading') }}
     </div>
-    <div v-else-if="!detail" class="py-8 text-center text-sm text-gray-500">
+    <div v-else-if="!detail" class="py-8 text-center text-sm text-ui-2">
       {{ t('channelStatus.detailLoadError') }}
     </div>
     <template v-else>
       <!-- 桌面：多列表格；窄屏改用卡片列表，避免 5~7 列被横向裁切 -->
       <div class="mdd__table overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead class="border-b border-gray-200 dark:border-dark-700">
-            <tr class="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          <thead class="border-b border-line">
+            <tr class="text-xs uppercase tracking-wider text-ui-2">
               <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.model') }}</th>
               <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestStatus') }}</th>
               <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestLatency') }}</th>
@@ -30,9 +30,9 @@
             <tr
               v-for="m in detail.models"
               :key="m.model"
-              class="border-b border-gray-100 dark:border-dark-800"
+              class="border-b border-line"
             >
-              <td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">{{ formatMonitorModel(m.model) }}</td>
+              <td class="py-2 pr-3 font-medium text-ui">{{ formatMonitorModel(m.model) }}</td>
               <td class="py-2 pr-3">
                 <span
                   class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px]"
@@ -41,11 +41,11 @@
                   {{ statusLabel(m.latest_status) }}
                 </span>
               </td>
-              <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatLatency(m.latest_latency_ms) }}</td>
-              <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_7d) }}</td>
-              <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_15d) }}</td>
-              <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_30d) }}</td>
-              <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatLatency(m.avg_latency_7d_ms) }}</td>
+              <td class="py-2 pr-3 text-ui-2">{{ formatLatency(m.latest_latency_ms) }}</td>
+              <td class="py-2 pr-3 text-ui-2">{{ formatPercent(m.availability_7d) }}</td>
+              <td class="py-2 pr-3 text-ui-2">{{ formatPercent(m.availability_15d) }}</td>
+              <td class="py-2 pr-3 text-ui-2">{{ formatPercent(m.availability_30d) }}</td>
+              <td class="py-2 pr-3 text-ui-2">{{ formatLatency(m.avg_latency_7d_ms) }}</td>
             </tr>
           </tbody>
         </table>
@@ -53,7 +53,7 @@
 
       <ul class="mdd__cards">
         <li v-for="m in detail.models" :key="m.model" class="mdd__card">
-          <div class="mdd__head">
+          <div class="flex items-start justify-between gap-2.5">
             <span class="mdd__model">{{ formatMonitorModel(m.model) }}</span>
             <span
               class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px]"
@@ -181,7 +181,7 @@ defineExpose({ preload })
     background: var(--st-bg-soft);
     padding: 12px 14px;
   }
-  .mdd__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
   .mdd__model {
     min-width: 0;
     font-size: 0.92rem;

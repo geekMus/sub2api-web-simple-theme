@@ -51,7 +51,7 @@
             <button
               v-show="!tocVisible && tocItems.length > 0"
               type="button"
-              class="st-btn st-btn--quiet st-btn--sm page__toc-toggle"
+              class="st-btn st-btn--quiet st-btn--sm absolute left-3 top-3 z-10"
               @click="tocVisible = true"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
@@ -302,7 +302,7 @@ async function fetchAndRenderMarkdown(slug: string) {
     })
     if (version !== markdownRequestVersion) return
     if (!resp.ok) {
-      renderedHtml.value = `<p class="text-red-500">${t('common.pageNotFound')}</p>`
+      renderedHtml.value = `<p class="text-danger">${t('common.pageNotFound')}</p>`
       return
     }
     let raw = await resp.text()
@@ -337,7 +337,7 @@ async function fetchAndRenderMarkdown(slug: string) {
     tocItems.value = toc
   } catch {
     if (version === markdownRequestVersion) {
-      renderedHtml.value = '<p class="text-red-500">Failed to load page</p>'
+      renderedHtml.value = '<p class="text-danger">Failed to load page</p>'
     }
   } finally {
     if (version === markdownRequestVersion) {
@@ -561,7 +561,7 @@ onUnmounted(() => {
 .toc-level-3 { padding-left: 30px !important; }
 .toc-level-4 { padding-left: 40px !important; }
 
-.page__toc-toggle { position: absolute; left: 12px; top: 12px; z-index: 10; }
+
 
 .page__content {
   flex: 1;

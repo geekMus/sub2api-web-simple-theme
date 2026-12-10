@@ -2,7 +2,7 @@
   <div class="empty-state">
     <!-- Icon -->
     <div
-      class="empty-state__mark mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-gray-100"
+      class="empty-state__mark mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-ui-soft"
     >
       <slot name="icon">
         <component v-if="icon" :is="icon" class="empty-state-icon h-10 w-10" aria-hidden="true" />

@@ -6,9 +6,9 @@
       class="st-card st-card--lift pz-model"
       data-model-card
     >
-      <header class="pz-model__head">
+      <header class="flex items-start gap-2.5">
         <span class="pz-model__glyph" aria-hidden="true"><ModelIcon :model="m.name" size="20px" /></span>
-        <div class="pz-model__id">
+        <div class="min-w-0 flex-1">
           <p class="pz-model__name" :title="m.name">{{ m.name }}</p>
           <p class="pz-model__vendor">{{ platformLabel(m.platform) }}</p>
         </div>
@@ -108,7 +108,7 @@
       </div>
 
       <div v-else class="pz-model__prices pz-model__prices--unit">
-        <div v-if="requestIntervals(m).length" class="pz-units">
+        <div v-if="requestIntervals(m).length" class="flex flex-wrap gap-1.5">
           <span v-for="(iv, idx) in requestIntervals(m)" :key="idx" class="pz-unit">
             <span class="pz-faint">{{ tierLabel(iv) }}</span>
             <b>{{ paidRequestPrice(m, iv.per_request_price) }}</b>
@@ -142,7 +142,7 @@
       </div>
 
       <footer class="pz-model__foot">
-        <div class="pz-official">
+        <div class="min-w-0 flex flex-col gap-0.5">
           <span class="pz-official__label">{{ t('modelPlaza.table.officialPrice') }}</span>
           <span class="pz-official__val">
             <template v-if="officialIntervals(m).length">
@@ -417,7 +417,7 @@ function trimZero(n: number): string {
   transform: translateY(-2px);
 }
 
-.pz-model__head { display: flex; align-items: flex-start; gap: 10px; }
+
 .pz-model__glyph {
   display: grid;
   place-items: center;
@@ -429,7 +429,7 @@ function trimZero(n: number): string {
   background: var(--pz-accent-soft);
   color: var(--plaza-accent);
 }
-.pz-model__id { min-width: 0; flex: 1; }
+
 .pz-model__name {
   margin: 0;
   font-family: var(--st-font-display);
@@ -524,7 +524,7 @@ function trimZero(n: number): string {
   max-width: 14ch;
 }
 
-.pz-units { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .pz-unit {
   display: inline-flex;
   align-items: baseline;
@@ -575,7 +575,7 @@ function trimZero(n: number): string {
   padding-top: 12px;
   border-top: 1px solid var(--st-line);
 }
-.pz-official { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
 .pz-official__label {
   font-size: 0.62rem;
   letter-spacing: 0.1em;

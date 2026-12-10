@@ -153,7 +153,8 @@ export default defineConfig(() => {
   const publicEnv = Object.entries(env).filter(([key, value]) =>
     value !== undefined && key.startsWith('VITE_') && !key.startsWith('VITE_DEV_SESSION_'),
   )
-  // 兜底与 scripts/devstack/paths.ts 的 PORTS.backend 保持一致；bun dev 会经 VITE_DEV_PROXY_TARGET 注入实际端口。
+  // 兜底与 scripts/devstack/paths.ts 的 PORTS.backend 保持一致。
+  // `bun dev` 是纯 vite 命令，不加载 paths.ts，走这里的兜底；指向别处时在 .env 设 VITE_DEV_PROXY_TARGET。
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:8891'
   const devPort = 3000
 
@@ -276,8 +277,14 @@ export default defineConfig(() => {
           './src/theme/views/HomeView.vue',
         ],
       },
-      // 某些编辑工具会写原子替换临时目录，chokidar 监听它会 EBUSY 崩掉 dev server
       watch: {
+        /**
+         * 只排除「监听了会让 dev server 崩掉」的目录，其余全部走 Vite 默认行为。
+         *
+         * 不要在这里加 usePolling：它是 WSL2 的兜底方案，代价是持续高 CPU；
+         * 也不要加 atomic / awaitWriteFinish，chokidar 默认已经处理编辑器原子替换，
+         * 叠加这些选项反而会把连续保存的事件攒批，让热更新慢一拍。
+         */
         ignored: [
           '**/.*.tmpdir/**',
           '**/*.tmp',

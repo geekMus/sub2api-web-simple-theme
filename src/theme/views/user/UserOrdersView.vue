@@ -31,15 +31,17 @@
           <button class="st-btn st-btn--primary orders__state-btn" @click="fetchOrders">{{ c('orders.retry') }}</button>
         </div>
 
-        <OrdersTable
-          v-else
-          :orders="orders"
-          :skeleton="showOrdersSkeleton"
-          :refund-eligible-providers="refundEligibleProviderIds"
-          @cancel="handleCancel"
-          @refund="openRefundDialog"
-          @row-context-menu="openOrderMenu"
-        />
+        <div v-else class="orders__list">
+          <LoadingOverlay :show="pagingOrders" :label="t('common.loading')" />
+          <OrdersTable
+            :orders="orders"
+            :skeleton="showOrdersSkeleton"
+            :refund-eligible-providers="refundEligibleProviderIds"
+            @cancel="handleCancel"
+            @refund="openRefundDialog"
+            @row-context-menu="openOrderMenu"
+          />
+        </div>
 
         <Pagination
           v-if="pagination.total > 0"
@@ -67,8 +69,8 @@
 
     <!-- Refund Dialog -->
     <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
-      <div v-if="refundTarget" class="orders__refund">
-        <div class="st-card st-card--soft st-card--pad orders__refund-sum">
+      <div v-if="refundTarget" class="flex flex-col gap-3.5">
+        <div class="st-card st-card--soft st-card--pad flex flex-col">
           <div class="st-row orders__row">
             <span class="st-row__meta">{{ t('payment.orders.orderId') }}</span>
             <span class="orders__val orders__val--mono">#{{ refundTarget.id }}</span>
@@ -110,6 +112,7 @@ import BaseDialog from '@/theme/components/common/BaseDialog.vue'
 import Select from '@/theme/components/common/Select.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import OrdersTable from '@/theme/components/payment/OrdersTable.vue'
+import LoadingOverlay from '@/theme/components/common/LoadingOverlay.vue'
 import { useContextMenu, type UserContextMenuItem } from '@/theme/composables/useUserContextMenu'
 import { useClipboard } from '@/composables/useClipboard'
 
@@ -135,6 +138,9 @@ const pagination = reactive({ page: 1, page_size: 20, total: 0 })
 
 /** 只有首次加载（还没有任何订单）才显示骨架；刷新时沿用旧卡片，不闪骨架 */
 const showOrdersSkeleton = computed(() => loading.value && orders.value.length === 0)
+
+/** 已有数据时的刷新/翻页：保留旧列表并盖一层加载遮罩，否则点了翻页毫无反馈 */
+const pagingOrders = computed(() => loading.value && orders.value.length > 0)
 
 const statusFilters = computed(() => [
   { value: '', label: t('common.all') },
@@ -255,6 +261,9 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 <style scoped>
 .orders { padding-top: clamp(8px, 1vw, 12px); }
 
+/* 翻页/刷新遮罩的定位容器 */
+.orders__list { position: relative; }
+
 .orders__bar {
   display: flex;
   flex-wrap: wrap;
@@ -292,8 +301,8 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 
 .orders__dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .orders__dialog-actions .st-btn { min-height: 44px; }
-.orders__refund { display: flex; flex-direction: column; gap: 14px; }
-.orders__refund-sum { display: flex; flex-direction: column; }
+
+
 .orders__textarea { width: 100%; min-height: 96px; resize: vertical; }
 
 @media (max-width: 640px) {

@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-box">
+  <div class="flex flex-col gap-3 min-w-0">
     <h3 class="chart-box__title chart-box__title--mb">
       {{ t('dashboard.tokenUsageTrend') }}
     </h3>
@@ -279,7 +279,7 @@ function formatCost(value: number): string {
 </script>
 
 <style scoped>
-.chart-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
 .chart-box__title--mb { margin-bottom: 2px; }

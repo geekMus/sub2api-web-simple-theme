@@ -1,14 +1,17 @@
 /**
- * scripts/devstack/mock-upstream.ts —— 本地 mock 上游模型服务（devstack 常驻）
+ * scripts/devstack/mock-upstream.ts —— 本地模型上游桩服务（随 bun run server 常驻）
  *
- * USD 演示用户的用量数据（仪表盘模型分布 / Token 趋势 / 最近调用、使用记录页）
- * 只能由**真实的网关调用**产生：管理端没有写入用量日志的接口。
- * 所以开发栈自带一个 OpenAI 兼容的 mock 上游，固定端口 18080，随 dev 启停；
- * seed 建 openai 账号把 base_url 指过来，再用 USD 用户的 key 打几次网关，
- * 后端自己记用量——数据是真的，USD 用户的 key 在整个开发期间都能真的调通。
+ * 只替代「上游模型厂商」这一层，其余全部是真的：真实后端、真实 PostgreSQL / Redis、
+ * 真实网关注入鉴权与计费、用量记录真实写入数据库。本文件只负责把本该发往
+ * OpenAI / Anthropic 的请求在本地应答，避免开发时依赖外网和真实 API Key。
+ *
+ * 为什么需要它：USD 演示用户的用量数据（仪表盘模型分布 / Token 趋势 / 最近调用、
+ * 使用记录页）只能由**真实的网关调用**产生——管理端没有写入用量日志的接口。
+ * 所以 seed 建一个 openai 账号把 base_url 指向本服务 :18080，再用 USD 用户的 key
+ * 打几次网关，后端自己记用量。数据是真的，那把 key 在整个开发期间都能真的调通。
  *
  * 只监听 127.0.0.1。按模型名回不同的 token 数，让模型分布图有差异；
- * 同时支持 chat/completions、embeddings、responses 三个入口，
+ * 同时支持 chat/completions、messages、embeddings、responses 四个入口，
  * 让「端点分布」也有多条。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'

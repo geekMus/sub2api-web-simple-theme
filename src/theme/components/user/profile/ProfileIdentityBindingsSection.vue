@@ -5,7 +5,7 @@
       <p class="st-body">{{ t('profile.authBindings.description') }}</p>
     </header>
 
-    <div :class="props.embedded ? 'profile-embed' : 'profile-providers'">
+    <div :class="props.embedded ? 'profile-embed' : 'flex flex-col min-w-0'">
       <div v-if="props.embedded && !compact" class="profile-block__head profile-block__head--tight">
         <p class="st-display-4">{{ t('profile.authBindings.title') }}</p>
         <p class="st-body">{{ t('profile.authBindings.description') }}</p>
@@ -13,14 +13,14 @@
 
       <div v-for="item in providerItems" :key="item.provider" :class="rowClass">
         <div class="profile-bind__row">
-          <div class="profile-bind__main">
+          <div class="flex items-start gap-3 min-w-0">
             <div :class="providerIconClass(item.provider)" class="profile-bind__icon">
               <Icon v-if="item.provider === 'email'" name="mail" size="sm" />
               <span v-else>{{ providerInitial(item.provider) }}</span>
             </div>
 
             <div class="profile-bind__copy">
-              <div class="profile-bind__title">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <h3 class="st-row__title">{{ item.label }}</h3>
                 <span
                   :data-testid="`profile-binding-${item.provider}-status`"
@@ -98,7 +98,7 @@
             </div>
           </div>
 
-          <div class="profile-bind__actions">
+          <div class="flex flex-wrap items-center gap-2">
             <button
               v-if="item.provider === 'email' && compact"
               data-testid="profile-binding-email-toggle"
@@ -599,11 +599,11 @@ async function bindEmail(): Promise<void> {
 .profile-embed { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .profile-block__head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .profile-block__head--tight { margin-bottom: 4px; }
-.profile-providers { display: flex; flex-direction: column; min-width: 0; }
+
 .profile-bind { padding: 14px 0; }
 .profile-bind + .profile-bind { border-top: 1px solid var(--st-line); }
 .profile-bind__row { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.profile-bind__main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+
 .profile-bind__icon {
   display: grid; place-items: center; flex: none;
   width: 40px; height: 40px; border-radius: 12px;
@@ -615,13 +615,13 @@ async function bindEmail(): Promise<void> {
 .profile-bind__icon--wechat { background: var(--st-ok-soft); color: var(--st-ok); }
 .profile-bind__icon--oidc { background: var(--st-brand-soft); color: var(--st-brand-text); }
 .profile-bind__copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
-.profile-bind__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+
 .profile-bind__summary { font-size: 0.86rem; overflow-wrap: anywhere; }
 .profile-bind__details { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; overflow-wrap: anywhere; }
 .profile-bind__name { font-weight: 500; color: var(--st-ink-2); }
 .profile-bind__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
 .profile-bind__submit { grid-column: 1 / -1; }
-.profile-bind__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 @media (min-width: 640px) {
   .profile-bind__row { flex-direction: row; align-items: flex-start; justify-content: space-between; }
   .profile-bind__form { grid-template-columns: minmax(0, 1.4fr) auto; }

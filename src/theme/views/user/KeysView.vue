@@ -12,7 +12,10 @@
           @create="showCreateModal = true"
         />
 
-        <KeysTable v-else-if="viewMode === 'table'" :rows="apiKeys" :vm="keysTableVm" />
+        <div v-else-if="viewMode === 'table'" class="keys__table-wrap">
+          <LoadingOverlay :show="pagingKeys" :label="t('common.loading')" />
+          <KeysTable :rows="apiKeys" :vm="keysTableVm" />
+        </div>
 
         <div v-else class="keys__grid" role="list" :aria-busy="loading">
           <KeyCard
@@ -201,7 +204,7 @@
               type="text"
               class="st-input keys__mono"
               :placeholder="t('keys.customKeyPlaceholder')"
-              :class="{ 'border-red-500 dark:border-red-500': customKeyError }"
+              :class="{ 'border-danger': customKeyError }"
             />
             <p v-if="customKeyError" class="keys-hint keys-hint--danger">{{ customKeyError }}</p>
             <p v-else class="keys__hint">{{ t('keys.customKeyHint') }}</p>
@@ -652,6 +655,7 @@
 	import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import Pagination from '@/theme/components/common/Pagination.vue'
+import LoadingOverlay from '@/theme/components/common/LoadingOverlay.vue'
 import { useKeyColumns } from '@/theme/composables/useKeyColumns'
 import { formatRemainingTime } from '@/theme/utils/relativeTime'
 import { useUserCoreCopy } from '@/composables/copy/userCore'
@@ -1395,6 +1399,9 @@ const loadPublicSettings = async () => {
     console.error('Failed to load public settings:', error)
   }
 }
+
+/** 表格模式翻页/刷新时保留旧行并盖加载遮罩（首次加载走 KeysEmptyState 的 loading） */
+const pagingKeys = computed(() => loading.value && viewMode.value === 'table' && apiKeys.value.length > 0)
 
 /** 表格模式：按页加载并替换列表（表格不做无限滚动） */
 const loadTablePage = async (page: number) => {

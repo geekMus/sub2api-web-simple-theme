@@ -1,6 +1,6 @@
 <template>
   <div class="flow">
-    <svg class="flow__svg" viewBox="0 0 600 380" fill="none" aria-hidden="true">
+    <svg class="block w-full h-auto" viewBox="0 0 600 380" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="flow-edge" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stop-color="var(--st-brand)" stop-opacity="0.15" />
@@ -106,7 +106,7 @@ const siteName = computed(() => props.siteName)
 
 <style scoped>
 .flow { position: relative; width: 100%; }
-.flow__svg { display: block; width: 100%; height: auto; }
+
 
 /* 连线：虚线位移 */
 .flow__edge {

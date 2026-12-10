@@ -3,7 +3,7 @@
     <section class="st-section--tight ch">
       <div class="st-shell ch__layout">
         <aside class="ch__filters st-card">
-          <div class="ch__filters-head">
+          <div class="flex items-start justify-between gap-2.5">
             <div class="ch__filters-copy">
               <span class="ch__filters-title">{{ lc('筛选', 'Filters') }}</span>
               <span class="ch__filters-sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</span>
@@ -27,7 +27,7 @@
 
         <div class="ch__main">
           <header class="ch__toolbar">
-            <div class="ch__heading">
+            <div class="flex flex-col gap-0.5">
               <span class="ch__count st-num">
                 {{ filteredCards.length === 1
                   ? lc('1 个渠道平台', '1 channel platform')
@@ -64,7 +64,7 @@
                 </PopoverTrigger>
                 <PopoverPortal>
                   <PopoverContent class="ch-filter-popover" align="end" :side-offset="8" :collision-padding="12">
-                    <div class="ch-filter-popover__head">
+                    <div class="flex items-start justify-between gap-2.5">
                       <div class="ch-filter-popover__copy">
                         <span class="ch-filter-popover__title">{{ lc('筛选', 'Filters') }}</span>
                         <span class="ch-filter-popover__sub">{{ lc('按平台和分组筛选渠道', 'Narrow channels by platform and group') }}</span>
@@ -85,7 +85,7 @@
                         :group-options="groupOptions"
                       />
                     </div>
-                    <div v-if="hasActiveFilters" class="ch-filter-popover__foot">
+                    <div v-if="hasActiveFilters" class="flex items-center justify-end gap-2 pt-0.5">
                       <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
                         <Icon name="refresh" size="xs" aria-hidden="true" />
                         {{ lc('重置', 'Reset') }}
@@ -115,8 +115,8 @@
                 </span>
                 <span class="st-skeleton ch__skel ch__skel--badge"></span>
               </span>
-              <span class="st-skeleton ch__skel ch__skel--row"></span>
-              <span class="st-skeleton ch__skel ch__skel--chips"></span>
+              <span class="st-skeleton ch__skel w-full h-7"></span>
+              <span class="st-skeleton ch__skel w-full h-16"></span>
             </article>
           </div>
 
@@ -623,7 +623,7 @@ onMounted(loadChannels)
   padding: 16px;
   overflow-y: auto;
 }
-.ch__filters-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
 .ch__filters-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ch__filters-title { color: var(--st-ink); font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; }
 .ch__filters-sub { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.45; }
@@ -659,7 +659,7 @@ onMounted(loadChannels)
   box-shadow: var(--st-shadow-3);
 }
 .ch-filter-popover:focus { outline: none; }
-.ch-filter-popover__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
 .ch-filter-popover__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ch-filter-popover__title { color: var(--st-ink); font-size: 0.92rem; font-weight: 700; }
 .ch-filter-popover__sub { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.45; }
@@ -677,7 +677,7 @@ onMounted(loadChannels)
 }
 .ch-filter-popover__close:hover { color: var(--st-ink); border-color: var(--st-line-2); }
 .ch-filter-popover__close:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
-.ch-filter-popover__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+
 .ch__filter-block { display: flex; flex-direction: column; gap: 8px; }
 .ch__filter-label {
   color: var(--st-ink-3);
@@ -743,7 +743,7 @@ onMounted(loadChannels)
 /* ---- 右侧主区 ---- */
 .ch__main { min-width: 0; }
 .ch__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-bottom: 14px; }
-.ch__heading { display: flex; flex-direction: column; gap: 2px; }
+
 .ch__count { color: var(--st-ink); font-size: 0.9rem; font-weight: 650; }
 .ch__hint { color: var(--st-ink-3); font-size: 0.72rem; }
 .ch__tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -912,8 +912,8 @@ onMounted(loadChannels)
 .ch__skel--title { width: min(100%, 150px); height: 18px; }
 .ch__skel--desc { width: min(100%, 220px); height: 13px; }
 .ch__skel--badge { flex: none; width: 52px; height: 22px; border-radius: 6px; }
-.ch__skel--row { width: 100%; height: 28px; }
-.ch__skel--chips { width: 100%; height: 64px; }
+
+
 
 /* ---- 模型费率浮层（hover/focus） ---- */
 .ch__pricing {

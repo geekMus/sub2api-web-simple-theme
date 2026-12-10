@@ -18,7 +18,7 @@
         <tbody v-if="skeleton">
           <tr v-for="i in 4" :key="'sk-row-' + i" class="ordt__row ordt__row--sk" aria-hidden="true">
             <td v-for="n in 8" :key="n" class="ordt__td">
-              <span class="st-skeleton ordt__sk" :class="{ 'ordt__sk--wide': n === 1, 'ordt__sk--narrow': n > 3 && n < 7 }"></span>
+              <span class="st-skeleton ordt__sk" :class="{ 'ordt__sk--wide': n === 1, 'w-12 ml-auto': n > 3 && n < 7 }"></span>
             </td>
           </tr>
         </tbody>
@@ -65,7 +65,7 @@
               <span v-if="order.completed_at" class="ordt__sub st-num">{{ c('orders.completedAt') }} {{ formatDate(order.completed_at) }}</span>
             </td>
             <td class="ordt__td ordt__td--actions">
-              <div class="ordt__actions">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
                 <button v-if="order.status === 'PENDING'" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('cancel', order.id)">
                   {{ t('payment.orders.cancel') }}
                 </button>
@@ -105,7 +105,7 @@
           class="ordt__card"
           @contextmenu.prevent.stop="emit('rowContextMenu', $event, order)"
         >
-          <header class="ordt__card-head">
+          <header class="flex items-center justify-between gap-2.5">
             <span class="ordt__card-amount st-num">{{ paymentAmountSymbol(order) }}{{ order.pay_amount.toFixed(2) }}</span>
             <OrderStatusBadge :status="order.status" />
           </header>
@@ -278,7 +278,7 @@ function hasActions(order: PaymentOrder): boolean {
   color: var(--st-brand-text);
 }
 .ordt__td--time { white-space: nowrap; }
-.ordt__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
 .ordt__dash { color: var(--st-ink-faint, var(--st-ink-3)); }
 .ordt__empty-state {
   display: flex;
@@ -301,7 +301,7 @@ function hasActions(order: PaymentOrder): boolean {
 }
 .ordt__sk { display: block; height: 12px; border-radius: 999px; }
 .ordt__sk--wide { width: 140px; }
-.ordt__sk--narrow { width: 48px; margin-left: auto; }
+
 
 /* ---- 窄屏卡片 ---- */
 .ordt__cards { display: grid; gap: 10px; }
@@ -325,7 +325,7 @@ function hasActions(order: PaymentOrder): boolean {
   font-size: 0.85rem;
   text-align: center;
 }
-.ordt__card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 .ordt__card-amount {
   color: var(--st-ink);
   font-family: var(--st-font-display);

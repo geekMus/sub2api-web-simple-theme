@@ -7,7 +7,7 @@
         </div>
 
         <template v-else>
-          <section class="st-card st-card--pad result__panel">
+          <section class="st-card st-card--pad flex flex-col gap-5 mb-4">
             <div class="result__hero">
               <div class="result__mark" :class="'result__mark--' + markTone">
                 <svg v-if="isSuccess" width="30" height="30" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.result__panel { display: flex; flex-direction: column; gap: 20px; margin-bottom: 16px; }
+
 .result__hero { margin-bottom: 0; }
 .result__mark { width: 64px; height: 64px; }
 .result__title { margin-top: 4px; }
@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
 .result__value--accent { color: var(--st-brand-text); }
 
 @media (max-width: 480px) {
-  .result__panel { padding: 20px; gap: 18px; }
+
   .result__actions { flex-direction: column; }
   .result__btn { flex: 1 1 auto; width: 100%; min-height: 50px; }
 }

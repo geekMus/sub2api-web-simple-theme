@@ -31,7 +31,7 @@
               <input v-model="invitationCode" type="text" class="st-input" :placeholder="t('auth.invitationCodePlaceholder')" :disabled="isSubmitting" @keyup.enter="handleSubmitRegistration" />
             </div>
             <p v-if="registrationError" class="oauth__error">{{ registrationError }}</p>
-            <button class="st-btn st-btn--primary oauth__submit" type="button" :disabled="isSubmitting || !canSubmitRegistration" @click="handleSubmitRegistration">
+            <button class="st-btn st-btn--primary w-full mt-1" type="button" :disabled="isSubmitting || !canSubmitRegistration" @click="handleSubmitRegistration">
               {{ isSubmitting ? t('common.processing') : t('auth.oidc.completeRegistration') }}
             </button>
           </div>
@@ -362,7 +362,7 @@ const copy = (value: string) => {
 .oauth__copyrow .st-input { flex: 1; min-width: 0; }
 .oauth__mono { font-family: var(--st-font-mono); font-size: 0.82rem; }
 .oauth__error { margin: 0; color: var(--st-danger); font-size: 0.86rem; }
-.oauth__submit { width: 100%; margin-top: 4px; }
+
 @media (max-width: 560px) {
   .oauth__copyrow { flex-direction: column; }
   .oauth__copyrow .st-btn { align-self: flex-end; }

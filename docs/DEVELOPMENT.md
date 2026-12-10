@@ -9,17 +9,20 @@
 | 需要 | 版本 | 用途 |
 | --- | --- | --- |
 | Bun | **1.3+** | 包管理与脚本运行时 |
-| Node.js | **22.18+**（在 PATH 里） | Vite 子进程；`vite-plugin-checker` 在 Node 下是官方验证链路 |
+| Node.js | **22.18+**（在 PATH 里） | Vite 运行环境；`vite-plugin-checker` 在 Node 下是官方验证链路 |
 
 ```bash
 git clone git@github.com:geekMus/sub2api-web-simple-theme.git
 cd sub2api-web-simple-theme
 bun install
-bun run dev
+bun run dev      # 终端 1：前端
+bun run server   # 终端 2：后端栈
 ```
 
-首次启动会自动下载开发栈组件（PostgreSQL、Redis、后端二进制）并创建开发账号，
-细节见 [DEVSTACK.md](./DEVSTACK.md)。想跳过后端看界面用 `bun run dev:demo`。
+前后端是两个独立命令，各开一个终端。首次 `bun run server` 会自动下载开发栈组件
+（PostgreSQL、Redis、后端二进制）并创建开发账号，细节见 [DEVSTACK.md](./DEVSTACK.md)。
+
+不想起后端、只看界面时用 `bun run dev:demo`。
 
 ---
 
@@ -27,13 +30,19 @@ bun run dev
 
 ### 启动
 
+前后端分开启动，各占一个终端：
+
 | 命令 | 作用 |
 | --- | --- |
-| `bun run dev` | 前端 + 后端 + PostgreSQL + Redis |
-| `bun run dev:web` | 只前端（仍连真实后端） |
-| `bun run dev:backend` | 只 PostgreSQL + Redis + 后端 |
-| `bun run dev:demo` | 只前端 + 浏览器内存数据，**不需要后端** |
-| `bun run dev:reset` | 重启独立前端；端口顺延时加 `--port <端口>` |
+| `bun run dev` | 前端：标准 Vite dev server（localhost:3000），代理到后端 |
+| `bun run dev:demo` | 前端 + 浏览器内存演示数据，**不需要后端** |
+| `bun run server` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
+
+`dev` 是原生 `vite` 命令，热更新、插件、配置全部走 Vite 标准链路，没有任何自定义包装。
+代理目标由 `vite.config.ts` 兜底为 `http://127.0.0.1:8891`（即 `server` 的后端端口），
+需要指向别处时在 `.env` 设 `VITE_DEV_PROXY_TARGET`。
+
+`server` 未启动时 `dev` 仍可运行，只是接口请求会失败。
 
 端口被占用时前端自动顺延，以启动输出为准；固定端口（后端 8891）被占用则直接失败。
 详见 [DEVSTACK.md](./DEVSTACK.md#地址与端口)。
@@ -75,6 +84,24 @@ bun run dev
 | `bun run size:report` | 构建产物体积报告 |
 
 用法见 [agents/verify.md](../agents/verify.md)。
+
+### 编辑器（VSCode）
+
+仓库自带 `.vscode/settings.json` 与 `extensions.json`，打开项目时会提示安装推荐插件：
+
+| 插件 | 作用 |
+| --- | --- |
+| `bradlc.vscode-tailwindcss` | Tailwind 语法与补全；**缺了它 `@tailwind` 会报 Unknown at rule** |
+| `vue.volar` | Vue 3 语言支持 |
+| `dbaeumer.vscode-eslint` | 与 `bun run lint:check` 同一套规则 |
+| `editorconfig.editorconfig` | 按 `.editorconfig` 统一缩进与换行 |
+
+`settings.json` 关掉了内置的 `css.validate`：`@tailwind` / `@apply` / `@layer` 是 Tailwind 的
+自定义 at-rule，不是标准 CSS，内置语言服务不认识它们，必然报 `Unknown at rule`。
+关掉之后由 Tailwind 插件接管校验，既能消除误报，又不影响真正的 CSS 报错。
+
+个人配置放 `.vscode/settings.local.json` 或其它文件，`.gitignore` 只放行
+`settings.json` / `extensions.json` / `launch.json` 这三个共享文件。
 
 ---
 
