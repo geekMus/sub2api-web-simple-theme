@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
 import Toast from '@/theme/components/common/Toast.vue'
 import NavigationProgress from '@/theme/components/common/NavigationProgress.vue'
-import PageSkeleton from '@/theme/components/common/PageSkeleton.vue'
 import AdminComplianceDialog from '@/upstream/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import AnnouncementPopup from '@/theme/components/common/AnnouncementPopup.vue'
@@ -38,32 +37,6 @@ const scrollBodyConfig = computed(() => {
  * 否则会出现双壳：.st-root 的令牌、compat 层、body:has(.st-root) 的弹窗/滚动条规则
  * 会全部命中管理端，同时 BaseDialog 也会把管理端弹窗误判成用户端弹窗。
  */
-/**
- * 路由切换后先画一帧骨架，下一帧再挂载真正的页面组件。
- *
- * 页面组件（图表、表格）挂载是同步的重活，和路由切换挤在同一个任务里时，
- * 浏览器必须等它跑完才能绘制——点击后要愣几百毫秒才切过去。
- * 先渲染骨架让它立刻可见，再挂真实视图：点击即时响应，
- * 内容该多久出来就多久出来，期间有加载态。
- */
-const routeViewReady = ref(false)
-let viewFrame = 0
-watch(
-  () => route.fullPath,
-  () => {
-    routeViewReady.value = false
-    cancelAnimationFrame(viewFrame)
-    // 两级 rAF：第一帧把骨架画出去，第二帧再挂真实视图。
-    viewFrame = requestAnimationFrame(() => {
-      viewFrame = requestAnimationFrame(() => {
-        routeViewReady.value = true
-      })
-    })
-  },
-  { immediate: true },
-)
-onBeforeUnmount(() => cancelAnimationFrame(viewFrame))
-
 const consoleChrome = computed(
   () =>
     !!authStore?.isAuthenticated &&
@@ -223,10 +196,7 @@ onMounted(async () => {
   <NavigationProgress />
   <!-- PC 控制台外壳放在路由之外：切页时导航不重挂载，滑块/过渡才能连续 -->
   <ConsoleShell v-if="consoleChrome">
-    <RouterView v-slot="{ Component }">
-      <component :is="Component" v-if="routeViewReady" />
-      <PageSkeleton v-else />
-    </RouterView>
+    <RouterView />
   </ConsoleShell>
   <RouterView v-else />
   <Toast />

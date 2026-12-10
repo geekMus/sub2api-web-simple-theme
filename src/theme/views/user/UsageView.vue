@@ -1228,8 +1228,22 @@ const switchToErrors = () => {
 onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
-  void loadFilterOptions()
-  refreshData()
+  /**
+   * 先把页面画出来（外壳 + 各区块自己的骨架），再去取数。
+   *
+   * 本页的每个区块都有自己的骨架（指标卡、表格、图表），数据到了谁就自己替换谁。
+   * 但如果取数和挂载挤在同一个任务里，页面要等这个任务跑完才能绘制——后端响应快时
+   * 尤其明显：骨架一帧都没出现过，整页愣一下才出来。
+   *
+   * rAF 里再套一个 setTimeout(0)：rAF 排在当前帧渲染之前，setTimeout 又排在这一帧
+   * 绘制之后，这样首帧一定先把骨架画出去。
+   */
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      void loadFilterOptions()
+      refreshData()
+    }, 0)
+  })
 })
 
 
