@@ -334,6 +334,34 @@ function monitorCoverage() {
   }
 }
 
+function channelMonitorDetail(id: number) {
+  const details: Record<number, unknown> = {
+    1: {
+      id: 1,
+      name: 'OpenAI 主渠道',
+      provider: 'openai',
+      group_name: '默认分组',
+      models: [
+        { model: 'gpt-4o', latest_status: 'operational', latest_latency_ms: 720, availability_7d: 99.6, availability_15d: 99.3, availability_30d: 99.0, avg_latency_7d_ms: 760 },
+        { model: 'gpt-4.1', latest_status: 'operational', latest_latency_ms: 810, availability_7d: 99.4, availability_15d: 99.1, availability_30d: 98.7, avg_latency_7d_ms: 845 },
+        { model: 'o3-mini', latest_status: 'degraded', latest_latency_ms: 1680, availability_7d: 97.8, availability_15d: 98.1, availability_30d: 98.3, avg_latency_7d_ms: 1515 },
+        { model: 'text-embedding-3-small', latest_status: 'operational', latest_latency_ms: 240, availability_7d: 99.9, availability_15d: 99.8, availability_30d: 99.7, avg_latency_7d_ms: 260 },
+      ],
+    },
+    2: {
+      id: 2,
+      name: 'Anthropic 主渠道',
+      provider: 'anthropic',
+      group_name: 'Claude 专用',
+      models: [
+        { model: 'claude-sonnet-4-5', latest_status: 'operational', latest_latency_ms: 940, availability_7d: 99.1, availability_15d: 99.0, availability_30d: 98.9, avg_latency_7d_ms: 965 },
+        { model: 'claude-haiku-4-5', latest_status: 'operational', latest_latency_ms: 520, availability_7d: 99.7, availability_15d: 99.5, availability_30d: 99.4, avg_latency_7d_ms: 540 },
+      ],
+    },
+  }
+  return details[id] ?? null
+}
+
 function monitorConfig() {
   return {
     version: 2,
@@ -1015,6 +1043,13 @@ export function handleDemoRequest(request: DemoRequest): unknown {
         },
       ],
     }
+  }
+  const monitorDetailMatch = /^\/channel-monitors\/(\d+)\/status$/.exec(p)
+  if (monitorDetailMatch) {
+    const id = Number(monitorDetailMatch[1])
+    const detail = channelMonitorDetail(id)
+    if (!detail) throw new DemoHttpError(404, '监控渠道不存在（演示数据）', 'NOT_FOUND')
+    return detail
   }
   if (p === '/channel-monitor-v2/dimensions') return monitorDimensions()
   if (p === '/channel-monitor-v2/snapshot') return monitorSnapshot()
