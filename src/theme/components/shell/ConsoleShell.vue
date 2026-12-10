@@ -7,15 +7,13 @@
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
-        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
-          <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
+        <nav id="cc-rail-nav" class="cc__rail-nav" :aria-label="c('console.navigation')">
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
             <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
             <router-link
               v-for="item in group.items"
               :key="item.to"
               :to="item.to"
-              :ref="(el: unknown) => setRailItemRef(item.to, el)"
               class="cc__rail-item"
               :aria-label="item.label"
               :title="railCollapsed ? item.label : undefined"
@@ -182,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
@@ -380,98 +378,11 @@ watch(() => route.path, () => {
   pendingTo.value = null
 })
 
-/* ---- 滑动高亮胶囊：激活底色在功能项之间平滑滑行（WAAPI，与底部 Tab 同套曲线） ----
-   目标 = 乐观高亮(pendingTo) 优先，路由落地后回退 activeItem——点击瞬间胶囊就开始滑行。 */
-const railNavEl = ref<HTMLElement | null>(null)
-const railSliderEl = ref<HTMLElement | null>(null)
-const railItemEls = new Map<string, HTMLElement>()
-const railSlider = ref({ y: 0, h: 0, ready: false })
-let railSliderAnimation: Animation | null = null
-let railLayoutFrame = 0
-let railLayoutAnimating = false
-function setRailItemRef(to: string, el: unknown) {
-  const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
-  if (dom) railItemEls.set(to, dom)
-  else railItemEls.delete(to)
-}
-const railSliderTarget = computed(() => pendingTo.value ?? activeItem.value?.to ?? null)
-const railSliderStyle = computed(() => ({
-  top: `${railSlider.value.y}px`,
-  height: `${railSlider.value.h}px`,
-  opacity: railSlider.value.ready ? 1 : 0,
-}))
-async function syncRailSlider(force = false) {
-  await nextTick()
-  const nav = railNavEl.value
-  const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
-  // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
-  if (!nav || nav.offsetWidth === 0) return
-  if (!el) {
-    railSliderAnimation?.cancel()
-    railSliderAnimation = null
-    railSlider.value = { y: 0, h: 0, ready: false }
-    return
-  }
-  // 点击缩放只改变视觉尺寸，定位使用稳定的布局尺寸。
-  const to = { y: el.offsetTop, h: el.offsetHeight }
-  if (!force && railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
-  const slider = railSliderEl.value
-  // force 是收尾兜底：直接落到目标位置，不再播放跟随动画
-  const fromY = !force && railSlider.value.ready && slider && !railLayoutAnimating
-    ? slider.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
-    : null
-  railSliderAnimation?.cancel()
-  railSliderAnimation = null
-  railSlider.value = { y: to.y, h: to.h, ready: true }
-  if (fromY !== null && slider && Math.abs(fromY - to.y) > 0.5) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    railSliderAnimation = slider.animate(
-      [{ transform: `translateY(${fromY - to.y}px)` }, { transform: 'translateY(0)' }],
-      { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    )
-  }
-}
-/** 会影响菜单纵向位置或尺寸的过渡属性；颜色一类不影响定位，忽略即可。 */
-const RAIL_LAYOUT_TRANSITION = /height|gap|padding|margin|width/
-
-/**
- * 过渡真正结束时再强制对齐一次。
- *
- * 逐帧跟随窗口按 --cc-rail-duration 计时，但过渡的实际结束时刻会受合成与帧调度影响，
- * 未必与这个计时完全一致；差一点点就是滑块停在过渡中途、表现为纵向偏移。
- * 这里用 transitionend 兜底，不依赖任何时长常数。
- */
-function onRailLayoutTransitionEnd(event: TransitionEvent): void {
-  if (railLayoutAnimating) return
-  if (!RAIL_LAYOUT_TRANSITION.test(event.propertyName)) return
-  void syncRailSlider(true)
-}
-
-watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], () => { void syncRailSlider() }, { immediate: true })
-
-// 标题和间距一起收起时，滑块逐帧贴合真实菜单位置。
-watch(railCollapsed, () => {
-  cancelAnimationFrame(railLayoutFrame)
-  const nav = railNavEl.value
-  if (!nav || !isDesktop.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    railLayoutAnimating = false
-    return
-  }
-  railLayoutAnimating = true
-  const duration = parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration'))
-  const end = performance.now() + duration + 34
-  const followLayout = () => {
-    void syncRailSlider()
-    if (performance.now() < end) railLayoutFrame = requestAnimationFrame(followLayout)
-    else {
-      railLayoutAnimating = false
-      railLayoutFrame = 0
-      // 计时窗口到期时过渡可能还差最后一点：补一次强制对齐，避免滑块停在半路（纵向偏移）
-      void syncRailSlider(true)
-    }
-  }
-  railLayoutFrame = requestAnimationFrame(followLayout)
-}, { flush: 'sync' })
+/* 选中态完全由 CSS 负责（.cc__rail-item--on 的背景 + ::before 强调条）。
+   曾经用一个绝对定位的滑块元素 + JS 逐帧读 offsetTop 来"滑行"，两个问题：
+   1. 侧栏收起/展开时每帧强制读布局，使用记录这类重页面明显掉帧；
+   2. 过渡结束时刻与计时窗口略有出入就留下纵向偏移。
+   底色跟着菜单项走，不需要任何测量。 */
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -627,7 +538,6 @@ function syncTopGeometry() {
 }
 
 onMounted(() => {
-  syncRailSlider()
   syncTopGeometry()
   syncTopScroll()
   window.addEventListener('scroll', syncTopScroll, { passive: true })
@@ -647,24 +557,13 @@ onMounted(() => {
   }
   document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeDrawerOnEsc)
-  window.addEventListener('resize', onRailResize)
-  railNavEl.value?.addEventListener('transitionend', onRailLayoutTransitionEnd)
 })
-function onRailResize(): void {
-  void syncRailSlider()
-}
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
-  cancelAnimationFrame(railLayoutFrame)
-  railLayoutAnimating = false
-  railSliderAnimation?.cancel()
-  railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
-  railNavEl.value?.removeEventListener('transitionend', onRailLayoutTransitionEnd)
-  window.removeEventListener('resize', onRailResize)
   window.removeEventListener('resize', syncTopGeometry)
   window.removeEventListener('scroll', syncTopScroll)
   window.removeEventListener('pageshow', syncTopScroll)
@@ -688,7 +587,17 @@ onBeforeUnmount(() => {
   --cc-top-inset: 14px;
   --cc-top-block-height: 46px;
   --cc-rail-width: 236px;
-  --cc-rail-duration: 360ms;
+  /**
+   * 侧栏收起/展开不做布局动画。
+   *
+   * 侧栏宽度一过渡，内容区宽度每帧都在变，使用记录页的图表（ECharts autoresize
+   * 走 ResizeObserver）和表格会跟着逐帧重排——实测单次切换产生 50–70ms 长任务，
+   * 表现就是「切到使用记录后收放侧边栏很卡」。把布局变化收敛到一帧后长任务消失。
+   *
+   * 图标、文字、主题切换仍各自保留 opacity / transform 的短过渡（非布局属性，
+   * 走合成器，不触发重排），所以观感不突兀。
+   */
+  --cc-rail-duration: 0ms;
   --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
@@ -931,26 +840,14 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
-/* 滑块绘制底色和标记，链接负责文字、焦点和点击。 */
+/* 选中态：底色与左侧强调条由菜单项自身绘制，不依赖任何 JS 定位。 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
   color: var(--st-brand-text);
-  background: transparent;
+  background: var(--st-brand-soft);
   font-weight: 600;
 }
-.cc__rail-slider {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  z-index: 0;
-  border-radius: var(--st-r-sm);
-  background: var(--st-brand-soft);
-  pointer-events: none;
-  transition: opacity 200ms var(--st-ease);
-  /* 不写 will-change：它会让滑块长期保留独立合成层，收起/展开后偶发层偏移（表现为纵向错位）。
-     380ms 的跟手动画由浏览器自行提升图层即可。 */
-}
-.cc__rail-slider::before {
+.cc__rail-item--on::before {
   content: '';
   position: absolute;
   inset-block: 11px;
