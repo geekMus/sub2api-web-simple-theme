@@ -69,7 +69,7 @@ Requires **Bun 1.3+**; the frontend also needs **Node.js 22.18+** on `PATH` (Vit
 ```bash
 bun install
 bun run dev      # terminal 1: frontend
-bun run server   # terminal 2: backend stack
+bun run serve    # terminal 2: backend stack
 ```
 
 Frontend at http://localhost:3000 , backend at http://127.0.0.1:8891 .
@@ -157,12 +157,11 @@ include any backend service. It is not affiliated with, or endorsed by, the
 
 - **Compliance**: use this project only in compliance with the laws and regulations of your country or region.
   Any illegal use is strictly prohibited.
-- **At your own risk**: this project is for technical study and research only. The authors accept no liability for
-  account bans, service interruptions, data loss, or any other direct or indirect damages caused by using it.
-- **No commercial authorization**: the developers have never authorized any individual or organization to operate
-  commercially on the basis of this project. Commercial activities carried out in the name of, or based on, this
-  project are unrelated to the project and its developers; all disputes, losses and legal liabilities arising
-  from them are borne by the parties involved.
+- **At your own risk**: the authors accept no liability for account bans, service interruptions, data loss,
+  or any other direct or indirect damages caused by using it.
+- **Independent operator**: any activity carried out in the name of, or based on, this project is unrelated to the
+  project and its developers; all disputes, losses and legal liabilities arising from it are borne by the parties
+  involved.
 - **Upstream copyright**: copyright of the upstream UI and kernel belongs to its authors;
   licensing and attribution follow [NOTICE](NOTICE).
 
@@ -176,7 +175,8 @@ include any backend service. It is not affiliated with, or endorsed by, the
 - Merging into `main` triggers an automatic release via
   [.github/workflows/release.yml](.github/workflows/release.yml); commit titles containing `[no-release]`
   are built but not released. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for details.
-- Licensed under [LGPL-3.0-or-later](LICENSE); upstream copyright in [NOTICE](NOTICE).
+- Licensed under [LGPL-3.0-or-later](LICENSE), which permits any use including commercial use; the license
+  governs the exact terms. Upstream copyright in [NOTICE](NOTICE).
 - See [CHANGELOG.md](CHANGELOG.md) for changes; for security issues follow [SECURITY.md](SECURITY.md)
   and report privately instead of opening a public issue.
 
