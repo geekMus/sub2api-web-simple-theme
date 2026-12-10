@@ -1153,7 +1153,8 @@ const ERR_HIDDEN_COLUMNS_KEY = 'user-usage-error-hidden-columns'
 
 // key 须与 UserErrorRequestsTable 的 allColumns 一致
 const errAllColumns = computed<Column[]>(() => [
-  { key: 'key_name', label: t('usage.errors.keyName') },
+  { key: 'created_at', label: t('usage.errors.time') },
+  { key: 'status', label: t('usage.errors.status') },
   { key: 'model', label: t('usage.errors.model') },
   { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'client_ip', label: 'IP' },
@@ -1161,10 +1162,9 @@ const errAllColumns = computed<Column[]>(() => [
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('usage.errors.status') },
   { key: 'message', label: t('usage.errors.message') },
-  { key: 'created_at', label: t('usage.errors.time') },
   { key: 'user_agent', label: t('usage.userAgent') },
+  { key: 'key_name', label: t('usage.errors.keyName') },
 ])
 
 const errHiddenColumns = reactive<Set<string>>(new Set())

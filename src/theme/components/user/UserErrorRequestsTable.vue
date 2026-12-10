@@ -1,5 +1,5 @@
 <template>
-  <div class="ulog" :class="{ 'ulog--with-footer': total > 0, 'ulog--pin-start-shadow': showStartPinShadow }">
+  <div class="ulog" :class="{ 'ulog--with-footer': total > 0 }">
     <div v-if="timeSort || pendingGeoCount > 0" class="ulog__tools" :class="{ 'ulog__tools--with-geo': pendingGeoCount > 0 }">
       <button
         v-if="timeSort"
@@ -43,13 +43,6 @@
         </div>
 
         <dl class="ulog__card-facts">
-          <div v-if="isShown('key_name')" class="ulog__card-fact">
-            <dt>{{ colLabel('key_name') }}</dt>
-            <dd>
-              {{ row.key_name || '—' }}
-              <span v-if="row.key_deleted" class="ulog__badge ulog__badge--danger ulog__badge--inline">{{ t('usage.errors.keyDeleted') }}</span>
-            </dd>
-          </div>
           <div v-if="isShown('endpoint')" class="ulog__card-fact">
             <dt>{{ colLabel('endpoint') }}</dt>
             <dd class="ulog__mono">{{ row.inbound_endpoint || '—' }}</dd>
@@ -82,6 +75,13 @@
             <dt>{{ colLabel('user_agent') }}</dt>
             <dd class="ulog__ua">{{ row.user_agent || '—' }}</dd>
           </div>
+          <div v-if="isShown('key_name')" class="ulog__card-fact">
+            <dt>{{ colLabel('key_name') }}</dt>
+            <dd>
+              {{ row.key_name || '—' }}
+              <span v-if="row.key_deleted" class="ulog__badge ulog__badge--danger ulog__badge--inline">{{ t('usage.errors.keyDeleted') }}</span>
+            </dd>
+          </div>
         </dl>
       </article>
     </div>
@@ -94,7 +94,7 @@
               v-for="col in columns"
               :key="col.key"
               scope="col"
-              :class="['ulog__th', 'ulog__th--' + col.key, { 'ulog__th--pinned-start': col.key === 'key_name' }]"
+              :class="['ulog__th', 'ulog__th--' + col.key, { 'st-pin-end': col.key === 'key_name', 'st-pin-end--shadow': col.key === 'key_name' && showPinShadow }]"
               :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
             >
               <button
@@ -139,7 +139,7 @@
                 v-for="col in columns"
                 :key="col.key"
                 class="ulog__td"
-                :class="['ulog__td--' + col.key, { 'ulog__td--pinned-start': col.key === 'key_name' }]"
+                :class="['ulog__td--' + col.key, { 'st-pin-end': col.key === 'key_name', 'st-pin-end--body': col.key === 'key_name', 'st-pin-end--shadow': col.key === 'key_name' && showPinShadow }]"
               >
                 <template v-if="col.key === 'key_name'">
                   <span v-if="row.key_name" class="ulog__key" :title="row.key_name">{{ row.key_name }}</span>
@@ -266,21 +266,22 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { c } = useBillingCopy()
 
-// 列序对齐用户端用量明细:Key → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
-// → 结果(状态→消息)→ 时间 → UA(用量明细 UA 同在时间之后的尾部)
+// 列序对齐用户端用量明细：时间 → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
+// → 状态 → 错误信息 → UA，密钥名称固定在最右侧（与用量明细的费用列同位置）。
+// 只有时间和状态码可排序。
 const allColumns = computed<Column[]>(() => [
-  { key: 'key_name', label: t('usage.errors.keyName') },
-  { key: 'model', label: t('usage.errors.model'), sortable: true },
+  { key: 'created_at', label: t('usage.errors.time'), sortable: true },
+  { key: 'status', label: t('usage.errors.status'), sortable: true },
+  { key: 'model', label: t('usage.errors.model') },
   { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'client_ip', label: 'IP' },
   { key: 'group', label: t('admin.usage.group') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('usage.errors.status'), sortable: true },
   { key: 'message', label: t('usage.errors.message') },
-  { key: 'created_at', label: t('usage.errors.time'), sortable: true },
   { key: 'user_agent', label: t('usage.userAgent') },
+  { key: 'key_name', label: t('usage.errors.keyName') },
 ])
 
 const columns = computed<Column[]>(() =>
@@ -391,12 +392,17 @@ async function runGeoBatch() {
 }
 
 const scrollEl = ref<HTMLElement | null>(null)
-const showStartPinShadow = ref(false)
+const showPinShadow = ref(false)
 let pinResizeObserver: ResizeObserver | null = null
 
 function updatePinShadow() {
   const el = scrollEl.value
-  showStartPinShadow.value = !!el && el.scrollLeft > 0
+  if (!el) {
+    showPinShadow.value = false
+    return
+  }
+  // 右侧固定列：只有内容还没滚到最右端时，左侧才有内容被它压住。
+  showPinShadow.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
 }
 
 onMounted(() => {
@@ -447,10 +453,7 @@ function openDetail(id: number) {
 .ulog__badge--warn { border-color: transparent; background: var(--st-warn-soft); color: var(--st-warn); }
 .ulog__badge--inline { margin-inline-start: 6px; }
 
-.ulog__th--pinned-start { position: sticky; left: 0; z-index: 3; background: var(--st-bg-soft); box-shadow: inset -1px 0 0 var(--st-line); }
-.ulog__td--pinned-start { position: sticky; left: 0; z-index: 1; background: inherit; box-shadow: inset -1px 0 0 var(--st-line); }
-.ulog__td--pinned-start::after { content: ''; position: absolute; inset-block: 0; inset-inline-end: -12px; width: 12px; pointer-events: none; background: linear-gradient(to right, var(--st-pin-shadow), transparent); opacity: 0; transition: opacity .15s var(--st-ease, ease); }
-.ulog--pin-start-shadow .ulog__td--pinned-start::after { opacity: 1; }
+
 
 .ulog__row--clickable { cursor: pointer; }
 .ulog__card--clickable { cursor: pointer; }
