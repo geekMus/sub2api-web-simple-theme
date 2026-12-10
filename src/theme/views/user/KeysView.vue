@@ -653,7 +653,6 @@
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
-import { setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { getUserTablePageSize } from '@/theme/utils/tablePageSize'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import LoadingOverlay from '@/theme/components/common/LoadingOverlay.vue'
@@ -1448,7 +1447,6 @@ const onTablePageChange = (page: number) => {
 
 const onTablePageSizeChange = (size: number) => {
   pagination.value.page_size = size
-  setPersistedPageSize(size)
   void loadTablePage(1)
 }
 

@@ -103,7 +103,6 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
-import { setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { getUserTablePageSize } from '@/theme/utils/tablePageSize'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
@@ -217,7 +216,6 @@ function handlePageChange(page: number) { pagination.page = page; fetchOrders() 
 function handlePageSizeChange(size: number) {
   pagination.page_size = size
   pagination.page = 1
-  setPersistedPageSize(size)
   fetchOrders()
 }
 
