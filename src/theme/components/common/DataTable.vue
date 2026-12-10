@@ -4,11 +4,11 @@
       <div v-for="i in 5" :key="i" class="dt-surface rounded-lg border border-line bg-ui-bg p-4">
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
-            <div class="h-4 w-20 animate-pulse rounded bg-ui-sink"></div>
-            <div class="h-4 w-32 animate-pulse rounded bg-ui-sink"></div>
+            <div class="h-4 w-20 st-skeleton st-skeleton--tight"></div>
+            <div class="h-4 w-32 st-skeleton st-skeleton--tight"></div>
           </div>
           <div v-if="hasActionsColumn" class="border-t border-line pt-3">
-            <div class="h-8 w-full animate-pulse rounded bg-ui-sink"></div>
+            <div class="h-8 w-full st-skeleton st-skeleton--tight"></div>
           </div>
         </div>
       </div>
@@ -128,27 +128,10 @@
               >
                 <span>{{ column.label }}</span>
               </slot>
-              <span
-                v-if="column.sortable"
-                class="inline-flex h-5 w-4 flex-col items-center justify-center"
-                aria-hidden="true"
-              >
-                <svg
-                  class="h-2.5 w-2.5"
-                  :class="getSortIndicatorClass(column.key, 'asc')"
-                  fill="currentColor"
-                  viewBox="0 0 10 10"
-                >
-                  <path d="M5 2L1.5 6.5h7L5 2z" />
-                </svg>
-                <svg
-                  class="-mt-0.5 h-2.5 w-2.5"
-                  :class="getSortIndicatorClass(column.key, 'desc')"
-                  fill="currentColor"
-                  viewBox="0 0 10 10"
-                >
-                  <path d="M5 8L1.5 3.5h7L5 8z" />
-                </svg>
+              <span v-if="column.sortable" class="inline-flex h-5 flex-none items-center">
+                <SortIndicator
+                  :direction="sortKey === column.key ? sortOrder : 'none'"
+                />
               </span>
             </div>
           </th>
@@ -158,12 +141,10 @@
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5">
-            <div class="mx-auto h-4 w-4 animate-pulse rounded bg-ui-sink"></div>
+            <div class="mx-auto h-4 w-4 st-skeleton st-skeleton--tight"></div>
           </td>
           <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-2.5', getAdaptivePaddingClass()]">
-            <div class="animate-pulse">
-              <div class="h-4 w-3/4 rounded bg-ui-sink"></div>
-            </div>
+            <div class="h-4 w-3/4 st-skeleton st-skeleton--tight"></div>
           </td>
         </tr>
 
@@ -248,6 +229,7 @@ import { useVirtualizer, observeElementRect as observeElementRectDefault } from 
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
 import Icon from '@/theme/components/icons/Icon.vue'
+import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 
 const { t } = useI18n()
 
@@ -533,12 +515,6 @@ const applySortState = (state: PersistedSortState | null) => {
   if (!state) return
   sortKey.value = state.key
   sortOrder.value = state.order
-}
-
-const getSortIndicatorClass = (key: string, order: 'asc' | 'desc') => {
-  return sortKey.value === key && sortOrder.value === order
-    ? 'text-brand-text'
-    : 'text-ui-3 transition-colors '
 }
 
 const getColumnAriaSort = (key: string) => {

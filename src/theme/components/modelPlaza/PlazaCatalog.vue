@@ -18,6 +18,7 @@ import Icon from '@/theme/components/icons/Icon.vue'
 import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
 import { platformLabel } from '@/utils/platformColors'
 import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
+import { useProgressiveList } from '@/theme/composables/useProgressiveList'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 
 type Offer = { group: ModelPlazaGroup; model: PlazaModel; mode: BillingMode | null }
@@ -123,6 +124,16 @@ const cards = computed(() => models.value.flatMap(model => {
   const mode = mixed ? null : billingModes.values().next().value ?? null
   return [{ ...model, offers, mode, mixed, prices: mode ? summarizePrices(mode, offers) : [] }]
 }))
+
+/**
+ * 卡片分块渲染：模型数不多时整份渲染（与原来一致），超过阈值才分块，
+ * 往下滚再追加，避免一次性渲染上百张卡片。
+ */
+const {
+  visible: visibleCards,
+  hasMore: hasMoreCards,
+  sentinel: cardsSentinel,
+} = useProgressiveList(cards)
 
 const activeCard = computed(() => {
   if (props.loading || props.error || activeModelKey.value === null) return null
@@ -265,8 +276,9 @@ function resetFilters() {
         <p v-if="cards.length" class="catalog-results__hint">{{ copy.standard }}</p>
       </div>
 
-      <div v-if="cards.length" class="catalog-grid">
-        <article v-for="card in cards" :key="card.key" class="st-card flex flex-col gap-3 min-w-0 p-3.5">
+      <!-- 分块渲染的哨兵：滚到这里再追加一批，见 useProgressiveList -->
+      <div v-if="cards.length" ref="gridEl" class="catalog-grid">
+        <article v-for="card in visibleCards" :key="card.key" class="st-card flex flex-col gap-3 min-w-0 p-3.5">
           <header class="catalog-card__header">
             <span class="catalog-card__mark" aria-hidden="true">
               <ProviderIcon :provider="card.vendor" :size="21" />
@@ -312,6 +324,9 @@ function resetFilters() {
             </button>
           </footer>
         </article>
+
+        <!-- 分块渲染的哨兵：滚到附近再追加一批（见 useProgressiveList） -->
+        <span v-if="hasMoreCards" ref="cardsSentinel" class="catalog-grid__sentinel" aria-hidden="true"></span>
       </div>
 
       <div v-else class="st-card catalog-state">
@@ -409,6 +424,7 @@ function resetFilters() {
 .catalog-results { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .catalog-results__count { color: var(--st-ink); font-size: 0.875rem; font-weight: 650; }
 .catalog-results__hint { color: var(--st-ink-2); font-size: 0.8rem; }
+.catalog-grid__sentinel { grid-column: 1 / -1; display: block; height: 1px; }
 .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: var(--st-console-gap, 16px); }
 .catalog-placeholder { min-height: 176px; border-radius: var(--st-r-md); }
 .catalog-state { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--st-ink-2); text-align: center; }

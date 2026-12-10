@@ -1,119 +1,255 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
-    <div class="card flex min-h-0 flex-1 flex-col overflow-hidden">
-      <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
-
-      <DataTable
-        :columns="columns"
-        :data="rows"
-        :loading="loading"
-        clickable-rows
-        server-side-sort
-        default-sort-key="created_at"
-        default-sort-order="desc"
-        @sort="onSort"
-        @rowClick="(row) => openDetail(row.id)"
+  <div class="ulog" :class="{ 'ulog--with-footer': total > 0 }">
+    <div v-if="timeSort || pendingGeoCount > 0" class="ulog__tools" :class="{ 'ulog__tools--with-geo': pendingGeoCount > 0 }">
+      <button
+        v-if="timeSort"
+        type="button"
+        class="ulog__card-sort"
+        :title="timeSort.nextLabel"
+        @click="toggleTimeSort"
       >
-        <template #cell-model="{ row }">
-          <span v-if="row.model" class="text-sm font-medium text-ui dark:text-white">{{ row.model }}</span>
-          <span v-else class="text-sm text-ui-3">-</span>
-        </template>
-
-        <template #cell-key_name="{ row }">
-          <div class="text-sm">
-            <span class="text-ui dark:text-white">{{ row.key_name || '-' }}</span>
-            <span
-              v-if="row.key_deleted"
-              class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-danger-soft text-danger ring-1 ring-inset ring-danger"
-            >{{ t('usage.errors.keyDeleted') }}</span>
-          </div>
-        </template>
-
-        <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] text-xs">
-            <div class="break-all text-ui-2">
-              <span class="font-medium text-ui-2">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
-            </div>
-          </div>
-        </template>
-
-        <template #cell-status="{ row }">
-          <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusClass(row.status_code)">
-            {{ row.status_code || '-' }}
-          </span>
-        </template>
-
-        <template #cell-category="{ row }">
-          <span class="text-sm text-ui dark:text-white">{{ t('usage.errors.categories.' + row.category) }}</span>
-        </template>
-
-        <template #cell-message="{ row }">
-          <span
-            v-if="row.message"
-            class="block max-w-[280px] truncate text-sm text-ui-2"
-            :title="row.message"
-          >{{ row.message }}</span>
-          <span v-else class="text-sm text-ui-3">-</span>
-        </template>
-
-        <template #cell-group="{ row }">
-          <span
-            v-if="row.group_name"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-brand-soft text-brand-text"
-          >{{ row.group_name }}</span>
-          <span v-else class="text-sm text-ui-3">-</span>
-        </template>
-
-        <template #cell-type="{ row }">
-          <span
-            v-if="requestTypeBadge(row)"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium"
-            :class="requestTypeBadge(row)!.className"
-          >{{ requestTypeBadge(row)!.label }}</span>
-          <span v-else class="text-sm text-ui-3">-</span>
-        </template>
-
-        <template #cell-platform="{ row }">
-          <span class="text-sm text-ui dark:text-white">{{ row.platform || '-' }}</span>
-        </template>
-
-        <template #cell-client_ip="{ row }">
-          <div @click.stop>
-            <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-ui-2">{{ row.client_ip }}</span>
-              <IpGeoCell :ip="row.client_ip" />
-            </div>
-            <span v-else class="text-sm text-ui-3">-</span>
-          </div>
-        </template>
-
-        <template #cell-created_at="{ row }">
-          <span class="text-sm text-ui-2">{{ formatDateTime(row.created_at) }}</span>
-        </template>
-
-        <template #cell-user_agent="{ row }">
-          <span
-            v-if="row.user_agent"
-            class="block max-w-[320px] truncate text-sm text-ui-2"
-            :title="row.user_agent"
-          >{{ row.user_agent }}</span>
-          <span v-else class="text-sm text-ui-3">-</span>
-        </template>
-
-        <template #empty><EmptyState :message="t('usage.errors.empty')" /></template>
-      </DataTable>
+        <span class="ulog__sort-field">{{ t('usage.errors.time') }}</span>
+        <span class="ulog__sort-direction" aria-live="polite">{{ timeSort.label }}</span>
+        <SortIndicator :direction="timeSort.direction" />
+      </button>
+      <div v-if="pendingGeoCount > 0" class="ulog__geo">
+        <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
+        <button type="button" class="st-btn st-btn--quiet st-btn--sm" :disabled="geoLoading" @click="runGeoBatch">
+          {{ geoLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+        </button>
+      </div>
     </div>
 
-    <div class="flex-shrink-0">
-      <Pagination
-        v-if="total > 0"
-        :page="page"
-        :page-size="pageSize"
-        :total="total"
-        @update:page="$emit('update:page', $event)"
-        @update:pageSize="$emit('update:pageSize', $event)"
-      />
+    <!-- 移动端用卡片展示错误记录。 -->
+    <div class="ulog__cards">
+      <article
+        v-for="row in rows"
+        :key="'m-' + row.id"
+        class="ulog__card"
+      >
+        <header class="flex items-baseline justify-between gap-3 min-w-0">
+          <span class="ulog__card-time st-num">
+            <b>{{ fmtDate(row.created_at) }}</b>
+            <span>{{ fmtClock(row.created_at) }}</span>
+          </span>
+          <span class="ulog__status" :class="statusTone(row.status_code)">
+            <i class="ulog__status-dot" aria-hidden="true"></i>
+            <span class="st-num">{{ row.status_code || '—' }}</span>
+          </span>
+        </header>
+
+        <div class="ulog__card-model">
+          <i class="ulog__model-dot" aria-hidden="true"></i>
+          <span class="ulog__model">{{ row.model || '—' }}</span>
+          <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">
+            <svg v-if="isStreamRequestType(row)" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+            </svg>
+            <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {{ requestTypeLabel(row) }}
+          </span>
+        </div>
+
+        <dl class="ulog__card-facts">
+          <div v-if="isShown('endpoint')" class="ulog__card-fact">
+            <dt>{{ colLabel('endpoint') }}</dt>
+            <dd class="ulog__mono">{{ row.inbound_endpoint || '—' }}</dd>
+          </div>
+          <div v-if="isShown('client_ip')" class="ulog__card-fact">
+            <dt>{{ colLabel('client_ip') }}</dt>
+            <dd @click.stop>
+              <span v-if="row.client_ip" class="ulog__mono">{{ row.client_ip }}</span>
+              <span v-else class="ulog__muted">—</span>
+              <IpGeoCell v-if="row.client_ip" :ip="row.client_ip" />
+            </dd>
+          </div>
+          <div v-if="isShown('group')" class="ulog__card-fact">
+            <dt>{{ colLabel('group') }}</dt>
+            <dd>{{ row.group_name || '—' }}</dd>
+          </div>
+          <div v-if="isShown('platform')" class="ulog__card-fact">
+            <dt>{{ colLabel('platform') }}</dt>
+            <dd class="ulog__platform">
+              <ProviderIcon v-if="row.platform" :provider="row.platform" :size="14" />
+              <span>{{ row.platform ? platformLabel(row.platform) : '—' }}</span>
+            </dd>
+          </div>
+          <div v-if="isShown('category')" class="ulog__card-fact">
+            <dt>{{ colLabel('category') }}</dt>
+            <dd>{{ categoryLabel(row.category) }}</dd>
+          </div>
+          <div v-if="isShown('message')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('message') }}</dt>
+            <dd>
+              <button type="button" class="ulog__message-link" @click="openDetail(row.id)">{{ row.message || '—' }}</button>
+            </dd>
+          </div>
+          <div v-if="isShown('user_agent')" class="ulog__card-fact ulog__card-fact--wide">
+            <dt>{{ colLabel('user_agent') }}</dt>
+            <dd class="ulog__ua">{{ row.user_agent || '—' }}</dd>
+          </div>
+          <div v-if="isShown('key_name')" class="ulog__card-fact">
+            <dt>{{ colLabel('key_name') }}</dt>
+            <dd>
+              {{ row.key_name || '—' }}
+              <span v-if="row.key_deleted" class="ulog__badge ulog__badge--danger ulog__badge--inline">{{ t('usage.errors.keyDeleted') }}</span>
+            </dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+
+    <div ref="scrollEl" class="ulog__scroll">
+      <table class="ulog__table">
+        <thead>
+          <tr>
+            <th
+              v-for="col in columns"
+              :key="col.key"
+              scope="col"
+              :class="['ulog__th', 'ulog__th--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
+              :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
+            >
+              <button
+                v-if="col.sortable"
+                type="button"
+                class="ulog__sort"
+                :title="sortTitle(col.key)"
+                @click="onSort(col.key)"
+              >
+                {{ col.label }}
+                <SortIndicator :direction="sortDirection(col.key)" />
+              </button>
+              <template v-else>{{ col.label }}</template>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-if="loading">
+            <tr v-for="i in 5" :key="'sk-' + i" class="ulog__row">
+              <td v-for="col in columns" :key="col.key" class="ulog__td" :class="'ulog__td--' + col.key">
+                <span class="st-skeleton ulog__sk"></span>
+              </td>
+            </tr>
+          </template>
+          <template v-else-if="rows.length === 0">
+            <tr>
+              <td :colspan="columns.length" class="ulog__td ulog__td--empty">
+                <EmptyState :message="t('usage.errors.empty')" />
+              </td>
+            </tr>
+          </template>
+          <template v-else>
+            <tr
+              v-for="row in rows"
+              :key="row.id"
+              class="ulog__row"
+            >
+              <td
+                v-for="col in columns"
+                :key="col.key"
+                class="ulog__td"
+                :class="['ulog__td--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--body': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
+              >
+                <template v-if="col.key === 'key_name'">
+                  <span v-if="row.key_name" class="ulog__key" :title="row.key_name">{{ row.key_name }}</span>
+                  <span v-else class="ulog__muted">—</span>
+                  <span v-if="row.key_deleted" class="ulog__badge ulog__badge--danger ulog__badge--inline">{{ t('usage.errors.keyDeleted') }}</span>
+                </template>
+
+                <template v-else-if="col.key === 'model'">
+                  <span class="ulog__model-wrap">
+                    <i class="ulog__model-dot" aria-hidden="true"></i>
+                    <span class="ulog__model" :title="row.model || ''">{{ row.model || '—' }}</span>
+                  </span>
+                </template>
+
+                <template v-else-if="col.key === 'endpoint'">
+                  <span class="ulog__mono" :title="row.inbound_endpoint || ''">{{ row.inbound_endpoint || '—' }}</span>
+                </template>
+
+                <template v-else-if="col.key === 'client_ip'">
+                  <div @click.stop>
+                    <template v-if="row.client_ip">
+                      <span class="ulog__mono">{{ row.client_ip }}</span>
+                      <IpGeoCell :ip="row.client_ip" />
+                    </template>
+                    <span v-else class="ulog__muted">—</span>
+                  </div>
+                </template>
+
+                <template v-else-if="col.key === 'group'">
+                  <span v-if="row.group_name" class="ulog__group" :title="row.group_name">{{ row.group_name }}</span>
+                  <span v-else class="ulog__muted">—</span>
+                </template>
+
+                <template v-else-if="col.key === 'type'">
+                  <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">
+                    <svg v-if="isStreamRequestType(row)" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+                    </svg>
+                    <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ requestTypeLabel(row) }}
+                  </span>
+                  <span v-else class="ulog__muted">—</span>
+                </template>
+
+                <template v-else-if="col.key === 'platform'">
+                  <span v-if="row.platform" class="ulog__platform" :title="row.platform">
+                    <ProviderIcon :provider="row.platform" :size="14" />
+                    <span>{{ platformLabel(row.platform) }}</span>
+                  </span>
+                  <span v-else class="ulog__muted">—</span>
+                </template>
+
+                <template v-else-if="col.key === 'category'">
+                  <span class="ulog__text">{{ categoryLabel(row.category) }}</span>
+                </template>
+
+                <template v-else-if="col.key === 'status'">
+                  <span class="ulog__status" :class="statusTone(row.status_code)">
+                    <i class="ulog__status-dot" aria-hidden="true"></i>
+                    <span class="st-num">{{ row.status_code || '—' }}</span>
+                  </span>
+                </template>
+
+                <template v-else-if="col.key === 'message'">
+                  <span class="ulog__message">
+                    <button type="button" class="ulog__message-link" :title="row.message || ''" @click="openDetail(row.id)">{{ row.message || '—' }}</button>
+                  </span>
+                </template>
+
+                <template v-else-if="col.key === 'created_at'">
+                  <span class="ulog__time">
+                    <b class="st-num">{{ fmtDate(row.created_at) }}</b>
+                    <span class="st-num">{{ fmtClock(row.created_at) }}</span>
+                  </span>
+                </template>
+
+                <template v-else-if="col.key === 'user_agent'">
+                  <span class="ulog__ua" :title="row.user_agent || ''">{{ row.user_agent || '—' }}</span>
+                </template>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="total > 0" class="ulog__footer">
+      <div class="logs__pager">
+        <Pagination
+          :page="page"
+          :page-size="pageSize"
+          :total="total"
+          @update:page="$emit('update:page', $event)"
+          @update:pageSize="$emit('update:pageSize', $event)"
+        />
+      </div>
     </div>
 
     <UserErrorDetailModal v-model:show="showDetail" :error-id="selectedId" />
@@ -121,26 +257,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DataTable from '@/theme/components/common/DataTable.vue'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
-import Pagination from '@/theme/components/common/Pagination.vue'
-import UserErrorDetailModal from '@/theme/components/user/UserErrorDetailModal.vue'
+import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
-import IpGeoBatchToolbar from '@/theme/components/common/IpGeoBatchToolbar.vue'
-import { formatDateTime } from '@/utils/format'
-import {
-  mapErrorSortKey,
-  numericRequestTypeKind,
-  requestTypeBadgeClass,
-  requestTypeLabelKey,
-  statusCodeBadgeClass,
-} from '@/utils/errorBadges'
+import Pagination from '@/theme/components/common/Pagination.vue'
+import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
+import UserErrorDetailModal from '@/theme/components/user/UserErrorDetailModal.vue'
+import { useBillingCopy } from '@/composables/copy/billing'
+import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+import { mapErrorSortKey, numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges'
+import { platformLabel } from '@/utils/platformColors'
 import type { UserErrorRequest } from '@/types'
 import type { Column } from '@/theme/components/common/types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   rows: UserErrorRequest[]
   total: number
   loading: boolean
@@ -148,7 +280,12 @@ const props = defineProps<{
   pageSize: number
   /** 列设置:仅显示这些 key 的列;不传则全显(key 须与 allColumns 一致) */
   visibleColumnKeys?: string[]
-}>()
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
+}>(), {
+  sortBy: 'created_at',
+  sortOrder: 'desc',
+})
 
 const emit = defineEmits<{
   (e: 'update:page', v: number): void
@@ -157,26 +294,23 @@ const emit = defineEmits<{
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
 }>()
 
-function onSort(key: string, order: 'asc' | 'desc') {
-  emit('sort', mapErrorSortKey(key), order)
-}
-
 const { t } = useI18n()
+const { c } = useBillingCopy()
 
-// 列序对齐用户端用量明细:Key → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
-// → 结果(状态→消息)→ 时间 → UA(用量明细 UA 同在时间之后的尾部)
+// 列序：时间 → API 密钥 → 分组 → 模型 → 状态码 → IP → 其余列。
+// 只有时间列可排序。
 const allColumns = computed<Column[]>(() => [
+  { key: 'created_at', label: t('usage.errors.time'), sortable: true },
   { key: 'key_name', label: t('usage.errors.keyName') },
-  { key: 'model', label: t('usage.errors.model'), sortable: true },
-  { key: 'endpoint', label: t('usage.errors.endpoint') },
-  { key: 'client_ip', label: 'IP' },
   { key: 'group', label: t('admin.usage.group') },
+  { key: 'model', label: t('usage.errors.model') },
+  { key: 'status', label: t('usage.errors.status') },
+  { key: 'client_ip', label: 'IP' },
+  { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('usage.errors.status'), sortable: true },
   { key: 'message', label: t('usage.errors.message') },
-  { key: 'created_at', label: t('usage.errors.time'), sortable: true },
   { key: 'user_agent', label: t('usage.userAgent') },
 ])
 
@@ -186,10 +320,141 @@ const columns = computed<Column[]>(() =>
     : allColumns.value
 )
 
-function requestTypeBadge(row: UserErrorRequest): { label: string; className: string } | null {
-  const kind = numericRequestTypeKind(row.request_type, row.stream)
-  if (!kind) return null
-  return { label: t(requestTypeLabelKey(kind)), className: requestTypeBadgeClass(kind) }
+const timeSort = computed(() => {
+  const ascending = props.sortBy === 'created_at' && props.sortOrder === 'asc'
+  return {
+    direction: props.sortBy === 'created_at' ? props.sortOrder : 'none',
+    label: c(ascending ? 'usage.logs.oldest' : 'usage.logs.newest'),
+    nextLabel: c(ascending ? 'usage.logs.newest' : 'usage.logs.oldest'),
+  } as const
+})
+
+function sortKeyOf(key: string): string {
+  return mapErrorSortKey(key)
+}
+
+function sortDirection(key: string): 'asc' | 'desc' | 'none' {
+  return props.sortBy === sortKeyOf(key) ? props.sortOrder : 'none'
+}
+
+function ariaSort(key: string): 'ascending' | 'descending' | undefined {
+  if (props.sortBy !== sortKeyOf(key)) return undefined
+  return props.sortOrder === 'asc' ? 'ascending' : 'descending'
+}
+
+function sortTitle(key: string): string | undefined {
+  if (props.sortBy !== sortKeyOf(key)) return undefined
+  return props.sortOrder === 'asc' ? c('usage.logs.newest') : c('usage.logs.oldest')
+}
+
+function onSort(key: string) {
+  const mapped = sortKeyOf(key)
+  const next = props.sortBy === mapped && props.sortOrder === 'asc' ? 'desc' : 'asc'
+  emit('sort', mapped, next)
+}
+
+function toggleTimeSort() {
+  onSort('created_at')
+}
+
+function isShown(key: string): boolean {
+  return columns.value.some((col) => col.key === key)
+}
+
+function colLabel(key: string): string {
+  return columns.value.find((col) => col.key === key)?.label ?? key
+}
+
+function fmtDate(raw: string | null | undefined): string {
+  const date = raw ? new Date(raw) : null
+  if (!date || Number.isNaN(date.getTime())) return String(raw ?? '—').slice(5, 10)
+  return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
+}
+
+function fmtClock(raw: string | null | undefined): string {
+  const date = raw ? new Date(raw) : null
+  if (!date || Number.isNaN(date.getTime())) return String(raw ?? '').slice(11, 16)
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+
+function categoryLabel(category: string): string {
+  return category ? t('usage.errors.categories.' + category) : '—'
+}
+
+function requestTypeKind(row: UserErrorRequest) {
+  return numericRequestTypeKind(row.request_type, row.stream)
+}
+
+function requestTypeLabel(row: UserErrorRequest): string {
+  const kind = requestTypeKind(row)
+  return kind ? t(requestTypeLabelKey(kind)) : ''
+}
+
+function requestTypeClass(row: UserErrorRequest): string {
+  const kind = requestTypeKind(row)
+  if (!kind) return ''
+  return kind === 'stream' || kind === 'ws_v2' || kind === 'live' ? 'ulog__badge--stream' : 'ulog__badge--sync'
+}
+
+function statusTone(code: number): string {
+  if (code >= 500) return 'ulog__status--danger'
+  if (code >= 400) return 'ulog__status--warn'
+  return 'ulog__status--neutral'
+}
+
+function isStreamRequestType(row: UserErrorRequest): boolean {
+  const kind = requestTypeKind(row)
+  return kind === 'stream' || kind === 'ws_v2' || kind === 'live'
+}
+
+const geoIps = computed(() =>
+  Array.from(new Set(props.rows.map((row) => row.client_ip).filter((ip): ip is string => Boolean(ip)))),
+)
+
+const pendingGeoCount = computed(
+  () => geoIps.value.filter((ip) => ['idle', 'error'].includes(getEntry(ip).status)).length,
+)
+
+const scrollEl = ref<HTMLElement | null>(null)
+const showStartPinShadow = ref(false)
+let pinResizeObserver: ResizeObserver | null = null
+
+function updateStartPinShadow() {
+  const el = scrollEl.value
+  if (!el) {
+    showStartPinShadow.value = false
+    return
+  }
+  showStartPinShadow.value = el.scrollLeft > 0
+}
+
+onMounted(() => {
+  updateStartPinShadow()
+  scrollEl.value?.addEventListener('scroll', updateStartPinShadow, { passive: true })
+  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
+    pinResizeObserver = new ResizeObserver(updateStartPinShadow)
+    pinResizeObserver.observe(scrollEl.value)
+  } else {
+    window.addEventListener('resize', updateStartPinShadow, { passive: true })
+  }
+})
+
+onBeforeUnmount(() => {
+  scrollEl.value?.removeEventListener('scroll', updateStartPinShadow)
+  window.removeEventListener('resize', updateStartPinShadow)
+  pinResizeObserver?.disconnect()
+  pinResizeObserver = null
+})
+
+const geoLoading = ref(false)
+async function runGeoBatch() {
+  geoLoading.value = true
+  try {
+    const ok = await fetchBatch(geoIps.value)
+    if (!ok) emit('ipGeoBatchFailed')
+  } finally {
+    geoLoading.value = false
+  }
 }
 
 const showDetail = ref(false)
@@ -199,6 +464,66 @@ function openDetail(id: number) {
   selectedId.value = id
   showDetail.value = true
 }
-
-const statusClass = statusCodeBadgeClass
 </script>
+
+<style scoped src="./usage/usage-log-table.css"></style>
+
+<style scoped>
+.ulog__table { min-width: 1180px; }
+.ulog__th--key_name, .ulog__td--key_name { min-width: 118px; }
+.ulog__th--group, .ulog__td--group { min-width: 170px; }
+.ulog__th--model, .ulog__td--model { min-width: 160px; }
+.ulog__th--status, .ulog__td--status { min-width: 84px; }
+.ulog__th--client_ip, .ulog__td--client_ip { min-width: 146px; }
+.ulog__th--endpoint, .ulog__td--endpoint { min-width: 150px; }
+.ulog__th--type, .ulog__td--type { min-width: 76px; white-space: nowrap; }
+.ulog__th--platform, .ulog__td--platform { min-width: 104px; }
+.ulog__th--category, .ulog__td--category { min-width: 112px; }
+.ulog__th--message, .ulog__td--message { min-width: 240px; }
+.ulog__th--created_at, .ulog__td--created_at { min-width: 78px; white-space: nowrap; }
+.ulog__th--user_agent, .ulog__td--user_agent { min-width: 180px; }
+
+.ulog__badge--danger { border-color: transparent; background: var(--st-danger-soft); color: var(--st-danger); }
+.ulog__badge--warn { border-color: transparent; background: var(--st-warn-soft); color: var(--st-warn); }
+.ulog__badge--inline { margin-inline-start: 6px; }
+
+.ulog__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ulog__status--danger { background: var(--st-danger-soft); color: var(--st-danger); }
+.ulog__status--warn { background: var(--st-warn-soft); color: var(--st-warn); }
+.ulog__status--neutral { background: var(--st-bg-soft); color: var(--st-ink-2); }
+.ulog__status-dot { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
+
+.ulog__platform { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.78rem; color: var(--st-ink-2); }
+.ulog__platform :deep(svg) { flex: none; }
+
+.ulog__message { display: flex; min-width: 0; max-width: 300px; }
+.ulog__message-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--st-ink-2);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ulog__message-link:hover { color: var(--st-brand-text); text-decoration: underline; }
+.ulog__message-link:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
+.ulog__sk { display: block; height: 12px; width: 70%; border-radius: 4px; }
+.ulog__td--empty { padding: 34px 14px; text-align: center; }
+.logs__pager :deep(.st-pagination) { padding-inline: 14px; }
+</style>

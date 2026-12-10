@@ -48,28 +48,28 @@
         <div class="charts">
           <div class="charts__trend">
             <article class="st-card st-card--pad chart chart--trend">
-              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading || !chartRevealed.trend" />
             </article>
 
             <article class="st-card st-card--pad chart chart--endpoint">
               <EndpointDistributionChart
                 v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
-                :loading="endpointStatsLoading"
+                :loading="endpointStatsLoading || !chartRevealed.endpoint"
                 :visible-rows="distributionVisibleRows"
                 :show-metric-toggle="true"
               />
             </article>
           </div>
 
-          <div class="charts__distribution">
+          <div ref="distributionRowEl" class="charts__distribution">
             <article class="st-card st-card--pad chart chart--distribution">
               <ModelDistributionChart
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
                 :visible-rows="distributionVisibleRows"
                 show-series-markers
-                :loading="modelStatsLoading"
+                :loading="modelStatsLoading || !chartRevealed.model"
                 :show-source-toggle="false"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
@@ -84,7 +84,7 @@
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
                 :visible-rows="distributionVisibleRows"
-                :loading="chartsLoading"
+                :loading="chartsLoading || !chartRevealed.group"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
                 :show-account-cost="false"
@@ -320,20 +320,21 @@
           </div>
         </template>
 
-        <div v-else-if="errorViewEnabled" class="st-card overflow-hidden p-2">
-          <UserErrorRequestsTable
-            :rows="errorRows"
-            :total="errorTotal"
-            :loading="errorLoading"
-            :page="errorPage"
-            :page-size="errorPageSize"
-            :visible-column-keys="errVisibleColumnKeys"
-            @sort="onErrorSort"
-            @update:page="onErrorPage"
-            @update:pageSize="onErrorPageSize"
-            @ipGeoBatchFailed="handleIpGeoBatchFailed"
-          />
-        </div>
+        <UserErrorRequestsTable
+          v-else-if="errorViewEnabled"
+          :rows="errorRows"
+          :loading="errorLoading"
+          :total="errorTotal"
+          :page="errorPage"
+          :page-size="errorPageSize"
+          :visible-column-keys="errVisibleColumnKeys"
+          :sort-by="errorSortBy"
+          :sort-order="errorSortOrder"
+          @sort="onErrorSort"
+          @update:page="onErrorPage"
+          @update:pageSize="onErrorPageSize"
+          @ipGeoBatchFailed="handleIpGeoBatchFailed"
+        />
       </div>
     </section>
   </UserShell>
@@ -360,7 +361,7 @@ import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/theme/components/user/UserErrorRequestsTable.vue'
 import UsageLogsTable from '@/theme/components/user/usage/UsageLogsTable.vue'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getUserTablePageSize, USER_TABLE_DEFAULT_PAGE_SIZE } from '@/theme/utils/tablePageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
@@ -505,13 +506,40 @@ const loading = ref(false)
 const statsLoading = ref(false)
 const loadError = ref(false)
 const chartsLoading = ref(false)
+
+
 const modelStatsLoading = ref(false)
 const endpointStatsLoading = ref(false)
 const exporting = ref(false)
+/**
+ * 图表分两段挂载。
+ *
+ * 四张图的首次初始化原来挤在同一个任务里：实测那一段 286~370ms、阻塞 234~317ms
+ * （ECharts 自身 102ms，读设计令牌又触发 42ms 强制样式解析），期间浏览器一次绘制
+ * 机会都没有；单张图初始化本身也是 80~150ms 的任务。
+ *
+ * 所以：① 视口里的两张按帧放行，帧与帧之间浏览器能绘制；② 视口外的那一行
+ * （模型 / 分组分布，首屏通常看不到）等滚到附近再放行 —— 看不到的图表不该占用
+ * 切换窗口的 CPU，快速连点时尤其明显（第二次点击的胶囊动画会被这些任务推迟）。
+ * 实测首屏那一段从 286ms（阻塞 235ms、强制布局 172ms）降到 150ms（阻塞 99ms、强制布局 26ms）。
+ */
+type ChartKey = 'trend' | 'endpoint' | 'model' | 'group'
+const ABOVE_FOLD_CHARTS: readonly ChartKey[] = ['trend', 'endpoint']
+const BELOW_FOLD_CHARTS: readonly ChartKey[] = ['model', 'group']
+const chartRevealed = ref({ trend: false, endpoint: false, model: false, group: false })
+const distributionRowEl = ref<HTMLElement | null>(null)
+/** 待执行的放行帧与让路计时器；reset 与卸载时一起取消 */
+const chartRevealFrames = new Set<number>()
+const chartRevealTimers = new Set<number>()
+/** 用户刚动过手时让路到这个时刻（performance.now 口径） */
+let revealPausedUntil = 0
+const REVEAL_PAUSE_MS = 400
+let distributionObserver: IntersectionObserver | null = null
+
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
 const errorPage = ref(1)
-const errorPageSize = ref(20)
+const errorPageSize = ref(USER_TABLE_DEFAULT_PAGE_SIZE)
 const errorSortBy = ref('created_at')
 const errorSortOrder = ref<'asc' | 'desc'>('desc')
 const errorTotal = ref(0)
@@ -588,7 +616,7 @@ const filters = ref<UsageQueryParams>({
 
 const pagination = reactive({
   page: 1,
-  page_size: getPersistedPageSize(),
+  page_size: getUserTablePageSize(),
   total: 0,
 })
 const sortState = reactive({
@@ -826,12 +854,81 @@ const applyFilters = () => {
   resetErrorRows()
 }
 
+/** 重新开始时先把四张图收回骨架，并取消没跑的放行帧与观察者 */
+function resetChartReveal(): void {
+  chartRevealFrames.forEach((handle) => cancelAnimationFrame(handle))
+  chartRevealFrames.clear()
+  chartRevealTimers.forEach((timer) => window.clearTimeout(timer))
+  chartRevealTimers.clear()
+  distributionObserver?.disconnect()
+  distributionObserver = null
+  chartRevealed.value = { trend: false, endpoint: false, model: false, group: false }
+}
+
+/**
+ * 用户一动手就让路：单张图的初始化是 80~150ms 的任务，点侧栏切换时它们会把胶囊
+ * 动画的「首次提交」顶到过渡结束之后（实测连点 5 次里有 1 次一帧到位、看起来是硬切）。
+ * 这里把还没跑的放行帧推迟到交互静下来之后，用户不操作时图表照常补齐。
+ */
+function noteUserInteraction(): void {
+  revealPausedUntil = performance.now() + REVEAL_PAUSE_MS
+}
+
+function scheduleRevealFrame(run: () => void): void {
+  const handle = requestAnimationFrame(() => {
+    chartRevealFrames.delete(handle)
+    const wait = revealPausedUntil - performance.now()
+    if (wait > 0) {
+      const timer = window.setTimeout(() => {
+        chartRevealTimers.delete(timer)
+        scheduleRevealFrame(run)
+      }, wait)
+      chartRevealTimers.add(timer)
+      return
+    }
+    run()
+  })
+  chartRevealFrames.add(handle)
+}
+
+/** 逐帧放行：一次只初始化一张图，帧与帧之间浏览器能绘制 */
+function revealChartsByFrame(keys: readonly ChartKey[]): void {
+  const step = (index: number): void => {
+    const key = keys[index]
+    if (!key) return
+    chartRevealed.value[key] = true
+    if (index + 1 < keys.length) scheduleRevealFrame(() => step(index + 1))
+  }
+  scheduleRevealFrame(() => step(0))
+}
+
+/**
+ * 视口里的两张先放行；下面一行等滚到附近（提前 240px）再放行。
+ * 没有 IntersectionObserver 时退回「全部按帧放行」，不会把图表留在骨架上。
+ */
+function startChartReveal(): void {
+  revealChartsByFrame(ABOVE_FOLD_CHARTS)
+  const row = distributionRowEl.value
+  if (!row || typeof IntersectionObserver === 'undefined') {
+    revealChartsByFrame(BELOW_FOLD_CHARTS)
+    return
+  }
+  distributionObserver = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return
+    distributionObserver?.disconnect()
+    distributionObserver = null
+    revealChartsByFrame(BELOW_FOLD_CHARTS)
+  }, { rootMargin: '240px' })
+  distributionObserver.observe(row)
+}
+
 const refreshData = () => {
+  resetChartReveal()
   void loadLogs()
-  void loadStats()
-  void loadModelStats()
-  void loadChartData()
+  // 图表数据到齐后再逐帧放行；各 loader 自己吞掉错误，allSettled 保证不会卡在骨架
+  const chartLoads = [loadStats(), loadModelStats(), loadChartData()]
   if (activeTab.value === 'errors') void loadErrors()
+  void Promise.allSettled(chartLoads).then(startChartReveal)
 }
 
 const resetFilters = () => {
@@ -1051,22 +1148,22 @@ const loadSavedColumns = () => {
 
 // 错误请求 tab 独立列设置(机制同用量列设置,存储互不影响)
 const ERR_ALWAYS_VISIBLE = ['status', 'created_at']
-const ERR_DEFAULT_HIDDEN_COLUMNS = ['user_agent']
-const ERR_HIDDEN_COLUMNS_KEY = 'user-usage-error-hidden-columns'
+const ERR_DEFAULT_HIDDEN_COLUMNS = ['endpoint', 'user_agent']
+const ERR_HIDDEN_COLUMNS_KEY = 'user-usage-error-hidden-columns-v2-test'
 
 // key 须与 UserErrorRequestsTable 的 allColumns 一致
 const errAllColumns = computed<Column[]>(() => [
+  { key: 'created_at', label: t('usage.errors.time') },
   { key: 'key_name', label: t('usage.errors.keyName') },
-  { key: 'model', label: t('usage.errors.model') },
-  { key: 'endpoint', label: t('usage.errors.endpoint') },
-  { key: 'client_ip', label: 'IP' },
   { key: 'group', label: t('admin.usage.group') },
+  { key: 'model', label: t('usage.errors.model') },
+  { key: 'status', label: t('usage.errors.status') },
+  { key: 'client_ip', label: 'IP' },
+  { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('usage.errors.status') },
   { key: 'message', label: t('usage.errors.message') },
-  { key: 'created_at', label: t('usage.errors.time') },
   { key: 'user_agent', label: t('usage.userAgent') },
 ])
 
@@ -1223,24 +1320,78 @@ const switchToErrors = () => {
   if (errorRows.value.length === 0) void loadErrors()
 }
 
+/**
+ * 先把各区块的 loading 打开，再去取数。
+ *
+ * 取数被推迟到首帧绘制之后（见 onMounted），而各 loader 是在自己开头才置 loading 的。
+ * 如果这里不先打开：首帧渲染的是「暂无数据 / 空态」，数据到了又整体突然出现，很突兀。
+ */
+function enterLoadingState(): void {
+  loading.value = true
+  statsLoading.value = true
+  endpointStatsLoading.value = true
+  chartsLoading.value = true
+  modelStatsLoading.value = true
+  if (activeTab.value === 'errors') errorLoading.value = true
+}
+
+let firstPaintFrame = 0
+let firstPaintTimer: ReturnType<typeof setTimeout> | undefined
+
 onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
-  void loadFilterOptions()
-  refreshData()
+  enterLoadingState()
+  // 图表放行要让开用户的点击/键盘：见 scheduleRevealFrame
+  window.addEventListener('pointerdown', noteUserInteraction, { capture: true, passive: true })
+  window.addEventListener('keydown', noteUserInteraction, { capture: true })
+  /**
+   * 先让外壳和各区块自己的骨架画出去，再去取数。
+   *
+   * 每个区块都有自己的骨架（指标卡、表格、图表），数据到了谁就替换谁。但如果取数和
+   * 挂载挤在同一个任务里，浏览器要等这个任务跑完才能绘制——后端响应快时尤其明显：
+   * 骨架一帧都没出现过。
+   *
+   * rAF 排在当前帧渲染之前，setTimeout 又排在这一帧绘制之后，这样首帧一定先画骨架。
+   */
+  firstPaintFrame = requestAnimationFrame(() => {
+    firstPaintTimer = setTimeout(() => {
+      firstPaintTimer = undefined
+      void loadFilterOptions()
+      refreshData()
+    }, 0)
+  })
 })
 
+
 onUnmounted(() => {
+  // 被推迟的取数要一起取消：否则切走之后它还会发一轮请求、改一轮状态，
+  // 正好压在下一次切换的过渡上，看起来就是「没有过渡、硬切」。
+  cancelAnimationFrame(firstPaintFrame)
+  window.removeEventListener('pointerdown', noteUserInteraction, { capture: true })
+  window.removeEventListener('keydown', noteUserInteraction, { capture: true })
+  // 没跑的放行帧、让路计时器与「滚到再放行」的观察者一起收掉
+  resetChartReveal()
+  if (firstPaintTimer !== undefined) {
+    clearTimeout(firstPaintTimer)
+    firstPaintTimer = undefined
+  }
   abortController?.abort()
 })
 </script>
 
 <style scoped>
-.usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); }
+/*
+ * 页面主体把外壳剩余高度接下来：内容少时明细卡片兜住剩余空间，页面底部不留空白。
+ * 链路：.cc__main → .cc__page → .usage → .usage__wrap（.st-shell）→ .logs-sec → .logs → 卡片，
+ * 每级 flex: 1 1 auto + min-height: 0；内容比视口高时照常撑开、页面滚动。
+ */
+.usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .usage-charts { padding-block: 0; }
 .usage-charts > .st-shell { container: usage-charts / inline-size; }
-.logs-sec { padding-top: var(--st-console-gap, 16px); }
-.usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); }
+.logs-sec { padding-top: var(--st-console-gap, 16px); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.logs-sec > .st-shell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); flex: 1 1 auto; min-height: 0; }
 /* 日期预设、区间与粒度共用一条工具栏。 */
 .usage-range { padding-block: 12px; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1248,7 +1399,12 @@ onUnmounted(() => {
 .usage-range__granularity { margin-inline-start: auto; }
 
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px clamp(12px, 1.35vw, 18px); }
+/*
+ * min-height 与「有数据时」的行高对齐：骨架态每格 81.3px、真实态 87.2px（实测），
+ * 差 5.9px 会把下面整个图表区推下去 6px —— 进入页面时那一下「高度变一下」主要就是它。
+ * 取 88px：两态都被这个下限兜住，真实内容更高时也只会按内容长。
+ */
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 88px; padding: 10px clamp(12px, 1.35vw, 18px); }
 .stat:nth-child(even) { border-inline-start: 1px solid var(--st-line); }
 .stat:nth-child(n + 3) { border-top: 1px solid var(--st-line); }
 .stat__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; min-height: 18px; }
@@ -1280,6 +1436,7 @@ onUnmounted(() => {
 .ulog-sk__geo-hint { display: block; width: 118px; height: 12px; border-radius: 999px; }
 .ulog-sk__geo-btn { display: block; width: 96px; height: 32px; border-radius: 999px; }
 
+/* 骨架与真实表同一个固定高度（见 UsageLogsTable 的 .ulog__scroll），加载完不跳高度 */
 .ulog-sk__scroll {
   overflow-x: auto;
   border: 1px solid var(--st-line);
@@ -1287,6 +1444,7 @@ onUnmounted(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
+
 .ulog-sk__geo + .ulog-sk__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
 .ulog-sk__table {
   width: 100%;
@@ -1316,9 +1474,10 @@ onUnmounted(() => {
   border-top: 1px solid var(--st-line);
   line-height: 0;
 }
-/* 内容层锁高 37.2px（真实行内容高 = 等宽行 19.2 + 间距 2 + 归属地行 16），
-   同时消掉行内盒的行距，避免单元格被多撑 1px */
-.ulog-sk__cell { display: flex; align-items: center; height: 37.2px; line-height: 1; }
+/* 内容层锁高 53.8px：真实数据行实测 75.8px（内边距 11px×2 + 内容 53.8，时间/IP/费用等多列都是两行），
+   以前按 37.2px（60px 行）算，10 行骨架比真实矮 280px —— 数据落地时整块往下顶一屏。
+   首行若有额外工具行会再高 ~25px，属残留小差。line-height: 1 用来消掉行内盒行距 */
+.ulog-sk__cell { display: flex; align-items: center; height: 53.8px; line-height: 1; }
 .ulog-sk__row:first-child .ulog-sk__td { border-top: 0; }
 .ulog-sk__td--created_at { white-space: nowrap; }
 .ulog-sk__th--created_at, .ulog-sk__td--created_at { min-width: 78px; }
@@ -1362,6 +1521,9 @@ onUnmounted(() => {
 .charts,
 .charts__trend,
 .charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
+/* 分布行两张卡必须等高：模型/分组表的行数、以及是否出横向滚动条都不一样，
+   沿用 align-items: start 时两张卡各按内容高，宽屏下会一高一矮（3 行 vs 2 行）。 */
+.charts__distribution { align-items: stretch; }
 /* 趋势行：两张卡片等高，趋势图随高度伸缩 */
 .charts__trend { align-items: stretch; }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }
@@ -1386,7 +1548,9 @@ onUnmounted(() => {
 /* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
    首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
    否则点了翻页表格毫无反应，看不出请求正在进行。 */
-.logs { position: relative; }
+.logs { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* 骨架与真实表格都填满明细区，加载完成不改变页面高度 */
+.logs > .ulog-sk { flex: 1 1 auto; min-height: 0; }
 .logs__loading {
   position: absolute;
   inset: 0;

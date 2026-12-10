@@ -16,7 +16,7 @@
   "scripts": {
     "dev": "vite",
     "dev:demo": "VITE_DEMO=1 vite",
-    "server": "bun scripts/devstack/run.ts",
+    "serve": "bun scripts/devstack/run.ts",
     "devstack": "bun scripts/devstack/index.ts",
     "devstack:status": "bun scripts/devstack/index.ts status",
     "devstack:stop": "bun scripts/devstack/index.ts stop",

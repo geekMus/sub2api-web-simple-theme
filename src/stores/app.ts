@@ -26,7 +26,14 @@ export const useAppStore = defineStore('app', () => {
   // Public settings cache state
   const publicSettingsLoaded = ref<boolean>(false)
   const publicSettingsLoading = ref<boolean>(false)
-  const siteName = ref<string>('Sub2API')
+  /**
+   * 站点名。
+   *
+   * 默认空串表示「品牌未知」——公开配置到达前界面渲染中性占位，
+   * 而不是退回某个内置名称（那会在后端慢时闪出别人的标识）。
+   * 后端未配置 site_name 时同样保持空串，由调用方决定显示什么。
+   */
+  const siteName = ref<string>('')
   const siteLogo = ref<string>('')
   const siteVersion = ref<string>('')
   const contactInfo = ref<string>('')
@@ -294,7 +301,7 @@ export const useAppStore = defineStore('app', () => {
       window.__APP_CONFIG__ = { ...config }
     }
     cachedPublicSettings.value = config
-    siteName.value = config.site_name || 'Sub2API'
+    siteName.value = config.site_name || ''
     siteLogo.value = config.site_logo || ''
     siteVersion.value = config.version || ''
     contactInfo.value = config.contact_info || ''

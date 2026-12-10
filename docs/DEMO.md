@@ -19,7 +19,7 @@
 演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
 [源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。该公告**每个浏览器只弹一次**——
 已读状态记在 `localStorage`（键 `sub2api-demo:read-announcements`），刷新不会重弹，
-之后可在顶栏公告铃铛里随时回看。
+之后可在顶栏公告铃铛里随时回看。公告时间取打包时写入的 `buildTime`（开发环境回退当前时间），不写死相对日期。
 
 ### 登录页预填
 
@@ -87,8 +87,8 @@ axios 的 `dispatchRequest` 会走 `config.adapter || defaults.adapter`，拦截
 **已覆盖**（用户端）：
 
 - 鉴权：登录、注册、`/auth/me`、刷新 token、登出
-- 控制台：仪表盘（统计 / 趋势 / 模型分布 / 服务状态）、API 密钥（增删改查、批量）、使用记录（列表 / 统计 / 图表 / 错误请求）、个人资料、兑换、邀请返利
-- 模型与渠道：模型广场、可用渠道、渠道状态（v2 监控视图）
+- 控制台：仪表盘（统计 / 趋势 / 模型分布 / 服务状态）、使用记录（列表 / 统计 / 图表 / 错误请求；错误请求带演示数据、详情与排序筛选）、个人资料、兑换、邀请返利
+- 模型与渠道：API 密钥（增删改查、批量）、模型广场、可用渠道、渠道状态（v2 监控视图）
 - 计费：充值中心、我的订单、订阅、套餐
 - 其它：公告（含弹窗）、MCP 页面、批量生图说明页、自定义页面兜底
 
@@ -129,7 +129,7 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 # 然后用任意静态服务器把 .tmp-demo-dist 挂在 /sub2api-web-simple-theme/ 下
 ```
 
-演示环境**不需要** `bun run server`（那会起真实后端、PostgreSQL、Redis）。
+演示环境**不需要** `bun run serve`（那会起真实后端、PostgreSQL、Redis）。
 
 ### 验收脚本
 

@@ -217,9 +217,16 @@ export default defineConfig(() => {
               return 'vendor-ui'
             }
 
-            // 图表库
+            // 图表库（上游管理端用 chart.js）
             if (id.includes('/chart.js/') || id.includes('/vue-chartjs/')) {
               return 'vendor-chart'
+            }
+
+            // 用户端图表运行时（echarts）。它由图表组件和 useChartFeedbackSync 的
+            // 按需 import 拉取，单独成块后没有图表的页面（登录、密钥、个人资料…）
+            // 完全不下载；曾经因为全局监听静态 import 而进了入口依赖图。
+            if (id.includes('/echarts/') || id.includes('/zrender/') || id.includes('/vue-echarts/')) {
+              return 'vendor-echarts'
             }
 
             // 国际化
@@ -275,6 +282,16 @@ export default defineConfig(() => {
           './src/i18n/index.ts',
           './src/theme/styles/*.css',
           './src/theme/views/HomeView.vue',
+          /**
+           * 用户端控制台各页：侧栏切换的目标页。
+           *
+           * dev server 是按需编译的，首次进入某个路由要现场转译整棵依赖树
+           * （使用记录页会连带 ECharts），点击后要等一两秒才切过去。
+           * 这里在启动时就预热，侧栏切换变成即点即到。
+           * 只列用户会来回切的页面，不预热管理端那批更大的视图。
+           */
+          './src/theme/views/user/*.vue',
+          './src/theme/components/charts/*.vue',
         ],
       },
       watch: {

@@ -1,81 +1,30 @@
 <template>
-  <PopoverRoot :open="open" @update:open="(v) => (open = v)">
-    <PopoverTrigger as-child>
-      <button
-        type="button"
-        class="ulog-info"
-        :aria-label="t('usage.tokenDetails')"
-        @mouseenter="show"
-        @mouseleave="hideSoon"
-        @focus="show"
-        @blur="hideSoon"
-      >
-        <Icon name="infoCircle" size="xs" :stroke-width="3" aria-hidden="true" />
-      </button>
-    </PopoverTrigger>
-    <PopoverPortal>
-      <PopoverContent
-        class="ulog-pop"
-        side="top"
-        :side-offset="8"
-        align="end"
-        :collision-padding="10"
-        @mouseenter="cancelHide"
-        @mouseleave="hideSoon"
-        @open-auto-focus.prevent
-      >
-        <p class="ulog-pop__title">{{ t('usage.tokenDetails') }}</p>
-        <dl class="ulog-pop__rows">
-          <div v-for="row in rows" :key="row.key" class="ulog-pop__row">
-            <dt>{{ row.label }}</dt>
-            <dd class="st-num">{{ row.value }}</dd>
-          </div>
-        </dl>
-        <dl class="ulog-pop__rows ulog-pop__rows--total">
-          <div class="ulog-pop__row">
-            <dt>{{ t('usage.totalTokens') }}</dt>
-            <dd class="st-num ulog-pop__strong">{{ n(total) }}</dd>
-          </div>
-        </dl>
-      </PopoverContent>
-    </PopoverPortal>
-  </PopoverRoot>
+  <UsageDetailPopover :label="t('usage.tokenDetails')">
+    <p class="ulog-pop__title">{{ t('usage.tokenDetails') }}</p>
+    <dl class="ulog-pop__rows">
+      <div v-for="row in rows" :key="row.key" class="ulog-pop__row">
+        <dt>{{ row.label }}</dt>
+        <dd class="st-num">{{ row.value }}</dd>
+      </div>
+    </dl>
+    <dl class="ulog-pop__rows ulog-pop__rows--total">
+      <div class="ulog-pop__row">
+        <dt>{{ t('usage.totalTokens') }}</dt>
+        <dd class="st-num ulog-pop__strong">{{ n(total) }}</dd>
+      </div>
+    </dl>
+  </UsageDetailPopover>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { UsageLog } from '@/types'
-import Icon from '@/theme/components/icons/Icon.vue'
 import { textInputTokens, textOutputTokens } from '@/utils/imageUsage'
+import UsageDetailPopover from './UsageDetailPopover.vue'
 
 const props = defineProps<{ log: UsageLog }>()
 const { t, n } = useI18n()
-
-/* 悬浮即展开，点击也能固定；移开一小段时间后收起，
-   给「从图标移到弹层」留出过渡时间，避免闪断。 */
-const open = ref(false)
-let hideTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelHide() {
-  if (hideTimer) {
-    clearTimeout(hideTimer)
-    hideTimer = null
-  }
-}
-function show() {
-  cancelHide()
-  open.value = true
-}
-function hideSoon() {
-  cancelHide()
-  hideTimer = setTimeout(() => {
-    open.value = false
-    hideTimer = null
-  }, 120)
-}
-onBeforeUnmount(cancelHide)
 
 /** 明细行：只展示有值的项，避免一堆 0 */
 const rows = computed(() => {

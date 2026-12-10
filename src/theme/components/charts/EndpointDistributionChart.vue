@@ -16,7 +16,7 @@
         <VChart
           class="distribution-echart"
           :option="donutOption"
-          autoresize
+          :autoresize="CHART_AUTORESIZE"
           role="img"
           :aria-label="title || t('usage.endpointDistribution')"
         />
@@ -77,6 +77,7 @@ import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
+import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
@@ -293,7 +294,9 @@ function formatCost(value: number | null | undefined): string {
 .chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 150px; padding: 8px 0; }
+/* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
+   以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
+.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
 .chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
 .chart-skeleton__row:nth-child(1) { width: 62%; }
 .chart-skeleton__row:nth-child(2) { width: 88%; }

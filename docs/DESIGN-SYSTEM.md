@@ -13,6 +13,7 @@
 颜色、圆角、间距、阴影、字体、动效统一使用 `src/theme/styles/simple-theme.css` 的 CSS 变量：
 
 - 表面：`--st-bg`、`--st-bg-elev`、`--st-bg-soft`、`--st-bg-sink`、`--st-canvas`
+- 加载占位：`--st-skeleton`（骨架底色）、`--st-pulse-min`（骨架脉动下限）
 - 文字：`--st-ink`、`--st-ink-2`、`--st-ink-3`、`--st-ink-faint`
 - 描边与强调：`--st-line`、`--st-line-2`、`--st-brand`、`--st-brand-text`、`--st-ok`、`--st-warn`、`--st-danger`
 - 圆角、阴影、缓动、字体：`--st-r-*`、`--st-shadow-*`、`--st-ease`、`--st-dur*`、`--st-font-*`
@@ -55,13 +56,20 @@
 | 分段与统计 | `.st-seg`、`.st-stat` 及其 `__item` / `__label` / `__value` |
 | 排版 | `.st-display-1..4`、`.st-lede`、`.st-body`、`.st-muted`、`.st-num`、`.st-code` |
 | 布局 | `.st-root`、`.st-shell`、`.st-section`、`.st-hr` |
-| 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal` |
+| 状态 | `.st-skeleton`（`--tight` 为 4px 圆角的小方块）、`.st-fade-in`、`.st-reveal` |
 
 ## 外壳与布局
 
 - 用户端统一使用 `<UserShell>`；不要使用管理端 `AppLayout`。
 - 控制台正文与顶栏、侧栏共用同一套外边距；顶栏滚动后使用不透明底板，不做背景采样。
 - 正文区块间距使用 `--st-console-gap`：桌面 16px，手机 12px。
+- 切换功能的高亮胶囊只过渡 `transform` 这类可合成属性，并用 `will-change: transform` 提前建层；
+  高度按目标项瞬时写入。过渡里带布局属性（如 `height`）会让胶囊每帧都要主线程 style/layout，
+  切到重页面时会被取数落地后的长任务整段吞掉，看起来就是没有过渡。
+- 胶囊滑动用 `--cc-pill-ease`（`cubic-bezier(0.35, 0.12, 0.2, 1)`，260ms），不复用侧栏收放的
+  `--cc-rail-ease`：后者 42% 的时间走完 86% 行程，落在 90px 的胶囊位移上像一次跳变。
+  这条曲线把最陡段从 1.44px/ms 压到 0.90px/ms，同时 26ms 时仍有约 6% 行程——
+  起步就看得出在动，不会像对称 ease-in-out 那样前 50ms 几乎不动。
 - 卡片内部字段、说明和按钮使用更小间距；页面主体由浏览器滚动，只有侧栏、表格、弹层等独立区域内部滚动。
 - 最小支持宽度 **360px**；不为 320px 以下压缩布局，整页横向滚动可以接受。
 
@@ -71,13 +79,17 @@
 - `Select`：Reka Popover + Listbox，支持搜索、远程搜索、插槽和自定义选项内容；保留值类型。指针（鼠标/触摸）打开时不自动聚焦搜索框，避免移动端弹软键盘；键盘打开时保留聚焦以支持输入过滤。
 - `SegmentedControl`：Reka ToggleGroup；`modelValue` / `update:modelValue` + `options`，支持 `layout="scroll"`、`layout="mobile-stack"` 和 `size="compact"`。
 - `Pagination`、日期选择器、右键菜单、语言/配色/公告浮层同样使用 Reka UI。
+- 使用记录的 Token 与费用明细共用 Reka Popover：鼠标悬停预览，可从图标移入卡片，收起时不抢占卡片外的焦点；触屏只通过点击开关，不响应合成鼠标事件。键盘可用 Enter / Space 开关、Esc 关闭。
 - 标准线性图标统一由 Heroicons 24/outline 提供（24px 网格、1.5 描边、圆角端点），经 `Icon.vue` 单一入口按需引入，保持 `stroke="currentColor"`；品牌/专有图标（MCP、模型厂商等）保留内联 SVG。
+- 使用记录的桌面时间列、移动端时间排序和用户端通用表格共用 [Lucide Arrow Down Up](https://lucide.dev/icons/arrow-down-up) 双箭头：只点亮当前方向，未参与排序的列两支都用中性色；移动端时间排序保留方向文字。
+- 错误请求列表沿用表格自身的边框和滚动容器，页面不再套一层带内边距的卡片。
 
 ## 表面、主题与配色
 
 - 表面为不透明实色，不使用 `backdrop-filter` 或背景模糊。
 - 支持亮色/暗色和三套强调色：默认蓝、柠檬绿、鸢尾紫；用户选择保存在浏览器。
 - 亮色以白色表面为主；暗色表面保持中性灰黑（`#101010` 画布 / `#181818` 卡片），强调色只用于按钮、图表与选中态，不参与底层混色。
+- 加载占位骨架不跟内凹底色：统一用 `--st-skeleton`。亮色 `#ededef`（贴白卡片 1.17:1，维持原观感），暗色 `#3a3a3a`（贴 `#181818` 卡片 1.56:1，落在 `--st-bg-soft` 与 `--st-line-2` 之间）；用内凹底色只有 1.05:1，暗色下几乎看不见。脉动幅度用 `--st-pulse-min` 收窄（亮色 0.5、暗色 0.72），暗色骨架最暗处仍有 1.35:1，且不做 `background-position` 型 shimmer。
 - 亮暗切换使用圆形揭示；快速连续切换以最后一次选择为准；减少动态效果时直接切换。
 - 用户端通用弹窗共用一层页面遮罩。只要还有弹窗打开，背景就保持同样的暗度。最后一个关闭时，遮罩短暂停留后渐隐，快速打开另一个弹窗时沿用当前暗度。面板独立进退场。
 - 状态色只表达状态，不参与强调色替换。

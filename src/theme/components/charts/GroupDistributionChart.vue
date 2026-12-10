@@ -17,7 +17,7 @@
         <VChart
           class="distribution-echart"
           :option="doughnutOption"
-          autoresize
+          :autoresize="CHART_AUTORESIZE"
           role="img"
           :aria-label="t('admin.dashboard.groupDistribution')"
         />
@@ -116,6 +116,7 @@ import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
+import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
 import { createSeriesColorMap } from './seriesColors'
@@ -412,7 +413,9 @@ const formatCost = (value: number | null | undefined): string => {
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }
 .chart-link:hover { text-decoration: underline; }
-.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 190px; padding: 8px 0; }
+/* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
+   以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
+.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
 .chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
 .chart-skeleton__row:nth-child(1) { width: 62%; }
 .chart-skeleton__row:nth-child(2) { width: 88%; }

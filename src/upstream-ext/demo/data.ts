@@ -21,6 +21,7 @@ import type {
   GroupStat,
   User,
   UserAnnouncement,
+  UserErrorRequestDetail,
   UserSubscription,
   UsageLog,
 } from '@/types'
@@ -47,6 +48,25 @@ function runtimeVersion(): string {
   } catch {
     return 'dev'
   }
+}
+
+/**
+ * 构建时间：`scripts/build-version.ts` 在打包时写进 `#app-version-info`。
+ * 开发环境没有这段，回退到当前时间，保证公告时间仍然自然。
+ */
+function runtimeBuildTime(): string {
+  if (typeof document !== 'undefined') {
+    const node = document.getElementById('app-version-info')
+    if (node?.textContent) {
+      try {
+        const info = JSON.parse(node.textContent) as { buildTime?: string }
+        if (info.buildTime) return info.buildTime
+      } catch {
+        // 构建信息损坏时按“刚刚”处理
+      }
+    }
+  }
+  return new Date().toISOString()
 }
 
 /** 演示账号（只存在于浏览器内存） */
@@ -403,8 +423,134 @@ export function makeUsageLogs(): UsageLog[] {
   return logs
 }
 
-/** 由用量记录聚合出趋势（按天） */
-export function aggregateTrend(logs: UsageLog[]): TrendDataPoint[] {
+/** 演示错误请求：列表字段与 /usage/errors 对齐，详情弹窗再补 error_body。 */
+export interface DemoErrorRequest extends UserErrorRequestDetail {
+  /** 仅演示筛选用：真实接口的列表不返回 api_key_id，筛选由后端完成。 */
+  api_key_id: number
+}
+
+/**
+ * 演示错误请求（最近 7 天，20 条）。
+ *
+ * 覆盖认证、限流、余额、参数、上游 5xx 等分类，让「错误请求」页签有真实内容：
+ * 表格筛选、排序、分页与详情弹窗都能在这份数据上操作。
+ */
+export function makeErrorRequests(): DemoErrorRequest[] {
+  const scenarios: Array<{
+    status_code: number
+    category: string
+    message: string
+    platform: string
+    model: string
+    endpoint: string
+  }> = [
+    { status_code: 429, category: 'rate_limit', message: 'Rate limit exceeded: retry after 20s', platform: 'openai', model: 'gpt-4o', endpoint: '/v1/chat/completions' },
+    { status_code: 500, category: 'upstream', message: 'Upstream returned 500 Internal Server Error', platform: 'anthropic', model: 'claude-sonnet-4-5', endpoint: '/v1/messages' },
+    { status_code: 502, category: 'service_unavailable', message: 'Bad gateway from upstream provider', platform: 'gemini', model: 'gemini-2.5-pro', endpoint: '/v1/chat/completions' },
+    { status_code: 401, category: 'auth', message: 'Invalid API key provided', platform: 'openai', model: 'gpt-4.1', endpoint: '/v1/responses' },
+    { status_code: 400, category: 'invalid_request', message: 'max_tokens must be greater than 0', platform: 'openai', model: 'gpt-4o', endpoint: '/v1/chat/completions' },
+    { status_code: 403, category: 'quota', message: 'Insufficient balance for this request', platform: 'anthropic', model: 'claude-haiku-4-5', endpoint: '/v1/messages' },
+    { status_code: 504, category: 'upstream', message: 'Upstream request timeout after 60s', platform: 'openai', model: 'o3-mini', endpoint: '/v1/responses' },
+    { status_code: 503, category: 'service_unavailable', message: 'No available channel for model', platform: 'gemini', model: 'gemini-2.5-pro', endpoint: '/v1/embeddings' },
+    { status_code: 429, category: 'rate_limit', message: 'Concurrency limit reached for group', platform: 'anthropic', model: 'claude-sonnet-4-5', endpoint: '/v1/messages' },
+    { status_code: 500, category: 'internal', message: 'Internal error while writing usage record', platform: 'openai', model: 'gpt-4.1', endpoint: '/v1/chat/completions' },
+    { status_code: 404, category: 'invalid_request', message: 'The model does not exist', platform: 'openai', model: 'text-embedding-3-small', endpoint: '/v1/embeddings' },
+    { status_code: 408, category: 'upstream', message: 'Upstream request timeout', platform: 'anthropic', model: 'claude-haiku-4-5', endpoint: '/v1/messages' },
+  ]
+  const perDay = [3, 3, 3, 2, 3, 3, 3]
+  const rows: DemoErrorRequest[] = []
+  let id = 9000
+  let index = 0
+  for (let day = 0; day < perDay.length; day += 1) {
+    for (let n = 0; n < perDay[day]; n += 1) {
+      const scenario = scenarios[index % scenarios.length]
+      const keyId = index === 17 ? 103 : index % 4 === 0 ? 102 : 101
+      const keyName = keyId === 103 ? '已停用的旧密钥' : keyId === 102 ? '测试环境' : '生产环境'
+      const requestType = [1, 2, 3][index % 3]
+      id += 1
+      rows.push({
+        id,
+        created_at: iso(day, 9 + ((index * 3) % 12), (index * 13) % 60),
+        model: scenario.model,
+        inbound_endpoint: scenario.endpoint,
+        status_code: scenario.status_code,
+        category: scenario.category,
+        platform: scenario.platform,
+        message: scenario.message,
+        key_name: keyName,
+        key_deleted: keyId === 103,
+        client_ip: '203.0.113.' + (24 + (index % 6)),
+        group_name: index % 3 === 0 ? DEMO_GROUPS[1].name : DEMO_GROUPS[0].name,
+        request_type: requestType,
+        stream: requestType !== 1,
+        user_agent: ['demo-client/1.0', 'openai-python/1.52.0', 'claude-cli/2.0.1'][index % 3],
+        api_key_id: keyId,
+        error_body: JSON.stringify({
+          error: {
+            message: scenario.message,
+            type: scenario.category,
+            code: scenario.status_code,
+          },
+        }, null, 2),
+        upstream_status_code: scenario.status_code >= 500 || scenario.status_code === 429 ? scenario.status_code : undefined,
+      })
+      index += 1
+    }
+  }
+  return rows
+}
+
+/**
+ * 把一条用量记录归到某个小时桶：date 用 "YYYY-MM-DD HH:00"，与真实后端一致。
+ *
+ * 用**本地时间**而不是直接截 ISO 串：后端返回的就是本地小时
+ * （实测种子数据本地 12:56 的调用对应 "2026-12-08 12:00"），
+ * 截 ISO 串会得到 UTC 小时，东八区下会整体偏 8 小时。
+ */
+function hourKey(createdAt: string): string {
+  const d = new Date(createdAt)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':00'
+}
+
+/**
+ * 由用量记录聚合出趋势。
+ *
+ * - granularity='day'（默认）：固定 7 天窗口，空天也保留 —— 7 天趋势图需要连续刻度。
+ * - granularity='hour'：只输出有数据的小时，和真实后端一致（后端对无数据的桶不返回点）。
+ */
+export function aggregateTrend(logs: UsageLog[], granularity: 'day' | 'hour' = 'day'): TrendDataPoint[] {
+  if (granularity === 'hour') {
+    const byHour = new Map<string, TrendDataPoint>()
+    for (const log of logs) {
+      const key = hourKey(log.created_at)
+      let row = byHour.get(key)
+      if (!row) {
+        row = {
+          date: key,
+          requests: 0,
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_creation_tokens: 0,
+          cache_read_tokens: 0,
+          total_tokens: 0,
+          cost: 0,
+          actual_cost: 0,
+        }
+        byHour.set(key, row)
+      }
+      row.requests += 1
+      row.input_tokens += log.input_tokens
+      row.output_tokens += log.output_tokens
+      row.cache_creation_tokens += log.cache_creation_tokens
+      row.cache_read_tokens += log.cache_read_tokens
+      row.total_tokens += log.input_tokens + log.output_tokens + log.cache_creation_tokens + log.cache_read_tokens
+      row.cost = Number((row.cost + log.total_cost).toFixed(6))
+      row.actual_cost = Number((row.actual_cost + log.actual_cost).toFixed(6))
+    }
+    return [...byHour.values()].sort((a, b) => a.date.localeCompare(b.date))
+  }
+
   const byDate = new Map<string, TrendDataPoint>()
   for (let day = 6; day >= 0; day -= 1) {
     const date = ymd(day)
@@ -505,6 +651,12 @@ export function makeDemoSettings(): PublicSettings {
 
 /** 演示公告 */
 export function makeAnnouncements(): UserAnnouncement[] {
+  const buildTime = runtimeBuildTime()
+  const daysBeforeBuild = (days: number): string => {
+    const date = new Date(buildTime)
+    date.setDate(date.getDate() - days)
+    return date.toISOString()
+  }
   return [
     {
       id: 12,
@@ -519,18 +671,18 @@ export function makeAnnouncements(): UserAnnouncement[] {
         '它展示的是 sub2api-web-simple-theme 的用户端界面。',
       ].join('\n'),
       notify_mode: 'popup',
-      starts_at: iso(1),
-      created_at: iso(1),
-      updated_at: iso(1),
+      starts_at: buildTime,
+      created_at: buildTime,
+      updated_at: buildTime,
     },
     {
       id: 11,
       title: '新模型上线：gemini-2.5-pro',
       content: '默认分组已接入 gemini-2.5-pro，按官方价计费。',
       notify_mode: 'silent',
-      starts_at: iso(3),
-      created_at: iso(3),
-      updated_at: iso(3),
+      starts_at: daysBeforeBuild(3),
+      created_at: daysBeforeBuild(3),
+      updated_at: daysBeforeBuild(3),
     },
   ]
 }

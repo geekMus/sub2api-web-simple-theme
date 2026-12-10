@@ -118,8 +118,8 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/theme/components/icons/Icon.vue'
 import Select from './Select.vue'
-import { getConfiguredTablePageSizeOptions, normalizeTablePageSize } from '@/utils/tablePreferences'
-import { setPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getConfiguredTablePageSizeOptions } from '@/utils/tablePreferences'
+import { normalizeUserTablePageSize, setUserTablePageSize, USER_TABLE_DEFAULT_PAGE_SIZE } from '@/theme/utils/tablePageSize'
 
 const { t } = useI18n()
 
@@ -160,8 +160,9 @@ const toItem = computed(() => {
 const pageSizeSelectOptions = computed(() => {
   const options = Array.from(
     new Set([
+      USER_TABLE_DEFAULT_PAGE_SIZE,
       ...getConfiguredTablePageSizeOptions(),
-      normalizeTablePageSize(props.pageSize)
+      props.pageSize
     ])
   ).sort((a, b) => a - b)
 
@@ -223,8 +224,8 @@ const goToPage = (newPage: number) => {
 
 const handlePageSizeChange = (value: string | number | boolean | null) => {
   if (value === null || typeof value === 'boolean') return
-  const newPageSize = normalizeTablePageSize(typeof value === 'string' ? parseInt(value, 10) : value)
-  setPersistedPageSize(newPageSize)
+  const newPageSize = normalizeUserTablePageSize(typeof value === 'string' ? parseInt(value, 10) : value)
+  setUserTablePageSize(newPageSize)
   emit('update:pageSize', newPageSize)
 }
 

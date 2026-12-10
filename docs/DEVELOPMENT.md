@@ -16,10 +16,10 @@ git clone git@github.com:geekMus/sub2api-web-simple-theme.git
 cd sub2api-web-simple-theme
 bun install
 bun run dev      # 终端 1：前端
-bun run server   # 终端 2：后端栈
+bun run serve    # 终端 2：后端栈
 ```
 
-前后端是两个独立命令，各开一个终端。首次 `bun run server` 会自动下载开发栈组件
+前后端是两个独立命令，各开一个终端。首次 `bun run serve` 会自动下载开发栈组件
 （PostgreSQL、Redis、后端二进制）并创建开发账号，细节见 [DEVSTACK.md](./DEVSTACK.md)。
 
 不想起后端、只看界面时用 `bun run dev:demo`。
@@ -36,7 +36,7 @@ bun run server   # 终端 2：后端栈
 | --- | --- |
 | `bun run dev` | 前端：标准 Vite dev server（localhost:3000），代理到后端 |
 | `bun run dev:demo` | 前端 + 浏览器内存演示数据，**不需要后端** |
-| `bun run server` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
+| `bun run serve` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
 
 `dev` 是原生 `vite` 命令，热更新、插件、配置全部走 Vite 标准链路，没有任何自定义包装。
 代理目标由 `vite.config.ts` 兜底为 `http://127.0.0.1:8891`（即 `server` 的后端端口），
@@ -172,6 +172,8 @@ src/
 | 改文案 | `src/i18n/**`（只增 key，中英都要加） |
 | 扩展上游页面 | `src/upstream-ext/**` |
 | 改接口调用 | **不改** `src/api/**`，改用 store 或登记 [UI-REQUESTS.md](./UI-REQUESTS.md) |
+
+用量明细、API 密钥和我的订单在没有用户端分页偏好时默认每页 10 条。用户端分页组件把手动选择保存到独立的浏览器偏好，不读取或覆盖管理端使用的通用分页记录。
 
 ---
 

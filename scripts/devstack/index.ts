@@ -2,7 +2,7 @@
 /**
  * scripts/devstack/index.ts —— 开发栈维护命令
  *
- * 日常启动用两条命令：bun dev（前端）/ bun server（后端栈），见 run.ts 与 package.json。
+ * 日常启动用两条命令：bun dev（前端）/ bun serve（后端栈），见 run.ts 与 package.json。
  * 这里只放维护操作：
  *   bun scripts/devstack/index.ts stop     请求当前会话优雅退出
  *   bun scripts/devstack/index.ts status   服务状态 + 组件检测 + 下载源
@@ -53,7 +53,7 @@ async function printStatus(): Promise<void> {
   console.log(serviceLine(be, '后端', 'http://127.0.0.1:' + getPort('backend')))
   console.log('')
 
-  console.log('  ' + c.bold('组件检测') + '  ' + c.dim('（bun server 启动时会自动补下缺失项）'))
+  console.log('  ' + c.bold('组件检测') + '  ' + c.dim('（bun serve 启动时会自动补下缺失项）'))
   console.log('')
   const detected = detectComponents()
   const componentLine = (label: string, ready: boolean, hint: string): string => {
@@ -83,7 +83,7 @@ async function printStatus(): Promise<void> {
     console.log('')
   }
 
-  console.log('  ' + c.dim('bun dev 起前端 · bun server 起后端栈'))
+  console.log('  ' + c.dim('bun dev 起前端 · bun serve 起后端栈'))
   console.log('')
 }
 
@@ -98,7 +98,7 @@ async function reset(): Promise<void> {
   rmSync(PATHS.backend + '/data', { recursive: true, force: true })
   rmSync(join(PATHS.backend, 'config.yaml'), { force: true })
   rmSync(join(PATHS.backend, '.installed'), { force: true })
-  log.ok('已清空（二进制保留，下次 bun server 会重新初始化并重建开发账号）')
+  log.ok('已清空（二进制保留，下次 bun serve 会重新初始化并重建开发账号）')
 }
 
 async function clean(): Promise<void> {
@@ -140,11 +140,11 @@ try {
     case 'help':
     case '--help':
     case '-h':
-      console.log('日常启动：bun dev（前端）| bun server（后端栈）')
+      console.log('日常启动：bun dev（前端）| bun serve（后端栈）')
       console.log('维护命令：bun scripts/devstack/index.ts <stop|status|reset|clean>')
       break
     default:
-      fail('未知命令：' + command + '（日常启动请用 bun dev / bun server）')
+      fail('未知命令：' + command + '（日常启动请用 bun dev / bun serve）')
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))

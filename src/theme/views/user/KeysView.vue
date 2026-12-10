@@ -653,7 +653,7 @@
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
-import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getUserTablePageSize } from '@/theme/utils/tablePageSize'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import LoadingOverlay from '@/theme/components/common/LoadingOverlay.vue'
 import { useKeyColumns } from '@/theme/composables/useKeyColumns'
@@ -958,7 +958,7 @@ const userGroupRates = ref<Record<number, number>>({})
 
 const pagination = ref({
   page: 1,
-  page_size: getPersistedPageSize(),
+  page_size: getUserTablePageSize(),
   total: 0,
   pages: 0
 })
@@ -1447,7 +1447,6 @@ const onTablePageChange = (page: number) => {
 
 const onTablePageSizeChange = (size: number) => {
   pagination.value.page_size = size
-  setPersistedPageSize(size)
   void loadTablePage(1)
 }
 

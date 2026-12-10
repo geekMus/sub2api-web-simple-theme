@@ -4,7 +4,7 @@
  * ============================================
  *
  * 本文件只负责后端栈，前端由 `bun dev`（原生 vite）独立启动：
- *   bun server       后端栈（PostgreSQL + Redis + 后端）
+ *   bun serve        后端栈（PostgreSQL + Redis + 后端）
 
 
  *
@@ -124,7 +124,7 @@ const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', red
  *   setup     Setup 模式（由 .env STACK_SETUP 决定，不是命令行参数）
  *   force     强制重新下载组件
  */
-export async function runStack({ setup = false, force = false, showBackendLogs = false, command = 'bun server' }: RunStackOptions = {}): Promise<number> {
+export async function runStack({ setup = false, force = false, showBackendLogs = false, command = 'bun serve' }: RunStackOptions = {}): Promise<number> {
   const controller = new AbortController()
   const { signal } = controller
   function cancel(reason: Error = new DOMException('已收到停止请求', 'AbortError')): void {
@@ -433,7 +433,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       setup: wantsSetup(),
       force: Boolean(args.force),
       showBackendLogs: Boolean(args['backend-logs'] || args.verbose),
-      command: 'bun server',
+      command: 'bun serve',
     })
   } catch (error) {
     restoreCursor()

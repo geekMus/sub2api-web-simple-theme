@@ -10,7 +10,7 @@
 | --- | --- |
 | `bun run dev` | 前端：标准 Vite dev server，代理到后端 |
 | `bun run dev:demo` | 前端 + **浏览器内存演示数据**（见 [DEMO.md](./DEMO.md)），不需要任何后端 |
-| `bun run server` | 后端栈：PostgreSQL、Redis、后端 |
+| `bun run serve` | 后端栈：PostgreSQL、Redis、后端 |
 
 前后端分开启动，各占一个终端。命令都在当前终端前台运行，`Ctrl+C` 停止本次会话启动的服务。
 
@@ -43,7 +43,7 @@
 
 ```bash
 bun run devstack:reset
-bun run server
+bun run serve
 ```
 
 ## 安装向导（不自动建号）
@@ -52,7 +52,7 @@ bun run server
 
 ```bash
 bun run devstack:reset
-bun run server
+bun run serve
 ```
 
 后端首次启动时进入安装向导，不创建任何账号。向导必须从后端端口打开：http://127.0.0.1:8891/setup。数据库参数：
@@ -154,4 +154,4 @@ bun run upstream:info                     # 当前版本与上游最新 tag
 其余全部是真的：真实后端、真实 PostgreSQL / Redis、真实网关鉴权与计费，用量记录真实写库。
 它存在的理由是管理端没有「写入用量日志」的接口，演示数据只能由真实调用产生。
 
-想重置数据：`bun run devstack:reset && bun run server`。
+想重置数据：`bun run devstack:reset && bun run serve`。

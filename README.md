@@ -66,7 +66,7 @@
 ```bash
 bun install
 bun run dev      # 终端 1：前端
-bun run server   # 终端 2：后端栈
+bun run serve    # 终端 2：后端栈
 ```
 
 前端 http://localhost:3000 ，后端 http://127.0.0.1:8891 。
@@ -148,10 +148,9 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
 与 [sub2api](https://github.com/Wei-Shaw/sub2api) 上游作者无隶属、无背书关系。
 
 - **合规使用**：请在遵守所在国家或地区法律法规的前提下使用本项目，严禁任何违法用途。
-- **风险自担**：本项目仅用于技术学习与研究。因使用本项目导致的账号封禁、服务中断、
-  数据丢失或其他直接或间接损失，作者不承担任何责任。
-- **无商业授权**：开发者从未授权任何个人或组织基于本项目进行任何形式的商业运营。
-  以本项目名义或基于本项目开展的商业活动，与本项目及开发者无关；
+- **风险自担**：因使用本项目导致的账号封禁、服务中断、数据丢失或其他直接或间接损失，
+  作者不承担任何责任。
+- **独立主体**：以本项目名义或基于本项目开展的任何活动，均与本项目及开发者无关；
   由此产生的一切纠纷、损失与法律责任，由实施方自行承担。
 - **上游版权**：上游 UI 与内核版权归其作者所有，授权与归属以 [NOTICE](NOTICE) 为准。
 
@@ -163,7 +162,8 @@ bun run dev:demo     # 浏览器内存数据，刷新即重置
   同一天再发一次顺延为 `0.2.28-2026.12.08.1`，开发构建为 `0.2.28-2026.12.08+dev`。
 - 合入 `main` 后由 [.github/workflows/release.yml](.github/workflows/release.yml) 自动发版；
   提交标题带 `[no-release]` 时只构建不发版。发版细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#7-构建与发版)。
-- 本项目使用 [LGPL-3.0-or-later](LICENSE)；上游版权见 [NOTICE](NOTICE)。
+- 本项目使用 [LGPL-3.0-or-later](LICENSE)，允许包括商业使用在内的任何用途，
+  具体权利义务以该许可证为准；上游版权见 [NOTICE](NOTICE)。
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
 
 ---

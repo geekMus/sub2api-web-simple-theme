@@ -13,6 +13,7 @@
  *     输错时返回 400 并把错误显示在登录框上，与真实站点行为一致。
  */
 import type { ApiKey, User, UserAnnouncement, UserSubscription } from '@/types'
+import { BILLING_MODE_TOKEN } from '@/utils/billingMode'
 import { DemoHttpError, type DemoRequest } from './adapter'
 import {
   DEMO_EMAIL,
@@ -24,6 +25,7 @@ import {
   aggregateTrend,
   buildUsageStats,
   makeAnnouncements,
+  makeErrorRequests,
   makeKeys,
   makeSubscriptionProgress,
   makeSubscriptions,
@@ -38,6 +40,7 @@ interface DemoState {
   user: User
   keys: ApiKey[]
   usageLogs: ReturnType<typeof makeUsageLogs>
+  errorRequests: ReturnType<typeof makeErrorRequests>
   announcements: UserAnnouncement[]
   readAnnouncementIds: Set<number>
   subscriptions: UserSubscription[]
@@ -49,6 +52,7 @@ const state: DemoState = {
   user: makeUser(),
   keys: makeKeys(),
   usageLogs: makeUsageLogs(),
+  errorRequests: makeErrorRequests(),
   announcements: makeAnnouncements(),
   // 已读状态从 localStorage 恢复：刷新后「演示站说明」不再重复弹出
   readAnnouncementIds: makeReadAnnouncementIds(),
@@ -102,6 +106,11 @@ function authResponse() {
 }
 
 /** 日期过滤：把 usageLogs 按 start_date / end_date 收窄 */
+/** 请求里的粒度参数：只认 'hour'，其余一律按天。 */
+function granularityOf(params: Record<string, unknown>): 'day' | 'hour' {
+  return str(params.granularity) === 'hour' ? 'hour' : 'day'
+}
+
 function filterLogsByDate(params: Record<string, unknown>) {
   const start = str(params.start_date)
   const end = str(params.end_date)
@@ -114,6 +123,62 @@ function filterLogsByDate(params: Record<string, unknown>) {
     if (apiKeyId !== null && apiKeyId > 0 && log.api_key_id !== apiKeyId) return false
     if (model && log.model !== model) return false
     return true
+  })
+}
+
+/** 排序方向：缺省按倒序，与用户端列表默认一致。 */
+function sortOrderOf(params: Record<string, unknown>): 'asc' | 'desc' {
+  return str(params.sort_order) === 'asc' ? 'asc' : 'desc'
+}
+
+/** 用量明细排序：页面上的「时间」列头会传 sort_by=created_at / sort_order。 */
+function sortUsageLogs(logs: ReturnType<typeof makeUsageLogs>, params: Record<string, unknown>) {
+  const sortBy = str(params.sort_by, 'created_at')
+  const order = sortOrderOf(params)
+  const keyOf = (log: (typeof logs)[number]) => sortBy === 'model' ? log.model : log.created_at
+  return [...logs].sort((a, b) => {
+    const av = keyOf(a)
+    const bv = keyOf(b)
+    const diff = typeof av === 'number' && typeof bv === 'number'
+      ? av - bv
+      : String(av).localeCompare(String(bv))
+    return order === 'asc' ? diff : -diff
+  })
+}
+
+/** 错误请求筛选：对齐 /usage/errors 的常用查询参数。 */
+function filterErrorRequests(params: Record<string, unknown>) {
+  const start = str(params.start_date)
+  const end = str(params.end_date)
+  const apiKeyId = params.api_key_id === undefined || params.api_key_id === null ? null : num(params.api_key_id, -1)
+  const model = str(params.model).toLowerCase()
+  const category = str(params.category)
+  const statusCode = params.status_code === undefined || params.status_code === null ? null : num(params.status_code, -1)
+  return state.errorRequests.filter((row) => {
+    const date = row.created_at.slice(0, 10)
+    if (start && date < start) return false
+    if (end && date > end) return false
+    if (apiKeyId !== null && apiKeyId > 0 && row.api_key_id !== apiKeyId) return false
+    if (model && !row.model.toLowerCase().includes(model)) return false
+    if (category && row.category !== category) return false
+    if (statusCode !== null && statusCode > 0 && row.status_code !== statusCode) return false
+    return true
+  })
+}
+
+/** 错误请求排序：列头支持 model / status_code / created_at。 */
+function sortErrorRequests(rows: ReturnType<typeof makeErrorRequests>, params: Record<string, unknown>) {
+  const sortBy = str(params.sort_by, 'created_at')
+  const order = sortOrderOf(params)
+  const keyOf = (row: (typeof rows)[number]) =>
+    sortBy === 'model' ? row.model : sortBy === 'status_code' || sortBy === 'status' ? row.status_code : row.created_at
+  return [...rows].sort((a, b) => {
+    const av = keyOf(a)
+    const bv = keyOf(b)
+    const diff = typeof av === 'number' && typeof bv === 'number'
+      ? av - bv
+      : String(av).localeCompare(String(bv))
+    return order === 'asc' ? diff : -diff
   })
 }
 
@@ -156,7 +221,9 @@ function modelPlaza() {
         name: m.name,
         platform: m.platform,
         pricing: {
-          billing_mode: 'per_token',
+          // 必须用 BILLING_MODE_TOKEN（'token'）：模型广场按它筛选计费方式与价格档，
+          // 写成 'per_token' 不在允许列表里，价格会被整段丢弃、卡片显示「未配置定价」。
+          billing_mode: BILLING_MODE_TOKEN,
           input_price: m.input / 1_000_000,
           output_price: m.output / 1_000_000,
           cache_write_price: (m.input / 1_000_000) * 1.25,
@@ -265,6 +332,34 @@ function monitorCoverage() {
     coverage_complete: true,
     bucket_seconds: 3600,
   }
+}
+
+function channelMonitorDetail(id: number) {
+  const details: Record<number, unknown> = {
+    1: {
+      id: 1,
+      name: 'OpenAI 主渠道',
+      provider: 'openai',
+      group_name: '默认分组',
+      models: [
+        { model: 'gpt-4o', latest_status: 'operational', latest_latency_ms: 720, availability_7d: 99.6, availability_15d: 99.3, availability_30d: 99.0, avg_latency_7d_ms: 760 },
+        { model: 'gpt-4.1', latest_status: 'operational', latest_latency_ms: 810, availability_7d: 99.4, availability_15d: 99.1, availability_30d: 98.7, avg_latency_7d_ms: 845 },
+        { model: 'o3-mini', latest_status: 'degraded', latest_latency_ms: 1680, availability_7d: 97.8, availability_15d: 98.1, availability_30d: 98.3, avg_latency_7d_ms: 1515 },
+        { model: 'text-embedding-3-small', latest_status: 'operational', latest_latency_ms: 240, availability_7d: 99.9, availability_15d: 99.8, availability_30d: 99.7, avg_latency_7d_ms: 260 },
+      ],
+    },
+    2: {
+      id: 2,
+      name: 'Anthropic 主渠道',
+      provider: 'anthropic',
+      group_name: 'Claude 专用',
+      models: [
+        { model: 'claude-sonnet-4-5', latest_status: 'operational', latest_latency_ms: 940, availability_7d: 99.1, availability_15d: 99.0, availability_30d: 98.9, avg_latency_7d_ms: 965 },
+        { model: 'claude-haiku-4-5', latest_status: 'operational', latest_latency_ms: 520, availability_7d: 99.7, availability_15d: 99.5, availability_30d: 99.4, avg_latency_7d_ms: 540 },
+      ],
+    },
+  }
+  return details[id] ?? null
 }
 
 function monitorConfig() {
@@ -695,7 +790,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
 
   // ==================== 用量 ====================
   if (p === '/usage' && method === 'GET') {
-    const logs = filterLogsByDate(params)
+    const logs = sortUsageLogs(filterLogsByDate(params), params)
     const page = Math.max(1, num(params.page, 1))
     const pageSize = Math.max(1, num(params.page_size, 20))
     return paginate(clone(logs), page, pageSize)
@@ -746,7 +841,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
   if (p === '/usage/dashboard/trend') {
     const logs = filterLogsByDate(params)
     return {
-      trend: aggregateTrend(logs),
+      trend: aggregateTrend(logs, granularityOf(params)),
       start_date: str(params.start_date, ymd(6)),
       end_date: str(params.end_date, ymd(0)),
       granularity: str(params.granularity, 'day'),
@@ -767,7 +862,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
       start_date: str(params.start_date, ymd(6)),
       end_date: str(params.end_date, ymd(0)),
       granularity: str(params.granularity, 'day'),
-      trend: aggregateTrend(logs),
+      trend: aggregateTrend(logs, granularityOf(params)),
       models: aggregateModels(logs),
       groups: aggregateGroups(logs),
     }
@@ -787,8 +882,16 @@ export function handleDemoRequest(request: DemoRequest): unknown {
     }
     return { stats }
   }
-  if (p === '/usage/errors') {
-    return paginate([], Math.max(1, num(params.page, 1)), Math.max(1, num(params.page_size, 20)))
+  if (p === '/usage/errors' && method === 'GET') {
+    const rows = sortErrorRequests(filterErrorRequests(params), params)
+    return paginate(clone(rows), Math.max(1, num(params.page, 1)), Math.max(1, num(params.page_size, 20)))
+  }
+  const errorDetail = /^\/usage\/errors\/(\d+)$/.exec(p)
+  if (errorDetail && method === 'GET') {
+    const id = Number(errorDetail[1])
+    const row = state.errorRequests.find((item) => item.id === id)
+    if (!row) throw new DemoHttpError(404, '错误记录不存在（演示数据）', 'NOT_FOUND')
+    return clone(row)
   }
   const usageDetail = /^\/usage\/(\d+)$/.exec(p)
   if (usageDetail) {
@@ -940,6 +1043,13 @@ export function handleDemoRequest(request: DemoRequest): unknown {
         },
       ],
     }
+  }
+  const monitorDetailMatch = /^\/channel-monitors\/(\d+)\/status$/.exec(p)
+  if (monitorDetailMatch) {
+    const id = Number(monitorDetailMatch[1])
+    const detail = channelMonitorDetail(id)
+    if (!detail) throw new DemoHttpError(404, '监控渠道不存在（演示数据）', 'NOT_FOUND')
+    return detail
   }
   if (p === '/channel-monitor-v2/dimensions') return monitorDimensions()
   if (p === '/channel-monitor-v2/snapshot') return monitorSnapshot()

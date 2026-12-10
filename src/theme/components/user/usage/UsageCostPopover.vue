@@ -1,106 +1,56 @@
 <template>
-  <PopoverRoot :open="open" @update:open="(v) => (open = v)">
-    <PopoverTrigger as-child>
-      <button
-        type="button"
-        class="ulog-info"
-        :aria-label="t('usage.costDetails')"
-        @mouseenter="show"
-        @mouseleave="hideSoon"
-        @focus="show"
-        @blur="hideSoon"
-      >
-        <Icon name="infoCircle" size="xs" :stroke-width="3" aria-hidden="true" />
-      </button>
-    </PopoverTrigger>
-    <PopoverPortal>
-      <PopoverContent
-        class="ulog-pop ulog-pop--cost"
-        side="top"
-        :side-offset="8"
-        align="end"
-        :collision-padding="10"
-        @mouseenter="cancelHide"
-        @mouseleave="hideSoon"
-        @open-auto-focus.prevent
-      >
-        <p class="ulog-pop__title">{{ t('usage.costDetails') }}</p>
+  <UsageDetailPopover :label="t('usage.costDetails')" content-class="ulog-pop--cost">
+    <p class="ulog-pop__title">{{ t('usage.costDetails') }}</p>
 
-        <!-- 各项费用 -->
-        <dl class="ulog-pop__rows">
-          <div v-for="row in costRows" :key="row.key" class="ulog-pop__row">
-            <dt>{{ row.label }}</dt>
-            <dd class="st-num">{{ row.value }}</dd>
-          </div>
-        </dl>
+    <!-- 各项费用 -->
+    <dl class="ulog-pop__rows">
+      <div v-for="row in costRows" :key="row.key" class="ulog-pop__row">
+        <dt>{{ row.label }}</dt>
+        <dd class="st-num">{{ row.value }}</dd>
+      </div>
+    </dl>
 
-        <!-- 单价（仅按 token 计费时展示） -->
-        <dl v-if="priceRows.length" class="ulog-pop__rows ulog-pop__rows--sep">
-          <div v-for="row in priceRows" :key="row.key" class="ulog-pop__row">
-            <dt>{{ row.label }}</dt>
-            <dd class="st-num ulog-pop__price">{{ row.value }}</dd>
-          </div>
-        </dl>
+    <!-- 单价（仅按 token 计费时展示） -->
+    <dl v-if="priceRows.length" class="ulog-pop__rows ulog-pop__rows--sep">
+      <div v-for="row in priceRows" :key="row.key" class="ulog-pop__row">
+        <dt>{{ row.label }}</dt>
+        <dd class="st-num ulog-pop__price">{{ row.value }}</dd>
+      </div>
+    </dl>
 
-        <!-- 档位 / 倍率 / 原始 / 实付 -->
-        <dl class="ulog-pop__rows ulog-pop__rows--sep">
-          <div v-if="serviceTier" class="ulog-pop__row">
-            <dt>{{ t('usage.serviceTier') }}</dt>
-            <dd class="ulog-pop__tier">{{ serviceTier }}</dd>
-          </div>
-          <div v-if="hasMultiplier" class="ulog-pop__row">
-            <dt>{{ t('usage.rateMultiplier') }}</dt>
-            <dd class="st-num ulog-pop__mult">{{ multiplierText }}</dd>
-          </div>
-          <div class="ulog-pop__row">
-            <dt>{{ t('usage.original') }}</dt>
-            <dd class="st-num">{{ money(log.total_cost, 8) }}</dd>
-          </div>
-          <div class="ulog-pop__row">
-            <dt>{{ t('usage.userBilled') }}</dt>
-            <dd class="st-num ulog-pop__actual">{{ money(log.actual_cost, 8) }}</dd>
-          </div>
-        </dl>
-      </PopoverContent>
-    </PopoverPortal>
-  </PopoverRoot>
+    <!-- 档位 / 倍率 / 原始 / 实付 -->
+    <dl class="ulog-pop__rows ulog-pop__rows--sep">
+      <div v-if="serviceTier" class="ulog-pop__row">
+        <dt>{{ t('usage.serviceTier') }}</dt>
+        <dd class="ulog-pop__tier">{{ serviceTier }}</dd>
+      </div>
+      <div v-if="hasMultiplier" class="ulog-pop__row">
+        <dt>{{ t('usage.rateMultiplier') }}</dt>
+        <dd class="st-num ulog-pop__mult">{{ multiplierText }}</dd>
+      </div>
+      <div class="ulog-pop__row">
+        <dt>{{ t('usage.original') }}</dt>
+        <dd class="st-num">{{ money(log.total_cost, 8) }}</dd>
+      </div>
+      <div class="ulog-pop__row">
+        <dt>{{ t('usage.userBilled') }}</dt>
+        <dd class="st-num ulog-pop__actual">{{ money(log.actual_cost, 8) }}</dd>
+      </div>
+    </dl>
+  </UsageDetailPopover>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { UsageLog } from '@/types'
-import Icon from '@/theme/components/icons/Icon.vue'
 import { isImageUsage } from '@/utils/billingMode'
 import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { textInputTokens, textOutputTokens } from '@/utils/imageUsage'
+import UsageDetailPopover from './UsageDetailPopover.vue'
 
 const props = defineProps<{ log: UsageLog }>()
 const { t } = useI18n()
-
-/* 与 Token 明细一致：悬浮即展开，移开短暂延迟后收起。 */
-const open = ref(false)
-let hideTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelHide() {
-  if (hideTimer) {
-    clearTimeout(hideTimer)
-    hideTimer = null
-  }
-}
-function show() {
-  cancelHide()
-  open.value = true
-}
-function hideSoon() {
-  cancelHide()
-  hideTimer = setTimeout(() => {
-    open.value = false
-    hideTimer = null
-  }, 120)
-}
-onBeforeUnmount(cancelHide)
 
 /** 与表格里的金额格式保持一致 */
 function money(value: number | null | undefined, digits: number): string {

@@ -61,8 +61,9 @@ async function bootstrap() {
   const appStore = useAppStore()
   appStore.initFromInjectedConfig()
 
-  // Set document title immediately after config is loaded
-  if (appStore.siteName && appStore.siteName !== 'Sub2API') {
+  // 注入了公开配置就立刻用真实站点名写标题；没注入则保留 index.html 里的中性标题，
+  // 等运行时拉取成功后再由 App.vue 的 watcher 接上（避免先闪一个兜底品牌名）
+  if (appStore.siteName) {
     document.title = `${appStore.siteName} - AI API Gateway`
   }
   updateFavicon(appStore.siteLogo)

@@ -3,19 +3,18 @@
     <div class="cc__rail-column">
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
-          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
+          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed && brandName ? brandName : undefined" />
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
-        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
-          <span ref="railSliderEl" class="cc__rail-slider" :style="railSliderStyle" aria-hidden="true"></span>
+        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
+          <span ref="railSliderEl" class="cc__rail-slider" aria-hidden="true"></span>
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
             <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
             <router-link
               v-for="item in group.items"
               :key="item.to"
               :to="item.to"
-              :ref="(el: unknown) => setRailItemRef(item.to, el)"
               class="cc__rail-item"
               :aria-label="item.label"
               :title="railCollapsed ? item.label : undefined"
@@ -135,7 +134,8 @@
           </div>
           <transition name="cc-drawer">
             <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
-              <nav class="cc__drawer-links" :aria-label="c('console.navigation')">
+              <nav ref="drawerLinksEl" class="cc__drawer-links" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
+                <span ref="drawerSliderEl" class="cc__drawer-slider" aria-hidden="true"></span>
                 <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
                   <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
                   <router-link
@@ -225,7 +225,8 @@ const caps = useConsoleCapabilities()
 const { openMenu: openContextMenu, closeMenu: closeContextMenu } = useContextMenu()
 const { copyToClipboard } = useClipboard()
 const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
-const brandName = computed(() => appStore.siteName || 'Sub2API')
+// 品牌未知时为空串：此时不写 aria-label，避免读屏念出兜底品牌
+const brandName = computed(() => appStore.siteName)
 const railVersion = computed(() => {
   const version = appStore.siteVersion.trim()
   return /^\d/.test(version) ? 'v' + version : version
@@ -300,7 +301,6 @@ const railGroups = computed<ConsoleNavGroup[]>(() => {
       label: c('console.groups.workspace'),
       items: [
         { to: '/dashboard', label: c('nav.overview') },
-        { to: '/keys', label: c('nav.passes') },
         ...(canUseMcp.value ? [{ to: '/settings/mcp', label: 'MCP' }] : []),
         ...(canUseBatchImage.value ? [{ to: '/batch-image', label: t('batchImageGuide.title') }] : []),
         // 使用记录是「查明细」的入口，放到工作台分组最后
@@ -311,6 +311,8 @@ const railGroups = computed<ConsoleNavGroup[]>(() => {
       key: 'models',
       label: c('console.groups.models'),
       items: [
+        // API 密钥是「拿模型 / 渠道去调用」的入口，和模型、渠道同组，排第一位
+        { to: '/keys', label: c('nav.passes') },
         ...(caps.modelPlaza.value ? [{ to: '/model-plaza', label: t('modelPlaza.title') }] : []),
         ...(caps.availableChannels.value ? [{ to: '/available-channels', label: c('nav.channels') }] : []),
         ...(caps.channelMonitor.value ? [{ to: '/monitor', label: t('nav.channelStatus') }] : []),
@@ -380,79 +382,102 @@ watch(() => route.path, () => {
   pendingTo.value = null
 })
 
-/* ---- 滑动高亮胶囊：激活底色在功能项之间平滑滑行（WAAPI，与底部 Tab 同套曲线） ----
-   目标 = 乐观高亮(pendingTo) 优先，路由落地后回退 activeItem——点击瞬间胶囊就开始滑行。 */
+/* ---- 滑动高亮胶囊 ----
+   目标项 = 乐观高亮(pendingTo) 优先，路由落地后回退 activeItem——点击瞬间就开始滑。
+   只在「目标变化 / 侧栏收放 / 窗口缩放 / 菜单项数变化」时读一次布局并写 transform；
+   位移动画由 CSS transition 完成，因此不需要逐帧 rAF，也不会与计时窗口错位。 */
 const railNavEl = ref<HTMLElement | null>(null)
 const railSliderEl = ref<HTMLElement | null>(null)
-const railItemEls = new Map<string, HTMLElement>()
-const railSlider = ref({ y: 0, h: 0, ready: false })
-let railSliderAnimation: Animation | null = null
-let railLayoutFrame = 0
-let railLayoutAnimating = false
-function setRailItemRef(to: string, el: unknown) {
-  const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
-  if (dom) railItemEls.set(to, dom)
-  else railItemEls.delete(to)
-}
-const railSliderTarget = computed(() => pendingTo.value ?? activeItem.value?.to ?? null)
-const railSliderStyle = computed(() => ({
-  top: `${railSlider.value.y}px`,
-  height: `${railSlider.value.h}px`,
-  opacity: railSlider.value.ready ? 1 : 0,
-}))
-async function syncRailSlider() {
-  await nextTick()
-  const nav = railNavEl.value
-  const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
-  // 侧栏隐藏（窄屏）时跳过，避免把胶囊定位到 0,0
-  if (!nav || nav.offsetWidth === 0) return
-  if (!el) {
-    railSliderAnimation?.cancel()
-    railSliderAnimation = null
-    railSlider.value = { y: 0, h: 0, ready: false }
-    return
-  }
-  // 点击缩放只改变视觉尺寸，定位使用稳定的布局尺寸。
-  const to = { y: el.offsetTop, h: el.offsetHeight }
-  if (railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
-  const slider = railSliderEl.value
-  const fromY = railSlider.value.ready && slider && !railLayoutAnimating
-    ? slider.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
-    : null
-  railSliderAnimation?.cancel()
-  railSliderAnimation = null
-  railSlider.value = { y: to.y, h: to.h, ready: true }
-  if (fromY !== null && slider && Math.abs(fromY - to.y) > 0.5) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    railSliderAnimation = slider.animate(
-      [{ transform: `translateY(${fromY - to.y}px)` }, { transform: 'translateY(0)' }],
-      { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    )
-  }
-}
-watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], syncRailSlider, { immediate: true })
+const drawerLinksEl = ref<HTMLElement | null>(null)
+const drawerSliderEl = ref<HTMLElement | null>(null)
+/** 各自记「是否已落过位」：首次落位不做动画，之后才滑。 */
+const railSliderState = { placed: false }
+const drawerSliderState = { placed: false }
 
-// 标题和间距一起收起时，滑块逐帧贴合真实菜单位置。
-watch(railCollapsed, () => {
-  cancelAnimationFrame(railLayoutFrame)
-  const nav = railNavEl.value
-  if (!nav || !isDesktop.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    railLayoutAnimating = false
+/**
+ * 把高亮胶囊放到容器内当前高亮项上；移动由 CSS 过渡负责。
+ *
+ * 直接查 DOM 而不是维护一份「路由 → 元素」的映射：菜单项会随 v-for 重渲染，
+ * 映射里可能留下已卸载的旧节点，读到的 offsetTop 就是过期的（表现为收起后错位）。
+ * 高亮项一定带 --on（乐观高亮也加在它上面），所以查一次 DOM 就够。
+ */
+function placeSliderOn(
+  container: HTMLElement | null,
+  slider: HTMLElement | null,
+  itemSelector: string,
+  state: { placed: boolean },
+): void {
+  if (!container || !slider) return
+  const el = container.querySelector<HTMLElement>(itemSelector)
+  // 容器不可见（窄屏下的侧栏 / 已收起的抽屉）时隐藏胶囊，避免停在 0,0
+  if (!el || container.offsetWidth === 0) {
+    slider.style.opacity = '0'
     return
   }
-  railLayoutAnimating = true
-  const duration = parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration'))
-  const end = performance.now() + duration + 34
-  const followLayout = () => {
-    void syncRailSlider()
-    if (performance.now() < end) railLayoutFrame = requestAnimationFrame(followLayout)
-    else {
-      railLayoutAnimating = false
-      railLayoutFrame = 0
-    }
+  const transform = 'translateY(' + el.offsetTop + 'px)'
+  const height = el.offsetHeight + 'px'
+  if (!state.placed) {
+    state.placed = true
+    slider.style.transition = 'none'
+    slider.style.height = height
+    slider.style.transform = transform
+    requestAnimationFrame(() => { slider.style.transition = '' })
+  } else {
+    /**
+     * 只写目标，不做「读当前值再钉住」。
+     *
+     * 试过：改目标前先 getComputedStyle(slider).transform 读当前可见位置、
+     * 以 transition:none 写回再过渡。逐条 style 写入日志显示这个读到的值在
+     * 可合成过渡期间会明显滞后于用户看到的位置（实测差 44~57px），钉住等于把
+     * 胶囊瞬移到错误位置，反而制造「一帧到位」（生产 2/5，不钉住 1/5）。
+     * 浏览器重定向 CSS transition 用的是它自己那份当前值，比主线程读到的准。
+     */
+    slider.style.height = height
+    slider.style.transform = transform
   }
-  railLayoutFrame = requestAnimationFrame(followLayout)
-}, { flush: 'sync' })
+  slider.style.opacity = '1'
+}
+
+function syncRailSlider(): void {
+  placeSliderOn(railNavEl.value, railSliderEl.value, '.cc__rail-item--on', railSliderState)
+}
+
+function syncDrawerSlider(): void {
+  placeSliderOn(drawerLinksEl.value, drawerSliderEl.value, '.cc__drawer-item--on', drawerSliderState)
+}
+
+// 目标项由 .cc__rail-item--on 决定，路由落地、乐观高亮、侧栏收放、宽度跨断点都要重算一次。
+// 只在这些离散时机读布局，位移交给 CSS 过渡 —— 既不逐帧读，也不会与计时窗口错位。
+let railSliderSettleTimer: ReturnType<typeof setTimeout> | undefined
+
+/** 布局稳定后再定位一次：收起/展开过程中还有别的高度在变（分组间距、底部功能区），
+    只在下一帧读到的仍是中途值（实测差 18px）。这里按过渡时长补一次，不逐帧轮询。 */
+function scheduleRailSliderSettle(): void {
+  if (railSliderSettleTimer !== undefined) clearTimeout(railSliderSettleTimer)
+  const nav = railNavEl.value
+  const duration = nav ? parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration')) : 0
+  railSliderSettleTimer = setTimeout(() => {
+    railSliderSettleTimer = undefined
+    syncRailSlider()
+    syncDrawerSlider()
+  }, (Number.isFinite(duration) ? duration : 0) + 60)
+}
+
+watch(
+  [() => route.fullPath, pendingTo, railCollapsed, isDesktop, () => railLinks.value.length],
+  () => {
+    void nextTick().then(() => {
+      syncRailSlider()
+      syncDrawerSlider()
+      requestAnimationFrame(() => {
+        syncRailSlider()
+        syncDrawerSlider()
+      })
+      scheduleRailSliderSettle()
+    })
+  },
+  { immediate: true },
+)
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -480,8 +505,49 @@ function closeDrawerOnOutside(e: MouseEvent) {
   drawerOpen.value = false
 }
 // 切换路由后抽屉自动收起；宽度跨回桌面端（侧栏回归）时也收起，避免抽屉悬空
-watch(() => route.fullPath, () => { drawerOpen.value = false })
+let drawerCloseTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => route.fullPath, () => {
+  if (!drawerOpen.value) return
+  // 先让高亮胶囊滑到刚点的项上，再收起抽屉——移动端才有和 PC 侧栏一样的切换观感。
+  // 立刻收起的话动画还没开始就被带走了。
+  if (drawerCloseTimer !== undefined) clearTimeout(drawerCloseTimer)
+  drawerCloseTimer = setTimeout(() => {
+    drawerCloseTimer = undefined
+    drawerOpen.value = false
+  }, 260)
+})
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
+/**
+ * 抽屉打开时把「当前所在项」滚到可视区中间。
+ *
+ * 直接写 scrollTop（不用平滑滚动），并且和首帧一起完成：用户看到的只是
+ * 「一打开就在当前位置」，不会看到从顶部滚过去的过程。
+ */
+function scrollDrawerToActive(): void {
+  const container = drawerLinksEl.value
+  const el = container?.querySelector<HTMLElement>('.cc__drawer-item--on')
+  if (!container || !el) return
+  const max = container.scrollHeight - container.clientHeight
+  if (max <= 1) return
+  const centered = el.offsetTop - (container.clientHeight - el.offsetHeight) / 2
+  const previousBehavior = container.style.scrollBehavior
+  container.style.scrollBehavior = 'auto'
+  container.scrollTop = Math.max(0, Math.min(centered, max))
+  container.style.scrollBehavior = previousBehavior
+}
+
+// 抽屉是 v-if 渲染的：关掉时元素销毁，下次打开重新落位（不要从上次的位置滑过来）
+watch(drawerOpen, (open) => {
+  if (!open) {
+    drawerSliderState.placed = false
+    return
+  }
+  void nextTick().then(() => {
+    scrollDrawerToActive()
+    syncDrawerSlider()
+    requestAnimationFrame(syncDrawerSlider)
+  })
+})
 
 /* ---- 视图预加载：路由组件是懒加载 chunk，慢网络下点击要等 chunk 下载完才会换页。
    只在用户明确指向某个入口时（悬停 / 按下 / 键盘聚焦）拉对应 chunk，不再挂载即
@@ -500,8 +566,70 @@ function preloadRouteView(to: string): void {
     /* 预加载失败不影响导航，路由守卫自己会拉 chunk */
   }
 }
+
+/**
+ * 侧栏/抽屉导航：先把胶囊的起点画出去，再发起路由切换。
+ *
+ * 点击时路由解析、目标页挂载（使用记录还要初始化 4 张图表）都排在同一个任务里，
+ * 浏览器要等这个任务跑完才有机会绘制 —— 胶囊的 transform 过渡也才在这时移交给合成器。
+ * 表现出来就是「菜单文字先变色 → 内容先到 → 胶囊才滑」，快速连点时更像硬切。
+ *
+ * 这里沿用 UsageView 取数那套「rAF 排在绘制前、setTimeout 排在绘制后」：
+ * 先让这一帧把胶囊起点提交掉，再 push 路由，重活就落在动画后面跑。
+ * 用捕获阶段拦 router-link 的点击（defaultPrevented 后 RouterLink 自己会跳过），
+ * 中键 / 组合键 / 新标签页照旧交给浏览器。
+ */
+function onNavCapture(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const anchor = (event.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+  if (!anchor || (anchor.target && anchor.target !== '_self')) return
+  const to = anchor.getAttribute('href') ?? ''
+  if (!to.startsWith('/')) return
+  // 点到当前项：交给 RouterLink 自己处理（等价于原地导航），不做推迟
+  if (isActive(to)) return
+  const target = railLinks.value.find((item) => to === item.to || to.startsWith(item.to + '/'))
+  event.preventDefault()
+  if (target) pendingTo.value = target.to
+  requestAnimationFrame(() => {
+    window.setTimeout(() => { void router.push(to) }, 0)
+  })
+}
+
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
+}
+
+/**
+ * 空闲时把侧栏各页的代码块提前拉下来，侧栏切换变成即点即到。
+ *
+ * 只在生产构建里跑：那里每页是一个 chunk，预取就是几次静态文件下载。
+ * dev 下每个模块都是独立请求，一次预取十几页会打出上千个模块请求，
+ * 把 dev server 的转译队列占满、反而拖慢当前页；dev 交给 vite.config 的
+ * server.warmup 在启动时预热，浏览器侧不需要再预取。
+ */
+function prefetchRailRoutesOnIdle(): void {
+  if (typeof window === 'undefined' || !import.meta.env.PROD) return
+  const connection = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (connection?.saveData) return
+  if (connection?.effectiveType && /2g|slow-2g|3g/.test(connection.effectiveType)) return
+  const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800))
+  const targets = railLinks.value.map((item) => item.to).filter((to) => !preloadedViews.has(to))
+  const step = (index: number): void => {
+    if (index >= targets.length) return
+    preloadRouteView(targets[index])
+    window.setTimeout(() => idle(() => step(index + 1)), 120)
+  }
+  /**
+   * 等 load 之后再开始预取。
+   *
+   * idle 在首屏还在加载时就会触发，十几个路由 chunk 会和首屏的 LCP 抢带宽与主线程：
+   * Lighthouse 在 /usage 冷加载上统计到 /keys 的 chunk 被白拉 25KB、脚本传输 927KB。
+   * 预取本来就是「白拿的提前量」，先让首屏画完再逐个来。
+   */
+  const start = (): void => { idle(() => step(0)) }
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { once: true })
 }
 
 async function signOut() {
@@ -609,6 +737,9 @@ function syncTopGeometry() {
 
 onMounted(() => {
   syncRailSlider()
+  prefetchRailRoutesOnIdle()
+  window.addEventListener('resize', syncRailSlider)
+  window.addEventListener('resize', syncDrawerSlider)
   syncTopGeometry()
   syncTopScroll()
   window.addEventListener('scroll', syncTopScroll, { passive: true })
@@ -628,16 +759,11 @@ onMounted(() => {
   }
   document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeDrawerOnEsc)
-  window.addEventListener('resize', syncRailSlider)
 })
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
 onBeforeUnmount(() => {
-  cancelAnimationFrame(railLayoutFrame)
-  railLayoutAnimating = false
-  railSliderAnimation?.cancel()
-  railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
   window.removeEventListener('resize', syncTopGeometry)
@@ -654,7 +780,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeDrawerOnEsc)
   window.removeEventListener('resize', syncRailSlider)
-
+  window.removeEventListener('resize', syncDrawerSlider)
+  if (drawerCloseTimer !== undefined) clearTimeout(drawerCloseTimer)
+  if (railSliderSettleTimer !== undefined) clearTimeout(railSliderSettleTimer)
 })
 </script>
 
@@ -665,8 +793,29 @@ onBeforeUnmount(() => {
   --cc-top-inset: 14px;
   --cc-top-block-height: 46px;
   --cc-rail-width: 236px;
+  /**
+   * 侧栏收起/展开的过渡时长。
+   *
+   * 宽度过渡期间内容区宽度每帧都在变，图表会跟着重排——使用记录页有 4 个图表，
+   * 一次切换曾经产生 50~70ms 长任务（掉帧）。解决办法不是砍动画，而是把图表的
+   * 重算推迟到动画结束：所有 VChart 统一用 CHART_AUTORESIZE（见
+   * src/theme/utils/chartAutoresize.ts），节流值取「本时长 + 余量」。
+   * 改这个值时要同步改那里。
+   */
   --cc-rail-duration: 360ms;
   --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /**
+   * 高亮胶囊的滑动曲线。
+   *
+   * 不能直接复用 --cc-rail-ease：那条是给「侧栏收起/展开」用的收敛型曲线，
+   * 42% 的时间就走完 86% 行程。放在胶囊这段 90px 的位移上，用户看到的
+   * 是「一记约 100ms 的快滑 + 一条几乎看不见的尾巴」，容易被读成跳变、没有过渡。
+   * 这里换成前后段都收敛、但起步就可见位移的曲线：实测最陡段从 1.44px/ms 降到
+   * 0.89px/ms（不再是一记快滑），26ms 时也有约 6% 行程（点击后立刻看得出在动）。
+   * 更对称的 ease-in-out 虽然行程分布更均匀，但前 50ms 几乎不动，
+   * 叠上点击到首次提交的延迟会显得「先卡一下再滑」，所以不用。
+   */
+  --cc-pill-ease: cubic-bezier(0.35, 0.12, 0.2, 1);
   --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
   align-items: flex-start;
@@ -839,7 +988,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 2px;
   overflow: hidden auto;
-  transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
+  /* gap 不做过渡：收起时菜单项的纵向位置一步到位，滑块的定位只需重算一次（由 CSS 过渡补动画）。 */
 }
 .cc__rail-group,
 .cc__drawer-group {
@@ -852,8 +1001,8 @@ onBeforeUnmount(() => {
 .cc__rail-group + .cc__rail-group {
   padding-top: 0;
   border-top: 0 solid var(--st-line);
-  transition: padding-top var(--cc-rail-duration) var(--cc-rail-ease),
-    border-top-width var(--cc-rail-duration) var(--cc-rail-ease);
+  /* 分组间距不做过渡：收起时它会加 8px padding，若过渡则菜单项的纵向位置
+     在 360ms 内一直变，滑块定位只能取到中途值（实测每个分组偏 9px）。 */
 }
 .cc__nav-caption {
   padding: 4px 12px 2px;
@@ -873,9 +1022,8 @@ onBeforeUnmount(() => {
   flex: none;
   height: calc(1.35em + 6px);
   opacity: 1;
-  transition: height var(--cc-rail-duration) var(--cc-rail-ease),
-    padding-block var(--cc-rail-duration) var(--cc-rail-ease),
-    margin-bottom var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+  /* 高度/内外边距不过渡（同上，避免逐帧改变菜单项位置）；只保留淡入淡出。 */
+  transition: opacity 160ms ease;
 }
 .cc__rail--collapsed .cc__nav-caption { height: 0; padding-block: 0; margin-bottom: -5px; opacity: 0; }
 .cc__rail--collapsed .cc__rail-label { max-width: 0; opacity: 0; transform: translateX(-4px); }
@@ -908,23 +1056,41 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
-/* 滑块绘制底色和标记，链接负责文字、焦点和点击。 */
+/* 选中态：底色与左侧强调条由滑块绘制，链接只负责文字、焦点与点击。 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
   color: var(--st-brand-text);
   background: transparent;
   font-weight: 600;
 }
+
+/* 滑动高亮胶囊。
+   位置只在「切换菜单 / 侧栏收放 / 窗口缩放」时由 JS 重算一次，
+   位移本身交给下面的 transform 过渡完成 —— 不逐帧读布局，所以既不掉帧，
+   也不会因为计时窗口和过渡时长对不齐而出现纵向偏移。
+   过渡里只留可合成属性，高度由 JS 瞬时写入（见下）。 */
 .cc__rail-slider {
   position: absolute;
+  top: 0;
   left: 2px;
   right: 2px;
   z-index: 0;
   border-radius: var(--st-r-sm);
   background: var(--st-brand-soft);
   pointer-events: none;
-  transition: opacity 200ms var(--st-ease);
-  will-change: transform, height;
+  opacity: 0;
+  /**
+   * 只过渡 transform（可合成），高度由 placeSliderOn 瞬时写入。
+   *
+   * 过渡里带 height 时，胶囊自己每帧都要主线程做 style/layout；而切到重页面时
+   * 「取数落地后的重渲染」长任务正好压在这段窗口上（实测阻塞 174~317ms），
+   * 动画会被整段吞掉，看起来就是没有过渡、硬切。
+   * will-change 让合成层在点击前就存在：动画在第一帧就能移交给合成器，
+   * 不再等 Blink 的 WAITING_FOR_TARGET_AVAILABILITY。
+   * 菜单项都是等高单行（min-height 40px），高度本来就不会变，去掉过渡没有视觉代价。
+   */
+  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
+  will-change: transform;
 }
 .cc__rail-slider::before {
   content: '';
@@ -1334,10 +1500,13 @@ onBeforeUnmount(() => {
 .cc__main {
   flex: 1 0 auto;
   min-height: 0;
+  /* 内容区是 flex 列：页面可以拿到「外壳剩余高度」，需要铺满的页面（使用记录）用它做 flex 填充 */
+  display: flex;
+  flex-direction: column;
   /* 底部内边距与外壳内边距（侧栏 14px）对齐，内容区底边和左侧栏底边同高 */
   padding-block: calc(var(--cc-top-block-height) + var(--st-console-gap)) var(--cc-top-inset);
 }
-.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
+.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); flex: 1 1 auto; min-height: 0; }
 .cc__page > :deep(section) { padding-block: 0; }
 .cc__page > :deep(.st-shell),
 .cc__page > :deep(section > .st-shell) {
@@ -1381,6 +1550,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-3);
 }
 .cc__drawer-links {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1388,7 +1558,26 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* 抽屉里的滑动高亮胶囊，与侧栏同一套做法：
+   位置只在离散时机重算，位移交给 transform 过渡。 */
+.cc__drawer-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: 12px;
+  background: var(--st-brand-soft);
+  box-shadow: inset 2px 0 var(--st-brand-text);
+  pointer-events: none;
+  opacity: 0;
+  /* 同侧栏胶囊：只过渡 transform + 提前建层 + 同一条铺满窗口的曲线，见 .cc__rail-slider 的说明 */
+  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
+  will-change: transform;
+}
 .cc__drawer-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1402,12 +1591,13 @@ onBeforeUnmount(() => {
   transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
 .cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
+/* 底色与左侧强调条由滑块绘制，链接只负责文字、焦点与点击。 */
 .cc__drawer-item--on,
 .cc__drawer-item--on:hover {
   color: var(--st-brand-text);
-  background: var(--st-brand-soft);
+  background: transparent;
   font-weight: 600;
-  box-shadow: inset 2px 0 var(--st-brand-text);
+  box-shadow: none;
 }
 .cc__drawer-ico { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
 .cc__drawer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1478,5 +1668,7 @@ onBeforeUnmount(() => {
   .cc__top, .cc__top::before, .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
   .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
+  /* 高亮胶囊直接落位：用户要求减少动效时不滑行 */
+  .cc__rail-slider, .cc__drawer-slider, .cc__drawer-item, .cc__drawer-links { transition: none; }
 }
 </style>

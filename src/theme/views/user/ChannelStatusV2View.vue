@@ -213,7 +213,7 @@
         <div
           v-for="i in (showThroughput ? 5 : 3)"
           :key="i"
-          class="monitor-v2__kpi-skeleton h-24 animate-pulse rounded-2xl"
+          class="monitor-v2__kpi-skeleton st-skeleton h-24"
         />
       </section>
 
@@ -1076,7 +1076,9 @@ details > summary::-webkit-details-marker {
 .monitor-v2__bootstrap-fill { height: 100%; border-radius: 9999px; background: var(--st-chart-1); }
 
 .monitor-v2__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: var(--st-console-gap, 16px); }
-.monitor-v2__kpi-skeleton { background: var(--st-bg-soft); }
+/* 加载占位：底色与脉动跟全站骨架同源（.st-skeleton 提供 --st-skeleton 与 st-pulse）；
+   这里只保留本页圆角，16px 即原来的 rounded-2xl（移动端高度见下方 720px 断点）。 */
+.monitor-v2__kpi-skeleton { border-radius: 16px; }
 .monitor-v2__chart-skeleton { min-height: 320px; background: var(--st-bg); color: var(--st-ink-3); }
 .monitor-v2__panel { background: var(--st-bg) !important; border: 1px solid var(--st-line); }
 .monitor-v2__panel-head { border-color: var(--st-line); }
