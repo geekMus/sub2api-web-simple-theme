@@ -47,9 +47,12 @@ export async function openSession(name: string, onStop?: () => void): Promise<()
       if (request.length > 16) return socket.destroy()
       if (!request.endsWith('\n')) return
       const stopping = request === 'stop\n' && Boolean(onStop)
-      socket.end(JSON.stringify({ id, stopping }) + '\n')
-      // stopping 只在 onStop 存在时为 true
-      if (stopping) onStop!()
+      // 先让应答真正刷出去再触发停止：onStop 会进入收尾并 destroy 本连接，
+      // 同步触发会把还没发完的应答一起截断，客户端只能看到半截 JSON。
+      socket.end(JSON.stringify({ id, stopping }) + '\n', () => {
+        // stopping 只在 onStop 存在时为 true
+        if (stopping) onStop!()
+      })
     })
   })
   const listen = () =>
@@ -126,7 +129,11 @@ async function querySession(endpoint: string, command: string): Promise<SessionI
     socket.once('connect', () => socket.write(command + '\n'))
     socket.on('data', (chunk) => { response += chunk.toString('utf8') })
     socket.once('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') resolve(null)
+      // ENOENT / ECONNREFUSED：管道不存在或没人监听 → 没有会话
+      // EPIPE / ECONNRESET：连上了但对端在应答前被销毁 → 会话正在退出，同样视为没有会话。
+      // 退出流程会 destroy 掉所有连接，等待停止时每 150ms 轮询一次 status，
+      // 必然会撞上这个窗口；把它当错误抛出去会让 devstack:stop 以退出码 1 收场。
+      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED' || error.code === 'EPIPE' || error.code === 'ECONNRESET') resolve(null)
       else reject(error)
     })
     socket.once('end', () => {
