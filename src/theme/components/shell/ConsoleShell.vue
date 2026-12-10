@@ -7,7 +7,8 @@
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
-        <nav id="cc-rail-nav" class="cc__rail-nav" :aria-label="c('console.navigation')">
+        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
+          <span ref="railSliderEl" class="cc__rail-slider" aria-hidden="true"></span>
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
             <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
             <router-link
@@ -180,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
@@ -378,11 +379,73 @@ watch(() => route.path, () => {
   pendingTo.value = null
 })
 
-/* 选中态完全由 CSS 负责（.cc__rail-item--on 的背景 + ::before 强调条）。
-   曾经用一个绝对定位的滑块元素 + JS 逐帧读 offsetTop 来"滑行"，两个问题：
-   1. 侧栏收起/展开时每帧强制读布局，使用记录这类重页面明显掉帧；
-   2. 过渡结束时刻与计时窗口略有出入就留下纵向偏移。
-   底色跟着菜单项走，不需要任何测量。 */
+/* ---- 滑动高亮胶囊 ----
+   目标项 = 乐观高亮(pendingTo) 优先，路由落地后回退 activeItem——点击瞬间就开始滑。
+   只在「目标变化 / 侧栏收放 / 窗口缩放 / 菜单项数变化」时读一次布局并写 transform；
+   位移动画由 CSS transition 完成，因此不需要逐帧 rAF，也不会与计时窗口错位。 */
+const railNavEl = ref<HTMLElement | null>(null)
+const railSliderEl = ref<HTMLElement | null>(null)
+let railSliderPlaced = false
+
+/**
+ * 把胶囊放到当前高亮项上；移动由 CSS 过渡负责。
+ *
+ * 直接查 DOM 而不是维护一份「路由 → 元素」的映射：菜单项会随 v-for 重渲染，
+ * 映射里可能留下已卸载的旧节点，读到的 offsetTop 就是过期的（表现为收起后错位）。
+ * 高亮项一定带 .cc__rail-item--on（乐观高亮也在它上面），所以查一次 DOM 就够。
+ */
+function syncRailSlider(): void {
+  const nav = railNavEl.value
+  const slider = railSliderEl.value
+  if (!nav || !slider) return
+  const el = nav.querySelector<HTMLElement>('.cc__rail-item--on')
+  // 侧栏隐藏（窄屏）时收起胶囊，避免停在 0,0
+  if (!el || nav.offsetWidth === 0) {
+    slider.style.opacity = '0'
+    return
+  }
+  const transform = 'translateY(' + el.offsetTop + 'px)'
+  // 首次定位直接落位，不要从 0 滑过来
+  if (!railSliderPlaced) {
+    railSliderPlaced = true
+    slider.style.transition = 'none'
+    slider.style.height = el.offsetHeight + 'px'
+    slider.style.transform = transform
+    requestAnimationFrame(() => { slider.style.transition = '' })
+  } else {
+    slider.style.height = el.offsetHeight + 'px'
+    slider.style.transform = transform
+  }
+  slider.style.opacity = '1'
+}
+
+// 目标项由 .cc__rail-item--on 决定，路由落地、乐观高亮、侧栏收放、宽度跨断点都要重算一次。
+// 只在这些离散时机读布局，位移交给 CSS 过渡 —— 既不逐帧读，也不会与计时窗口错位。
+let railSliderSettleTimer: ReturnType<typeof setTimeout> | undefined
+
+/** 布局稳定后再定位一次：收起/展开过程中还有别的高度在变（分组间距、底部功能区），
+    只在下一帧读到的仍是中途值（实测差 18px）。这里按过渡时长补一次，不逐帧轮询。 */
+function scheduleRailSliderSettle(): void {
+  if (railSliderSettleTimer !== undefined) clearTimeout(railSliderSettleTimer)
+  const nav = railNavEl.value
+  const duration = nav ? parseFloat(getComputedStyle(nav).getPropertyValue('--cc-rail-duration')) : 0
+  railSliderSettleTimer = setTimeout(() => {
+    railSliderSettleTimer = undefined
+    syncRailSlider()
+  }, (Number.isFinite(duration) ? duration : 0) + 60)
+}
+
+watch(
+  [() => route.fullPath, pendingTo, railCollapsed, isDesktop, () => railLinks.value.length],
+  () => {
+    void nextTick().then(() => {
+      syncRailSlider()
+      requestAnimationFrame(syncRailSlider)
+      scheduleRailSliderSettle()
+    })
+  },
+  { immediate: true },
+)
 
 /* ---- 头像卡片 ---- */
 const menuOpen = ref(false)
@@ -432,6 +495,29 @@ function preloadRouteView(to: string): void {
 }
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
+}
+
+/**
+ * 空闲时把侧栏各页的代码块提前拉下来，侧栏切换变成即点即到。
+ *
+ * 只在生产构建里跑：那里每页是一个 chunk，预取就是几次静态文件下载。
+ * dev 下每个模块都是独立请求，一次预取十几页会打出上千个模块请求，
+ * 把 dev server 的转译队列占满、反而拖慢当前页；dev 交给 vite.config 的
+ * server.warmup 在启动时预热，浏览器侧不需要再预取。
+ */
+function prefetchRailRoutesOnIdle(): void {
+  if (typeof window === 'undefined' || !import.meta.env.PROD) return
+  const connection = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (connection?.saveData) return
+  if (connection?.effectiveType && /2g|slow-2g|3g/.test(connection.effectiveType)) return
+  const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 800))
+  const targets = railLinks.value.map((item) => item.to).filter((to) => !preloadedViews.has(to))
+  const step = (index: number): void => {
+    if (index >= targets.length) return
+    preloadRouteView(targets[index])
+    window.setTimeout(() => idle(() => step(index + 1)), 120)
+  }
+  idle(() => step(0))
 }
 
 async function signOut() {
@@ -538,6 +624,9 @@ function syncTopGeometry() {
 }
 
 onMounted(() => {
+  syncRailSlider()
+  prefetchRailRoutesOnIdle()
+  window.addEventListener('resize', syncRailSlider)
   syncTopGeometry()
   syncTopScroll()
   window.addEventListener('scroll', syncTopScroll, { passive: true })
@@ -577,6 +666,8 @@ onBeforeUnmount(() => {
   railMq = null
   document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeDrawerOnEsc)
+  window.removeEventListener('resize', syncRailSlider)
+  if (railSliderSettleTimer !== undefined) clearTimeout(railSliderSettleTimer)
 })
 </script>
 
@@ -770,7 +861,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 2px;
   overflow: hidden auto;
-  transition: gap var(--cc-rail-duration) var(--cc-rail-ease);
+  /* gap 不做过渡：收起时菜单项的纵向位置一步到位，滑块的定位只需重算一次（由 CSS 过渡补动画）。 */
 }
 .cc__rail-group,
 .cc__drawer-group {
@@ -783,8 +874,8 @@ onBeforeUnmount(() => {
 .cc__rail-group + .cc__rail-group {
   padding-top: 0;
   border-top: 0 solid var(--st-line);
-  transition: padding-top var(--cc-rail-duration) var(--cc-rail-ease),
-    border-top-width var(--cc-rail-duration) var(--cc-rail-ease);
+  /* 分组间距不做过渡：收起时它会加 8px padding，若过渡则菜单项的纵向位置
+     在 360ms 内一直变，滑块定位只能取到中途值（实测每个分组偏 9px）。 */
 }
 .cc__nav-caption {
   padding: 4px 12px 2px;
@@ -804,9 +895,8 @@ onBeforeUnmount(() => {
   flex: none;
   height: calc(1.35em + 6px);
   opacity: 1;
-  transition: height var(--cc-rail-duration) var(--cc-rail-ease),
-    padding-block var(--cc-rail-duration) var(--cc-rail-ease),
-    margin-bottom var(--cc-rail-duration) var(--cc-rail-ease), opacity 160ms ease;
+  /* 高度/内外边距不过渡（同上，避免逐帧改变菜单项位置）；只保留淡入淡出。 */
+  transition: opacity 160ms ease;
 }
 .cc__rail--collapsed .cc__nav-caption { height: 0; padding-block: 0; margin-bottom: -5px; opacity: 0; }
 .cc__rail--collapsed .cc__rail-label { max-width: 0; opacity: 0; transform: translateX(-4px); }
@@ -839,14 +929,32 @@ onBeforeUnmount(() => {
 .cc__rail-item:active {
   transform: scale(0.985);
 }
-/* 选中态：底色与左侧强调条由菜单项自身绘制，不依赖任何 JS 定位。 */
+/* 选中态：底色与左侧强调条由滑块绘制，链接只负责文字、焦点与点击。 */
 .cc__rail-item--on,
 .cc__rail-item--on:hover {
   color: var(--st-brand-text);
-  background: var(--st-brand-soft);
+  background: transparent;
   font-weight: 600;
 }
-.cc__rail-item--on::before {
+
+/* 滑动高亮胶囊。
+   位置只在「切换菜单 / 侧栏收放 / 窗口缩放」时由 JS 重算一次，
+   位移本身交给下面的 transform 过渡完成 —— 不逐帧读布局，所以既不掉帧，
+   也不会因为计时窗口和过渡时长对不齐而出现纵向偏移。 */
+.cc__rail-slider {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  right: 2px;
+  z-index: 0;
+  border-radius: var(--st-r-sm);
+  background: var(--st-brand-soft);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 260ms var(--cc-rail-ease), height 260ms var(--cc-rail-ease),
+    opacity 160ms var(--st-ease);
+}
+.cc__rail-slider::before {
   content: '';
   position: absolute;
   inset-block: 11px;

@@ -275,6 +275,16 @@ export default defineConfig(() => {
           './src/i18n/index.ts',
           './src/theme/styles/*.css',
           './src/theme/views/HomeView.vue',
+          /**
+           * 用户端控制台各页：侧栏切换的目标页。
+           *
+           * dev server 是按需编译的，首次进入某个路由要现场转译整棵依赖树
+           * （使用记录页会连带 ECharts），点击后要等一两秒才切过去。
+           * 这里在启动时就预热，侧栏切换变成即点即到。
+           * 只列用户会来回切的页面，不预热管理端那批更大的视图。
+           */
+          './src/theme/views/user/*.vue',
+          './src/theme/components/charts/*.vue',
         ],
       },
       watch: {
