@@ -1500,10 +1500,13 @@ onBeforeUnmount(() => {
 .cc__main {
   flex: 1 0 auto;
   min-height: 0;
+  /* 内容区是 flex 列：页面可以拿到「外壳剩余高度」，需要铺满的页面（使用记录）用它做 flex 填充 */
+  display: flex;
+  flex-direction: column;
   /* 底部内边距与外壳内边距（侧栏 14px）对齐，内容区底边和左侧栏底边同高 */
   padding-block: calc(var(--cc-top-block-height) + var(--st-console-gap)) var(--cc-top-inset);
 }
-.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); }
+.cc__page { display: flex; flex-direction: column; gap: var(--st-console-gap); flex: 1 1 auto; min-height: 0; }
 .cc__page > :deep(section) { padding-block: 0; }
 .cc__page > :deep(.st-shell),
 .cc__page > :deep(section > .st-shell) {
