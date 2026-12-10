@@ -66,6 +66,9 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;')
 }
 
+/** 折线图入场动画的延迟：盖住首屏其余图表的初始化任务（实测最晚 ~510ms 结束） */
+const TREND_ENTRANCE_DELAY = 320
+
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
 onMounted(() => {
@@ -261,7 +264,10 @@ const lineOption = computed(() => {
       },
     ]
       .filter((item) => selectedSeries[item.key])
-      .map((item) => item.series),
+      // 入场：等其它图的初始化任务跑完再开始画线。
+      // 折线图先出现（~180ms）就开画，而后面三张分布图要到 ~440ms / ~510ms 才初始化
+      // （各是一次 60~100ms 的任务）—— 两次都压在 1s 的绘制动画上，观感就是「画到一半卡一下」。
+      .map((item) => ({ ...item.series, animationDelay: TREND_ENTRANCE_DELAY })),
   }
 })
 function formatTokens(value: number): string {
