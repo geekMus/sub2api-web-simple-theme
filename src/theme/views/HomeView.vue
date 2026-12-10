@@ -218,7 +218,8 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
 const consoleTarget = computed(() => appStore.backendModeEnabled && authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
 // 未登录默认进登录页（与顶栏一致），需要注册的入口在登录页内
 const primaryTarget = computed(() => isAuthenticated.value ? consoleTarget.value : '/login')
-const siteName = computed(() => appStore.siteName || 'Sub2API')
+// 品牌未知时为空：宁可先空着，也不要闪出内置品牌名
+const siteName = computed(() => appStore.siteName)
 /**
  * 页脚仓库入口只在**演示站**展示（GitHub Pages live demo 与 `bun run dev:demo`）。
  *

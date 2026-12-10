@@ -8,17 +8,21 @@ import type { SiteBillingMode } from '@/utils/siteBillingMode'
  * 优先使用 titleKey 通过 i18n 翻译，fallback 到静态 routeTitle。
  */
 export function resolveDocumentTitle(routeTitle: unknown, siteName?: string, titleKey?: string): string {
-  const normalizedSiteName = typeof siteName === 'string' && siteName.trim() ? siteName.trim() : 'Sub2API'
+  // 站点名未知（后端公开配置未到）时为空串：此时标题只写页面名，
+  // 不拼任何兜底品牌——否则后端慢时标签页会闪出不属于本站的标识。
+  const normalizedSiteName = typeof siteName === 'string' ? siteName.trim() : ''
+  const withSite = (pageTitle: string): string =>
+    normalizedSiteName ? `${pageTitle} - ${normalizedSiteName}` : pageTitle
 
   if (typeof titleKey === 'string' && titleKey.trim()) {
     const translated = i18n.global.t(titleKey)
     if (translated && translated !== titleKey) {
-      return `${translated} - ${normalizedSiteName}`
+      return withSite(translated)
     }
   }
 
   if (typeof routeTitle === 'string' && routeTitle.trim()) {
-    return `${routeTitle.trim()} - ${normalizedSiteName}`
+    return withSite(routeTitle.trim())
   }
 
   return normalizedSiteName

@@ -3,7 +3,7 @@
     <div class="cc__rail-column">
       <aside class="cc__rail" :class="{ 'cc__rail--collapsed': railCollapsed }">
         <div class="cc__rail-head">
-          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed ? brandName : undefined" />
+          <BrandMark to="/dashboard" class="cc__brand" :aria-label="railCollapsed && brandName ? brandName : undefined" />
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
@@ -224,7 +224,8 @@ const caps = useConsoleCapabilities()
 const { openMenu: openContextMenu, closeMenu: closeContextMenu } = useContextMenu()
 const { copyToClipboard } = useClipboard()
 const lc = (zh: string, en: string) => (String(locale.value ?? '').toLowerCase().startsWith('zh') ? zh : en)
-const brandName = computed(() => appStore.siteName || 'Sub2API')
+// 品牌未知时为空串：此时不写 aria-label，避免读屏念出兜底品牌
+const brandName = computed(() => appStore.siteName)
 const railVersion = computed(() => {
   const version = appStore.siteVersion.trim()
   return /^\d/.test(version) ? 'v' + version : version
