@@ -39,7 +39,7 @@
 /* 表头：吸顶 + 极小号大写，弱化成结构而非内容 */
 .ulog__th {
   position: sticky;
-  top: var(--cc-desktop-top, 0px);
+  top: 0;
   z-index: 2;
   padding: 10px 14px;
   text-align: left;
