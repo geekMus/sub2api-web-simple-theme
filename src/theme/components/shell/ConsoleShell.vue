@@ -619,7 +619,16 @@ function prefetchRailRoutesOnIdle(): void {
     preloadRouteView(targets[index])
     window.setTimeout(() => idle(() => step(index + 1)), 120)
   }
-  idle(() => step(0))
+  /**
+   * 等 load 之后再开始预取。
+   *
+   * idle 在首屏还在加载时就会触发，十几个路由 chunk 会和首屏的 LCP 抢带宽与主线程：
+   * Lighthouse 在 /usage 冷加载上统计到 /keys 的 chunk 被白拉 25KB、脚本传输 927KB。
+   * 预取本来就是「白拿的提前量」，先让首屏画完再逐个来。
+   */
+  const start = (): void => { idle(() => step(0)) }
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { once: true })
 }
 
 async function signOut() {

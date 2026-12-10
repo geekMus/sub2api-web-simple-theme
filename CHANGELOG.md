@@ -30,6 +30,9 @@
 
 ### 修复
 
+- 侧栏各页的空闲预取在首屏还没加载完就开始了：十几个路由 chunk 与 LCP 抢带宽/主线程
+  （Lighthouse 在「使用记录」冷加载上统计到 /keys 的 chunk 被白拉 25KB）。改为等
+  `window` 的 `load` 之后再逐个预取。
 - 登录页不再下载图表运行时：`useChartFeedbackSync`（全局图表 tooltip 收口）原来静态
   import 了 `echarts/core`，把整个图表库拉进入口依赖图 —— 实测登录页要下 253KB（gzip）
   的 echarts，而它一个图表都没有。现在只有 DOM 里真的出现图表时才按需 import，
