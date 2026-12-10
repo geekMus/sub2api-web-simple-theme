@@ -39,7 +39,7 @@
 /* 表头：吸顶 + 极小号大写，弱化成结构而非内容 */
 .ulog__th {
   position: sticky;
-  top: 0;
+  top: var(--cc-desktop-top, 0px);
   z-index: 2;
   padding: 10px 14px;
   text-align: left;
@@ -53,6 +53,9 @@
   border-bottom: 1px solid var(--st-line);
 }
 .ulog__th--cost { text-align: right; }
+
+/* 左侧固定的时间表头要压过其余会横向滚进它位置的表头单元格。 */
+.ulog__th.st-pin-start { z-index: 4; }
 
 /* 单元格内「内容 + 明细入口」：入口靠右、垂直居中，不撑高行高 */
 .ulog__cell-with-info {
