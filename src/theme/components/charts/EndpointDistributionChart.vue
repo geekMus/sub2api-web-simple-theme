@@ -16,7 +16,7 @@
         <VChart
           class="distribution-echart"
           :option="donutOption"
-          autoresize
+          :autoresize="CHART_AUTORESIZE"
           role="img"
           :aria-label="title || t('usage.endpointDistribution')"
         />
@@ -77,6 +77,7 @@ import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
+import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'

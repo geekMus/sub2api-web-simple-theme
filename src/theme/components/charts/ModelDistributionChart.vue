@@ -32,7 +32,7 @@
         <VChart
           class="distribution-echart"
           :option="doughnutOption"
-          autoresize
+          :autoresize="CHART_AUTORESIZE"
           role="img"
           :aria-label="t('admin.dashboard.modelDistribution')"
         />
@@ -137,7 +137,7 @@
         <VChart
           class="distribution-echart"
           :option="rankingDoughnutOption"
-          autoresize
+          :autoresize="CHART_AUTORESIZE"
           role="img"
           :aria-label="t('admin.dashboard.spendingRankingTitle')"
         />
@@ -205,6 +205,7 @@ import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
+import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { use as useECharts } from 'echarts/core'
 import { sideTooltipPosition } from './positionTooltip'
 import { createSeriesColorMap } from './seriesColors'

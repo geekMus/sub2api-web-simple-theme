@@ -46,7 +46,7 @@
         class="h-[280px] sm:h-[300px]"
         @wheel="onChartWheel"
       >
-        <VChart class="w-full h-full" :option="chartOption" autoresize role="img" :aria-label="t('channelMonitorV2.chart.title')" />
+        <VChart class="w-full h-full" :option="chartOption" :autoresize="CHART_AUTORESIZE" role="img" :aria-label="t('channelMonitorV2.chart.title')" />
       </div>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <EmptyState
@@ -62,6 +62,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { use as useECharts } from 'echarts/core'
+import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'

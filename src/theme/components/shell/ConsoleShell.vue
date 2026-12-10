@@ -588,16 +588,15 @@ onBeforeUnmount(() => {
   --cc-top-block-height: 46px;
   --cc-rail-width: 236px;
   /**
-   * 侧栏收起/展开不做布局动画。
+   * 侧栏收起/展开的过渡时长。
    *
-   * 侧栏宽度一过渡，内容区宽度每帧都在变，使用记录页的图表（ECharts autoresize
-   * 走 ResizeObserver）和表格会跟着逐帧重排——实测单次切换产生 50–70ms 长任务，
-   * 表现就是「切到使用记录后收放侧边栏很卡」。把布局变化收敛到一帧后长任务消失。
-   *
-   * 图标、文字、主题切换仍各自保留 opacity / transform 的短过渡（非布局属性，
-   * 走合成器，不触发重排），所以观感不突兀。
+   * 宽度过渡期间内容区宽度每帧都在变，图表会跟着重排——使用记录页有 4 个图表，
+   * 一次切换曾经产生 50~70ms 长任务（掉帧）。解决办法不是砍动画，而是把图表的
+   * 重算推迟到动画结束：所有 VChart 统一用 CHART_AUTORESIZE（见
+   * src/theme/utils/chartAutoresize.ts），节流值取「本时长 + 余量」。
+   * 改这个值时要同步改那里。
    */
-  --cc-rail-duration: 0ms;
+  --cc-rail-duration: 360ms;
   --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
