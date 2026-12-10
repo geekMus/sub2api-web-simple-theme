@@ -73,6 +73,7 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
+          EVENTS: ${{ github.event_name }}
           CHECKOUT: ${{ steps.checkout.outcome }}
           SYNC: ${{ steps.sync.outcome }}
           SYNC_RESULT: ${{ steps.sync.outputs.changed }}
@@ -82,6 +83,7 @@ jobs:
             echo "## 合并后同步 main 到 dev"
             echo
             echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **触发事件：** ${EVENTS:-未知}"
             echo "- **代码检出：** ${CHECKOUT}"
             echo "- **同步执行：** ${SYNC}"
             if [[ "${SYNC_RESULT}" == "true" ]]; then
