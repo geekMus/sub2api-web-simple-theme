@@ -78,6 +78,7 @@ import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
+import { CHART_ENTRANCE_ANIMATION } from '@/theme/utils/chartAnimation'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
@@ -235,6 +236,8 @@ const donutOption = computed(() => {
   const asCost = false
   return {
     animation: !themeUpdating.value,
+    // 入场直接出图、更新保留 300ms 过渡（原因见 src/theme/utils/chartAnimation.ts）
+    ...CHART_ENTRANCE_ANIMATION,
     tooltip: {
       trigger: 'item',
       triggerOn: 'mousemove|click',
