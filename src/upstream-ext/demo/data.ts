@@ -403,8 +403,57 @@ export function makeUsageLogs(): UsageLog[] {
   return logs
 }
 
-/** 由用量记录聚合出趋势（按天） */
-export function aggregateTrend(logs: UsageLog[]): TrendDataPoint[] {
+/**
+ * 把一条用量记录归到某个小时桶：date 用 "YYYY-MM-DD HH:00"，与真实后端一致。
+ *
+ * 用**本地时间**而不是直接截 ISO 串：后端返回的就是本地小时
+ * （实测种子数据本地 12:56 的调用对应 "2026-12-08 12:00"），
+ * 截 ISO 串会得到 UTC 小时，东八区下会整体偏 8 小时。
+ */
+function hourKey(createdAt: string): string {
+  const d = new Date(createdAt)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':00'
+}
+
+/**
+ * 由用量记录聚合出趋势。
+ *
+ * - granularity='day'（默认）：固定 7 天窗口，空天也保留 —— 7 天趋势图需要连续刻度。
+ * - granularity='hour'：只输出有数据的小时，和真实后端一致（后端对无数据的桶不返回点）。
+ */
+export function aggregateTrend(logs: UsageLog[], granularity: 'day' | 'hour' = 'day'): TrendDataPoint[] {
+  if (granularity === 'hour') {
+    const byHour = new Map<string, TrendDataPoint>()
+    for (const log of logs) {
+      const key = hourKey(log.created_at)
+      let row = byHour.get(key)
+      if (!row) {
+        row = {
+          date: key,
+          requests: 0,
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_creation_tokens: 0,
+          cache_read_tokens: 0,
+          total_tokens: 0,
+          cost: 0,
+          actual_cost: 0,
+        }
+        byHour.set(key, row)
+      }
+      row.requests += 1
+      row.input_tokens += log.input_tokens
+      row.output_tokens += log.output_tokens
+      row.cache_creation_tokens += log.cache_creation_tokens
+      row.cache_read_tokens += log.cache_read_tokens
+      row.total_tokens += log.input_tokens + log.output_tokens + log.cache_creation_tokens + log.cache_read_tokens
+      row.cost = Number((row.cost + log.total_cost).toFixed(6))
+      row.actual_cost = Number((row.actual_cost + log.actual_cost).toFixed(6))
+    }
+    return [...byHour.values()].sort((a, b) => a.date.localeCompare(b.date))
+  }
+
   const byDate = new Map<string, TrendDataPoint>()
   for (let day = 6; day >= 0; day -= 1) {
     const date = ymd(day)

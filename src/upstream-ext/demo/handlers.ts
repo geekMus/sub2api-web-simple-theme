@@ -13,6 +13,7 @@
  *     输错时返回 400 并把错误显示在登录框上，与真实站点行为一致。
  */
 import type { ApiKey, User, UserAnnouncement, UserSubscription } from '@/types'
+import { BILLING_MODE_TOKEN } from '@/utils/billingMode'
 import { DemoHttpError, type DemoRequest } from './adapter'
 import {
   DEMO_EMAIL,
@@ -102,6 +103,11 @@ function authResponse() {
 }
 
 /** 日期过滤：把 usageLogs 按 start_date / end_date 收窄 */
+/** 请求里的粒度参数：只认 'hour'，其余一律按天。 */
+function granularityOf(params: Record<string, unknown>): 'day' | 'hour' {
+  return str(params.granularity) === 'hour' ? 'hour' : 'day'
+}
+
 function filterLogsByDate(params: Record<string, unknown>) {
   const start = str(params.start_date)
   const end = str(params.end_date)
@@ -156,7 +162,9 @@ function modelPlaza() {
         name: m.name,
         platform: m.platform,
         pricing: {
-          billing_mode: 'per_token',
+          // 必须用 BILLING_MODE_TOKEN（'token'）：模型广场按它筛选计费方式与价格档，
+          // 写成 'per_token' 不在允许列表里，价格会被整段丢弃、卡片显示「未配置定价」。
+          billing_mode: BILLING_MODE_TOKEN,
           input_price: m.input / 1_000_000,
           output_price: m.output / 1_000_000,
           cache_write_price: (m.input / 1_000_000) * 1.25,
@@ -746,7 +754,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
   if (p === '/usage/dashboard/trend') {
     const logs = filterLogsByDate(params)
     return {
-      trend: aggregateTrend(logs),
+      trend: aggregateTrend(logs, granularityOf(params)),
       start_date: str(params.start_date, ymd(6)),
       end_date: str(params.end_date, ymd(0)),
       granularity: str(params.granularity, 'day'),
@@ -767,7 +775,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
       start_date: str(params.start_date, ymd(6)),
       end_date: str(params.end_date, ymd(0)),
       granularity: str(params.granularity, 'day'),
-      trend: aggregateTrend(logs),
+      trend: aggregateTrend(logs, granularityOf(params)),
       models: aggregateModels(logs),
       groups: aggregateGroups(logs),
     }
