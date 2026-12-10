@@ -7,7 +7,7 @@
           <span v-if="railVersion" class="cc__rail-version st-num" :title="railVersion" :aria-hidden="railCollapsed">{{ railVersion }}</span>
         </div>
 
-        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')">
+        <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
           <span ref="railSliderEl" class="cc__rail-slider" aria-hidden="true"></span>
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
             <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
@@ -134,7 +134,7 @@
           </div>
           <transition name="cc-drawer">
             <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
-              <nav ref="drawerLinksEl" class="cc__drawer-links" :aria-label="c('console.navigation')">
+              <nav ref="drawerLinksEl" class="cc__drawer-links" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
                 <span ref="drawerSliderEl" class="cc__drawer-slider" aria-hidden="true"></span>
                 <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
                   <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
@@ -555,6 +555,36 @@ function preloadRouteView(to: string): void {
     /* 预加载失败不影响导航，路由守卫自己会拉 chunk */
   }
 }
+
+/**
+ * 侧栏/抽屉导航：先把胶囊的起点画出去，再发起路由切换。
+ *
+ * 点击时路由解析、目标页挂载（使用记录还要初始化 4 张图表）都排在同一个任务里，
+ * 浏览器要等这个任务跑完才有机会绘制 —— 胶囊的 transform 过渡也才在这时移交给合成器。
+ * 表现出来就是「菜单文字先变色 → 内容先到 → 胶囊才滑」，快速连点时更像硬切。
+ *
+ * 这里沿用 UsageView 取数那套「rAF 排在绘制前、setTimeout 排在绘制后」：
+ * 先让这一帧把胶囊起点提交掉，再 push 路由，重活就落在动画后面跑。
+ * 用捕获阶段拦 router-link 的点击（defaultPrevented 后 RouterLink 自己会跳过），
+ * 中键 / 组合键 / 新标签页照旧交给浏览器。
+ */
+function onNavCapture(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const anchor = (event.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+  if (!anchor || (anchor.target && anchor.target !== '_self')) return
+  const to = anchor.getAttribute('href') ?? ''
+  if (!to.startsWith('/')) return
+  // 点到当前项：交给 RouterLink 自己处理（等价于原地导航），不做推迟
+  if (isActive(to)) return
+  const target = railLinks.value.find((item) => to === item.to || to.startsWith(item.to + '/'))
+  event.preventDefault()
+  if (target) pendingTo.value = target.to
+  requestAnimationFrame(() => {
+    window.setTimeout(() => { void router.push(to) }, 0)
+  })
+}
+
 function preloadRouteFromEvent(to: string): void {
   preloadRouteView(to)
 }
