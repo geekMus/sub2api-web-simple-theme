@@ -5,10 +5,9 @@
         type="button"
         class="ulog-info"
         :aria-label="t('usage.costDetails')"
-        @mouseenter="show"
-        @mouseleave="hideSoon"
-        @focus="show"
-        @blur="hideSoon"
+        @mouseenter="showOnHover"
+        @mouseleave="hideOnHover"
+        @blur="hideOnHover"
       >
         <Icon name="infoCircle" size="xs" :stroke-width="3" aria-hidden="true" />
       </button>
@@ -99,6 +98,27 @@ function hideSoon() {
     open.value = false
     hideTimer = null
   }, 120)
+}
+
+/**
+ * 触摸设备没有真正的 hover：移动端点一次会先合成 mouseenter + focus，再派发 click。
+ * 若在 hover / focus 里就把面板打开，紧接着 click 又被 trigger 切换掉 ——
+ * 第一次点击只会闪一下、要再点一次才显示（实测事件序列就是
+ * mouseenter…focus…click，点两次才 open）。
+ * 所以只在真正支持 hover 的设备上接 hover 与失焦收起；
+ * 键盘用户按 Enter / Space 走的是 click，依然能打开。
+ */
+const hoverCapable =
+  typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+    ? true
+    : window.matchMedia('(hover: hover)').matches
+
+function showOnHover(): void {
+  if (hoverCapable) show()
+}
+
+function hideOnHover(): void {
+  if (hoverCapable) hideSoon()
 }
 onBeforeUnmount(cancelHide)
 
