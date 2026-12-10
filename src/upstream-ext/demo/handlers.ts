@@ -25,6 +25,7 @@ import {
   aggregateTrend,
   buildUsageStats,
   makeAnnouncements,
+  makeErrorRequests,
   makeKeys,
   makeSubscriptionProgress,
   makeSubscriptions,
@@ -39,6 +40,7 @@ interface DemoState {
   user: User
   keys: ApiKey[]
   usageLogs: ReturnType<typeof makeUsageLogs>
+  errorRequests: ReturnType<typeof makeErrorRequests>
   announcements: UserAnnouncement[]
   readAnnouncementIds: Set<number>
   subscriptions: UserSubscription[]
@@ -50,6 +52,7 @@ const state: DemoState = {
   user: makeUser(),
   keys: makeKeys(),
   usageLogs: makeUsageLogs(),
+  errorRequests: makeErrorRequests(),
   announcements: makeAnnouncements(),
   // 已读状态从 localStorage 恢复：刷新后「演示站说明」不再重复弹出
   readAnnouncementIds: makeReadAnnouncementIds(),
@@ -120,6 +123,62 @@ function filterLogsByDate(params: Record<string, unknown>) {
     if (apiKeyId !== null && apiKeyId > 0 && log.api_key_id !== apiKeyId) return false
     if (model && log.model !== model) return false
     return true
+  })
+}
+
+/** 排序方向：缺省按倒序，与用户端列表默认一致。 */
+function sortOrderOf(params: Record<string, unknown>): 'asc' | 'desc' {
+  return str(params.sort_order) === 'asc' ? 'asc' : 'desc'
+}
+
+/** 用量明细排序：页面上的「时间」列头会传 sort_by=created_at / sort_order。 */
+function sortUsageLogs(logs: ReturnType<typeof makeUsageLogs>, params: Record<string, unknown>) {
+  const sortBy = str(params.sort_by, 'created_at')
+  const order = sortOrderOf(params)
+  const keyOf = (log: (typeof logs)[number]) => sortBy === 'model' ? log.model : log.created_at
+  return [...logs].sort((a, b) => {
+    const av = keyOf(a)
+    const bv = keyOf(b)
+    const diff = typeof av === 'number' && typeof bv === 'number'
+      ? av - bv
+      : String(av).localeCompare(String(bv))
+    return order === 'asc' ? diff : -diff
+  })
+}
+
+/** 错误请求筛选：对齐 /usage/errors 的常用查询参数。 */
+function filterErrorRequests(params: Record<string, unknown>) {
+  const start = str(params.start_date)
+  const end = str(params.end_date)
+  const apiKeyId = params.api_key_id === undefined || params.api_key_id === null ? null : num(params.api_key_id, -1)
+  const model = str(params.model).toLowerCase()
+  const category = str(params.category)
+  const statusCode = params.status_code === undefined || params.status_code === null ? null : num(params.status_code, -1)
+  return state.errorRequests.filter((row) => {
+    const date = row.created_at.slice(0, 10)
+    if (start && date < start) return false
+    if (end && date > end) return false
+    if (apiKeyId !== null && apiKeyId > 0 && row.api_key_id !== apiKeyId) return false
+    if (model && !row.model.toLowerCase().includes(model)) return false
+    if (category && row.category !== category) return false
+    if (statusCode !== null && statusCode > 0 && row.status_code !== statusCode) return false
+    return true
+  })
+}
+
+/** 错误请求排序：列头支持 model / status_code / created_at。 */
+function sortErrorRequests(rows: ReturnType<typeof makeErrorRequests>, params: Record<string, unknown>) {
+  const sortBy = str(params.sort_by, 'created_at')
+  const order = sortOrderOf(params)
+  const keyOf = (row: (typeof rows)[number]) =>
+    sortBy === 'model' ? row.model : sortBy === 'status_code' || sortBy === 'status' ? row.status_code : row.created_at
+  return [...rows].sort((a, b) => {
+    const av = keyOf(a)
+    const bv = keyOf(b)
+    const diff = typeof av === 'number' && typeof bv === 'number'
+      ? av - bv
+      : String(av).localeCompare(String(bv))
+    return order === 'asc' ? diff : -diff
   })
 }
 
@@ -703,7 +762,7 @@ export function handleDemoRequest(request: DemoRequest): unknown {
 
   // ==================== 用量 ====================
   if (p === '/usage' && method === 'GET') {
-    const logs = filterLogsByDate(params)
+    const logs = sortUsageLogs(filterLogsByDate(params), params)
     const page = Math.max(1, num(params.page, 1))
     const pageSize = Math.max(1, num(params.page_size, 20))
     return paginate(clone(logs), page, pageSize)
@@ -795,8 +854,16 @@ export function handleDemoRequest(request: DemoRequest): unknown {
     }
     return { stats }
   }
-  if (p === '/usage/errors') {
-    return paginate([], Math.max(1, num(params.page, 1)), Math.max(1, num(params.page_size, 20)))
+  if (p === '/usage/errors' && method === 'GET') {
+    const rows = sortErrorRequests(filterErrorRequests(params), params)
+    return paginate(clone(rows), Math.max(1, num(params.page, 1)), Math.max(1, num(params.page_size, 20)))
+  }
+  const errorDetail = /^\/usage\/errors\/(\d+)$/.exec(p)
+  if (errorDetail && method === 'GET') {
+    const id = Number(errorDetail[1])
+    const row = state.errorRequests.find((item) => item.id === id)
+    if (!row) throw new DemoHttpError(404, '错误记录不存在（演示数据）', 'NOT_FOUND')
+    return clone(row)
   }
   const usageDetail = /^\/usage\/(\d+)$/.exec(p)
   if (usageDetail) {
