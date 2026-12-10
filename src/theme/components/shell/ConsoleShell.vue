@@ -400,7 +400,7 @@ const railSliderStyle = computed(() => ({
   height: `${railSlider.value.h}px`,
   opacity: railSlider.value.ready ? 1 : 0,
 }))
-async function syncRailSlider() {
+async function syncRailSlider(force = false) {
   await nextTick()
   const nav = railNavEl.value
   const el = railSliderTarget.value ? railItemEls.get(railSliderTarget.value) : undefined
@@ -414,9 +414,10 @@ async function syncRailSlider() {
   }
   // 点击缩放只改变视觉尺寸，定位使用稳定的布局尺寸。
   const to = { y: el.offsetTop, h: el.offsetHeight }
-  if (railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
+  if (!force && railSlider.value.ready && railSlider.value.y === to.y && railSlider.value.h === to.h) return
   const slider = railSliderEl.value
-  const fromY = railSlider.value.ready && slider && !railLayoutAnimating
+  // force 是收尾兜底：直接落到目标位置，不再播放跟随动画
+  const fromY = !force && railSlider.value.ready && slider && !railLayoutAnimating
     ? slider.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
     : null
   railSliderAnimation?.cancel()
@@ -430,7 +431,23 @@ async function syncRailSlider() {
     )
   }
 }
-watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], syncRailSlider, { immediate: true })
+/** 会影响菜单纵向位置或尺寸的过渡属性；颜色一类不影响定位，忽略即可。 */
+const RAIL_LAYOUT_TRANSITION = /height|gap|padding|margin|width/
+
+/**
+ * 过渡真正结束时再强制对齐一次。
+ *
+ * 逐帧跟随窗口按 --cc-rail-duration 计时，但过渡的实际结束时刻会受合成与帧调度影响，
+ * 未必与这个计时完全一致；差一点点就是滑块停在过渡中途、表现为纵向偏移。
+ * 这里用 transitionend 兜底，不依赖任何时长常数。
+ */
+function onRailLayoutTransitionEnd(event: TransitionEvent): void {
+  if (railLayoutAnimating) return
+  if (!RAIL_LAYOUT_TRANSITION.test(event.propertyName)) return
+  void syncRailSlider(true)
+}
+
+watch([railSliderTarget, railCollapsed, isDesktop, () => railLinks.value.length], () => { void syncRailSlider() }, { immediate: true })
 
 // 标题和间距一起收起时，滑块逐帧贴合真实菜单位置。
 watch(railCollapsed, () => {
@@ -449,6 +466,8 @@ watch(railCollapsed, () => {
     else {
       railLayoutAnimating = false
       railLayoutFrame = 0
+      // 计时窗口到期时过渡可能还差最后一点：补一次强制对齐，避免滑块停在半路（纵向偏移）
+      void syncRailSlider(true)
     }
   }
   railLayoutFrame = requestAnimationFrame(followLayout)
@@ -628,8 +647,12 @@ onMounted(() => {
   }
   document.addEventListener('click', closeDrawerOnOutside, true)
   document.addEventListener('keydown', closeDrawerOnEsc)
-  window.addEventListener('resize', syncRailSlider)
+  window.addEventListener('resize', onRailResize)
+  railNavEl.value?.addEventListener('transitionend', onRailLayoutTransitionEnd)
 })
+function onRailResize(): void {
+  void syncRailSlider()
+}
 function syncRailDesktop(e?: MediaQueryListEvent) {
   isDesktop.value = e ? e.matches : !!railMq?.matches
 }
@@ -640,6 +663,8 @@ onBeforeUnmount(() => {
   railSliderAnimation = null
   toastAlignObserver?.disconnect()
   toastAlignObserver = null
+  railNavEl.value?.removeEventListener('transitionend', onRailLayoutTransitionEnd)
+  window.removeEventListener('resize', onRailResize)
   window.removeEventListener('resize', syncTopGeometry)
   window.removeEventListener('scroll', syncTopScroll)
   window.removeEventListener('pageshow', syncTopScroll)
@@ -653,8 +678,6 @@ onBeforeUnmount(() => {
   railMq = null
   document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeDrawerOnEsc)
-  window.removeEventListener('resize', syncRailSlider)
-
 })
 </script>
 
@@ -924,7 +947,8 @@ onBeforeUnmount(() => {
   background: var(--st-brand-soft);
   pointer-events: none;
   transition: opacity 200ms var(--st-ease);
-  will-change: transform, height;
+  /* 不写 will-change：它会让滑块长期保留独立合成层，收起/展开后偶发层偏移（表现为纵向错位）。
+     380ms 的跟手动画由浏览器自行提升图层即可。 */
 }
 .cc__rail-slider::before {
   content: '';
