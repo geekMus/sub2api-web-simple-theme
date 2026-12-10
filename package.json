@@ -14,13 +14,9 @@
     "bun": ">=1.3"
   },
   "scripts": {
-    "dev": "bun scripts/devstack/run.ts --backend-only",
-    "server": "vite",
-    "server:demo": "VITE_DEMO=1 vite",
-    "dev:web": "vite",
-    "dev:backend": "bun scripts/devstack/run.ts --backend-only",
+    "dev": "vite",
     "dev:demo": "VITE_DEMO=1 vite",
-    "dev:reset": "bun scripts/dev/dev-reset.ts",
+    "server": "bun scripts/devstack/run.ts",
     "devstack": "bun scripts/devstack/index.ts",
     "devstack:status": "bun scripts/devstack/index.ts status",
     "devstack:stop": "bun scripts/devstack/index.ts stop",

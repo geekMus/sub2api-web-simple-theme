@@ -123,7 +123,7 @@ curl -s -X POST http://127.0.0.1:8891/api/v1/auth/login \
 把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.ts` 会读。
 
 如果浏览器还停在旧前端，先核对当前启动输出里的地址。完整开发栈用 Ctrl+C 结束原会话，再运行 `bun run dev`。
-独立前端可用 `bun run dev:reset --port <实际端口>` 重启该会话。
+前端直接重启 `bun run dev` 即可。
 
 ### 单页截图
 

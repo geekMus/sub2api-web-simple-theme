@@ -15,14 +15,14 @@
 git clone git@github.com:geekMus/sub2api-web-simple-theme.git
 cd sub2api-web-simple-theme
 bun install
-bun run dev      # 终端 1：后端栈
-bun run server   # 终端 2：前端
+bun run dev      # 终端 1：前端
+bun run server   # 终端 2：后端栈
 ```
 
-前后端是两个独立命令，各开一个终端。首次 `bun run dev` 会自动下载开发栈组件
+前后端是两个独立命令，各开一个终端。首次 `bun run server` 会自动下载开发栈组件
 （PostgreSQL、Redis、后端二进制）并创建开发账号，细节见 [DEVSTACK.md](./DEVSTACK.md)。
 
-不想起后端、只看界面时用 `bun run server:demo`。
+不想起后端、只看界面时用 `bun run dev:demo`。
 
 ---
 
@@ -34,19 +34,18 @@ bun run server   # 终端 2：前端
 
 | 命令 | 作用 |
 | --- | --- |
-| `bun run dev` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
-| `bun run server` | 前端：标准 Vite dev server（localhost:3000），代理到 `dev` 起的后端 |
-| `bun run server:demo` | 前端 + 浏览器内存演示数据，**不需要后端** |
+| `bun run dev` | 前端：标准 Vite dev server（localhost:3000），代理到后端 |
+| `bun run dev:demo` | 前端 + 浏览器内存演示数据，**不需要后端** |
+| `bun run server` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
 
-`server` 是原生 `vite` 命令，热更新、插件、配置全部走 Vite 标准链路，没有任何自定义包装。
-它通过 `VITE_DEV_PROXY_TARGET` 找后端，默认 `http://127.0.0.1:8891`，与 `dev` 的端口一致。
+`dev` 是原生 `vite` 命令，热更新、插件、配置全部走 Vite 标准链路，没有任何自定义包装。
+它通过 `VITE_DEV_PROXY_TARGET` 找后端，默认 `http://127.0.0.1:8891`，与 `server` 的端口一致。
 
-`dev` 未启动时 `server` 仍可运行，只是接口请求会失败。
+`server` 未启动时 `dev` 仍可运行，只是接口请求会失败。
 
 端口被占用时前端自动顺延，以启动输出为准；固定端口（后端 8891）被占用则直接失败。
 详见 [DEVSTACK.md](./DEVSTACK.md#地址与端口)。
 
-其余兼容命令：`dev:web`（等同 `server`）、`dev:backend`（等同 `dev`）、`dev:demo`（等同 `server:demo`）、`dev:reset`（重启独立前端会话）。
 
 ### 开发栈维护
 

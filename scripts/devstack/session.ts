@@ -65,8 +65,8 @@ export async function openSession(name: string, onStop?: () => void): Promise<()
       })
     })
 
-  const label = name === 'stack' ? '后端开发栈' : '独立前端（' + name.replace(/^frontend:/, '') + ' 端口）'
-  const stopHint = name === 'stack' ? 'bun run devstack:stop' : 'bun run dev:reset --port ' + name.replace(/^frontend:/, '')
+  const label = '后端开发栈'
+  const stopHint = 'bun run devstack:stop'
 
   try {
     try {
