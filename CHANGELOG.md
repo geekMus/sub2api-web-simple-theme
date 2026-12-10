@@ -32,6 +32,9 @@
 
 ### 修复
 
+- 渠道状态的趋势图：全局图表收口按 `.monitor-chart__echart` 找容器，但这个类名在组件里
+  从来没出现过 —— 该页的 tooltip 与高亮不会随滚动/点外部收起。容器补上这个类名后
+  选择器能命中（实测 /monitor v2 折线图 `.monitor-chart__echart`=1、`.echarts-host`=1）。
 - 侧栏各页的空闲预取在首屏还没加载完就开始了：十几个路由 chunk 与 LCP 抢带宽/主线程
   （Lighthouse 在「使用记录」冷加载上统计到 /keys 的 chunk 被白拉 25KB）。改为等
   `window` 的 `load` 之后再逐个预取。
