@@ -414,14 +414,24 @@ function placeSliderOn(
     return
   }
   const transform = 'translateY(' + el.offsetTop + 'px)'
+  const height = el.offsetHeight + 'px'
   if (!state.placed) {
     state.placed = true
     slider.style.transition = 'none'
-    slider.style.height = el.offsetHeight + 'px'
+    slider.style.height = height
     slider.style.transform = transform
     requestAnimationFrame(() => { slider.style.transition = '' })
   } else {
-    slider.style.height = el.offsetHeight + 'px'
+    /**
+     * 只写目标，不做「读当前值再钉住」。
+     *
+     * 试过：改目标前先 getComputedStyle(slider).transform 读当前可见位置、
+     * 以 transition:none 写回再过渡。逐条 style 写入日志显示这个读到的值在
+     * 可合成过渡期间会明显滞后于用户看到的位置（实测差 44~57px），钉住等于把
+     * 胶囊瞬移到错误位置，反而制造「一帧到位」（生产 2/5，不钉住 1/5）。
+     * 浏览器重定向 CSS transition 用的是它自己那份当前值，比主线程读到的准。
+     */
+    slider.style.height = height
     slider.style.transform = transform
   }
   slider.style.opacity = '1'
