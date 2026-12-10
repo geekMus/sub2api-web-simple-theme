@@ -382,7 +382,7 @@ export async function runStack({ setup = false, force = false, showBackendLogs =
             quiet('  ' + label + '  停止失败：' + message)
           }
         }
-        // 四个服务**全部并发**停。vite 的 stop 走 IPC 让 worker 自己 server.close()，
+        // 四个服务**全部并发**停，彼此独立。
         // 不需要等后端；后端 / Redis / PostgreSQL 彼此独立。
         const all: Array<Promise<void>> = []
 

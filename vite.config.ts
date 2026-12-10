@@ -153,7 +153,8 @@ export default defineConfig(() => {
   const publicEnv = Object.entries(env).filter(([key, value]) =>
     value !== undefined && key.startsWith('VITE_') && !key.startsWith('VITE_DEV_SESSION_'),
   )
-  // 兜底与 scripts/devstack/paths.ts 的 PORTS.backend 保持一致；bun dev 会经 VITE_DEV_PROXY_TARGET 注入实际端口。
+  // 兜底与 scripts/devstack/paths.ts 的 PORTS.backend 保持一致。
+  // `bun dev` 是纯 vite 命令，不加载 paths.ts，走这里的兜底；指向别处时在 .env 设 VITE_DEV_PROXY_TARGET。
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:8891'
   const devPort = 3000
 

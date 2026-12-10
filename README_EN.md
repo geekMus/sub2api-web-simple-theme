@@ -64,7 +64,7 @@ Follows the system theme by default (light when the system is light); you can al
 
 ## Quick start
 
-Requires **Bun 1.3+**; the frontend also needs **Node.js 22.18+** on `PATH` (Vite's child process runs on it).
+Requires **Bun 1.3+**; the frontend also needs **Node.js 22.18+** on `PATH` (Vite's runtime).
 
 ```bash
 bun install
@@ -73,7 +73,7 @@ bun run server   # terminal 2: backend stack
 ```
 
 Frontend at http://localhost:3000 , backend at http://127.0.0.1:8891 .
-The first start downloads the dev-stack components (PostgreSQL, Redis, backend binary) and creates dev accounts:
+The first `server` start downloads the dev-stack components (PostgreSQL, Redis, backend binary) and creates dev accounts:
 
 | Role | Email | Password | Scope |
 | --- | --- | --- | --- |

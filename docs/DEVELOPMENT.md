@@ -9,7 +9,7 @@
 | 需要 | 版本 | 用途 |
 | --- | --- | --- |
 | Bun | **1.3+** | 包管理与脚本运行时 |
-| Node.js | **22.18+**（在 PATH 里） | Vite 子进程；`vite-plugin-checker` 在 Node 下是官方验证链路 |
+| Node.js | **22.18+**（在 PATH 里） | Vite 运行环境；`vite-plugin-checker` 在 Node 下是官方验证链路 |
 
 ```bash
 git clone git@github.com:geekMus/sub2api-web-simple-theme.git
@@ -39,13 +39,13 @@ bun run server   # 终端 2：后端栈
 | `bun run server` | 后端栈：PostgreSQL + Redis + 后端（127.0.0.1:8891） |
 
 `dev` 是原生 `vite` 命令，热更新、插件、配置全部走 Vite 标准链路，没有任何自定义包装。
-它通过 `VITE_DEV_PROXY_TARGET` 找后端，默认 `http://127.0.0.1:8891`，与 `server` 的端口一致。
+代理目标由 `vite.config.ts` 兜底为 `http://127.0.0.1:8891`（即 `server` 的后端端口），
+需要指向别处时在 `.env` 设 `VITE_DEV_PROXY_TARGET`。
 
 `server` 未启动时 `dev` 仍可运行，只是接口请求会失败。
 
 端口被占用时前端自动顺延，以启动输出为准；固定端口（后端 8891）被占用则直接失败。
 详见 [DEVSTACK.md](./DEVSTACK.md#地址与端口)。
-
 
 ### 开发栈维护
 

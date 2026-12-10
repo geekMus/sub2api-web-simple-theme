@@ -15,16 +15,20 @@
 
 由 `tailwind.config.js` 定义，值全部指向 `--st-*` CSS 变量，自动跟随亮/暗主题与强调色。
 
-| 用途 | 类名 |
-| --- | --- |
-| 正文色 / 次级 / 三级 / 极淡 | `text-ui` / `text-ui-2` / `text-ui-3` / `text-ui-faint` |
-| 页面底色 / 柔和底 / 下沉底 / 浮起底 | `bg-ui-bg` / `bg-ui-soft` / `bg-ui-sink` / `bg-ui-elev` |
-| 描边 | `border-line` / `border-line-2` |
-| 品牌色 | `text-brand-text` / `bg-brand` / `bg-brand-soft` / `border-brand-line` |
-| 语义色 | `text-ok|warn|danger` / `bg-ok|warn|danger-soft` |
-| 圆角 | `rounded-st-xs` … `rounded-st-xl` |
-| 阴影 | `shadow-st-1` … `shadow-st-3` |
-| 动效 | `duration-st` / `duration-st-fast` / `ease-st-ease` |
+| 用途 | 类名 | 使用量 |
+| --- | --- | --- |
+| 正文色 / 次级 / 三级 | `text-ui` / `text-ui-2` / `text-ui-3` | 285 / 168 / 50 |
+| 页面底 / 柔和底 / 下沉底 | `bg-ui-bg` / `bg-ui-soft` / `bg-ui-sink` | 40 / 61 / 16 |
+| 描边 | `border-line` / `border-line-2` | 73 / 20 |
+| 品牌色 | `text-brand-text` / `bg-brand` / `bg-brand-soft` | 68 / 44 / 36 |
+| 语义色 | `text-ok` / `text-warn` / `text-danger` | 31 / 28 / 25 |
+| 语义底色 | `bg-ok-soft` / `bg-warn-soft` / `bg-danger-soft` | 21 / 17 / 16 |
+
+以下令牌已在 `tailwind.config.js` 定义，但源码中尚未使用（Tailwind 按需生成，因此产物里没有这些类）：
+`text-ui-faint`、`bg-ui-elev`、`rounded-st-xs` … `rounded-st-xl`、`shadow-st-1` … `shadow-st-3`、
+`duration-st`、`duration-st-fast`、`ease-st-ease`、`border-brand-line`。
+
+圆角与阴影目前仍写在原生 CSS 里（`--st-r-*` / `--st-shadow-*` 直接取值），因此对应工具类暂无调用方。
 
 **禁止使用 Tailwind 默认色板**（`gray-*`、`slate-*`、`blue-*`、`dark-*`、`primary-*` 等）。它们不跟随主题，切换强调色时会明显错色。
 

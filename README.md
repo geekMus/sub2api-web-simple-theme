@@ -61,7 +61,7 @@
 
 ## 快速开始
 
-需要 **Bun 1.3+**；前端还需要 PATH 中有 **Node.js 22.18+**（Vite 子进程用它跑）。
+需要 **Bun 1.3+**；前端还需要 PATH 中有 **Node.js 22.18+**（Vite 运行环境）。
 
 ```bash
 bun install
@@ -70,7 +70,7 @@ bun run server   # 终端 2：后端栈
 ```
 
 前端 http://localhost:3000 ，后端 http://127.0.0.1:8891 。
-首次启动会自动下载开发栈组件（PostgreSQL、Redis、后端二进制）并创建开发账号：
+`server` 首次启动会自动下载开发栈组件（PostgreSQL、Redis、后端二进制）并创建开发账号：
 
 | 角色 | 邮箱 | 密码 | 界面 |
 | --- | --- | --- | --- |

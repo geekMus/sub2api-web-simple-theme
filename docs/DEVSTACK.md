@@ -43,7 +43,7 @@
 
 ```bash
 bun run devstack:reset
-bun run dev
+bun run server
 ```
 
 ## 安装向导（不自动建号）
@@ -52,7 +52,7 @@ bun run dev
 
 ```bash
 bun run devstack:reset
-bun run dev
+bun run server
 ```
 
 后端首次启动时进入安装向导，不创建任何账号。向导必须从后端端口打开：http://127.0.0.1:8891/setup。数据库参数：
@@ -113,7 +113,7 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 日志文件：
 
 - `dev-start.log`：完整开发栈会话
-- `dev-frontend-<PID>.log`：独立前端会话
+- `dev-frontend-<PID>.log`：前端启动日志
 - `postgres.log`、`redis.log`、`backend.log`：各服务原始日志
 
 默认只显示前端日志；加 `--backend-logs` 同时输出所有服务日志。
