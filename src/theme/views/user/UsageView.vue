@@ -247,7 +247,7 @@
           </div>
 
           <!-- 明细表：骨架与真实表格共用同一个容器，数据到达后原地替换，避免整块跳动 -->
-          <div v-else class="logs" :aria-busy="showLogsSkeleton" :class="{ 'logs--paging': pagingLogs }">
+          <div v-else class="logs" :aria-busy="showLogsSkeleton" :class="{ 'logs--paging': pagingLogs }" :style="{ '--logs-rows': pagination.page_size }">
             <div v-if="showLogsSkeleton" class="ulog-sk" aria-hidden="true">
               <!-- 真实表格在有 IP 时会出现「批量获取归属地」工具条，骨架照它的高度留位 -->
               <div class="ulog-sk__geo">
@@ -1536,6 +1536,16 @@ onUnmounted(() => {
 /* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
    首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
    否则点了翻页表格毫无反应，看不出请求正在进行。 */
+/*
+ * 明细区预留「一整页」的高度：行数随数据变化时页面总高度不再跟着变。
+ * 实测第 1 页 10 行时 main 高 1995px、第 2 页 6 行时 1633px —— 差 362px，页面会整体少一截。
+ * 行高随内容在 76~101px 之间浮动，这里按 88px/行 + 表格头/工具条/页码区约 140px 估算；
+ * 数据比一整页少时多出来的空间落在页码区下方，不会把下面的内容顶来顶去。
+ * 只在桌面生效：手机端是卡片列表，行高与列数完全不同，预留反而不准。
+ */
+@media (min-width: 720px) {
+  .logs { min-height: calc(var(--logs-rows, 10) * 88px + 140px); }
+}
 .logs { position: relative; }
 .logs__loading {
   position: absolute;
