@@ -263,6 +263,7 @@ import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
  */
 const scrollEl = ref<HTMLElement | null>(null)
 const showPinShadow = ref(false)
+let pinResizeObserver: ResizeObserver | null = null
 
 function updatePinShadow() {
   const el = scrollEl.value
@@ -278,12 +279,28 @@ function updatePinShadow() {
 onMounted(() => {
   updatePinShadow()
   scrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
-  window.addEventListener('resize', updatePinShadow, { passive: true })
+  /**
+   * 容器宽度变了也要重算。
+   *
+   * 侧栏收起/展开会改变内容区宽度，但**既不触发 window.resize 也不触发 scroll**：
+   * 只监听这两个事件时，表格从「溢出」变成「放得下」之后阴影会一直留着
+   * （实测 clientWidth 1526 = scrollWidth 1526，阴影却还在）。
+   * 监听容器自身就把侧栏收放、窗口缩放、内容增减一并覆盖了。
+   */
+  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
+    pinResizeObserver = new ResizeObserver(updatePinShadow)
+    pinResizeObserver.observe(scrollEl.value)
+  } else {
+    // 降级：不支持 ResizeObserver 时退回 window resize
+    window.addEventListener('resize', updatePinShadow, { passive: true })
+  }
 })
 
 onBeforeUnmount(() => {
   scrollEl.value?.removeEventListener('scroll', updatePinShadow)
   window.removeEventListener('resize', updatePinShadow)
+  pinResizeObserver?.disconnect()
+  pinResizeObserver = null
 })
 
 interface Column { key: string; label: string }
