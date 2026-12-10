@@ -506,6 +506,25 @@ watch(() => route.fullPath, () => {
   }, 260)
 })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
+/**
+ * 抽屉打开时把「当前所在项」滚到可视区中间。
+ *
+ * 直接写 scrollTop（不用平滑滚动），并且和首帧一起完成：用户看到的只是
+ * 「一打开就在当前位置」，不会看到从顶部滚过去的过程。
+ */
+function scrollDrawerToActive(): void {
+  const container = drawerLinksEl.value
+  const el = container?.querySelector<HTMLElement>('.cc__drawer-item--on')
+  if (!container || !el) return
+  const max = container.scrollHeight - container.clientHeight
+  if (max <= 1) return
+  const centered = el.offsetTop - (container.clientHeight - el.offsetHeight) / 2
+  const previousBehavior = container.style.scrollBehavior
+  container.style.scrollBehavior = 'auto'
+  container.scrollTop = Math.max(0, Math.min(centered, max))
+  container.style.scrollBehavior = previousBehavior
+}
+
 // 抽屉是 v-if 渲染的：关掉时元素销毁，下次打开重新落位（不要从上次的位置滑过来）
 watch(drawerOpen, (open) => {
   if (!open) {
@@ -513,6 +532,7 @@ watch(drawerOpen, (open) => {
     return
   }
   void nextTick().then(() => {
+    scrollDrawerToActive()
     syncDrawerSlider()
     requestAnimationFrame(syncDrawerSlider)
   })
