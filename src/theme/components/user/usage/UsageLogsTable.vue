@@ -34,7 +34,15 @@
         <div class="ulog__card-model">
           <i class="ulog__model-dot" aria-hidden="true"></i>
           <span class="ulog__model">{{ log.model || '—' }}</span>
-          <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          <span
+            v-if="log.reasoning_effort"
+            class="ulog__effort"
+            :data-level="effortLevel(log.reasoning_effort)"
+            :title="formatReasoningEffort(log.reasoning_effort)"
+          >
+            <span class="ulog__effort-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="ulog__effort-text">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+          </span>
           <span v-if="log.stream !== undefined" class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
             {{ log.stream ? t('usage.stream') : t('usage.sync') }}
           </span>
@@ -150,7 +158,15 @@
               </template>
 
               <template v-else-if="col.key === 'reasoning_effort'">
-                <span v-if="log.reasoning_effort" class="ulog__tag">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                <span
+                  v-if="log.reasoning_effort"
+                  class="ulog__effort"
+                  :data-level="effortLevel(log.reasoning_effort)"
+                  :title="formatReasoningEffort(log.reasoning_effort)"
+                >
+                  <span class="ulog__effort-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span class="ulog__effort-text">{{ formatReasoningEffort(log.reasoning_effort) }}</span>
+                </span>
                 <span v-else class="ulog__muted">—</span>
               </template>
 
@@ -370,6 +386,17 @@ function billingText(log: UsageLog): string {
   }
 }
 
+/** 推理强度 → 1–4 级，用于标签上的刻度。先判 xhigh / max，否则 high 会先命中。 */
+function effortLevel(effort: string | null | undefined): number {
+  const raw = (effort ?? '').toString().trim().toLowerCase()
+  if (!raw) return 0
+  if (raw.includes('max') || raw.includes('xhigh') || raw.includes('extra')) return 4
+  if (raw.includes('high')) return 3
+  if (raw.includes('medium') || raw.includes('med')) return 2
+  if (raw.includes('low') || raw.includes('min')) return 1
+  return 0
+}
+
 function fmtMoney(value: number | null | undefined, digits = 2): string {
   return '$' + Number(value ?? 0).toFixed(digits)
 }
@@ -509,7 +536,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 .ulog__th--created_at, .ulog__td--created_at { min-width: 78px; }
 .ulog__th--api_key, .ulog__td--api_key { min-width: 118px; }
 .ulog__th--model, .ulog__td--model { min-width: 160px; }
-.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 84px; }
+.ulog__th--reasoning_effort, .ulog__td--reasoning_effort { min-width: 106px; }
 .ulog__th--ip_address, .ulog__td--ip_address { min-width: 146px; }
 .ulog__th--group, .ulog__td--group { min-width: 170px; }
 .ulog__th--stream, .ulog__td--stream { min-width: 76px; white-space: nowrap; }
@@ -556,16 +583,48 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   color: var(--st-ink-3);
 }
 
-/* 推理强度标签：不加内边距、不留左外边距。
-   加了 padding 会让它比同一列里的「—」往右缩进，看起来像居中；这里保持纯文字，
-   与其它单元格一样贴左对齐。 */
-.ulog__tag {
-  display: inline-block;
-  font-size: 0.72rem;
+/* 推理强度标签：与分组的品牌色胶囊区分开 —— 方角、等宽大写、带 4 格等级刻度。
+   扫列时看刻度就能比较强弱，不必逐个读文字。 */
+.ulog__effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg-soft);
   color: var(--st-ink-2);
+  font-size: 0.68rem;
+  line-height: 1.5;
+  white-space: nowrap;
   vertical-align: middle;
 }
-.ulog__tag--reason { margin-left: 6px; }
+.ulog__effort-text {
+  font-family: var(--st-font-mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.ulog__effort-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 9px;
+}
+.ulog__effort-bars i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--st-line-2);
+}
+.ulog__effort-bars i:nth-child(1) { height: 3px; }
+.ulog__effort-bars i:nth-child(2) { height: 5px; }
+.ulog__effort-bars i:nth-child(3) { height: 7px; }
+.ulog__effort-bars i:nth-child(4) { height: 9px; }
+.ulog__effort[data-level='1'] .ulog__effort-bars i:nth-child(-n + 1),
+.ulog__effort[data-level='2'] .ulog__effort-bars i:nth-child(-n + 2),
+.ulog__effort[data-level='3'] .ulog__effort-bars i:nth-child(-n + 3),
+.ulog__effort[data-level='4'] .ulog__effort-bars i:nth-child(-n + 4) {
+  background: var(--st-ink-2);
+}
 
 .ulog__num { font-size: 0.8rem; color: var(--st-ink-2); }
 /* 费用：绿色，与「这是花了多少钱」的语义一致（上游 UsageTable 也是 text-green）。
