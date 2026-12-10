@@ -19,7 +19,7 @@
 演示站不挂底部常驻提示条：说明统一交给「演示站说明」公告，其中写明演示账号与
 [源码仓库](https://github.com/geekMus/sub2api-web-simple-theme)地址。该公告**每个浏览器只弹一次**——
 已读状态记在 `localStorage`（键 `sub2api-demo:read-announcements`），刷新不会重弹，
-之后可在顶栏公告铃铛里随时回看。
+之后可在顶栏公告铃铛里随时回看。公告时间取打包时写入的 `buildTime`（开发环境回退当前时间），不写死相对日期。
 
 ### 登录页预填
 
