@@ -20,12 +20,12 @@ import { fail, isPortBusy, log } from './util.ts'
 import { ICON, c, icon, padEnd } from './ui.ts'
 
 async function stop(): Promise<void> {
-  if (await requestSessionStop('stack')) log.ok('后端栈会话已停止')
+  if (await requestSessionStop()) log.ok('后端栈会话已停止')
   else log.dim('当前开发栈没有受管会话')
 }
 
 async function withExclusiveStack(run: () => Promise<void>): Promise<void> {
-  const release = await openSession('stack')
+  const release = await openSession()
   try {
     await run()
   } finally {
@@ -43,12 +43,13 @@ function serviceLine(up: boolean, label: string, address: string, note = ''): st
 }
 
 async function printStatus(): Promise<void> {
-  const [pg, rd, be] = await Promise.all((['postgres', 'redis', 'backend'] as const).map((name) => isPortBusy(getPort(name))))
+  const [pg, rd, mk, be] = await Promise.all((['postgres', 'redis', 'mock', 'backend'] as const).map((name) => isPortBusy(getPort(name))))
   console.log('')
   console.log('  ' + c.bold('服务状态'))
   console.log('')
   console.log(serviceLine(pg, 'PostgreSQL', '127.0.0.1:' + getPort('postgres')))
   console.log(serviceLine(rd, 'Redis', '127.0.0.1:' + getPort('redis')))
+  console.log(serviceLine(mk, '模型上游', '127.0.0.1:' + getPort('mock'), '本地桩'))
   console.log(serviceLine(be, '后端', 'http://127.0.0.1:' + getPort('backend')))
   console.log('')
 

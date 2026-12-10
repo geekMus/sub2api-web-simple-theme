@@ -112,11 +112,10 @@ VITE_DEV_PROXY_TARGET=https://gateway.example.com
 
 日志文件：
 
-- `dev-start.log`：完整开发栈会话
-- `dev-frontend-<PID>.log`：前端启动日志
+- `dev-start.log`：后端栈会话，含启动过程与各服务输出
 - `postgres.log`、`redis.log`、`backend.log`：各服务原始日志
 
-默认只显示前端日志；加 `--backend-logs` 同时输出所有服务日志。
+默认不输出各服务日志到终端；加 `--backend-logs` 全部输出。
 
 ## 上游源码快照
 

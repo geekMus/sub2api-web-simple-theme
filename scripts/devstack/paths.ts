@@ -89,13 +89,16 @@ export const PATHS = {
   lockFile: join(ROOT, 'upstream.lock.json'),
 }
 
-/** 固定端口契约：不与系统服务（5432/6379）冲突，冲突即报错不接管。 */
+/**
+ * 固定端口契约：不与系统服务（5432/6379）冲突，冲突即报错不接管。
+ * 前端端口不在其中——`bun dev` 是原生 vite，端口在 vite.config.ts 里配（3000），
+ * 被占用时 Vite 自行顺延，以启动输出为准。
+ */
 export const PORTS = {
-  frontend: 3000,
   backend: 8891,
   postgres: 55432,
   redis: 56379,
-  /** 本地 mock 上游模型服务（给 USD 演示用户造真实用量，见 mock-upstream.ts） */
+  /** 本地模型上游桩（给 USD 演示用户造真实用量，见 mock-upstream.ts） */
   mock: 18080,
 }
 

@@ -173,7 +173,7 @@ export async function runStack({ setup = false, force = false, showBackendLogs =
     const renderer = createRenderer()
     stopBoot = startBootSpinner(renderer, '正在准备开发栈')
 
-    releaseSession = await openSession('stack', () => cancel())
+    releaseSession = await openSession(() => cancel())
     signal.throwIfAborted()
     const started = Date.now()
 

@@ -1,7 +1,7 @@
 /**
  * scripts/devstack/session.ts —— 会话互斥与远程停止
  *
- * 同一工作区同一时刻只允许一个后端栈会话；独立前端按端口各占一个会话。
+ * 同一工作区同一时刻只允许一个后端栈会话。
  * 维护命令（stop / reset）通过会话套接字请求持有者自行优雅退出。
  */
 
@@ -14,8 +14,9 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { PATHS } from './paths.ts'
 
-function address(name: string): string {
-  const scope = name === 'stack' ? PATHS.devstack : PATHS.root + ':' + name
+/** 会话端点：按工作区路径哈希，一个工作区对应一个端点。 */
+function address(): string {
+  const scope = PATHS.devstack
   const key = process.platform === 'win32' ? scope.toLowerCase() : scope
   const id = createHash('sha256').update(key).digest('hex').slice(0, 24)
   if (process.platform === 'win32') return '\\\\.\\pipe\\sub2api-dev-' + id
@@ -32,9 +33,9 @@ interface SessionInfo {
   stopping: boolean
 }
 
-export async function openSession(name: string, onStop?: () => void): Promise<() => Promise<void>> {
+export async function openSession(onStop?: () => void): Promise<() => Promise<void>> {
   const id = randomUUID()
-  const endpoint = address(name)
+  const endpoint = address()
   const connections = new Set<Socket>()
   const server = createServer((socket: Socket) => {
     connections.add(socket)
@@ -147,8 +148,8 @@ async function querySession(endpoint: string, command: string): Promise<SessionI
 }
 
 /** 请求当前会话停止并等它真的退出；没有会话返回 false */
-export async function requestSessionStop(name: string): Promise<boolean> {
-  const endpoint = address(name)
+export async function requestSessionStop(): Promise<boolean> {
+  const endpoint = address()
   const session = await querySession(endpoint, 'stop')
   if (!session) return false
   if (!session.stopping) throw new Error('开发栈维护命令仍在运行，请等待它完成')
