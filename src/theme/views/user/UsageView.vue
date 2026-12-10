@@ -48,12 +48,11 @@
         <div class="charts">
           <div class="charts__trend">
             <article class="st-card st-card--pad chart chart--trend">
-              <TokenUsageTrend v-if="chartsStage >= 1" :trend-data="trendData" :loading="chartsLoading" />
+              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
             </article>
 
             <article class="st-card st-card--pad chart chart--endpoint">
               <EndpointDistributionChart
-                v-if="chartsStage >= 2"
                 v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
                 :loading="endpointStatsLoading"
@@ -66,7 +65,6 @@
           <div class="charts__distribution">
             <article class="st-card st-card--pad chart chart--distribution">
               <ModelDistributionChart
-                v-if="chartsStage >= 3"
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
                 :visible-rows="distributionVisibleRows"
@@ -83,7 +81,6 @@
 
             <article class="st-card st-card--pad chart chart--distribution">
               <GroupDistributionChart
-                v-if="chartsStage >= 4"
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
                 :visible-rows="distributionVisibleRows"
@@ -509,19 +506,7 @@ const statsLoading = ref(false)
 const loadError = ref(false)
 const chartsLoading = ref(false)
 
-/**
- * 图表挂载进度：0 未开始，1 趋势图，2 端点分布，3 模型分布，4 分组分布。
- *
- * 本页有 4 个 ECharts，初始化是同步的重活。和页面一起挂载时，「点击 → 路由切换」
- * 会被拖到几百毫秒（实测 400~521ms，而只有一张表格的订单页约 150ms）——
- * 表现就是点了菜单要愣一下才切过去。冷启动时要等分包下载、工作被拆散，
- * 反而不明显，所以只有「再次进入」时才觉得卡。
- *
- * 做法：先让外壳、指标卡和表格绘制出来，之后逐帧各挂一个图表。
- * 点击立刻有反馈，图表随后陆续出现；卡片本身有固定高度，不会因此跳动、
- * 也不会出现「先空后撑开」的位移。
- */
-const chartsStage = ref(0)
+
 const modelStatsLoading = ref(false)
 const endpointStatsLoading = ref(false)
 const exporting = ref(false)
@@ -1245,18 +1230,8 @@ onMounted(() => {
   loadSavedErrColumns()
   void loadFilterOptions()
   refreshData()
-  // 等外壳与表格绘制完，再一帧一个地挂图表（见 chartsStage 的说明）。
-  // 两级 rAF：第一级排在本帧渲染之后，第二级确保首帧已经真正画出去。
-  let stage = 0
-  const mountNextChart = () => {
-    stage += 1
-    chartsStage.value = stage
-    if (stage < 4) requestAnimationFrame(mountNextChart)
-  }
-  requestAnimationFrame(() => {
-    requestAnimationFrame(mountNextChart)
-  })
 })
+
 
 onUnmounted(() => {
   abortController?.abort()
