@@ -81,6 +81,7 @@
 - `Pagination`、日期选择器、右键菜单、语言/配色/公告浮层同样使用 Reka UI。
 - 使用记录的 Token 与费用明细共用 Reka Popover：鼠标悬停预览，可从图标移入卡片，收起时不抢占卡片外的焦点；触屏只通过点击开关，不响应合成鼠标事件。键盘可用 Enter / Space 开关、Esc 关闭。
 - 标准线性图标统一由 Heroicons 24/outline 提供（24px 网格、1.5 描边、圆角端点），经 `Icon.vue` 单一入口按需引入，保持 `stroke="currentColor"`；品牌/专有图标（MCP、模型厂商等）保留内联 SVG。
+- 使用记录桌面时间列用 [Lucide Arrow Down Up](https://lucide.dev/icons/arrow-down-up) 双箭头，仅点亮当前排序方向；移动端卡片排序保留方向文字与单箭头。
 
 ## 表面、主题与配色
 

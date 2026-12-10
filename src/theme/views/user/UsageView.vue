@@ -1512,6 +1512,9 @@ onUnmounted(() => {
 .charts,
 .charts__trend,
 .charts__distribution { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--st-console-gap, 16px); min-width: 0; align-items: start; }
+/* 分布行两张卡必须等高：模型/分组表的行数、以及是否出横向滚动条都不一样，
+   沿用 align-items: start 时两张卡各按内容高，宽屏下会一高一矮（3 行 vs 2 行）。 */
+.charts__distribution { align-items: stretch; }
 /* 趋势行：两张卡片等高，趋势图随高度伸缩 */
 .charts__trend { align-items: stretch; }
 .chart { min-width: 0; padding: clamp(12px, 1.2vw, 16px); }

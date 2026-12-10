@@ -125,7 +125,18 @@
                 @click="emit('toggleTimeSort')"
               >
                 {{ col.label }}
-                <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
+                <svg
+                  class="ulog__sort-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path class="ulog__sort-down" d="m3 16 4 4 4-4M7 20V4" />
+                  <path class="ulog__sort-up" d="m21 8-4-4-4 4M17 4v16" />
+                </svg>
               </button>
               <template v-else>{{ col.label }}</template>
             </th>
@@ -528,7 +539,28 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   text-transform: inherit;
   cursor: pointer;
 }
-.ulog__sort:hover, .ulog__sort svg { color: var(--st-brand-text); }
+.ulog__sort:hover { color: var(--st-brand-text); }
+
+/*!
+ * Lucide Arrow Down Up (https://lucide.dev/icons/arrow-down-up), ISC License
+ * Copyright (c) 2026 Lucide Icons and Contributors
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+.ulog__sort-icon { width: 16px; height: 16px; flex: none; stroke: var(--st-ink-2); }
+/* Use the header's accessible sort state for the visual direction too. */
+[aria-sort='ascending'] .ulog__sort-up,
+[aria-sort='descending'] .ulog__sort-down { stroke: var(--st-brand-text); }
 .ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感。
