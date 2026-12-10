@@ -360,7 +360,7 @@ import TokenUsageTrend from '@/theme/components/charts/TokenUsageTrend.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/theme/components/user/UserErrorRequestsTable.vue'
 import UsageLogsTable from '@/theme/components/user/usage/UsageLogsTable.vue'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getUserTablePageSize, USER_TABLE_DEFAULT_PAGE_SIZE } from '@/theme/utils/tablePageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
@@ -511,12 +511,7 @@ const exporting = ref(false)
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
 const errorPage = ref(1)
-/** 使用记录表格默认每页条数。比通用表格默认值更小，便于快速扫读。 */
-const USAGE_PAGE_SIZE = 10
-/** 与 usePersistedPageSize 内部的存储键一致：有值说明用户手动改过每页条数。 */
-const PAGE_SIZE_STORAGE_KEY = 'table-page-size'
-
-const errorPageSize = ref(USAGE_PAGE_SIZE)
+const errorPageSize = ref(USER_TABLE_DEFAULT_PAGE_SIZE)
 const errorSortBy = ref('created_at')
 const errorSortOrder = ref<'asc' | 'desc'>('desc')
 const errorTotal = ref(0)
@@ -591,22 +586,9 @@ const filters = ref<UsageQueryParams>({
   billing_mode: null,
 })
 
-/** 首次进入按 10 条起步；用户手动改过每页条数时沿用其选择。 */
-function initialUsagePageSize(): number {
-  if (typeof window !== 'undefined') {
-    try {
-      if (window.localStorage.getItem(PAGE_SIZE_STORAGE_KEY) === null) return USAGE_PAGE_SIZE
-    } catch {
-      // 隐私模式下读不到存储，按默认值处理
-      return USAGE_PAGE_SIZE
-    }
-  }
-  return getPersistedPageSize()
-}
-
 const pagination = reactive({
   page: 1,
-  page_size: initialUsagePageSize(),
+  page_size: getUserTablePageSize(),
   total: 0,
 })
 const sortState = reactive({

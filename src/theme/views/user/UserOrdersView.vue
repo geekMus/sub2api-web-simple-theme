@@ -103,6 +103,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
+import { setPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getUserTablePageSize } from '@/theme/utils/tablePageSize'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import UserShell from '@/theme/components/shell/UserShell.vue'
@@ -134,7 +136,7 @@ const currentFilter = ref('')
 const cancelTargetId = ref<number | null>(null)
 const refundTarget = ref<PaymentOrder | null>(null)
 const refundReason = ref('')
-const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+const pagination = reactive({ page: 1, page_size: getUserTablePageSize(), total: 0 })
 
 /** 只有首次加载（还没有任何订单）才显示骨架；刷新时沿用旧卡片，不闪骨架 */
 const showOrdersSkeleton = computed(() => loading.value && orders.value.length === 0)
@@ -212,7 +214,12 @@ async function fetchOrders() {
 }
 
 function handlePageChange(page: number) { pagination.page = page; fetchOrders() }
-function handlePageSizeChange(size: number) { pagination.page_size = size; pagination.page = 1; fetchOrders() }
+function handlePageSizeChange(size: number) {
+  pagination.page_size = size
+  pagination.page = 1
+  setPersistedPageSize(size)
+  fetchOrders()
+}
 
 function handleCancel(orderId: number) { cancelTargetId.value = orderId }
 
