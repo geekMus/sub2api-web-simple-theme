@@ -309,19 +309,19 @@ jobs:
   # 建 release 时才产生的。若与 release 并行启动，build-version.ts 的
   # `git describe --tags` 读不到本次 tag，演示站会退化成 +dev。
   # 放在这里用 APP_VERSION 显式传版本号，彻底消除竞态。
+  #
+  # 构建和 Pages 部署拆成两个 job：upload-pages-artifact 刚上传完时，
+  # GitHub 的 artifact 元数据可能还没索引完成；同一 job 内立刻 deploy-pages
+  # 会看到“Found 1 artifact(s)”但找不到 github-pages。独立的 deploy job 在
+  # 上传 job 完成后再启动，给 GitHub API 留出索引时间。
   demo:
-    name: 部署演示站
+    name: 构建演示站
     needs: [prepare, publish]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       DEMO_BASE: /${{ github.event.repository.name }}/
     steps:
@@ -362,13 +362,25 @@ jobs:
         with:
           path: dist
 
+  demo_deploy:
+    name: 部署演示站
+    needs: demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: 发布到 GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v5
 
   report:
     name: 发布门槛
-    needs: [prepare, build, publish, demo]
+    needs: [prepare, build, publish, demo, demo_deploy]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -379,6 +391,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           DEMO_RESULT: ${{ needs.demo.result }}
+          DEMO_DEPLOY_RESULT: ${{ needs.demo_deploy.result }}
           PUBLISH_DECISION: ${{ needs.prepare.outputs.publish }}
           VERSION: ${{ needs.prepare.outputs.version }}
           REASON: ${{ needs.prepare.outputs.reason }}
@@ -390,7 +403,8 @@ jobs:
             echo "- **阶段 1（计算版本）：** ${PREPARE_RESULT}"
             echo "- **阶段 2（构建产物）：** ${BUILD_RESULT}"
             echo "- **阶段 3（发布）：** ${PUBLISH_RESULT}"
-            echo "- **阶段 4（演示站）：** ${DEMO_RESULT}"
+            echo "- **阶段 4（演示站构建）：** ${DEMO_RESULT}"
+            echo "- **阶段 5（演示站部署）：** ${DEMO_DEPLOY_RESULT}"
             echo
             echo "- **本次版本：** v${VERSION:-（未计算）}"
             echo "- **发布判断：** ${REASON:-（无）}"
@@ -407,8 +421,8 @@ jobs:
               exit 1
             fi
             # 演示站失败不回滚已发布的 Release，但要显式标红，避免无人察觉
-            if [[ "${DEMO_RESULT}" != "success" ]]; then
-              echo "::error::Release 已发布，但演示站部署未成功（${DEMO_RESULT}）。"
+            if [[ "${DEMO_RESULT}" != "success" || "${DEMO_DEPLOY_RESULT}" != "success" ]]; then
+              echo "::error::Release 已发布，但演示站构建或部署未成功（构建 ${DEMO_RESULT} / 部署 ${DEMO_DEPLOY_RESULT}）。"
               exit 1
             fi
             echo "已成功发布 v${VERSION}，演示站已更新。"
