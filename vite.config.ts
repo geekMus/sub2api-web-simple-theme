@@ -217,9 +217,16 @@ export default defineConfig(() => {
               return 'vendor-ui'
             }
 
-            // 图表库
+            // 图表库（上游管理端用 chart.js）
             if (id.includes('/chart.js/') || id.includes('/vue-chartjs/')) {
               return 'vendor-chart'
+            }
+
+            // 用户端图表运行时（echarts）。它由图表组件和 useChartFeedbackSync 的
+            // 按需 import 拉取，单独成块后没有图表的页面（登录、密钥、个人资料…）
+            // 完全不下载；曾经因为全局监听静态 import 而进了入口依赖图。
+            if (id.includes('/echarts/') || id.includes('/zrender/') || id.includes('/vue-echarts/')) {
+              return 'vendor-echarts'
             }
 
             // 国际化

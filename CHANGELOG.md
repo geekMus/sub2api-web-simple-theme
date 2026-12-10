@@ -30,6 +30,10 @@
 
 ### 修复
 
+- 登录页不再下载图表运行时：`useChartFeedbackSync`（全局图表 tooltip 收口）原来静态
+  import 了 `echarts/core`，把整个图表库拉进入口依赖图 —— 实测登录页要下 253KB（gzip）
+  的 echarts，而它一个图表都没有。现在只有 DOM 里真的出现图表时才按需 import，
+  echarts/zrender 单独分包；登录页 JS 587KB → 477KB，图表页按需拉 `vendor-echarts`。
 - 连点切换时偶发「胶囊一帧到位」（5 次里 1 次）：图表放行让开用户操作 ——
   `pointerdown` / `keydown` 后 400ms 内不启动新的图表初始化，不操作时照常补齐。
 - 使用记录首屏看不到的那一行图表（模型/分组分布）改成滚到附近再初始化，不再占用
