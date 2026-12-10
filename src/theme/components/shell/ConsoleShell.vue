@@ -754,6 +754,18 @@ onBeforeUnmount(() => {
    */
   --cc-rail-duration: 360ms;
   --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /**
+   * 高亮胶囊的滑动曲线。
+   *
+   * 不能直接复用 --cc-rail-ease：那条是给「侧栏收起/展开」用的收敛型曲线，
+   * 42% 的时间就走完 86% 行程。放在胶囊这段 90px 的位移上，用户看到的
+   * 是「一记约 100ms 的快滑 + 一条几乎看不见的尾巴」，容易被读成跳变、没有过渡。
+   * 这里换成前后段都收敛、但起步就可见位移的曲线：实测最陡段从 1.44px/ms 降到
+   * 0.89px/ms（不再是一记快滑），26ms 时也有约 6% 行程（点击后立刻看得出在动）。
+   * 更对称的 ease-in-out 虽然行程分布更均匀，但前 50ms 几乎不动，
+   * 叠上点击到首次提交的延迟会显得「先卡一下再滑」，所以不用。
+   */
+  --cc-pill-ease: cubic-bezier(0.35, 0.12, 0.2, 1);
   --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
   align-items: flex-start;
@@ -1005,7 +1017,8 @@ onBeforeUnmount(() => {
 /* 滑动高亮胶囊。
    位置只在「切换菜单 / 侧栏收放 / 窗口缩放」时由 JS 重算一次，
    位移本身交给下面的 transform 过渡完成 —— 不逐帧读布局，所以既不掉帧，
-   也不会因为计时窗口和过渡时长对不齐而出现纵向偏移。 */
+   也不会因为计时窗口和过渡时长对不齐而出现纵向偏移。
+   过渡里只留可合成属性，高度由 JS 瞬时写入（见下）。 */
 .cc__rail-slider {
   position: absolute;
   top: 0;
@@ -1016,8 +1029,18 @@ onBeforeUnmount(() => {
   background: var(--st-brand-soft);
   pointer-events: none;
   opacity: 0;
-  transition: transform 260ms var(--cc-rail-ease), height 260ms var(--cc-rail-ease),
-    opacity 160ms var(--st-ease);
+  /**
+   * 只过渡 transform（可合成），高度由 placeSliderOn 瞬时写入。
+   *
+   * 过渡里带 height 时，胶囊自己每帧都要主线程做 style/layout；而切到重页面时
+   * 「取数落地后的重渲染」长任务正好压在这段窗口上（实测阻塞 174~317ms），
+   * 动画会被整段吞掉，看起来就是没有过渡、硬切。
+   * will-change 让合成层在点击前就存在：动画在第一帧就能移交给合成器，
+   * 不再等 Blink 的 WAITING_FOR_TARGET_AVAILABILITY。
+   * 菜单项都是等高单行（min-height 40px），高度本来就不会变，去掉过渡没有视觉代价。
+   */
+  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
+  will-change: transform;
 }
 .cc__rail-slider::before {
   content: '';
@@ -1495,8 +1518,9 @@ onBeforeUnmount(() => {
   box-shadow: inset 2px 0 var(--st-brand-text);
   pointer-events: none;
   opacity: 0;
-  transition: transform 260ms var(--cc-rail-ease), height 260ms var(--cc-rail-ease),
-    opacity 160ms var(--st-ease);
+  /* 同侧栏胶囊：只过渡 transform + 提前建层 + 同一条铺满窗口的曲线，见 .cc__rail-slider 的说明 */
+  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
+  will-change: transform;
 }
 .cc__drawer-item {
   position: relative;
