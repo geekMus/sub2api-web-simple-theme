@@ -1380,11 +1380,17 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); }
+/*
+ * 页面主体把外壳剩余高度接下来：内容少时明细卡片兜住剩余空间，页面底部不留空白。
+ * 链路：.cc__main → .cc__page → .usage → .usage__wrap（.st-shell）→ .logs-sec → .logs → 卡片，
+ * 每级 flex: 1 1 auto + min-height: 0；内容比视口高时照常撑开、页面滚动。
+ */
+.usage { padding-top: clamp(14px, 1.6vw, 20px); padding-bottom: clamp(10px, 1.2vw, 16px); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .usage-charts { padding-block: 0; }
 .usage-charts > .st-shell { container: usage-charts / inline-size; }
-.logs-sec { padding-top: var(--st-console-gap, 16px); }
-.usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); }
+.logs-sec { padding-top: var(--st-console-gap, 16px); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.logs-sec > .st-shell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.usage__wrap { display: flex; flex-direction: column; gap: var(--st-console-gap, 16px); flex: 1 1 auto; min-height: 0; }
 /* 日期预设、区间与粒度共用一条工具栏。 */
 .usage-range { padding-block: 12px; }
 .usage-range__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1429,6 +1435,7 @@ onUnmounted(() => {
 .ulog-sk__geo-hint { display: block; width: 118px; height: 12px; border-radius: 999px; }
 .ulog-sk__geo-btn { display: block; width: 96px; height: 32px; border-radius: 999px; }
 
+/* 骨架与真实表同一个固定高度（见 UsageLogsTable 的 .ulog__scroll），加载完不跳高度 */
 .ulog-sk__scroll {
   overflow-x: auto;
   border: 1px solid var(--st-line);
@@ -1436,6 +1443,7 @@ onUnmounted(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
 }
+
 .ulog-sk__geo + .ulog-sk__scroll { border-top-left-radius: 0; border-top-right-radius: 0; }
 .ulog-sk__table {
   width: 100%;
@@ -1539,7 +1547,9 @@ onUnmounted(() => {
 /* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
    首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
    否则点了翻页表格毫无反应，看不出请求正在进行。 */
-.logs { position: relative; }
+.logs { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* 骨架与真实表格都填满明细区，加载完成不改变页面高度 */
+.logs > .ulog-sk { flex: 1 1 auto; min-height: 0; }
 .logs__loading {
   position: absolute;
   inset: 0;

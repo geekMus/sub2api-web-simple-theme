@@ -10,7 +10,7 @@
       >
         <span class="ulog__sort-field">{{ t('usage.time') }}</span>
         <span class="ulog__sort-direction" aria-live="polite">{{ timeSort.label }}</span>
-        <Icon :name="timeSort.icon" size="sm" aria-hidden="true" />
+        <SortIndicator :direction="timeSort.direction" />
       </button>
       <div v-if="pendingGeoCount > 0" class="ulog__geo">
         <span class="ulog__geo-hint">{{ t('usage.ipGeo.pending', { count: pendingGeoCount }) }}</span>
@@ -125,18 +125,7 @@
                 @click="emit('toggleTimeSort')"
               >
                 {{ col.label }}
-                <svg
-                  class="ulog__sort-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path class="ulog__sort-down" d="m3 16 4 4 4-4M7 20V4" />
-                  <path class="ulog__sort-up" d="m21 8-4-4-4 4M17 4v16" />
-                </svg>
+                <SortIndicator :direction="timeSort.direction" />
               </button>
               <template v-else>{{ col.label }}</template>
             </th>
@@ -260,7 +249,7 @@ import { useBillingCopy } from '@/composables/copy/billing'
 import { BILLING_MODE_IMAGE, BILLING_MODE_PER_REQUEST, BILLING_MODE_VIDEO, getDisplayBillingMode } from '@/utils/billingMode'
 import { formatReasoningEffort } from '@/utils/format'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
-import Icon from '@/theme/components/icons/Icon.vue'
+import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 import UsageLogMetrics from './UsageLogMetrics.vue'
 import UsageTokenPopover from './UsageTokenPopover.vue'
 import UsageCostPopover from './UsageCostPopover.vue'
@@ -343,7 +332,7 @@ const timeSort = computed(() => {
   const ascending = props.timeSortOrder === 'asc'
   return {
     ariaSort: ascending ? 'ascending' : 'descending',
-    icon: ascending ? 'arrowUp' : 'arrowDown',
+    direction: props.timeSortOrder,
     label: c(ascending ? 'usage.logs.oldest' : 'usage.logs.newest'),
     nextLabel: c(ascending ? 'usage.logs.newest' : 'usage.logs.oldest'),
   } as const
@@ -432,7 +421,7 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
 </script>
 
 <style scoped>
-.ulog { display: flex; flex-direction: column; min-width: 0; }
+.ulog { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; min-height: 0; }
 
 .ulog__tools, .ulog__card-sort { display: none; }
 .ulog__tools--with-geo { display: block; }
@@ -455,6 +444,10 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   border-radius: var(--st-r-lg);
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
+}
+/* 桌面端表格容器吃掉明细区的剩余高度：数据少时卡片照样铺满，不留页面空白 */
+@media (min-width: 720px) {
+  .ulog__scroll { flex: 1 1 auto; min-height: 0; }
 }
 .ulog__tools--with-geo ~ .ulog__scroll { border-start-start-radius: 0; border-start-end-radius: 0; }
 
@@ -540,27 +533,6 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
   cursor: pointer;
 }
 .ulog__sort:hover { color: var(--st-brand-text); }
-
-/*!
- * Lucide Arrow Down Up (https://lucide.dev/icons/arrow-down-up), ISC License
- * Copyright (c) 2026 Lucide Icons and Contributors
- *
- * Permission to use, copy, modify, and/or distribute this software for any
- * purpose with or without fee is hereby granted, provided that the above
- * copyright notice and this permission notice appear in all copies.
- *
- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
- */
-.ulog__sort-icon { width: 16px; height: 16px; flex: none; stroke: var(--st-ink-2); }
-/* Use the header's accessible sort state for the visual direction too. */
-[aria-sort='ascending'] .ulog__sort-up,
-[aria-sort='descending'] .ulog__sort-down { stroke: var(--st-brand-text); }
 .ulog__sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: 2px; }
 
 /* 行：分隔线 + hover 提亮，不加卡片，保持表格的密度感。
@@ -776,7 +748,6 @@ function fmtMoney(value: number | null | undefined, digits = 2): string {
     font-size: 0.8rem;
   }
   .ulog__card-sort:focus-visible { outline: 2px solid var(--st-brand-text); outline-offset: -2px; }
-  .ulog__card-sort svg { color: var(--st-brand-text); }
   .ulog__sort-field { color: var(--st-ink-2); }
   .ulog__sort-direction { color: var(--st-ink); font-weight: 550; }
   .ulog__tools .ulog__geo {
