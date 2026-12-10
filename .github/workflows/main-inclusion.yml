@@ -66,6 +66,9 @@ jobs:
             echo "- **来源提交：** ${SOURCE_SHA}"
             echo "- **目标分支：** ${TARGET_BRANCH}"
             echo "- **目标分支最新提交：** ${TARGET_SHA}"
+            if [[ "${JOB_STATUS}" != "success" ]]; then
+              echo "- **后续处理：** 阶段 2 不会执行。"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   inclusion:
@@ -104,16 +107,27 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-          INCLUDED: ${{ steps.check.outputs.included }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
           TARGET_BRANCH: ${{ needs.prepare.outputs.target_branch }}
+          INCLUDED: ${{ steps.check.outputs.included }}
+          CHECK_RESULT: ${{ steps.check.outcome }}
         shell: bash
         run: |
           {
             echo "## 阶段 2：分支包含检查"
             echo
-            echo "- **结果：** ${JOB_STATUS}"
-            echo "- **目标分支：** ${TARGET_BRANCH}"
-            echo "- **是否已包含最新提交：** ${INCLUDED}"
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **来源提交：** ${SOURCE_SHA:-未获取}"
+            echo "- **目标分支：** ${TARGET_BRANCH:-未获取}"
+            echo "- **目标分支最新提交：** ${TARGET_SHA:-未获取}"
+            echo "- **是否已包含最新提交：** ${INCLUDED:-未执行}"
+            echo "- **检查执行：** ${CHECK_RESULT:-未执行}"
+            if [[ "${INCLUDED}" == "true" ]]; then
+              echo "- **结论：** 当前分支已包含目标分支最新提交。"
+            else
+              echo "- **结论：** 当前分支尚未包含目标分支最新提交；请先合并目标分支后再提交 PR。"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   gate:

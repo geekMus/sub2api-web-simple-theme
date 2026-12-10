@@ -362,6 +362,27 @@ jobs:
         with:
           path: dist
 
+      - name: 阶段 4 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DEMO_BASE: ${{ env.DEMO_BASE }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 4：演示站构建"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            echo "- **版本：** v${VERSION:-未计算}"
+            echo "- **部署子路径：** ${DEMO_BASE}"
+            if [[ "${JOB_STATUS}" == "success" ]]; then
+              echo "- **结论：** 演示产物已构建并上传为 `github-pages` artifact。"
+            else
+              echo "- **结论：** 演示站构建或上传失败，部署阶段不会执行。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   demo_deploy:
     name: 部署演示站
     needs: demo
@@ -377,6 +398,25 @@ jobs:
       - name: 发布到 GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v5
+
+      - name: 阶段 5 小结
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        shell: bash
+        run: |
+          {
+            echo "## 阶段 5：演示站部署"
+            echo
+            echo "- **整体结果：** ${JOB_STATUS}"
+            if [[ -n "${PAGE_URL:-}" ]]; then
+              echo "- **访问地址：** ${PAGE_URL}"
+              echo "- **结论：** 演示站已更新。"
+            else
+              echo "- **结论：** 部署未完成，请查看上方 deploy-pages 日志。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   report:
     name: 发布门槛
@@ -406,8 +446,17 @@ jobs:
             echo "- **阶段 4（演示站构建）：** ${DEMO_RESULT}"
             echo "- **阶段 5（演示站部署）：** ${DEMO_DEPLOY_RESULT}"
             echo
-            echo "- **本次版本：** v${VERSION:-（未计算）}"
+            echo "- **目标版本：** v${VERSION:-（未计算）}"
             echo "- **发布判断：** ${REASON:-（无）}"
+            if [[ "${PUBLISH_DECISION}" == "false" ]]; then
+              echo "- **结论：** 本次只构建不发布。${REASON:-}"
+            elif [[ "${BUILD_RESULT}" == "success" && "${PUBLISH_RESULT}" == "success" && "${DEMO_RESULT}" == "success" && "${DEMO_DEPLOY_RESULT}" == "success" ]]; then
+              echo "- **结论：** v${VERSION} 已发布，Release 附件与演示站均已更新。"
+            elif [[ "${BUILD_RESULT}" == "success" && "${PUBLISH_RESULT}" == "success" ]]; then
+              echo "- **结论：** v${VERSION} 已发布，但演示站构建或部署未完成（${DEMO_RESULT} / ${DEMO_DEPLOY_RESULT}）。"
+            else
+              echo "- **结论：** 构建或发布未完成，没有产生完整的 Release。"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "${PREPARE_RESULT}" != "success" ]]; then

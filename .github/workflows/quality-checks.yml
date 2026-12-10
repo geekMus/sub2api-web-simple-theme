@@ -252,6 +252,11 @@ jobs:
             echo "- **阶段 1（静态检查）：** ${STATIC_RESULT}"
             echo "- **阶段 2（边界与规范守卫）：** ${GUARDS_RESULT}"
             echo "- **阶段 3（生产构建）：** ${BUILD_RESULT}"
+            if [[ "${STATIC_RESULT}" == "success" && "${GUARDS_RESULT}" == "success" && "${BUILD_RESULT}" == "success" ]]; then
+              echo "- **结论：** 所有质量闸门通过。"
+            else
+              echo "- **结论：** 至少一个质量闸门未通过，禁止合并。"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "${STATIC_RESULT}" != "success" || "${GUARDS_RESULT}" != "success" || "${BUILD_RESULT}" != "success" ]]; then
