@@ -33,6 +33,10 @@ const indicatorStyle = computed(() => ({
 }))
 let observer: ResizeObserver | undefined
 let frame = 0
+// 合帧测量的待执行帧：同一帧内的多次请求合并成一次布局读取
+let pendingFrame = 0
+let pendingLayout = false
+let observedButtons: HTMLButtonElement[] = []
 let disposed = false
 
 function buttons(): HTMLButtonElement[] {
@@ -68,12 +72,42 @@ function measure(layoutChanged = false) {
   } else indicator.value = target
 }
 
+/**
+ * 观察集合只在按钮真的换了一批时才重挂。
+ * options 是 computed 时父级每次更新都会给出新数组，deep watch 里 disconnect/observe 一遍是白工。
+ * 返回是否重挂过：重挂说明按钮集合变了，按「布局变了」处理，不做过渡。
+ */
+function syncObserver(): boolean {
+  const ro = observer
+  const el = root.value
+  if (!ro || !el) return false
+  const next = buttons()
+  if (next.length === observedButtons.length && next.every((button, index) => button === observedButtons[index])) return false
+  ro.disconnect()
+  observedButtons = next
+  ro.observe(el)
+  next.forEach(button => ro.observe(button))
+  return true
+}
+
+/**
+ * 合帧测量：同一帧内多次请求只读一次布局。
+ * DOM 刚更新时 layout 是脏的，同步读 offset* 与 getComputedStyle 会当场强制整页重排；
+ * 排到 rAF 再读，同一帧里的多个实例共用同一次重排。
+ */
+function scheduleMeasure(layoutChanged: boolean) {
+  if (layoutChanged) pendingLayout = true
+  if (pendingFrame) return
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = 0
+    const changed = pendingLayout
+    pendingLayout = false
+    measure(changed)
+  })
+}
+
 function observeLayout() {
-  observer?.disconnect()
-  if (!root.value) return
-  observer?.observe(root.value)
-  buttons().forEach(button => observer?.observe(button))
-  measure(true)
+  scheduleMeasure(syncObserver())
 }
 
 function choose(key: unknown) {
@@ -82,16 +116,19 @@ function choose(key: unknown) {
   if (option && !option.disabled && option.value !== props.modelValue) emit('update:modelValue', option.value)
 }
 
-watch(() => props.modelValue, () => measure(), { flush: 'post' })
+watch(() => props.modelValue, () => scheduleMeasure(false), { flush: 'post' })
 watch(() => props.options, observeLayout, { deep: true, flush: 'post' })
 onMounted(() => {
+  // ResizeObserver 回调在 layout 之后投递，读布局不会再强制一次重排：
+  // 挂载后的第一次定位交给它的首次投递，不在挂载任务里同步读布局。
   observer = new ResizeObserver(() => measure(true))
-  observeLayout()
+  syncObserver()
 })
 onBeforeUnmount(() => {
   disposed = true
   observer?.disconnect()
   cancelAnimationFrame(frame)
+  cancelAnimationFrame(pendingFrame)
 })
 </script>
 

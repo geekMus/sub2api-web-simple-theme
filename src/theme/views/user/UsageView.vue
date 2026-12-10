@@ -48,14 +48,14 @@
         <div class="charts">
           <div class="charts__trend">
             <article class="st-card st-card--pad chart chart--trend">
-              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading || !chartRevealed.trend" />
             </article>
 
             <article class="st-card st-card--pad chart chart--endpoint">
               <EndpointDistributionChart
                 v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
-                :loading="endpointStatsLoading"
+                :loading="endpointStatsLoading || !chartRevealed.endpoint"
                 :visible-rows="distributionVisibleRows"
                 :show-metric-toggle="true"
               />
@@ -69,7 +69,7 @@
                 :model-stats="requestedModelStats"
                 :visible-rows="distributionVisibleRows"
                 show-series-markers
-                :loading="modelStatsLoading"
+                :loading="modelStatsLoading || !chartRevealed.model"
                 :show-source-toggle="false"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
@@ -84,7 +84,7 @@
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
                 :visible-rows="distributionVisibleRows"
-                :loading="chartsLoading"
+                :loading="chartsLoading || !chartRevealed.group"
                 :show-metric-toggle="true"
                 :enable-breakdown="false"
                 :show-account-cost="false"
@@ -510,6 +510,19 @@ const chartsLoading = ref(false)
 const modelStatsLoading = ref(false)
 const endpointStatsLoading = ref(false)
 const exporting = ref(false)
+/**
+ * 图表逐帧挂载。
+ *
+ * 4 张图表的首次初始化原来挤在同一个任务里：实测那一段 286~370ms、阻塞 234~317ms，
+ * 其中 ECharts 自身 102ms，它读设计令牌又触发 42ms 强制样式解析 —— 期间浏览器
+ * 一次绘制机会都没有（LoAF 的 renderStart 落在任务末尾）。
+ * 这里按帧放行：每帧只初始化一张图，帧与帧之间浏览器能绘制。
+ * 实测这一段从 286ms（阻塞 235ms、强制布局 172ms）降到 150ms（阻塞 99ms、强制布局 26ms）；
+ * 代价是四张图在约 0.4s 内依次出现（每张一个任务），而不是一次全部到位。
+ */
+const chartRevealed = ref({ trend: false, endpoint: false, model: false, group: false })
+let chartRevealFrame = 0
+
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
 const errorPage = ref(1)
@@ -828,12 +841,35 @@ const applyFilters = () => {
   resetErrorRows()
 }
 
+/** 重新开始时先把四张图收回骨架；已排队的帧要取消，避免上一轮把新的提前放出来 */
+function resetChartReveal(): void {
+  if (chartRevealFrame) {
+    cancelAnimationFrame(chartRevealFrame)
+    chartRevealFrame = 0
+  }
+  chartRevealed.value = { trend: false, endpoint: false, model: false, group: false }
+}
+
+/** 逐帧放行；顺序只决定先看到哪一张，四条都在 4 帧内出来 */
+function runChartReveal(): void {
+  const order = ['trend', 'endpoint', 'model', 'group'] as const
+  const step = (index: number): void => {
+    chartRevealFrame = 0
+    const key = order[index]
+    if (!key) return
+    chartRevealed.value[key] = true
+    if (index + 1 < order.length) chartRevealFrame = requestAnimationFrame(() => step(index + 1))
+  }
+  chartRevealFrame = requestAnimationFrame(() => step(0))
+}
+
 const refreshData = () => {
+  resetChartReveal()
   void loadLogs()
-  void loadStats()
-  void loadModelStats()
-  void loadChartData()
+  // 图表数据到齐后再逐帧放行；各 loader 自己吞掉错误，allSettled 保证不会卡在骨架
+  const chartLoads = [loadStats(), loadModelStats(), loadChartData()]
   if (activeTab.value === 'errors') void loadErrors()
+  void Promise.allSettled(chartLoads).then(runChartReveal)
 }
 
 const resetFilters = () => {
@@ -1270,6 +1306,7 @@ onUnmounted(() => {
   // 被推迟的取数要一起取消：否则切走之后它还会发一轮请求、改一轮状态，
   // 正好压在下一次切换的过渡上，看起来就是「没有过渡、硬切」。
   cancelAnimationFrame(firstPaintFrame)
+  if (chartRevealFrame) cancelAnimationFrame(chartRevealFrame)
   if (firstPaintTimer !== undefined) {
     clearTimeout(firstPaintTimer)
     firstPaintTimer = undefined
