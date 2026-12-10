@@ -13,6 +13,7 @@
 颜色、圆角、间距、阴影、字体、动效统一使用 `src/theme/styles/simple-theme.css` 的 CSS 变量：
 
 - 表面：`--st-bg`、`--st-bg-elev`、`--st-bg-soft`、`--st-bg-sink`、`--st-canvas`
+- 加载占位：`--st-skeleton`（骨架底色）、`--st-pulse-min`（骨架脉动下限）
 - 文字：`--st-ink`、`--st-ink-2`、`--st-ink-3`、`--st-ink-faint`
 - 描边与强调：`--st-line`、`--st-line-2`、`--st-brand`、`--st-brand-text`、`--st-ok`、`--st-warn`、`--st-danger`
 - 圆角、阴影、缓动、字体：`--st-r-*`、`--st-shadow-*`、`--st-ease`、`--st-dur*`、`--st-font-*`
@@ -55,7 +56,7 @@
 | 分段与统计 | `.st-seg`、`.st-stat` 及其 `__item` / `__label` / `__value` |
 | 排版 | `.st-display-1..4`、`.st-lede`、`.st-body`、`.st-muted`、`.st-num`、`.st-code` |
 | 布局 | `.st-root`、`.st-shell`、`.st-section`、`.st-hr` |
-| 状态 | `.st-skeleton`、`.st-fade-in`、`.st-reveal` |
+| 状态 | `.st-skeleton`（`--tight` 为 4px 圆角的小方块）、`.st-fade-in`、`.st-reveal` |
 
 ## 外壳与布局
 
@@ -78,6 +79,7 @@
 - 表面为不透明实色，不使用 `backdrop-filter` 或背景模糊。
 - 支持亮色/暗色和三套强调色：默认蓝、柠檬绿、鸢尾紫；用户选择保存在浏览器。
 - 亮色以白色表面为主；暗色表面保持中性灰黑（`#101010` 画布 / `#181818` 卡片），强调色只用于按钮、图表与选中态，不参与底层混色。
+- 加载占位骨架不跟内凹底色：统一用 `--st-skeleton`。亮色 `#ededef`（贴白卡片 1.17:1，维持原观感），暗色 `#3a3a3a`（贴 `#181818` 卡片 1.56:1，落在 `--st-bg-soft` 与 `--st-line-2` 之间）；用内凹底色只有 1.05:1，暗色下几乎看不见。脉动幅度用 `--st-pulse-min` 收窄（亮色 0.5、暗色 0.72），暗色骨架最暗处仍有 1.35:1，且不做 `background-position` 型 shimmer。
 - 亮暗切换使用圆形揭示；快速连续切换以最后一次选择为准；减少动态效果时直接切换。
 - 用户端通用弹窗共用一层页面遮罩。只要还有弹窗打开，背景就保持同样的暗度。最后一个关闭时，遮罩短暂停留后渐隐，快速打开另一个弹窗时沿用当前暗度。面板独立进退场。
 - 状态色只表达状态，不参与强调色替换。

@@ -10,7 +10,10 @@
   --st-canvas: #f4f4f6;   /* 页面底色 */
   --st-bg: #ffffff;       /* 卡片 / 面板 */
   --st-bg-soft: #f7f7f9;  /* 悬停、次级块 */
-  --st-bg-sink: #ededef;  /* 内凹：分段轨道、代码、骨架 */
+  --st-bg-sink: #ededef;  /* 内凹：分段轨道、代码、表单控件 */
+  --st-skeleton: #ededef; /* 加载占位骨架块；暗色下比内凹底色亮一档 */
+  /* 骨架脉动下限：st-pulse 的 50% 关键帧不透明度。暗色收窄，避免最暗处融进卡片 */
+  --st-pulse-min: 0.5;
   --st-overlay: rgba(15, 16, 20, 0.5);
 
   /* 墨 */
@@ -99,6 +102,10 @@
   --st-bg: #181818;
   --st-bg-soft: #232323;
   --st-bg-sink: #131313;
+  /* 骨架贴在 #181818 卡片上：静态 1.56:1、脉动最暗处 1.35:1；
+     取值落在 --st-bg-soft(#232323) 与 --st-line-2(#414141) 之间的明度带 */
+  --st-skeleton: #3a3a3a;
+  --st-pulse-min: 0.72;
   --st-overlay: rgb(0 0 0 / 72%);
 
   --st-ink: #f2f2f2;
@@ -557,8 +564,12 @@ body:has(.st-root) {
 
 .st-code { font-family: var(--st-font-mono); font-size: 0.82rem; padding: 2px 6px; border-radius: 5px; background: var(--st-bg-sink); border: 1px solid var(--st-line); color: var(--st-ink); word-break: break-all; }
 
-.st-skeleton { border-radius: var(--st-r-sm); background: var(--st-bg-sink); animation: st-pulse 1.6s var(--st-ease) infinite; }
-@keyframes st-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+/* 加载占位骨架：底色走 --st-skeleton（暗色下比 --st-bg-sink 亮一档），
+   脉动下限由 --st-pulse-min 控制；不用 background-position 型 shimmer，避免逐帧重绘 */
+.st-skeleton { border-radius: var(--st-r-sm); background: var(--st-skeleton); animation: st-pulse 1.6s var(--st-ease) infinite; }
+/* 表格单元格里的小方块骨架：沿用 4px 圆角，不跟着 .st-skeleton 的 10px 走 */
+.st-skeleton--tight { border-radius: 4px; }
+@keyframes st-pulse { 0%, 100% { opacity: 1; } 50% { opacity: var(--st-pulse-min); } }
 
 /* ------------------------------------------------------------------ 动效 */
 

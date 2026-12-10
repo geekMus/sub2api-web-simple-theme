@@ -30,6 +30,9 @@
 
 ### 修复
 
+- 暗色模式下骨架屏看不清：骨架块改用独立的 `--st-skeleton` 表面色（暗色 `#3a3a3a`，
+  贴卡片从 1.05:1 提到 1.56:1），脉动下限用 `--st-pulse-min` 收窄（暗色 0.72），
+  `.st-skeleton`、`.st-root .skeleton` 与表格骨架统一跟随；亮色观感不变。
 - 演示站「演示站说明」公告每次刷新都重新弹出：已读状态改存 `localStorage`
   （键 `sub2api-demo:read-announcements`），每个浏览器只弹一次。
 

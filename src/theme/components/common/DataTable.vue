@@ -4,11 +4,11 @@
       <div v-for="i in 5" :key="i" class="dt-surface rounded-lg border border-line bg-ui-bg p-4">
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
-            <div class="h-4 w-20 animate-pulse rounded bg-ui-sink"></div>
-            <div class="h-4 w-32 animate-pulse rounded bg-ui-sink"></div>
+            <div class="h-4 w-20 st-skeleton st-skeleton--tight"></div>
+            <div class="h-4 w-32 st-skeleton st-skeleton--tight"></div>
           </div>
           <div v-if="hasActionsColumn" class="border-t border-line pt-3">
-            <div class="h-8 w-full animate-pulse rounded bg-ui-sink"></div>
+            <div class="h-8 w-full st-skeleton st-skeleton--tight"></div>
           </div>
         </div>
       </div>
@@ -158,12 +158,10 @@
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5">
-            <div class="mx-auto h-4 w-4 animate-pulse rounded bg-ui-sink"></div>
+            <div class="mx-auto h-4 w-4 st-skeleton st-skeleton--tight"></div>
           </td>
           <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-2.5', getAdaptivePaddingClass()]">
-            <div class="animate-pulse">
-              <div class="h-4 w-3/4 rounded bg-ui-sink"></div>
-            </div>
+            <div class="h-4 w-3/4 st-skeleton st-skeleton--tight"></div>
           </td>
         </tr>
 

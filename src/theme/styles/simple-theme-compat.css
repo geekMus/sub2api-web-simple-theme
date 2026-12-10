@@ -208,7 +208,7 @@
 .st-root tbody tr:last-child td { border-bottom: 0; }
 .st-root tbody tr:hover { background: var(--st-bg-soft); }
 
-.st-root .skeleton { border-radius: var(--st-r-sm); background: var(--st-bg-sink); }
+.st-root .skeleton { border-radius: var(--st-r-sm); background: var(--st-skeleton); }
 
 /* 表格页布局（用户端变体）：让 DataTable 外观回到设计令牌 */
 .st-root .table-page-layout--user .table-scroll-container,

@@ -422,7 +422,7 @@ onMounted(() => {
 .sub-sk__row-label { display: block; width: 64px; height: 14px; border-radius: 999px; }
 .sub-sk__row-value { display: block; justify-self: end; width: 148px; height: 14px; border-radius: 999px; }
 .sub-sk__row-meta { display: block; width: 118px; height: 12px; border-radius: 999px; }
-.sub-sk__bar { display: block; width: 38%; height: 100%; border-radius: 999px; background: var(--st-bg-sink); }
+.sub-sk__bar { display: block; width: 38%; height: 100%; border-radius: 999px; background: var(--st-skeleton); }
 .sub-sk__cta { display: block; width: 100%; height: 44px; border-radius: 999px; }
 .sub { gap: 20px; padding: clamp(22px, 2.4vw, 34px); }
 .sub--featured { background: linear-gradient(158deg, var(--st-brand-soft), transparent 55%), var(--st-bg); box-shadow: var(--st-shadow-2); }
