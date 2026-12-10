@@ -133,4 +133,14 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 | 本地预览 | `bun run preview` | 预览构建并代理 API |
 
 `vite.config.ts` 负责别名、代理、开发态配置注入和分包。
+
+### 首屏依赖
+
+- 全局安装的东西（`main.ts`）不要静态 import 重型库：`useChartFeedbackSync` 曾经静态 import
+  `echarts/core`，把整个图表运行时拉进入口依赖图 —— 登录页因此多下 253KB（gzip）的 echarts，
+  而它一个图表都没有。需要重型库时改成「真的用到才 `import()`」。
+- 用户端图表运行时（echarts / zrender / vue-echarts）单独成块 `vendor-echarts`，只有图表页拉取；
+  上游管理端的 chart.js 走 `vendor-chart`。
+- 判断首屏依赖用生产构建 + `preview` 的实测（`scripts/dev/chunk-report.ts` 看体积，无头浏览器看
+  各页真正加载了哪些脚本），不要用 dev server 的模块请求数推断：dev 未打包，数字不可比。
 提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。
