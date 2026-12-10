@@ -33,13 +33,24 @@
             <b>{{ fmtDate(row.created_at) }}</b>
             <span>{{ fmtClock(row.created_at) }}</span>
           </span>
-          <span class="ulog__badge" :class="statusTone(row.status_code)">{{ row.status_code || '—' }}</span>
+          <span class="ulog__status" :class="statusTone(row.status_code)">
+            <i class="ulog__status-dot" aria-hidden="true"></i>
+            <span class="st-num">{{ row.status_code || '—' }}</span>
+          </span>
         </header>
 
         <div class="ulog__card-model">
           <i class="ulog__model-dot" aria-hidden="true"></i>
           <span class="ulog__model">{{ row.model || '—' }}</span>
-          <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">{{ requestTypeLabel(row) }}</span>
+          <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">
+            <svg v-if="isStreamRequestType(row)" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+            </svg>
+            <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {{ requestTypeLabel(row) }}
+          </span>
         </div>
 
         <dl class="ulog__card-facts">
@@ -174,24 +185,42 @@
                 </template>
 
                 <template v-else-if="col.key === 'type'">
-                  <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">{{ requestTypeLabel(row) }}</span>
+                  <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">
+                    <svg v-if="isStreamRequestType(row)" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
+                    </svg>
+                    <svg v-else viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M2 5h9M8.5 2.5L11 5 8.5 7.5M14 11H5M7.5 8.5L5 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ requestTypeLabel(row) }}
+                  </span>
                   <span v-else class="ulog__muted">—</span>
                 </template>
 
                 <template v-else-if="col.key === 'platform'">
-                  <span class="ulog__text" :title="row.platform || ''">{{ row.platform || '—' }}</span>
+                  <span class="ulog__platform" :title="row.platform || ''">
+                    <i class="ulog__platform-dot" :class="platformTone(row.platform)" aria-hidden="true"></i>
+                    <span>{{ row.platform || '—' }}</span>
+                  </span>
                 </template>
 
                 <template v-else-if="col.key === 'category'">
-                  <span class="ulog__text">{{ categoryLabel(row.category) }}</span>
+                  <span v-if="row.category" class="ulog__cat" :class="categoryTone(row.category)">{{ categoryLabel(row.category) }}</span>
+                  <span v-else class="ulog__muted">—</span>
                 </template>
 
                 <template v-else-if="col.key === 'status'">
-                  <span class="ulog__badge" :class="statusTone(row.status_code)">{{ row.status_code || '—' }}</span>
+                  <span class="ulog__status" :class="statusTone(row.status_code)">
+                    <i class="ulog__status-dot" aria-hidden="true"></i>
+                    <span class="st-num">{{ row.status_code || '—' }}</span>
+                  </span>
                 </template>
 
                 <template v-else-if="col.key === 'message'">
-                  <span class="ulog__text" :title="row.message || ''">{{ row.message || '—' }}</span>
+                  <span class="ulog__message" :title="row.message || ''">
+                    <Icon name="exclamationCircle" size="xs" class="ulog__message-icon" :class="{ 'ulog__message-icon--danger': row.status_code >= 500 }" />
+                    <span class="ulog__message-text">{{ row.message || '—' }}</span>
+                  </span>
                 </template>
 
                 <template v-else-if="col.key === 'created_at'">
@@ -231,6 +260,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
+import Icon from '@/theme/components/icons/Icon.vue'
 import IpGeoCell from '@/theme/components/common/IpGeoCell.vue'
 import Pagination from '@/theme/components/common/Pagination.vue'
 import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
@@ -367,9 +397,27 @@ function requestTypeClass(row: UserErrorRequest): string {
 }
 
 function statusTone(code: number): string {
-  if (code >= 500) return 'ulog__badge--danger'
-  if (code >= 400) return 'ulog__badge--warn'
-  return ''
+  if (code >= 500) return 'ulog__status--danger'
+  if (code >= 400) return 'ulog__status--warn'
+  return 'ulog__status--neutral'
+}
+
+function isStreamRequestType(row: UserErrorRequest): boolean {
+  const kind = requestTypeKind(row)
+  return kind === 'stream' || kind === 'ws_v2' || kind === 'live'
+}
+
+function platformTone(platform: string): string {
+  return ['openai', 'anthropic', 'gemini'].includes(platform)
+    ? 'ulog__platform-dot--' + platform
+    : 'ulog__platform-dot--default'
+}
+
+function categoryTone(category: string): string {
+  if (['auth', 'upstream', 'service_unavailable', 'cyber'].includes(category)) return 'ulog__cat--danger'
+  if (['rate_limit', 'invalid_request'].includes(category)) return 'ulog__cat--warn'
+  if (['quota', 'internal'].includes(category)) return 'ulog__cat--brand'
+  return 'ulog__cat--muted'
 }
 
 const geoIps = computed(() =>
@@ -452,6 +500,50 @@ function openDetail(id: number) {
 .ulog__badge--danger { border-color: transparent; background: var(--st-danger-soft); color: var(--st-danger); }
 .ulog__badge--warn { border-color: transparent; background: var(--st-warn-soft); color: var(--st-warn); }
 .ulog__badge--inline { margin-inline-start: 6px; }
+
+.ulog__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ulog__status--danger { background: var(--st-danger-soft); color: var(--st-danger); }
+.ulog__status--warn { background: var(--st-warn-soft); color: var(--st-warn); }
+.ulog__status--neutral { background: var(--st-bg-soft); color: var(--st-ink-2); }
+.ulog__status-dot { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
+
+.ulog__platform { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--st-ink-2); }
+.ulog__platform-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--st-ink-3); }
+.ulog__platform-dot--openai { background: var(--st-ok); }
+.ulog__platform-dot--anthropic { background: var(--st-warn); }
+.ulog__platform-dot--gemini { background: var(--st-brand); }
+.ulog__platform-dot--default { background: var(--st-ink-3); }
+
+.ulog__cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ulog__cat--danger { background: var(--st-danger-soft); color: var(--st-danger); }
+.ulog__cat--warn { background: var(--st-warn-soft); color: var(--st-warn); }
+.ulog__cat--brand { background: var(--st-brand-soft); color: var(--st-brand-text); }
+.ulog__cat--muted { background: var(--st-bg-soft); color: var(--st-ink-2); }
+
+.ulog__message { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 300px; color: var(--st-ink-2); }
+.ulog__message-icon { flex: none; color: var(--st-warn); }
+.ulog__message-icon--danger { color: var(--st-danger); }
+.ulog__message-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
 
