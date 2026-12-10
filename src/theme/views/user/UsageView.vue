@@ -328,6 +328,8 @@
           :page="errorPage"
           :page-size="errorPageSize"
           :visible-column-keys="errVisibleColumnKeys"
+          :sort-by="errorSortBy"
+          :sort-order="errorSortOrder"
           @sort="onErrorSort"
           @update:page="onErrorPage"
           @update:pageSize="onErrorPageSize"
@@ -1145,7 +1147,7 @@ const loadSavedColumns = () => {
 }
 
 // 错误请求 tab 独立列设置(机制同用量列设置,存储互不影响)
-const ERR_ALWAYS_VISIBLE = ['status', 'created_at']
+const ERR_ALWAYS_VISIBLE = ['key_name', 'status', 'created_at']
 const ERR_DEFAULT_HIDDEN_COLUMNS = ['user_agent']
 const ERR_HIDDEN_COLUMNS_KEY = 'user-usage-error-hidden-columns'
 
