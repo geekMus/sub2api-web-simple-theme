@@ -50,6 +50,25 @@ function runtimeVersion(): string {
   }
 }
 
+/**
+ * 构建时间：`scripts/build-version.ts` 在打包时写进 `#app-version-info`。
+ * 开发环境没有这段，回退到当前时间，保证公告时间仍然自然。
+ */
+function runtimeBuildTime(): string {
+  if (typeof document !== 'undefined') {
+    const node = document.getElementById('app-version-info')
+    if (node?.textContent) {
+      try {
+        const info = JSON.parse(node.textContent) as { buildTime?: string }
+        if (info.buildTime) return info.buildTime
+      } catch {
+        // 构建信息损坏时按“刚刚”处理
+      }
+    }
+  }
+  return new Date().toISOString()
+}
+
 /** 演示账号（只存在于浏览器内存） */
 export const DEMO_EMAIL = 'demo@local.com'
 export const DEMO_PASSWORD = 'demo123'
@@ -632,6 +651,12 @@ export function makeDemoSettings(): PublicSettings {
 
 /** 演示公告 */
 export function makeAnnouncements(): UserAnnouncement[] {
+  const buildTime = runtimeBuildTime()
+  const daysBeforeBuild = (days: number): string => {
+    const date = new Date(buildTime)
+    date.setDate(date.getDate() - days)
+    return date.toISOString()
+  }
   return [
     {
       id: 12,
@@ -646,18 +671,18 @@ export function makeAnnouncements(): UserAnnouncement[] {
         '它展示的是 sub2api-web-simple-theme 的用户端界面。',
       ].join('\n'),
       notify_mode: 'popup',
-      starts_at: iso(1),
-      created_at: iso(1),
-      updated_at: iso(1),
+      starts_at: buildTime,
+      created_at: buildTime,
+      updated_at: buildTime,
     },
     {
       id: 11,
       title: '新模型上线：gemini-2.5-pro',
       content: '默认分组已接入 gemini-2.5-pro，按官方价计费。',
       notify_mode: 'silent',
-      starts_at: iso(3),
-      created_at: iso(3),
-      updated_at: iso(3),
+      starts_at: daysBeforeBuild(3),
+      created_at: daysBeforeBuild(3),
+      updated_at: daysBeforeBuild(3),
     },
   ]
 }
