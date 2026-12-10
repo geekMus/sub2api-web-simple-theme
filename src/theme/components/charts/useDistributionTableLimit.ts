@@ -28,7 +28,6 @@ export function useDistributionTableLimit() {
 
     const headInner = wrap.querySelector<HTMLElement>('.distribution-table-head-inner')
     const headTable = headInner?.querySelector('table') as HTMLTableElement | null
-    let syncing = false
 
     /** 用表体每列的最大宽度作为权威列宽，写到表头对应单元格 */
     const syncColumnWidths = () => {
@@ -38,6 +37,8 @@ export function useDistributionTableLimit() {
       const colCount = rows[0].children.length
       if (!colCount) return
 
+      // 读阶段：先把要用的尺寸一次读完 —— 写样式之前布局是干净的，整批只强制一次重排
+      const bodyWidth = bodyTable.getBoundingClientRect().width
       // 每列取所有行里的最大宽度，避免长内容被短行掩盖
       const widths = new Array(colCount).fill(0)
       for (const row of rows) {
@@ -51,11 +52,11 @@ export function useDistributionTableLimit() {
       const headCells = [...(headTable.querySelector('thead tr')?.children ?? [])] as HTMLElement[]
       if (headCells.length !== colCount) return
 
-      // 先解除上一轮的固定宽度，内容变化后才能重新分配
+      // 写阶段：一次性写完，中间不再读布局（原来在清空宽度之后才读 bodyTable 宽度，会再强制一次整页重排）
       headTable.style.width = ''
       for (const cell of headCells) cell.style.width = ''
       // 表头表整体宽度跟表体一致，横向滚动范围才对得上
-      headTable.style.width = Math.round(bodyTable.getBoundingClientRect().width) + 'px'
+      headTable.style.width = Math.round(bodyWidth) + 'px'
       headCells.forEach((cell, index) => {
         const width = widths[index]
         if (width > 0) cell.style.width = Math.ceil(width) + 'px'
@@ -68,23 +69,35 @@ export function useDistributionTableLimit() {
       headInner.scrollLeft = scroller.scrollLeft
     }
 
-    const syncAll = () => {
-      if (syncing) return
-      syncing = true
-      // 量宽度时必须先让浏览器按内容排版，量完再写死
-      requestAnimationFrame(() => {
-        syncColumnWidths()
-        syncing = false
-      })
-    }
+    /**
+     * 合帧 + 尾随：侧栏收起/展开有 360ms 宽度过渡，期间内容区每帧都在变宽，
+     * 逐帧重列一遍纯属浪费（实测一次过渡里分布表要跑 650+ 次 getBoundingClientRect）。
+     * 改成「等尺寸停下来 120ms 再测一次」：过渡中允许短暂陈旧，结束后必定是准的。
+     * 与 src/theme/utils/chartAutoresize.ts 把图表重算推到过渡之后是同一个思路。
+     */
+    const SETTLE_DELAY = 120
+    let timer = 0
+    let frame = 0
 
-    syncAll()
+    const scheduleSync = (delay: number) => {
+      if (timer) clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        timer = 0
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; syncColumnWidths() })
+      }, delay)
+    }
+    const onResize = () => scheduleSync(SETTLE_DELAY)
+
+    // 首屏：下一帧就同步一次，别让表头先错位一帧
+    scheduleSync(0)
     scroller.addEventListener('scroll', syncScroll, { passive: true })
-    const observer = new ResizeObserver(syncAll)
+    const observer = new ResizeObserver(onResize)
     observer.observe(scroller)
     observer.observe(bodyTable)
 
     onCleanup(() => {
+      if (timer) clearTimeout(timer)
+      if (frame) cancelAnimationFrame(frame)
       scroller.removeEventListener('scroll', syncScroll)
       observer.disconnect()
     })
