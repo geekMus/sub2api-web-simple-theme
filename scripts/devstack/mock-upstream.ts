@@ -1,5 +1,5 @@
 /**
- * scripts/devstack/mock-upstream.ts —— 本地模型上游桩服务（随 bun run server 常驻）
+ * scripts/devstack/mock-upstream.ts —— 本地模型上游桩服务（随 bun run serve 常驻）
  *
  * 只替代「上游模型厂商」这一层，其余全部是真的：真实后端、真实 PostgreSQL / Redis、
  * 真实网关注入鉴权与计费、用量记录真实写入数据库。本文件只负责把本该发往

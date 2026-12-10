@@ -129,7 +129,7 @@ cp .tmp-demo-dist/index.html .tmp-demo-dist/404.html
 # 然后用任意静态服务器把 .tmp-demo-dist 挂在 /sub2api-web-simple-theme/ 下
 ```
 
-演示环境**不需要** `bun run server`（那会起真实后端、PostgreSQL、Redis）。
+演示环境**不需要** `bun run serve`（那会起真实后端、PostgreSQL、Redis）。
 
 ### 验收脚本
 

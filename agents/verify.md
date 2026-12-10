@@ -99,7 +99,7 @@ bun scripts/dev/montage.ts --out .tmp-shots/grid.png --cols 2 a.png b.png c.png 
 前后端各开一个终端：
 
 ```bash
-bun run server   # 后端 127.0.0.1:8891（含 PostgreSQL / Redis）
+bun run serve    # 后端 127.0.0.1:8891（含 PostgreSQL / Redis）
 bun run dev      # 前端 http://localhost:3000
 ```
 
@@ -112,7 +112,7 @@ bun run dev      # 前端 http://localhost:3000
 | USD 演示用户 | `usd@local.com` | `pw000000`（每个页面都有预置数据，验收页面效果优先用它） |
 
 要验证**首次安装向导**本身（不建任何账号）：`.env` 设 `STACK_SETUP=1`，然后
-`bun run devstack:reset && bun run server`，到 http://127.0.0.1:8891/setup 自己填管理员。
+`bun run devstack:reset && bun run serve`，到 http://127.0.0.1:8891/setup 自己填管理员。
 见 [../docs/DEVSTACK.md](../docs/DEVSTACK.md)。
 
 要 token 直接注入无头浏览器：
@@ -125,7 +125,7 @@ curl -s -X POST http://127.0.0.1:8891/api/v1/auth/login \
 
 把返回的 `data.access_token` 与 `data.user` 写进 `.tmp-shots/session.json`，`shot-session.ts` 会读。
 
-如果浏览器还停在旧前端，先核对当前启动输出里的地址。后端栈用 Ctrl+C 结束原会话，再运行 `bun run server`；
+如果浏览器还停在旧前端，先核对当前启动输出里的地址。后端栈用 Ctrl+C 结束原会话，再运行 `bun run serve`；
 前端直接重启 `bun run dev` 即可。
 
 ### 单页截图
