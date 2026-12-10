@@ -134,7 +134,8 @@
           </div>
           <transition name="cc-drawer">
             <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
-              <nav class="cc__drawer-links" :aria-label="c('console.navigation')">
+              <nav ref="drawerLinksEl" class="cc__drawer-links" :aria-label="c('console.navigation')">
+                <span ref="drawerSliderEl" class="cc__drawer-slider" aria-hidden="true"></span>
                 <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
                   <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
                   <router-link
@@ -386,29 +387,35 @@ watch(() => route.path, () => {
    位移动画由 CSS transition 完成，因此不需要逐帧 rAF，也不会与计时窗口错位。 */
 const railNavEl = ref<HTMLElement | null>(null)
 const railSliderEl = ref<HTMLElement | null>(null)
-let railSliderPlaced = false
+const drawerLinksEl = ref<HTMLElement | null>(null)
+const drawerSliderEl = ref<HTMLElement | null>(null)
+/** 各自记「是否已落过位」：首次落位不做动画，之后才滑。 */
+const railSliderState = { placed: false }
+const drawerSliderState = { placed: false }
 
 /**
- * 把胶囊放到当前高亮项上；移动由 CSS 过渡负责。
+ * 把高亮胶囊放到容器内当前高亮项上；移动由 CSS 过渡负责。
  *
  * 直接查 DOM 而不是维护一份「路由 → 元素」的映射：菜单项会随 v-for 重渲染，
  * 映射里可能留下已卸载的旧节点，读到的 offsetTop 就是过期的（表现为收起后错位）。
- * 高亮项一定带 .cc__rail-item--on（乐观高亮也在它上面），所以查一次 DOM 就够。
+ * 高亮项一定带 --on（乐观高亮也加在它上面），所以查一次 DOM 就够。
  */
-function syncRailSlider(): void {
-  const nav = railNavEl.value
-  const slider = railSliderEl.value
-  if (!nav || !slider) return
-  const el = nav.querySelector<HTMLElement>('.cc__rail-item--on')
-  // 侧栏隐藏（窄屏）时收起胶囊，避免停在 0,0
-  if (!el || nav.offsetWidth === 0) {
+function placeSliderOn(
+  container: HTMLElement | null,
+  slider: HTMLElement | null,
+  itemSelector: string,
+  state: { placed: boolean },
+): void {
+  if (!container || !slider) return
+  const el = container.querySelector<HTMLElement>(itemSelector)
+  // 容器不可见（窄屏下的侧栏 / 已收起的抽屉）时隐藏胶囊，避免停在 0,0
+  if (!el || container.offsetWidth === 0) {
     slider.style.opacity = '0'
     return
   }
   const transform = 'translateY(' + el.offsetTop + 'px)'
-  // 首次定位直接落位，不要从 0 滑过来
-  if (!railSliderPlaced) {
-    railSliderPlaced = true
+  if (!state.placed) {
+    state.placed = true
     slider.style.transition = 'none'
     slider.style.height = el.offsetHeight + 'px'
     slider.style.transform = transform
@@ -418,6 +425,14 @@ function syncRailSlider(): void {
     slider.style.transform = transform
   }
   slider.style.opacity = '1'
+}
+
+function syncRailSlider(): void {
+  placeSliderOn(railNavEl.value, railSliderEl.value, '.cc__rail-item--on', railSliderState)
+}
+
+function syncDrawerSlider(): void {
+  placeSliderOn(drawerLinksEl.value, drawerSliderEl.value, '.cc__drawer-item--on', drawerSliderState)
 }
 
 // 目标项由 .cc__rail-item--on 决定，路由落地、乐观高亮、侧栏收放、宽度跨断点都要重算一次。
@@ -433,6 +448,7 @@ function scheduleRailSliderSettle(): void {
   railSliderSettleTimer = setTimeout(() => {
     railSliderSettleTimer = undefined
     syncRailSlider()
+    syncDrawerSlider()
   }, (Number.isFinite(duration) ? duration : 0) + 60)
 }
 
@@ -441,7 +457,11 @@ watch(
   () => {
     void nextTick().then(() => {
       syncRailSlider()
-      requestAnimationFrame(syncRailSlider)
+      syncDrawerSlider()
+      requestAnimationFrame(() => {
+        syncRailSlider()
+        syncDrawerSlider()
+      })
       scheduleRailSliderSettle()
     })
   },
@@ -474,8 +494,29 @@ function closeDrawerOnOutside(e: MouseEvent) {
   drawerOpen.value = false
 }
 // 切换路由后抽屉自动收起；宽度跨回桌面端（侧栏回归）时也收起，避免抽屉悬空
-watch(() => route.fullPath, () => { drawerOpen.value = false })
+let drawerCloseTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => route.fullPath, () => {
+  if (!drawerOpen.value) return
+  // 先让高亮胶囊滑到刚点的项上，再收起抽屉——移动端才有和 PC 侧栏一样的切换观感。
+  // 立刻收起的话动画还没开始就被带走了。
+  if (drawerCloseTimer !== undefined) clearTimeout(drawerCloseTimer)
+  drawerCloseTimer = setTimeout(() => {
+    drawerCloseTimer = undefined
+    drawerOpen.value = false
+  }, 260)
+})
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
+// 抽屉是 v-if 渲染的：关掉时元素销毁，下次打开重新落位（不要从上次的位置滑过来）
+watch(drawerOpen, (open) => {
+  if (!open) {
+    drawerSliderState.placed = false
+    return
+  }
+  void nextTick().then(() => {
+    syncDrawerSlider()
+    requestAnimationFrame(syncDrawerSlider)
+  })
+})
 
 /* ---- 视图预加载：路由组件是懒加载 chunk，慢网络下点击要等 chunk 下载完才会换页。
    只在用户明确指向某个入口时（悬停 / 按下 / 键盘聚焦）拉对应 chunk，不再挂载即
@@ -628,6 +669,7 @@ onMounted(() => {
   syncRailSlider()
   prefetchRailRoutesOnIdle()
   window.addEventListener('resize', syncRailSlider)
+  window.addEventListener('resize', syncDrawerSlider)
   syncTopGeometry()
   syncTopScroll()
   window.addEventListener('scroll', syncTopScroll, { passive: true })
@@ -668,6 +710,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', closeDrawerOnOutside, true)
   document.removeEventListener('keydown', closeDrawerOnEsc)
   window.removeEventListener('resize', syncRailSlider)
+  window.removeEventListener('resize', syncDrawerSlider)
+  if (drawerCloseTimer !== undefined) clearTimeout(drawerCloseTimer)
   if (railSliderSettleTimer !== undefined) clearTimeout(railSliderSettleTimer)
 })
 </script>
@@ -1410,6 +1454,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--st-shadow-3);
 }
 .cc__drawer-links {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1417,7 +1462,25 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* 抽屉里的滑动高亮胶囊，与侧栏同一套做法：
+   位置只在离散时机重算，位移交给 transform 过渡。 */
+.cc__drawer-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: 12px;
+  background: var(--st-brand-soft);
+  box-shadow: inset 2px 0 var(--st-brand-text);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 260ms var(--cc-rail-ease), height 260ms var(--cc-rail-ease),
+    opacity 160ms var(--st-ease);
+}
 .cc__drawer-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1431,12 +1494,13 @@ onBeforeUnmount(() => {
   transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
 }
 .cc__drawer-item:hover { color: var(--st-ink); background: var(--st-bg-soft); }
+/* 底色与左侧强调条由滑块绘制，链接只负责文字、焦点与点击。 */
 .cc__drawer-item--on,
 .cc__drawer-item--on:hover {
   color: var(--st-brand-text);
-  background: var(--st-brand-soft);
+  background: transparent;
   font-weight: 600;
-  box-shadow: inset 2px 0 var(--st-brand-text);
+  box-shadow: none;
 }
 .cc__drawer-ico { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
 .cc__drawer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1507,5 +1571,7 @@ onBeforeUnmount(() => {
   .cc__top, .cc__top::before, .cc__rail-column, .cc__rail, .cc__rail :deep(*) { transition: none !important; }
   .cc__rail-column, .cc__rail, .cc__rail-item, .cc__avatar, .cc__card-link, .cc__card-logout { transition: none; }
   .cc-pop-enter-active, .cc-pop-leave-active, .cc-drawer-enter-active, .cc-drawer-leave-active { transition: none; }
+  /* 高亮胶囊直接落位：用户要求减少动效时不滑行 */
+  .cc__rail-slider, .cc__drawer-slider, .cc__drawer-item, .cc__drawer-links { transition: none; }
 }
 </style>
