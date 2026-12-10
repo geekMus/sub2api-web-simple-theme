@@ -115,7 +115,7 @@ function handleInterrupt(interrupt: () => void): () => void {
   }
 }
 
-const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', mock: 'Mock 上游', backend: '后端' }
+const SERVICE_LABEL: Record<ServiceName, string> = { postgres: 'PostgreSQL', redis: 'Redis', mock: '模型上游', backend: '后端' }
 
 /**
  * @param {object} options
@@ -334,6 +334,7 @@ export async function runStack({ setup = false, force = false, showBackendLogs =
     {
       entries.push(['PostgreSQL', '127.0.0.1:' + getPort('postgres')])
       entries.push(['Redis', '127.0.0.1:' + getPort('redis')])
+      entries.push(['模型上游', '127.0.0.1:' + getPort('mock') + '  （本地桩，供演示用量）'])
     }
 
     if (runLog) entries.push(['日志', runLog.path.startsWith(PATHS.root) ? runLog.path.slice(PATHS.root.length + 1) : runLog.path])
@@ -387,7 +388,7 @@ export async function runStack({ setup = false, force = false, showBackendLogs =
         const all: Array<Promise<void>> = []
 
         if (stackStarted || ownsStack) {
-          all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres), stopOne('Mock 上游', stopMock))
+          all.push(stopOne('后端', stopBackend), stopOne('Redis', stopRedis), stopOne('PostgreSQL', stopPostgres), stopOne('模型上游', stopMock))
         }
         await Promise.all(all)
         trace('全部服务已停止')

@@ -25,7 +25,7 @@
 | 后端 | http://127.0.0.1:8891 |
 | PostgreSQL | 127.0.0.1:55432 |
 | Redis | 127.0.0.1:56379 |
-| Mock 上游 | 127.0.0.1:18080 |
+| 模型上游（本地桩） | 127.0.0.1:18080 |
 
 固定端口被占用时启动失败，不接管已有进程。用 `bun run devstack:stop` 停止本项目的开发栈会话。
 
@@ -151,4 +151,8 @@ bun run upstream:info                     # 当前版本与上游最新 tag
 请求经网关转发到 `scripts/devstack/mock-upstream.ts`，后端据此记录用量并计费。
 所以分布图、Token 统计、费用都是真实计算出来的，不是伪造记录。
 
-想重置数据：`bun run devstack:reset && bun run dev`。
+`mock-upstream.ts` **只替代「上游模型厂商」这一层**（本该发给 OpenAI / Anthropic 的请求在本地应答），
+其余全部是真的：真实后端、真实 PostgreSQL / Redis、真实网关鉴权与计费，用量记录真实写库。
+它存在的理由是管理端没有「写入用量日志」的接口，演示数据只能由真实调用产生。
+
+想重置数据：`bun run devstack:reset && bun run server`。
