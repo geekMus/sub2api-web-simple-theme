@@ -270,6 +270,11 @@
               <p v-if="pricingUnitLabel" class="ch__pricing-unit">{{ pricingUnitLabel }}</p>
               <p v-if="groupRatesFailed" class="ch__pricing-warn">{{ lc('未能读取你的专属倍率，当前价按分组默认倍率计算', 'Could not load your rates; current price uses the group default') }}</p>
               <p class="ch__pricing-hint">{{ lc('原价为渠道标价；当前价 = 原价 × 分组倍率', 'List price; current price = list × group multiplier') }}</p>
+              <p class="ch__pricing-pin" :class="{ 'is-pinned': pricingPinned }">
+                {{ pricingPinned
+                  ? lc('已固定 · 点击空白处或按 Esc 关闭', 'Pinned · click outside or press Esc')
+                  : lc('点击模型固定，方便仔细查看', 'Click the model to pin') }}
+              </p>
             </template>
             <p v-else class="ch__pricing-empty">{{ lc('暂无定价信息', 'No pricing info') }}</p>
           </div>
@@ -406,7 +411,11 @@ function onDocumentPointerDown(event: PointerEvent) {
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && pricingModel.value) hidePricing()
+  if (event.key !== 'Escape' || !pricingModel.value) return
+  const trigger = pricingTrigger.value
+  hidePricing()
+  // 关闭后把焦点还给页面，避免标签保留 :focus-visible 的强调描边。
+  if (trigger && document.activeElement === trigger) trigger.blur()
 }
 
 const pricingModeLabel = computed(() => {
@@ -796,8 +805,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* 跟随内容高度，最多占满视口剩余空间；内容超出时整栏滚动，不再留空白。 */
-  max-height: calc(100dvh - var(--ch-filter-top) - var(--cc-top-inset, 14px));
+  /* 占满视口剩余高度，底边与左侧栏对齐；内容超出时整栏滚动。 */
+  height: calc(100dvh - var(--ch-filter-top) - var(--cc-top-inset, 14px));
   padding: 16px;
   overflow-y: auto;
 }
@@ -1127,6 +1136,16 @@ onBeforeUnmount(() => {
 .ch__pricing-unit { margin: 0; color: var(--st-ink-2); font-size: 0.64rem; }
 .ch__pricing-warn { margin: 0; color: var(--st-warn); font-size: 0.66rem; line-height: 1.45; }
 .ch__pricing-hint { margin: 0; color: var(--st-ink-2); font-size: 0.66rem; line-height: 1.45; }
+.ch__pricing-pin {
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--st-line);
+  color: var(--st-brand-text);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ch__pricing-pin.is-pinned { color: var(--st-ink-2); font-weight: 500; }
 .ch__pricing-empty { margin: 0; color: var(--st-ink-2); font-size: 0.78rem; }
 
 @media (max-width: 1100px) {
