@@ -102,7 +102,7 @@ function milliseconds(value: number | null): string {
     >
       <span class="channel-list__main">
         <span class="channel-list__icon" aria-hidden="true">
-          <ProviderIcon :provider="row.item.provider" :size="16" />
+          <ProviderIcon :provider="row.item.provider" :size="16" brand />
         </span>
         <span class="channel-list__name">
           <span class="st-row__title" :title="row.item.name">{{ row.item.name }}</span>
@@ -196,8 +196,8 @@ function milliseconds(value: number | null): string {
   border-radius: var(--st-r-sm);
 }
 .channel-list__action .channel-list__icon {
-  color: var(--st-brand-text);
-  background: var(--st-brand-soft);
+  color: var(--st-ink-2);
+  background: var(--st-bg-soft);
 }
 .channel-list__name { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; }
 .channel-list__name .st-row__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

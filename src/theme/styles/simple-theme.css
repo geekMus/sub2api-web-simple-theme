@@ -1115,3 +1115,9 @@ html:has(body .st-root) :where(
 @media (prefers-reduced-motion: reduce) {
   .ulog-info:focus-visible { transform: none; }
 }
+
+/* 品牌色图标：暗色主题下把近黑品牌色向浅色混合，保留色相，避免黑底黑标。
+   ModelIcon 与 ProviderIcon（brand 模式）共用，组件只负责挂类与变量。 */
+.dark .st-brand-icon--on-dark path {
+  fill: color-mix(in srgb, var(--st-brand-icon-color, #000) 45%, #f2f2f2);
+}
