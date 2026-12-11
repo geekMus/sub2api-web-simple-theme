@@ -1,10 +1,11 @@
 import { createI18n } from 'vue-i18n'
+import { LOCALE_STORAGE_KEY } from './localeKey'
 
 type LocaleCode = 'en' | 'zh'
 
 type LocaleMessages = Record<string, any>
 
-const LOCALE_KEY = 'sub2api_locale'
+const LOCALE_KEY = LOCALE_STORAGE_KEY
 const DEFAULT_LOCALE: LocaleCode = 'en'
 
 const localeLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
@@ -55,7 +56,7 @@ export const i18n = createI18n({
 const loadedLocales = new Set<LocaleCode>()
 let i18nReady = false
 const loadedAdminLocales = new Set<LocaleCode>()
-const adminRequests = new Map<LocaleCode, Promise<void>>()
+const adminRequests = new Map<LocaleCode, Promise<boolean>>()
 /** 是否请求过管理端文案（用于切语言时同步补载，避免管理端页面回退成 key） */
 let adminMessagesRequested = false
 
@@ -73,22 +74,25 @@ export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
 /**
  * 按需加载当前语言的管理端全量文案并深合并。
  *
- * 幂等、并发安全；失败不抛出——管理端页面会显示 key，但不会因此白屏。
+ * 幂等、并发安全；失败不抛出（返回 false）——管理端页面会显示 key，
+ * 但不会因此白屏；切语言时据此保持原语言，避免切到一半缺文案。
  */
-export async function loadAdminMessages(locale: LocaleCode = getLocale()): Promise<void> {
+export async function loadAdminMessages(locale: LocaleCode = getLocale()): Promise<boolean> {
   adminMessagesRequested = true
-  if (loadedAdminLocales.has(locale)) return
+  if (loadedAdminLocales.has(locale)) return true
 
   const pending = adminRequests.get(locale)
   if (pending) return pending
 
-  const task = adminLocaleLoaders[locale]()
+  const task: Promise<boolean> = adminLocaleLoaders[locale]()
     .then((module) => {
       i18n.global.mergeLocaleMessage(locale, { admin: module.default })
       loadedAdminLocales.add(locale)
+      return true
     })
     .catch((error) => {
       console.error('[i18n] 管理端语言包加载失败', error)
+      return false
     })
     .finally(() => {
       adminRequests.delete(locale)
@@ -121,12 +125,18 @@ export async function setLocale(locale: string): Promise<void> {
   }
 
   await loadLocaleMessages(locale)
+
+  // 管理端页面正在显示时，必须先把新语言的全量管理端文案合进来再切 locale：
+  // 先切会按新语言重渲染一轮，而 admin.* 全量包还在下载，期间露出原始 key。
+  // 加载失败就保持当前语言（半套文案比不切更糟），普通用户不受影响。
+  if (adminMessagesRequested) {
+    const adminReady = await loadAdminMessages(locale)
+    if (!adminReady) return
+  }
+
   i18n.global.locale.value = locale
   localStorage.setItem(LOCALE_KEY, locale)
   document.documentElement.setAttribute('lang', locale)
-
-  // 之前进过管理端就补载新语言的全量文案；普通用户切语言不触发。
-  if (adminMessagesRequested) await loadAdminMessages(locale)
 
   // 同步更新浏览器页签标题，使其跟随语言切换。
   // 这些依赖在仓库其它地方都是静态导入，这里再逐个动态 import 会让 Rollup 为每个模块

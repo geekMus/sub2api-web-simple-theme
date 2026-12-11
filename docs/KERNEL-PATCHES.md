@@ -15,7 +15,7 @@
 | `composables/useBatchImageAccess.ts` | 批量生图权限缓存按用户隔离并合并并发读取 | 控制台导航与仪表盘共用权限检查 |
 | `composables/useOnboardingTour.ts` | 引导步骤改为从 `@/constants/onboardingSteps` 引入 | 避免内核反向依赖 upstream |
 | `composables/useRoutePrefetch.ts` | 自动预加载延后 3s，`saveData` / 2G 网络下跳过 | 邻接页 chunk 抢占首屏带宽，悬停预加载仍保留 |
-| `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts`；新增 `loadAdminMessages()` 按需加载管理端文案 | 避免分包警告；管理端文案占语言包七成体积，不进首屏 |
+| `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts`；`loadAdminMessages()` 按需加载管理端文案；切语言先合并管理端文案再切 locale | 避免分包警告；管理端文案占语言包七成体积，不进首屏；避免切语言时闪 key |
 | `i18n/locales/zh/index.ts` | `admin` 改为引入 `admin/base` 子集 | 首屏只带用户端用到的管理端文案 |
 | `i18n/locales/en/index.ts` | `admin` 改为引入 `admin/base` 子集 | 同上 |
 | `i18n/locales/zh/admin/index.ts` | 合并 `base` 子集，保持命名空间完整 | 懒加载全量后仍覆盖首屏那部分 |
@@ -50,6 +50,7 @@
 
 - `composables/copy/{auth,billing,misc,userCore}.ts`
 - `i18n/locales/{zh,en}/admin/base.ts`（用户端引用的管理端文案子集）
+- `i18n/localeKey.ts`（语言偏好存储键，i18n 与构建期预载脚本共用）
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`
 - `constants/onboardingSteps.ts`、`i18n/syncDocumentTitle.ts`
 - `utils/{agentImport,attribution,attribution.generated,theme-transition}.ts`

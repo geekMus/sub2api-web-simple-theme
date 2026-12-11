@@ -121,6 +121,9 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - Pinia stores：认证、公开配置、公告、订阅、支付、引导、管理设置与合规。
 - 用户端文案优先放 `src/composables/copy/*`；通用 key 放 `src/i18n/locales/{zh,en}`，中英文保持同步。
 - 路由守卫负责登录、管理员、安装状态和后端模式下的公开路由白名单。
+- 语言切换：管理端文案按需加载，切语言时先合并新语言的管理端文案再切换 locale；
+  加载失败保持原语言（半套文案比不切更糟）；语言偏好键由 `i18n/localeKey.ts` 统一导出，
+  构建期预载脚本复用同一个键。
 
 ## 样式与组件
 

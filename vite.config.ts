@@ -4,6 +4,7 @@ import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { OutputChunk } from 'rollup'
+import { LOCALE_STORAGE_KEY } from './src/i18n/localeKey'
 import { loadEnvFile } from './scripts/env'
 
 function escapeHtml(value: string): string {
@@ -220,7 +221,7 @@ function preloadInitialLocale(): Plugin {
 
         const script =
           '<script>(function(){try{' +
-          "var saved=localStorage.getItem('locale');" +
+          'var saved=localStorage.getItem(' + JSON.stringify(LOCALE_STORAGE_KEY) + ');' +
           "var zh=(saved==='zh'||saved==='en')?saved==='zh':/^zh/i.test(navigator.language||'');" +
           "var link=document.createElement('link');" +
           "link.rel='modulepreload';link.crossOrigin='';" +
