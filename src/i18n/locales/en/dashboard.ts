@@ -710,6 +710,8 @@ export default {
       billingModePerRequest: 'Per Request',
       billingModeImage: 'Per Image',
       billingModeVideo: 'Per Video',
+      originalPrice: 'List price',
+      currentPrice: 'Your price',
       videoPrice: 'Video Price',
       unitPerSecond: '/ second',
       inputPrice: 'Input',

@@ -9,7 +9,6 @@ interface PlatformFilterOption {
   value: string
   label: string
   count: number
-  enabled: boolean
   icon?: GroupPlatform
 }
 
@@ -17,7 +16,6 @@ interface GroupFilterOption {
   id: number
   name: string
   count: number
-  enabled: boolean
   platform: GroupPlatform
 }
 
@@ -55,6 +53,7 @@ function accent(option: GroupFilterOption): string {
           type="button"
           class="chf__chip"
           :class="{ 'is-on': props.platformFilter === 'all' }"
+          :aria-pressed="props.platformFilter === 'all'"
           @click="emit('update:platformFilter', 'all')"
         >
           {{ lc('全部', 'All') }}
@@ -66,7 +65,7 @@ function accent(option: GroupFilterOption): string {
           type="button"
           class="chf__chip"
           :class="{ 'is-on': props.platformFilter === option.value }"
-          :disabled="!option.enabled"
+          :aria-pressed="props.platformFilter === option.value"
           @click="emit('update:platformFilter', option.value)"
         >
           <span v-if="option.value === 'domestic'" class="chf__glyph" aria-hidden="true">国</span>
@@ -84,6 +83,7 @@ function accent(option: GroupFilterOption): string {
           type="button"
           class="chf__chip chf__chip--wide"
           :class="{ 'is-on': props.groupFilter === 'all' }"
+          :aria-pressed="props.groupFilter === 'all'"
           @click="emit('update:groupFilter', 'all')"
         >
           <span class="chf__dot chf__dot--all" aria-hidden="true"></span>
@@ -97,7 +97,7 @@ function accent(option: GroupFilterOption): string {
           class="chf__chip chf__chip--wide"
           :class="{ 'is-on': props.groupFilter === option.id }"
           :style="{ '--chip-accent': accent(option) }"
-          :disabled="!option.enabled"
+          :aria-pressed="props.groupFilter === option.id"
           :title="option.name"
           @click="emit('update:groupFilter', option.id)"
         >
@@ -114,14 +114,14 @@ function accent(option: GroupFilterOption): string {
 .chf { display: flex; flex-direction: column; gap: 17px; min-height: 0; }
 .chf__block { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .chf__label {
-  color: var(--st-ink-3);
-  font-size: 10px;
+  color: var(--st-ink-2);
+  font-size: 0.66rem;
   font-weight: 600;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .chf__options { display: flex; flex-wrap: wrap; gap: 5px; }
-.chf__options--stack { flex-direction: column; flex-wrap: nowrap; max-height: 230px; overflow-y: auto; padding-right: 2px; }
+.chf__options--stack { flex-direction: column; flex-wrap: nowrap; }
 .chf__chip {
   display: inline-flex;
   align-items: center;
@@ -148,8 +148,6 @@ function accent(option: GroupFilterOption): string {
   color: var(--st-brand-text);
 }
 .chf__chip.is-on b { color: var(--st-brand-text); }
-.chf__chip:disabled { opacity: 0.34; cursor: not-allowed; }
-.chf__chip:disabled:hover { background: var(--st-bg); border-color: var(--st-line); }
 .chf__glyph {
   display: grid;
   place-items: center;

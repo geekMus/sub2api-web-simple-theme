@@ -715,6 +715,8 @@ export default {
       billingModePerRequest: '按次',
       billingModeImage: '按图片',
       billingModeVideo: '按视频',
+      originalPrice: '原价',
+      currentPrice: '当前价',
       videoPrice: '视频单价',
       unitPerSecond: '/ 秒',
       inputPrice: '输入',
