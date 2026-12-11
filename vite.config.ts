@@ -151,14 +151,16 @@ function injectPublicSettings(backendUrl: string): Plugin {
 }
 
 /**
- * 首屏语言包预加载（仅构建期）。
+ * 首屏预载（仅构建期）。
  *
- * initI18n() 要等入口脚本执行后才开始下载 locale chunk。把当前语言对应的
- * chunk 用 modulepreload 提前到 HTML 阶段，可与入口并行下载，少一个往返。
- * 只预载一种语言（两份都下会白传 40+ kB）；语言判断与 src/i18n 的
- * getDefaultLocale() 保持一致：i18n/localeKey.ts 里的存储键 → navigator.language。
+ * 三类资源在 HTML 阶段就发起下载，与入口并行，少几个串行往返：
+ *   1. 当前语言的基础包（只预载一种，两份都下会白传 40+ kB）；
+ *   2. 演示构建的 mock chunk；
+ *   3. /dashboard、/keys、/usage 三个控制台入口的页面 chunk + 静态依赖闭包
+ *      （含 ECharts 与路由 CSS），否则要等页面 chunk 解析后才开始下载。
+ * 只提前下载，不改渲染；语言判断与 src/i18n 的 getDefaultLocale() 共用 localeKey。
  */
-function preloadInitialLocale(): Plugin {
+function preloadInitialChunks(): Plugin {
   // 预载 href 必须是「base + 文件名」的绝对路径：相对路径在深层路由
   // （/legal/privacy）会被解析到 /legal/assets/...，变成一次 404 预载。
   let base = '/'
@@ -204,7 +206,24 @@ function preloadInitialLocale(): Plugin {
           ['/keys', '/theme/views/user/KeysView.vue'],
           ['/usage', '/theme/views/user/UsageView.vue'],
         ]
-        const entryChunks: Record<string, string> = {}
+        // 页面 chunk 的静态依赖闭包：外壳组件、图表运行时等。只预载页面 chunk
+        // 的话，这些依赖要等它解析完才开始下载，慢网下多出一两个往返。
+        type ChunkWithCss = OutputChunk & { viteMetadata?: { importedCss?: Set<string> } }
+        const chunkClosure = (fileName: string): { js: string[]; css: string[] } => {
+          const js = new Set<string>()
+          const css = new Set<string>()
+          const visit = (file: string) => {
+            if (js.has(file)) return
+            const item = bundle[file]
+            if (!item || item.type !== 'chunk') return
+            js.add(file)
+            for (const dep of (item as ChunkWithCss).viteMetadata?.importedCss ?? []) css.add(dep)
+            for (const dep of item.imports) visit(dep)
+          }
+          visit(fileName)
+          return { js: [...js], css: [...css] }
+        }
+        const entryChunks: Record<string, { js: string[]; css: string[] }> = {}
         for (const [routePath, viewSuffix] of entryViews) {
           const chunk = Object.values(bundle).find(
             (item): item is OutputChunk =>
@@ -212,14 +231,18 @@ function preloadInitialLocale(): Plugin {
               !item.isEntry &&
               (item.facadeModuleId || '').replace(/\\/g, '/').endsWith(viewSuffix),
           )
-          if (chunk) entryChunks[routePath] = chunk.fileName
+          if (chunk) entryChunks[routePath] = chunkClosure(chunk.fileName)
         }
         const routeScript = Object.keys(entryChunks).length
           ? '<script>(function(){try{var p=location.pathname.replace(/\\/+$/,"");' +
-            'var m=' + JSON.stringify(entryChunks) + ';var f=null;' +
-            'for(var k in m){if(p.slice(-k.length)===k){f=m[k];break}}' +
-            'if(f){var link=document.createElement("link");link.rel="modulepreload";' +
-            'link.crossOrigin="";link.href="' + base + '" + f;document.head.appendChild(link)}}catch(e){}})();</script>'
+            'var m=' + JSON.stringify(entryChunks) + ';var list=null;' +
+            'for(var k in m){if(p.slice(-k.length)===k){list=m[k];break}}' +
+            'if(list){for(var i=0;i<list.js.length;i++){var s=document.createElement("link");' +
+            's.rel="modulepreload";s.crossOrigin="";s.href="' + base + '" + list.js[i];' +
+            'document.head.appendChild(s)}' +
+            'for(var j=0;j<list.css.length;j++){var c=document.createElement("link");' +
+            'c.rel="preload";c.as="style";c.crossOrigin="";c.href="' + base + '" + list.css[j];' +
+            'document.head.appendChild(c)}}}catch(e){}})();</script>'
           : ''
         const assetUrl = (fileName: string) => base + fileName
         const demoLink = demo
@@ -262,7 +285,7 @@ export default defineConfig(() => {
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env),
-      preloadInitialLocale(),
+      preloadInitialChunks(),
     ],
   resolve: {
     alias: {

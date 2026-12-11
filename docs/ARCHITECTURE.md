@@ -155,9 +155,10 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
   管理端文案拆成「基础子集 + 全量」，进入 `requiresAdmin` 路由时再深合并。
 - 语言包拆成「基础 + 管理端」两份；`admin/base.ts` 只保留用户端引用的 key，
   与全量 admin 的一致性由 `bun run check:i18n` 校验。
-- 构建期插件 `preloadInitialLocale` 在 HTML 阶段预载当前语言的基础包（只预载一种）；
+- 构建期插件 `preloadInitialChunks` 在 HTML 阶段预载当前语言的基础包（只预载一种）；
   演示构建预载 mock chunk；`/dashboard`、`/keys`、`/usage` 三个控制台入口按路径预载
-  对应页面 chunk。都只是把下载提前，与入口并行，不改变页面内容与渲染。
+  页面 chunk 及其静态依赖闭包（JS + 路由 CSS，含 ECharts）。都只是把下载提前，
+  与入口并行，不改变页面内容与渲染。
 - 判断首屏依赖用生产构建 + `preview` 的实测（`scripts/dev/chunk-report.ts` 看体积，无头浏览器看
   各页真正加载了哪些脚本），不要用 dev server 的模块请求数推断：dev 未打包，数字不可比。
 - 验证「观感没变」用同尺寸截图逐像素对比，并先跑一次「同一构建两次」的噪声基线：
