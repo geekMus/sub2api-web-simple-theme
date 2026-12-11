@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import { formatCurrency } from '@/utils/format'
 
-const { available, frozen = 0 } = defineProps<{ available: number; frozen?: number }>()
+const props = defineProps<{ available?: number; frozen?: number }>()
 const { t } = useI18n()
 const open = ref(false)
+
+const isAmount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
+/** 登录态恢复阶段 user.balance 可能尚未就绪：用占位符，不显示错误的 $0.00 */
+const availableText = computed(() => (isAmount(props.available) ? formatCurrency(props.available) : '—'))
+const frozenText = computed(() => (isAmount(props.frozen) ? formatCurrency(props.frozen) : '—'))
+const totalText = computed(() => {
+  if (!isAmount(props.available)) {
+    return '—'
+  }
+  return formatCurrency(props.available + (isAmount(props.frozen) ? props.frozen : 0))
+})
 </script>
 
 <template>
@@ -17,11 +30,11 @@ const open = ref(false)
         type="button"
         class="cb__trigger"
         :class="{ 'cb__trigger--open': open }"
-        :aria-label="t('common.availableBalance') + ' ' + formatCurrency(available)"
+        :aria-label="t('common.availableBalance') + ' ' + availableText"
       >
         <Icon class="cb__icon" name="creditCard" size="sm" aria-hidden="true" />
         <span class="cb__label">{{ t('common.balance') }}</span>
-        <span class="cb__amount st-num">{{ formatCurrency(available) }}</span>
+        <span class="cb__amount st-num">{{ availableText }}</span>
         <Icon class="cb__chevron" name="chevronDown" size="xs" aria-hidden="true" />
       </button>
     </PopoverTrigger>
@@ -36,15 +49,15 @@ const open = ref(false)
         <dl class="cb__details" :aria-label="t('common.balance')">
         <div class="cb__row">
           <dt>{{ t('common.availableBalance') }}</dt>
-          <dd class="st-num">{{ formatCurrency(available) }}</dd>
+          <dd class="st-num">{{ availableText }}</dd>
         </div>
         <div class="cb__row">
           <dt>{{ t('common.frozenBalance') }}</dt>
-          <dd class="st-num">{{ formatCurrency(frozen) }}</dd>
+          <dd class="st-num">{{ frozenText }}</dd>
         </div>
         <div class="cb__row cb__row--total">
           <dt>{{ t('common.totalBalance') }}</dt>
-          <dd class="st-num">{{ formatCurrency(available + frozen) }}</dd>
+          <dd class="st-num">{{ totalText }}</dd>
         </div>
         </dl>
       </PopoverContent>
