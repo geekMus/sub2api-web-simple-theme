@@ -341,6 +341,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
@@ -433,8 +434,6 @@ function fmtCompact(value: number | null | undefined): string {
 }
 
 /** 首次加载（还没有任何统计数据）时才显示骨架；刷新时保留旧数据不闪 */
-const showStatsSkeleton = computed(() => statsLoading.value && !usageStats.value)
-
 /** 明细表同理：只有还没有任何行时才是首次加载，刷新场景沿用旧行不闪骨架 */
 /**
  * 首次加载：整块换成骨架屏。
@@ -504,6 +503,7 @@ const endpointPathStats = ref<EndpointStat[]>([])
 
 const loading = ref(false)
 const statsLoading = ref(false)
+const { showSkeleton: showStatsSkeleton } = useSkeleton(computed(() => statsLoading.value && !usageStats.value))
 const loadError = ref(false)
 const chartsLoading = ref(false)
 

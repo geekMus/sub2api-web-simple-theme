@@ -127,8 +127,8 @@
           </tr>
         </thead>
         <tbody>
-          <template v-if="loading">
-            <tr v-for="i in 5" :key="'sk-' + i" class="ulog__row">
+          <template v-if="showSkeleton">
+            <tr v-for="i in 5" :key="'sk-' + i" class="ulog__row st-skeleton-delay">
               <td v-for="col in columns" :key="col.key" class="ulog__td" :class="'ulog__td--' + col.key">
                 <span class="st-skeleton ulog__sk"></span>
               </td>
@@ -257,6 +257,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
@@ -464,6 +465,7 @@ function openDetail(id: number) {
   selectedId.value = id
   showDetail.value = true
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading))
 </script>
 
 <style scoped src="./usage/usage-log-table.css"></style>

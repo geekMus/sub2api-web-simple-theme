@@ -21,7 +21,7 @@
       </div>
     </div>
 
-    <div v-if="activeView === 'model_distribution' && loading" class="chart-skeleton">
+    <div v-if="activeView === 'model_distribution' && showSkeleton" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div
@@ -123,7 +123,7 @@
       {{ emptyMessage ?? t('admin.dashboard.noDataAvailable') }}
     </div>
 
-    <div v-else-if="rankingLoading" class="chart-skeleton">
+    <div v-else-if="showRankingSkeleton" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div
@@ -200,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -625,6 +626,8 @@ const formatCost = (value: number | null | undefined): string => {
   }
   return safeValue.toFixed(4)
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
+const { showSkeleton: showRankingSkeleton } = useSkeleton(computed(() => props.rankingLoading ?? false))
 </script>
 
 <style src="./distribution-layout.css"></style>

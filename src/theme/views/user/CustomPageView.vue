@@ -3,7 +3,7 @@
     <section class="st-section--tight page">
       <div class="st-shell">
         <div class="st-card page__panel" :class="{ 'page__panel--state': loading || !menuItem || (!isMarkdownMode && !isValidUrl) }">
-          <div v-if="loading" class="page__state page__state--loading" aria-busy="true" aria-live="polite">
+          <div v-if="showSkeleton" class="page__state page__state--loading" aria-busy="true" aria-live="polite">
             <span class="st-skeleton page__sk page__sk--title"></span>
             <span class="st-skeleton page__sk page__sk--line"></span>
             <span class="st-skeleton page__sk page__sk--line"></span>
@@ -112,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
@@ -141,6 +142,7 @@ const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
 
 const loading = ref(false)
+const { showSkeleton } = useSkeleton(computed(() => loading.value))
 const pageTheme = ref<'light' | 'dark'>('light')
 const renderedHtml = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UserMonitorView } from '@/api/channelMonitor'
@@ -57,6 +58,7 @@ function statusLabel(tone: ReturnType<typeof toneOf>): string {
 function milliseconds(value: number | null): string {
   return value == null ? '—' : `${Math.round(value)} ms`
 }
+const { showSkeleton } = useSkeleton(initialLoading)
 </script>
 
 <template>
@@ -71,7 +73,7 @@ function milliseconds(value: number | null): string {
       <span></span>
     </div>
 
-    <template v-if="initialLoading">
+    <template v-if="showSkeleton">
       <div v-for="index in 6" :key="index" class="st-row channel-list__row" aria-hidden="true">
         <span class="channel-list__main">
           <span class="st-skeleton channel-list__icon"></span>

@@ -110,7 +110,7 @@
           </div>
 
           <div v-else-if="showSkeleton" class="ch__grid" aria-busy="true">
-            <article v-for="i in 6" :key="`ch-skeleton-${i}`" class="st-card ch-card ch-card--sk" aria-hidden="true">
+            <article v-for="i in 6" :key="`ch-skeleton-${i}`" class="st-card ch-card ch-card--sk st-skeleton-delay" aria-hidden="true">
               <span class="ch-card__head">
                 <span class="st-skeleton ch-card__icon"></span>
                 <span class="ch-card__title">
@@ -285,6 +285,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -528,7 +529,7 @@ const loadError = ref(false)
 const searchQuery = ref('')
 const filtersOpen = ref(false)
 
-const showSkeleton = computed(() => loading.value && channels.value.length === 0)
+const { showSkeleton } = useSkeleton(computed(() => loading.value && channels.value.length === 0))
 
 interface CardEntry {
   key: string

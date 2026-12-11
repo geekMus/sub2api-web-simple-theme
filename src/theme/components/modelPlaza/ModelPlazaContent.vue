@@ -48,7 +48,7 @@
     </div>
 
     <!-- 加载：骨架 -->
-    <div v-if="loading" class="plaza__skeleton" aria-busy="true" aria-live="polite">
+    <div v-if="showSkeleton" class="plaza__skeleton" aria-busy="true" aria-live="polite">
       <div class="flex gap-8">
         <div v-for="i in 3" :key="i" class="st-skeleton plaza__skeleton-stat"></div>
       </div>
@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, inject, ref, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -221,6 +222,7 @@ function resetFilters() {
   selectedRate.value = 'all'
   searchQuery.value = ''
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading))
 </script>
 
 <style scoped>

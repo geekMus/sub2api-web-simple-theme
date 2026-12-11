@@ -1,7 +1,7 @@
 <template>
-  <div v-if="!isDesktopViewport" class="space-y-3">
-    <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="dt-surface rounded-lg border border-line bg-ui-bg p-4">
+  <div v-if="!isDesktopViewport" class="space-y-3" :class="{ 'is-refreshing': refreshing }" :aria-busy="loading">
+    <template v-if="showSkeleton">
+      <div v-for="i in 5" :key="i" class="dt-surface rounded-lg border border-line bg-ui-bg p-4 st-skeleton-delay">
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
             <div class="h-4 w-20 st-skeleton st-skeleton--tight"></div>
@@ -91,7 +91,8 @@
     v-else
     ref="tableWrapperRef"
     class="table-wrapper"
-    :class="{ 'actions-expanded': actionsExpanded, 'is-scrollable': isScrollable }"
+    :class="{ 'actions-expanded': actionsExpanded, 'is-scrollable': isScrollable, 'is-refreshing': refreshing }"
+    :aria-busy="loading"
   >
     <table class="w-full min-w-max divide-y divide-line">
       <thead class="table-header dt-surface-head bg-ui-soft">
@@ -139,7 +140,7 @@
       </thead>
       <tbody class="dt-surface divide-y divide-line bg-ui-bg relative z-0">
         <!-- Loading skeleton -->
-        <tr v-if="loading" v-for="i in 5" :key="i">
+        <tr v-if="showSkeleton" v-for="i in 5" :key="i" class="st-skeleton-delay">
           <td v-if="selectable" class="w-11 min-w-11 px-3 py-2.5">
             <div class="mx-auto h-4 w-4 st-skeleton st-skeleton--tight"></div>
           </td>
@@ -224,6 +225,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
@@ -904,9 +906,19 @@ defineExpose({
   resolveRowKey,
   tableWrapperEl: tableWrapperRef,
 })
+const skeletonLoading = computed(() => props.loading && props.data.length === 0)
+const { showSkeleton } = useSkeleton(skeletonLoading)
+const refreshing = computed(() => props.loading && props.data.length > 0)
 </script>
 
 <style scoped>
+/* 翻页/筛选：保留旧行，只在顶部压一条品牌色细线，避免整表骨架造成跳动 */
+.is-refreshing { animation: dt-refresh-line 1ms 120ms both; }
+@keyframes dt-refresh-line {
+  from { box-shadow: inset 0 0 0 transparent; }
+  to { box-shadow: inset 0 2px 0 var(--st-brand); }
+}
+
 /* 手机端空态收紧，别把一屏撑破 */
 @media (max-width: 719px) {
   .dt-empty-cell { padding-top: 32px !important; padding-bottom: 32px !important; }

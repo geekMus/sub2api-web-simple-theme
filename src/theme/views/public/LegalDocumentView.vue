@@ -3,7 +3,7 @@
     <section class="st-section--tight doc">
       <div class="st-shell">
         <!-- 加载 -->
-        <div v-if="loading" class="doc__loading" aria-busy="true">
+        <div v-if="showSkeleton" class="doc__loading" aria-busy="true">
           <div class="st-skeleton doc__sk-title"></div>
           <div class="st-skeleton doc__sk-line"></div>
           <div class="st-skeleton doc__sk-line doc__sk-line--short"></div>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { marked } from 'marked'
@@ -104,6 +105,7 @@ const { c } = useMiscCopy()
 const appStore = useAppStore()
 const settings = computed(() => appStore.cachedPublicSettings)
 const loading = ref(!settings.value)
+const { showSkeleton } = useSkeleton(computed(() => loading.value))
 const loadError = ref(false)
 const activeId = ref('')
 

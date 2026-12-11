@@ -266,6 +266,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UserShell from '@/theme/components/shell/UserShell.vue'
@@ -307,7 +308,7 @@ const detail = ref<UserAffiliateDetail | null>(null)
  * 只有「首屏、且还没有旧数据」才铺骨架。
  * 刷新（transferQuota 之后的 silent 拉取）保留旧数字，不闪骨架。
  */
-const showSkeleton = computed(() => loading.value && !detail.value)
+const { showSkeleton } = useSkeleton(computed(() => loading.value && !detail.value))
 
 const inviteLink = computed(() => {
   if (!detail.value) return ''

@@ -117,7 +117,7 @@
                 <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="fetchHistory(historyPage)">{{ c('redeem.retry') }}</button>
               </div>
 
-              <div v-if="loadingHistory" class="flex flex-col gap-2">
+              <div v-if="showHistorySkeleton" class="flex flex-col gap-2">
                 <div v-for="i in 4" :key="i" class="st-skeleton hist__sk"></div>
               </div>
 
@@ -163,6 +163,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ContactChannels from '@/theme/components/common/ContactChannels.vue'
@@ -207,6 +208,7 @@ const historyError = ref(false)
 // History data
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
+const { showSkeleton: showHistorySkeleton } = useSkeleton(computed(() => loadingHistory.value))
 const historyPage = ref(1)
 const historyPageSize = ref(20)
 const historyPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value: size, label: String(size) }))

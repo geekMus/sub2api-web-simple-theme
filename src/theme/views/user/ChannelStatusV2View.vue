@@ -206,7 +206,7 @@
         />
       </section>
       <section
-        v-else-if="loading"
+        v-else-if="showSkeleton"
         class="monitor-v2__kpis"
         aria-hidden="true"
       >
@@ -246,8 +246,8 @@
           :show-throughput="showThroughput"
         />
         <div
-          v-else-if="loading"
-          class="st-card monitor-v2__chart-skeleton flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-line"
+          v-else-if="showSkeleton"
+          class="st-card monitor-v2__chart-skeleton st-skeleton-delay flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-line"
         >
           <span class="st-muted animate-pulse">{{ t('common.loading') }}</span>
         </div>
@@ -444,6 +444,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -970,6 +971,7 @@ onBeforeUnmount(() => {
   tabController?.abort()
   if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
 })
+const { showSkeleton } = useSkeleton(computed(() => loading.value && !snapshot.value))
 </script>
 
 <style scoped>

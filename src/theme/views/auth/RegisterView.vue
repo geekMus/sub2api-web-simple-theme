@@ -1,7 +1,7 @@
 <template>
   <AuthLayout :compact="registrationClosed || settingsPending">
     <!-- 设置未就绪：先给骨架屏，等最终状态确定再渲染，避免展示后跳变 -->
-    <div v-if="settingsPending" class="auth-skeleton" aria-busy="true" aria-live="polite">
+    <div v-if="showSettingsSkeleton" class="auth-skeleton" aria-busy="true" aria-live="polite">
       <div class="flex flex-col gap-2.5 mb-1">
         <span class="st-skeleton auth-skeleton__line auth-skeleton__line--xs"></span>
         <span class="st-skeleton auth-skeleton__line auth-skeleton__line--lg"></span>
@@ -304,6 +304,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -1070,6 +1071,7 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   }
   return buildAuthErrorMessage(error, { fallback })
 }
+const { showSkeleton: showSettingsSkeleton } = useSkeleton(settingsPending)
 </script>
 
 <style scoped>

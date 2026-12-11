@@ -8,7 +8,7 @@
         @update:model-value="value => emit('update:metric', value)" />
     </div>
 
-    <div v-if="loading" class="chart-skeleton">
+    <div v-if="showSkeleton" class="chart-skeleton">
       <span v-for="i in 3" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="displayStats.length > 0" class="distribution-layout">
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
@@ -286,6 +287,7 @@ function formatCost(value: number | null | undefined): string {
   if (safeValue >= 0.01) return safeValue.toFixed(3)
   return safeValue.toFixed(4)
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 </script>
 
 <style src="./distribution-layout.css"></style>

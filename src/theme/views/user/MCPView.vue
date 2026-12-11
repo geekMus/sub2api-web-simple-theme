@@ -165,6 +165,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mcpAPI, type MCPGrant } from '@/api/mcp'
@@ -245,7 +246,7 @@ function grantStatus(grant: MCPGrant): string {
 }
 
 /** 只在「还没有旧数据」时铺骨架：刷新时沿用旧列表原地更新，不闪骨架。 */
-const showSkeleton = computed(() => loading.value && grants.value.length === 0)
+const { showSkeleton } = useSkeleton(computed(() => loading.value && grants.value.length === 0))
 
 async function loadGrants(): Promise<void> {
   if (loading.value || revoking.value) return

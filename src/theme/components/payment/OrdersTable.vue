@@ -15,8 +15,8 @@
             <th scope="col" class="ordt__th ordt__th--actions">{{ t('payment.orders.actions') }}</th>
           </tr>
         </thead>
-        <tbody v-if="skeleton">
-          <tr v-for="i in 4" :key="'sk-row-' + i" class="ordt__row ordt__row--sk" aria-hidden="true">
+        <tbody v-if="showSkeleton">
+          <tr v-for="i in 4" :key="'sk-row-' + i" class="ordt__row ordt__row--sk st-skeleton-delay" aria-hidden="true">
             <td v-for="n in 8" :key="n" class="ordt__td">
               <span class="st-skeleton ordt__sk" :class="{ 'ordt__sk--wide': n === 1, 'w-12 ml-auto': n > 3 && n < 7 }"></span>
             </td>
@@ -82,8 +82,8 @@
 
     <!-- 窄屏：卡片（表格列太多，卡片更好读） -->
     <div class="ordt__cards">
-      <template v-if="skeleton">
-        <article v-for="i in 3" :key="'sk-card-' + i" class="ordt__card ordt__card--sk" aria-hidden="true">
+      <template v-if="showSkeleton">
+        <article v-for="i in 3" :key="'sk-card-' + i" class="ordt__card ordt__card--sk st-skeleton-delay" aria-hidden="true">
           <span class="st-skeleton ordt__sk ordt__sk--wide"></span>
           <span class="st-skeleton ordt__sk"></span>
           <span class="st-skeleton ordt__sk"></span>
@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PaymentOrder } from '@/types/payment'
@@ -208,6 +209,7 @@ function canRequestRefund(order: PaymentOrder): boolean {
 function hasActions(order: PaymentOrder): boolean {
   return order.status === 'PENDING' || canRequestRefund(order)
 }
+const { showSkeleton } = useSkeleton(computed(() => props.skeleton ?? false))
 </script>
 
 <style scoped>

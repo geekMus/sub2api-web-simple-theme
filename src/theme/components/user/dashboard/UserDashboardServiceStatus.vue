@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { channelMonitorUserAPI, type MonitorStatus, type UserMonitorView } from '@/api/channelMonitor'
@@ -154,6 +155,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
   })
   void load()
 }, { immediate: true })
+const { showSkeleton } = useSkeleton(computed(() => state.value === 'loading'))
 </script>
 
 <template>
@@ -180,7 +182,7 @@ watch([enabled, mode, refreshInterval], ([active, version, interval], _previous,
     <time v-if="state === 'ready' && updatedAt" class="dash-service__window" :datetime="updatedAt" :title="formatDateTime(updatedAt)">
       {{ t('monitorCommon.updatedAt', { time: formatTime(updatedAt) }) }}
     </time>
-    <div v-if="state === 'loading'" class="grid gap-2" :aria-label="t('common.loading')">
+    <div v-if="showSkeleton" class="grid gap-2" :aria-label="t('common.loading')">
       <span v-for="i in 3" :key="i" class="st-skeleton dash-service__bar"></span>
     </div>
     <p v-else-if="state === 'disabled'" class="dash-service__message" role="status">{{ t('channelMonitorV2.settings.modeClosed') }}</p>

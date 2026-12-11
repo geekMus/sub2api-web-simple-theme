@@ -58,7 +58,7 @@
       </div>
     </form>
 
-    <div v-if="loading" class="profile-loading">
+    <div v-if="showSkeleton" class="profile-loading">
       <span class="st-skeleton profile-loading__bar"></span>
     </div>
 
@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { passkeyAPI, type PasskeyCredentialSummary } from '@/api'
@@ -258,6 +259,7 @@ watch(
   },
   { immediate: true }
 )
+const { showSkeleton } = useSkeleton(loading)
 </script>
 
 <style scoped>

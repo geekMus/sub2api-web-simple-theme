@@ -3,7 +3,7 @@
     <h3 class="chart-box__title chart-box__title--mb">
       {{ t('dashboard.tokenUsageTrend') }}
     </h3>
-    <div v-if="loading" class="chart-skeleton">
+    <div v-if="showSkeleton" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="trendData.length > 0" class="chart-line">
@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
@@ -283,6 +284,7 @@ function formatCost(value: number): string {
   const digits = value >= 1 ? 2 : value >= 0.01 ? 3 : 4
   return n(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 </script>
 
 <style scoped>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -28,6 +29,7 @@ const rows = computed(() => props.data.slice(0, 4).map((log) => ({
   actualCost: formatCostFixed(log.actual_cost),
   standardCost: formatCostFixed(log.total_cost),
 })))
+const { showSkeleton } = useSkeleton(computed(() => props.loading))
 </script>
 
 <template>
@@ -40,7 +42,7 @@ const rows = computed(() => props.data.slice(0, 4).map((log) => ({
       </RouterLink>
     </header>
 
-    <div v-if="loading" class="dash-recent__skeleton" role="status">
+    <div v-if="showSkeleton" class="dash-recent__skeleton" role="status">
       <span class="sr-only">{{ c('usercore.loading') }}</span>
       <span v-for="i in 4" :key="i" class="st-skeleton dash-recent__skeleton-row" aria-hidden="true"></span>
     </div>

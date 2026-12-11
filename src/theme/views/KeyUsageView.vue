@@ -60,7 +60,7 @@
         </div>
 
         <div v-if="showResults" class="flex flex-col gap-4">
-          <div v-if="showLoading" class="ku-skeleton" aria-busy="true">
+          <div v-if="showLoadingSkeleton" class="ku-skeleton" aria-busy="true">
             <div class="st-card st-card--pad ku-skeleton__ring">
               <span class="st-skeleton sk-line sk-line--sm"></span>
               <span class="st-skeleton ku-sk-circle"></span>
@@ -234,6 +234,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -261,6 +262,7 @@ const keyVisible = ref(false)
 const isQuerying = ref(false)
 const showResults = ref(false)
 const showLoading = ref(false)
+const { showSkeleton: showLoadingSkeleton } = useSkeleton(computed(() => showLoading.value))
 const showDatePicker = ref(false)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const resultData = ref<any>(null)

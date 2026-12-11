@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -83,6 +84,7 @@ watch(
 
 const stats = shallowRef<UserStatsType | null>(null)
 const loadingStats = shallowRef(true)
+const { showSkeleton: showStatsSkeleton } = useSkeleton(computed(() => loadingStats.value && !stats.value))
 const recentUsage = shallowRef<UsageLog[]>([])
 const loadingUsage = shallowRef(true)
 const usageFailed = shallowRef(false)
@@ -202,7 +204,7 @@ onBeforeUnmount(() => {
         <AnnouncementDetailDialog :show="announcementOpen" :item="latestAnnouncement" @close="announcementOpen = false" />
 
         <div class="dash__overview">
-          <article v-if="loadingStats && !stats" class="st-card st-card--pad dash__loading" aria-busy="true" :aria-label="t('common.loading')">
+          <article v-if="showStatsSkeleton" class="st-card st-card--pad dash__loading st-skeleton-delay" aria-busy="true" :aria-label="t('common.loading')">
             <div v-for="i in 6" :key="i" class="dash__loading-cell" aria-hidden="true">
               <span class="st-skeleton dash__loading-label"></span>
               <span class="st-skeleton dash__loading-number"></span>

@@ -5,7 +5,7 @@
       <p class="st-body">{{ t('profile.totp.description') }}</p>
     </header>
 
-    <div v-if="loading" class="profile-loading">
+    <div v-if="showSkeleton" class="profile-loading">
       <span class="st-skeleton profile-loading__bar"></span>
     </div>
 
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { totpAPI } from '@/api'
@@ -100,6 +101,7 @@ const formatDate = (timestamp: number) => {
 onMounted(() => {
   loadStatus()
 })
+const { showSkeleton } = useSkeleton(loading)
 </script>
 
 <style scoped>

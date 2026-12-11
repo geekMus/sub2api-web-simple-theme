@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DOMPurify from 'dompurify'
@@ -214,11 +215,12 @@ function resetFilters() {
   selectedVendor.value = null
   selectedCategory.value = 'all'
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading))
 </script>
 
 <template>
   <div class="grid gap-4 min-w-0">
-    <div v-if="loading" role="status" class="catalog-grid">
+    <div v-if="showSkeleton" role="status" class="catalog-grid">
       <span class="sr-only">{{ t('modelPlaza.loading') }}</span>
       <div v-for="index in 6" :key="index" class="st-skeleton catalog-placeholder" aria-hidden="true"></div>
     </div>

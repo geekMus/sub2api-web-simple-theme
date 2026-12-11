@@ -9,7 +9,7 @@
           :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
           @update:model-value="value => emit('update:metric', value)" />
     </div>
-    <div v-if="loading" class="chart-skeleton">
+    <div v-if="showSkeleton" class="chart-skeleton">
       <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
     </div>
     <div v-else-if="displayGroupStats.length > 0 && chartData" class="distribution-layout">
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -392,6 +393,7 @@ const formatCost = (value: number | null | undefined): string => {
   }
   return safeValue.toFixed(4)
 }
+const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 </script>
 
 <style src="./distribution-layout.css"></style>

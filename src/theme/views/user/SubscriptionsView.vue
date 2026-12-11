@@ -25,7 +25,7 @@
       <!-- 骨架：与真实 .sub 卡逐块同构（标签行 / 名称 / 描述 / 费率 / 到期行 + 三条额度行 + 进度条 / 底部按钮），
            各块尺寸按真实元素量出来，加载前后卡片高度一致 -->
       <template v-if="showSubsSkeleton">
-      <article v-for="i in 2" :key="'sub-sk-' + i" class="st-card st-card--pad sub sub--skeleton" aria-hidden="true">
+      <article v-for="i in 2" :key="'sub-sk-' + i" class="st-card st-card--pad sub sub--skeleton st-skeleton-delay" aria-hidden="true">
         <header class="sub__head">
           <div class="sub__id">
             <div class="sub__tags">
@@ -183,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSkeleton } from '@/composables/useSkeleton'
 import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -213,7 +214,7 @@ const loading = ref(true)
 const loadError = ref(false)
 
 /** 只有首次加载（还没有任何订阅）才显示骨架；刷新时沿用旧卡片，不闪骨架 */
-const showSubsSkeleton = computed(() => loading.value && subscriptions.value.length === 0)
+const { showSkeleton: showSubsSkeleton } = useSkeleton(computed(() => loading.value && subscriptions.value.length === 0))
 
 function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
   return hasPeakRate(subscription.group)
