@@ -156,12 +156,18 @@ function injectPublicSettings(backendUrl: string): Plugin {
  * initI18n() 要等入口脚本执行后才开始下载 locale chunk。把当前语言对应的
  * chunk 用 modulepreload 提前到 HTML 阶段，可与入口并行下载，少一个往返。
  * 只预载一种语言（两份都下会白传 40+ kB）；语言判断与 src/i18n 的
- * getDefaultLocale() 保持一致：localStorage.locale → navigator.language。
+ * getDefaultLocale() 保持一致：i18n/localeKey.ts 里的存储键 → navigator.language。
  */
 function preloadInitialLocale(): Plugin {
+  // 预载 href 必须是「base + 文件名」的绝对路径：相对路径在深层路由
+  // （/legal/privacy）会被解析到 /legal/assets/...，变成一次 404 预载。
+  let base = '/'
   return {
     name: 'preload-initial-locale',
     apply: 'build',
+    configResolved(config) {
+      base = config.base.endsWith('/') ? config.base : config.base + '/'
+    },
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
@@ -213,10 +219,11 @@ function preloadInitialLocale(): Plugin {
             'var m=' + JSON.stringify(entryChunks) + ';var f=null;' +
             'for(var k in m){if(p.slice(-k.length)===k){f=m[k];break}}' +
             'if(f){var link=document.createElement("link");link.rel="modulepreload";' +
-            'link.crossOrigin="";link.href=f;document.head.appendChild(link)}}catch(e){}})();</script>'
+            'link.crossOrigin="";link.href="' + base + '" + f;document.head.appendChild(link)}}catch(e){}})();</script>'
           : ''
+        const assetUrl = (fileName: string) => base + fileName
         const demoLink = demo
-          ? '<link rel="modulepreload" crossorigin href="' + demo.fileName + '">'
+          ? '<link rel="modulepreload" crossorigin href="' + assetUrl(demo.fileName) + '">'
           : ''
 
         const script =
@@ -225,7 +232,7 @@ function preloadInitialLocale(): Plugin {
           "var zh=(saved==='zh'||saved==='en')?saved==='zh':/^zh/i.test(navigator.language||'');" +
           "var link=document.createElement('link');" +
           "link.rel='modulepreload';link.crossOrigin='';" +
-          "link.href=zh?'" + zh.fileName + "':'" + en.fileName + "';" +
+          "link.href=zh?'" + assetUrl(zh.fileName) + "':'" + assetUrl(en.fileName) + "';" +
           'document.head.appendChild(link)}catch(e){}})();</script>'
         return html.replace('</head>', demoLink + script + routeScript + '\n</head>')
       },

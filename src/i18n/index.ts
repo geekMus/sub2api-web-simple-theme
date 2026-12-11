@@ -54,21 +54,39 @@ export const i18n = createI18n({
 })
 
 const loadedLocales = new Set<LocaleCode>()
+const localeRequests = new Map<LocaleCode, Promise<void>>()
 let i18nReady = false
 const loadedAdminLocales = new Set<LocaleCode>()
 const adminRequests = new Map<LocaleCode, Promise<boolean>>()
 /** 是否请求过管理端文案（用于切语言时同步补载，避免管理端页面回退成 key） */
 let adminMessagesRequested = false
 
+/**
+ * 加载某语言的基础文案。
+ *
+ * 并发安全：同一个语言只下载一次。这一点很关键——`loadAdminMessages()` 会先
+ * 等基础包落地再合并管理端文案；如果两边各自加载，后完成的 `setLocaleMessage`
+ * 会把已合并的管理端文案整包覆盖掉（首屏直开管理端时可能发生）。
+ */
 export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
   if (loadedLocales.has(locale)) {
     return
   }
 
-  const loader = localeLoaders[locale]
-  const module = await loader()
-  i18n.global.setLocaleMessage(locale, module.default)
-  loadedLocales.add(locale)
+  const pending = localeRequests.get(locale)
+  if (pending) return pending
+
+  const task = localeLoaders[locale]()
+    .then((module) => {
+      i18n.global.setLocaleMessage(locale, module.default)
+      loadedLocales.add(locale)
+    })
+    .finally(() => {
+      localeRequests.delete(locale)
+    })
+
+  localeRequests.set(locale, task)
+  return task
 }
 
 /**
@@ -84,19 +102,30 @@ export async function loadAdminMessages(locale: LocaleCode = getLocale()): Promi
   const pending = adminRequests.get(locale)
   if (pending) return pending
 
-  const task: Promise<boolean> = adminLocaleLoaders[locale]()
-    .then((module) => {
-      i18n.global.mergeLocaleMessage(locale, { admin: module.default })
-      loadedAdminLocales.add(locale)
-      return true
-    })
-    .catch((error) => {
-      console.error('[i18n] 管理端语言包加载失败', error)
+  const task: Promise<boolean> = (async () => {
+    // 必须先把基础包落地：mergeLocaleMessage 之后若再执行 setLocaleMessage，
+    // 已合并的管理端文案会被整包替换掉（直开 /admin 的启动竞态）。
+    try {
+      await loadLocaleMessages(locale)
+    } catch (error) {
+      console.error('[i18n] 基础语言包加载失败', error)
       return false
-    })
-    .finally(() => {
-      adminRequests.delete(locale)
-    })
+    }
+
+    return adminLocaleLoaders[locale]()
+      .then((module) => {
+        i18n.global.mergeLocaleMessage(locale, { admin: module.default })
+        loadedAdminLocales.add(locale)
+        return true
+      })
+      .catch((error) => {
+        console.error('[i18n] 管理端语言包加载失败', error)
+        return false
+      })
+      .finally(() => {
+        adminRequests.delete(locale)
+      })
+  })()
 
   adminRequests.set(locale, task)
   return task
