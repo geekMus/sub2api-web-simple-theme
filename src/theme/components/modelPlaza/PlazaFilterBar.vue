@@ -1,5 +1,5 @@
 <template>
-  <div class="filters" :class="{ 'filters--open': open }">
+  <CollapsibleRoot v-model:open="open" class="filters">
     <div class="filters__head">
       <span class="filters__hint">{{ open ? c('plaza.filterTitle') : c('plaza.filterCollapsed') }}</span>
       <button
@@ -10,17 +10,12 @@
       >
         {{ c('action.clearFilters') }}
       </button>
-      <button
-        type="button"
-        class="st-btn st-btn--quiet st-btn--sm filters__toggle"
-        :aria-expanded="open"
-        @click="open = !open"
-      >
+      <CollapsibleTrigger class="st-btn st-btn--quiet st-btn--sm filters__toggle">
         {{ open ? c('action.collapse') : c('plaza.filterTitle') }}
-      </button>
+      </CollapsibleTrigger>
     </div>
 
-    <div class="filters__body">
+    <CollapsibleContent class="filters__body" force-mount>
     <div class="filters__row">
       <span class="filters__label">{{ c('plaza.filter.platform') }}</span>
       <div class="filters__rail st-scrollbar-none" role="group" aria-label="platform">
@@ -74,12 +69,13 @@
         </button>
       </div>
     </div>
-    </div>
-  </div>
+    </CollapsibleContent>
+  </CollapsibleRoot>
 </template>
 
 <script setup lang="ts">
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
@@ -235,8 +231,31 @@ function rateEnabled(r: number): boolean {
 }
 .filters__clear:hover { background: var(--st-brand-soft); color: var(--st-ink); }
 
+/* 手机端收起 / 展开交给 CollapsibleContent 做高度过渡；桌面端始终展开。 */
+.filters__body { overflow: hidden; }
+.filters__body[data-state='closed'] { display: none; }
+.filters__body[data-state='open'] { display: block; }
+.filters__body[data-state='open'] { animation: filters-expand 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+.filters__body[data-state='closed'] { animation: filters-collapse 160ms cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes filters-expand {
+  from { height: 0; }
+  to { height: var(--reka-collapsible-content-height); }
+}
+@keyframes filters-collapse {
+  from { height: var(--reka-collapsible-content-height); }
+  to { height: 0; }
+}
+
 @media (min-width: 900px) {
   .filters { position: sticky; top: 72px; z-index: 6; }
+}
+
+@media (min-width: 721px) {
+  .filters__body { display: block !important; height: auto !important; overflow: visible !important; animation: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filters__body[data-state] { animation: none; }
 }
 
 @media (max-width: 720px) {
@@ -244,8 +263,6 @@ function rateEnabled(r: number): boolean {
   .filters { padding: 14px; border-radius: var(--st-r-md); }
   .filters__rail { overflow-x: visible; mask-image: none; -webkit-mask-image: none; }
   .filters__toggle { display: inline-flex; }
-  .filters__body { display: none; }
-  .filters--open .filters__body { display: block; }
   .filters__row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .filters__label { font-size: 12px; }
   .filters__hint { font-size: 12px; }
