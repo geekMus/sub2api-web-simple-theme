@@ -11,6 +11,7 @@ import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
+import { isI18nReady, loadAdminMessages } from '@/i18n'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { FeatureFlags, resolveFeatureFlag, type FeatureFlagDefinition } from '@/utils/featureFlags'
@@ -841,6 +842,13 @@ router.beforeEach(async (to, _from, next) => {
     authInitialized = true
   }
 
+  // 管理端文案不在首屏包里：确认是管理员后再补（幂等，已载过就是空操作）。
+  // 只按路径判断会让未登录访客访问 /admin 时白下 108 kB 文案，随后又被重定向。
+  const isAdminRoute = to.meta.requiresAdmin === true
+  if (isAdminRoute && authStore.isAdmin) {
+    await loadAdminMessages()
+  }
+
   // Set page title
   const appStore = useAppStore()
   const adminSettingsStore = useAdminSettingsStore()
@@ -848,11 +856,16 @@ router.beforeEach(async (to, _from, next) => {
     ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
     ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
   ]
-  document.title = resolveRouteDocumentTitle(to, appStore.siteName, customMenuItems)
+  // 首屏语言包与路由 chunk 并行下载：文案未就绪时先不写标题，避免闪 key。
+  // 管理端路由只有管理员才写标题（非管理员会被重定向，写出来只会闪 key）。
+  // App.vue 在挂载并拿到公开设置后会统一写入标题。
+  if (isI18nReady() && (!isAdminRoute || authStore.isAdmin)) {
+    document.title = resolveRouteDocumentTitle(to, appStore.siteName, customMenuItems)
+  }
 
   // Check if route requires authentication
   const requiresAuth = to.meta.requiresAuth !== false // Default to true
-  const requiresAdmin = to.meta.requiresAdmin === true
+  const requiresAdmin = isAdminRoute
 
   if (to.path === '/setup') {
     try {

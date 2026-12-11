@@ -3,6 +3,8 @@ import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { OutputChunk } from 'rollup'
+import { LOCALE_STORAGE_KEY } from './src/i18n/localeKey'
 import { loadEnvFile } from './scripts/env'
 
 function escapeHtml(value: string): string {
@@ -148,6 +150,119 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
+/**
+ * 首屏预载（仅构建期）。
+ *
+ * 三类资源在 HTML 阶段就发起下载，与入口并行，少几个串行往返：
+ *   1. 当前语言的基础包（只预载一种，两份都下会白传 40+ kB）；
+ *   2. 演示构建的 mock chunk；
+ *   3. /dashboard、/keys、/usage 三个控制台入口的页面 chunk + 静态依赖闭包
+ *      （含 ECharts 与路由 CSS），否则要等页面 chunk 解析后才开始下载。
+ * 只提前下载，不改渲染；语言判断与 src/i18n 的 getDefaultLocale() 共用 localeKey。
+ */
+function preloadInitialChunks(): Plugin {
+  // 预载 href 必须是「base + 文件名」的绝对路径：相对路径在深层路由
+  // （/legal/privacy）会被解析到 /legal/assets/...，变成一次 404 预载。
+  let base = '/'
+  return {
+    name: 'preload-initial-locale',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base.endsWith('/') ? config.base : config.base + '/'
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const bundle = ctx.bundle
+        if (!bundle) return html
+
+        const chunkFor = (locale: string) =>
+          Object.values(bundle).find(
+            (item): item is OutputChunk =>
+              item.type === 'chunk' &&
+              !item.isEntry &&
+              (item.facadeModuleId || '').replace(/\\/g, '/').endsWith('/i18n/locales/' + locale + '/index.ts'),
+          )
+
+        const zh = chunkFor('zh')
+        const en = chunkFor('en')
+        if (!zh || !en) return html
+
+        // 演示构建多一个 mock chunk，早于入口预载，避免它串在首次导航前。
+        // 生产构建里这个 chunk 不存在，chunkFor 返回 undefined，不会注入。
+        const demo = Object.values(bundle).find(
+          (item): item is OutputChunk =>
+            item.type === 'chunk' &&
+            !item.isEntry &&
+            (item.facadeModuleId || '').replace(/\\/g, '/').endsWith('/upstream-ext/demo/bootstrap.ts'),
+        )
+
+
+        // 控制台首屏入口：正常要等首次导航才开始下载页面 chunk。这里按路径
+        // 提前预载（只匹配这三个入口），与入口并行，渲染结果完全不变。
+        // 其余路由不预载，避免为不确定的访问白下 chunk。
+        const entryViews: Array<[string, string]> = [
+          ['/dashboard', '/theme/views/user/DashboardView.vue'],
+          ['/keys', '/theme/views/user/KeysView.vue'],
+          ['/usage', '/theme/views/user/UsageView.vue'],
+        ]
+        // 页面 chunk 的静态依赖闭包：外壳组件、图表运行时等。只预载页面 chunk
+        // 的话，这些依赖要等它解析完才开始下载，慢网下多出一两个往返。
+        type ChunkWithCss = OutputChunk & { viteMetadata?: { importedCss?: Set<string> } }
+        const chunkClosure = (fileName: string): { js: string[]; css: string[] } => {
+          const js = new Set<string>()
+          const css = new Set<string>()
+          const visit = (file: string) => {
+            if (js.has(file)) return
+            const item = bundle[file]
+            if (!item || item.type !== 'chunk') return
+            js.add(file)
+            for (const dep of (item as ChunkWithCss).viteMetadata?.importedCss ?? []) css.add(dep)
+            for (const dep of item.imports) visit(dep)
+          }
+          visit(fileName)
+          return { js: [...js], css: [...css] }
+        }
+        const entryChunks: Record<string, { js: string[]; css: string[] }> = {}
+        for (const [routePath, viewSuffix] of entryViews) {
+          const chunk = Object.values(bundle).find(
+            (item): item is OutputChunk =>
+              item.type === 'chunk' &&
+              !item.isEntry &&
+              (item.facadeModuleId || '').replace(/\\/g, '/').endsWith(viewSuffix),
+          )
+          if (chunk) entryChunks[routePath] = chunkClosure(chunk.fileName)
+        }
+        const routeScript = Object.keys(entryChunks).length
+          ? '<script>(function(){try{var p=location.pathname.replace(/\\/+$/,"");' +
+            'var m=' + JSON.stringify(entryChunks) + ';var list=null;' +
+            'for(var k in m){if(p.slice(-k.length)===k){list=m[k];break}}' +
+            'if(list){for(var i=0;i<list.js.length;i++){var s=document.createElement("link");' +
+            's.rel="modulepreload";s.crossOrigin="";s.href="' + base + '" + list.js[i];' +
+            'document.head.appendChild(s)}' +
+            'for(var j=0;j<list.css.length;j++){var c=document.createElement("link");' +
+            'c.rel="preload";c.as="style";c.crossOrigin="";c.href="' + base + '" + list.css[j];' +
+            'document.head.appendChild(c)}}}catch(e){}})();</script>'
+          : ''
+        const assetUrl = (fileName: string) => base + fileName
+        const demoLink = demo
+          ? '<link rel="modulepreload" crossorigin href="' + assetUrl(demo.fileName) + '">'
+          : ''
+
+        const script =
+          '<script>(function(){try{' +
+          'var saved=localStorage.getItem(' + JSON.stringify(LOCALE_STORAGE_KEY) + ');' +
+          "var zh=(saved==='zh'||saved==='en')?saved==='zh':/^zh/i.test(navigator.language||'');" +
+          "var link=document.createElement('link');" +
+          "link.rel='modulepreload';link.crossOrigin='';" +
+          "link.href=zh?'" + assetUrl(zh.fileName) + "':'" + assetUrl(en.fileName) + "';" +
+          'document.head.appendChild(link)}catch(e){}})();</script>'
+        return html.replace('</head>', demoLink + script + routeScript + '\n</head>')
+      },
+    },
+  }
+}
+
 export default defineConfig(() => {
   const env = { ...loadEnvFile(__dirname), ...process.env }
   const publicEnv = Object.entries(env).filter(([key, value]) =>
@@ -170,6 +285,7 @@ export default defineConfig(() => {
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env),
+      preloadInitialChunks(),
     ],
   resolve: {
     alias: {

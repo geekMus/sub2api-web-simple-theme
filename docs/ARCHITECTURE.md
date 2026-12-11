@@ -54,6 +54,11 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - HTML5 history 模式，独立部署必须配置 SPA 回退。
 - 业务请求默认同源 `/api/v1`；可用 `VITE_API_BASE_URL` 覆盖，开发代理由 `VITE_DEV_PROXY_TARGET` 指定。
 - `App.vue` 统一挂载控制台外壳、Toast、公告、合规弹窗与主题配置。
+- 首屏是并行启动：`initI18n()`（基础语言包）与 `router.isReady()`（页面 chunk）同时下载，
+  演示构建的 mock chunk 也并行；挂载前一起等待。文案未就绪时路由守卫不写页签标题，
+  由 `App.vue` 挂载后统一补，避免闪 key。
+- 管理端文案（`admin.*`，约七成语言包体积）不在首屏：进入 `requiresAdmin` 路由时
+  `loadAdminMessages()` 深合并；首次进管理端多一次 chunk 下载，普通用户完全不下。
 
 ## 数据流
 
@@ -116,6 +121,9 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - Pinia stores：认证、公开配置、公告、订阅、支付、引导、管理设置与合规。
 - 用户端文案优先放 `src/composables/copy/*`；通用 key 放 `src/i18n/locales/{zh,en}`，中英文保持同步。
 - 路由守卫负责登录、管理员、安装状态和后端模式下的公开路由白名单。
+- 语言切换：管理端文案按需加载，切语言时先合并新语言的管理端文案再切换 locale；
+  加载失败保持原语言（半套文案比不切更糟）；语言偏好键由 `i18n/localeKey.ts` 统一导出，
+  构建期预载脚本复用同一个键。
 
 ## 样式与组件
 
@@ -139,8 +147,21 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - 全局安装的东西（`main.ts`）不要静态 import 重型库：`useChartFeedbackSync` 曾经静态 import
   `echarts/core`，把整个图表运行时拉进入口依赖图 —— 登录页因此多下 253KB（gzip）的 echarts，
   而它一个图表都没有。需要重型库时改成「真的用到才 `import()`」。
+- **首屏优化不改变渲染结果**：图表、公告、主题切换动画、管理端合规弹窗都保持静态导入，
+  不做骨架屏或延迟渲染；只做并行下载、拆包、预载这类网络与打包层面的调整。
 - 用户端图表运行时（echarts / zrender / vue-echarts）单独成块 `vendor-echarts`，只有图表页拉取；
   上游管理端的 chart.js 走 `vendor-chart`。
+- 管理端 API 树（`stores/adminSettings`）在 `fetch()` 内动态 import，普通用户不下载；
+  管理端文案拆成「基础子集 + 全量」，进入 `requiresAdmin` 路由时再深合并。
+- 语言包拆成「基础 + 管理端」两份；`admin/base.ts` 只保留用户端引用的 key，
+  与全量 admin 的一致性由 `bun run check:i18n` 校验。
+- 构建期插件 `preloadInitialChunks` 在 HTML 阶段预载当前语言的基础包（只预载一种）；
+  演示构建预载 mock chunk；`/dashboard`、`/keys`、`/usage` 三个控制台入口按路径预载
+  页面 chunk 及其静态依赖闭包（JS + 路由 CSS，含 ECharts）。都只是把下载提前，
+  与入口并行，不改变页面内容与渲染。
 - 判断首屏依赖用生产构建 + `preview` 的实测（`scripts/dev/chunk-report.ts` 看体积，无头浏览器看
   各页真正加载了哪些脚本），不要用 dev server 的模块请求数推断：dev 未打包，数字不可比。
+- 验证「观感没变」用同尺寸截图逐像素对比，并先跑一次「同一构建两次」的噪声基线：
+  差异面积低于噪声、且集中在 canvas 抗锯齿区域才算通过。
+
 提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。

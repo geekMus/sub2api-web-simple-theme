@@ -36,10 +36,19 @@ function initIOSViewportZoomFix() {
 async function bootstrap() {
   // 演示站（GitHub Pages live demo）：把 axios 传输层换成浏览器内存实现。
   // 用 import.meta.env 条件 + 动态 import，生产构建里这段不会执行，mock 单独成 chunk 不下载。
-  if (import.meta.env.VITE_DEMO === '1') {
-    const { installDemo } = await import('@/upstream-ext/demo/bootstrap')
-    installDemo()
-  }
+  //
+  // 先发起下载、稍后再 await：mock 必须早于任何 API 请求安装，但不必串在
+  // 语言包前面。这里让它和 locale chunk 同时下载，冷启动少一个串行往返。
+  const demoReady = import.meta.env.VITE_DEMO === '1'
+    ? import('@/upstream-ext/demo/bootstrap').then(({ installDemo }) => installDemo())
+    : Promise.resolve()
+
+  // 语言包下载也不依赖 DOM：先发起，等 mock 装好、首次导航开始时它多半已经回来了。
+  const localeReady = initI18n()
+
+  // 演示环境的公开配置由 installDemo() 注入，必须早于 initFromInjectedConfig()。
+  // 上面已经和语言包并行下载，这里只等它落地。
+  await demoReady
 
   // 隐形版权信息：window 只读归属对象 + 控制台启动 banner（源码仓库 / 许可证 / 上游署名）
   installAttribution()
@@ -68,16 +77,16 @@ async function bootstrap() {
   }
   updateFavicon(appStore.siteLogo)
 
-  await initI18n()
-
   router.afterEach((to, from, failure) => {
     if (!failure && from.meta.requiresAdmin && !to.meta.requiresAdmin) syncStoredThemePreference()
   })
+  // 路由 chunk 与语言包并行：app.use(router) 立刻发起首次导航（下载页面 chunk），
+  // 与上面已经开始的 locale 下载同时进行，挂载前两者都必须就绪。
   app.use(router)
   app.use(i18n)
 
   // 等待路由器完成初始导航后再挂载，避免竞态条件导致的空白渲染
-  await router.isReady()
+  await Promise.all([localeReady, router.isReady()])
   app.mount('#app')
 
   installChartFeedbackSync()
