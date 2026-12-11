@@ -884,9 +884,19 @@ onBeforeUnmount(() => {
 .ch__spin { animation: ch-spin 900ms linear infinite; }
 @keyframes ch-spin { to { transform: rotate(360deg); } }
 
-/* ---- 卡片网格 ---- */
-.ch__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 14px; }
-.ch-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease); }
+/* ---- 卡片瀑布流：列数随宽度自适应，卡片按列补位，不按行等高留空 ---- */
+.ch__grid { column-width: 320px; column-gap: 14px; }
+.ch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 16px;
+  break-inside: avoid;
+  transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease);
+}
 .ch-card:hover { border-color: var(--st-line-2); box-shadow: var(--st-shadow-2), var(--st-edge); }
 .ch-card--sk { pointer-events: none; }
 .ch-card__head { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
@@ -1138,7 +1148,7 @@ onBeforeUnmount(() => {
   .ch__search { order: -1; flex-basis: 100%; }
   .ch__refresh, .ch__filters-toggle { min-height: 44px; }
   .ch__refresh { width: 44px; }
-  .ch__grid { gap: 10px; }
-  .ch-card { padding: 13px; }
+  .ch__grid { column-gap: 10px; }
+  .ch-card { margin-bottom: 10px; padding: 13px; }
 }
 </style>
