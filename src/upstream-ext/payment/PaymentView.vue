@@ -754,7 +754,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
         return
       }
     }
-    appStore.showError(buildPaymentErrorToastMessage(errorMessage.value, errorHintMessage.value))
+    appStore.showNotify('error', buildPaymentErrorToastMessage(errorMessage.value, errorHintMessage.value))
   } finally {
     submitting.value = false
   }
@@ -867,7 +867,7 @@ function applyScenarioError(err: unknown, paymentMethod: string): boolean {
   }
   errorMessage.value = t(descriptor.messageKey)
   errorHintMessage.value = descriptor.hintKey ? t(descriptor.hintKey) : ''
-  appStore.showError(buildPaymentErrorToastMessage(errorMessage.value, errorHintMessage.value))
+  appStore.showNotify('error', buildPaymentErrorToastMessage(errorMessage.value, errorHintMessage.value))
   return true
 }
 

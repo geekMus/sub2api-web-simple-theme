@@ -33,13 +33,19 @@ function fallbackCopy(text: string): boolean {
   }
 }
 
+type CopyOptions = {
+  /** 调用方已经有行内反馈（按钮变「已复制」等）时，不再弹全局 toast。 */
+  silent?: boolean
+}
+
 export function useClipboard() {
   const appStore = useAppStore()
   const copied = ref(false)
 
   const copyToClipboard = async (
     text: string,
-    successMessage?: string
+    successMessage?: string,
+    options?: CopyOptions
   ): Promise<boolean> => {
     if (!text) return false
 
@@ -58,7 +64,9 @@ export function useClipboard() {
 
     if (success) {
       copied.value = true
-      appStore.showSuccess(successMessage || t('common.copiedToClipboard'))
+      if (!options?.silent) {
+        appStore.showSuccess(successMessage || t('common.copiedToClipboard'))
+      }
       setTimeout(() => {
         copied.value = false
       }, 2000)

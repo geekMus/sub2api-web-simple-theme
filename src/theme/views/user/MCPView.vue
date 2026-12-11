@@ -34,7 +34,7 @@
                   :disabled="!endpoint || connectionLoading"
                   :title="copied ? t('common.copied') : t('mcp.copyEndpoint')"
                   :aria-label="copied ? t('common.copied') : t('mcp.copyEndpoint')"
-                  @click="copyToClipboard(endpoint)"
+                  @click="copyToClipboard(endpoint, undefined, { silent: true })"
                 >
                   <Icon :name="copied ? 'check' : 'copy'" size="sm" :stroke-width="2" aria-hidden="true" />
                   <span class="mcp__copy-label">{{ copied ? t('common.copied') : t('mcp.copyEndpoint') }}</span>

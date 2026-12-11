@@ -134,7 +134,6 @@ const handleSendCode = async () => {
   try {
     await totpAPI.sendVerifyCode()
     if (disposed) return
-    appStore.showSuccess(t('profile.totp.codeSent'))
     // Start cooldown
     codeCooldown.value = 60
     if (cooldownTimer.value) {

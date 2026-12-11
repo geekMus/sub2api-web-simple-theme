@@ -1258,7 +1258,7 @@ const filteredGroupOptions = computed(() => {
 })
 
 const copyToClipboard = async (text: string, keyId: number) => {
-  const success = await clipboardCopy(text, t('keys.copied'))
+  const success = await clipboardCopy(text, t('keys.copied'), { silent: true })
   if (success) {
     copiedKeyId.value = keyId
     setTimeout(() => {

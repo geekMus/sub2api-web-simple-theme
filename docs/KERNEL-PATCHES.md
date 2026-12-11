@@ -13,6 +13,7 @@
 | `constants/platformCatalog.ts` | `ProviderProfileInfo` 新增 `default_api_protocol` | 上游 v0.2.28 账号表单需要按供应商默认协议预填 |
 | `utils/floatingPanel.ts` | 新增 `getTooltipPosition` 与 `TooltipPosition` | 上游 v0.2.28 帮助气泡需要视口内自动翻边定位 |
 | `composables/useBatchImageAccess.ts` | 批量生图权限缓存按用户隔离并合并并发读取 | 控制台导航与仪表盘共用权限检查 |
+| `composables/useClipboard.ts` | `copyToClipboard` 新增 `options.silent` | 调用方已有行内「已复制」反馈时不再弹全局 toast，避免同一动作两次确认 |
 | `composables/useOnboardingTour.ts` | 引导步骤改为从 `@/constants/onboardingSteps` 引入 | 避免内核反向依赖 upstream |
 | `composables/useRoutePrefetch.ts` | 自动预加载延后 3s，`saveData` / 2G 网络下跳过 | 邻接页 chunk 抢占首屏带宽，悬停预加载仍保留 |
 | `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts`；`loadAdminMessages()` 按需加载管理端文案；切语言先合并管理端文案再切 locale | 避免分包警告；管理端文案占语言包七成体积，不进首屏；避免切语言时闪 key |
@@ -35,7 +36,7 @@
 | `i18n/locales/zh/landing.ts` | 同步 `keyUsage.errors` | 与英文 key 对应 |
 | `i18n/locales/zh/misc.ts` | 同步 `announcements.detail` | 与英文 key 对应 |
 | `stores/adminSettings.ts` | `adminAPI` 改为在 `fetch()` 内动态 import | 整棵管理端 API 不再进入首屏入口 |
-| `stores/app.ts` | `siteName` 默认值由 `'Sub2API'` 改为空串，`applySettings` 不再回退到 `'Sub2API'` | 空串表示「品牌未知」：公开配置到达前界面渲染中性占位，避免后端慢时先闪出内置品牌标识 |
+| `stores/app.ts` | `siteName` 默认值由 `'Sub2API'` 改为空串，`applySettings` 不再回退到 `'Sub2API'`；新增 `AppToast` 的 `variant` 与 `showNotify()` | 空串表示「品牌未知」：公开配置到达前界面渲染中性占位，避免后端慢时先闪出内置品牌标识；用户端操作回执改由底部 toast 呈现，只有支付失败这类长文案留在右上通知 |
 | `stores/announcements.ts` | 移除弹窗队列，只取最新一条未读公告 | 避免旧公告重复弹出 |
 | `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口；字段由后端提供，需求登记见 `docs/UI-REQUESTS.md` |
 | `utils/format.ts` | `formatCurrency` 使用 `narrowSymbol` | 中文环境统一显示 `$` |

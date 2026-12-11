@@ -6,6 +6,15 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Toast, ToastType, PublicSettings } from '@/types'
+
+/**
+ * 提示的呈现方式：
+ * - toast：用户端底部居中的一句话回执，自动消失（默认）；
+ * - notify：右上角卡片，保留给需要停下来读完的文案（如支付失败原因）。
+ * 管理端不区分，仍按原样渲染右上角列表。
+ */
+export type ToastVariant = 'toast' | 'notify'
+export type AppToast = Toast & { variant?: ToastVariant }
 import { i18n } from '@/i18n'
 import {
   checkUpdates as checkUpdatesAPI,
@@ -21,7 +30,7 @@ export const useAppStore = defineStore('app', () => {
   const mobileOpen = ref<boolean>(false)
   const sidebarScrollTop = ref<number>(0)
   const loading = ref<boolean>(false)
-  const toasts = ref<Toast[]>([])
+  const toasts = ref<AppToast[]>([])
 
   // Public settings cache state
   const publicSettingsLoaded = ref<boolean>(false)
@@ -113,14 +122,15 @@ export const useAppStore = defineStore('app', () => {
    * @param duration - Auto-dismiss duration in ms (undefined = no auto-dismiss)
    * @returns Toast ID for manual dismissal
    */
-  function showToast(type: ToastType, message: string, duration?: number): string {
+  function showToast(type: ToastType, message: string, duration?: number, variant?: ToastVariant): string {
     const id = `toast-${++toastIdCounter}`
-    const toast: Toast = {
+    const toast: AppToast = {
       id,
       type,
       message,
       duration,
-      startTime: duration !== undefined ? Date.now() : undefined
+      startTime: duration !== undefined ? Date.now() : undefined,
+      variant
     }
 
     toasts.value.push(toast)
@@ -169,6 +179,16 @@ export const useAppStore = defineStore('app', () => {
    */
   function showWarning(message: string, duration: number = 4000): string {
     return showToast('warning', message, duration)
+  }
+
+  /**
+   * 显示右上角通知（用户端只留给支付失败这类需要阅读的长文案）
+   * @param type - 通知类型
+   * @param message - 通知内容
+   * @param duration - 自动关闭时长（默认 5000ms）
+   */
+  function showNotify(type: ToastType, message: string, duration: number = 5000): string {
+    return showToast(type, message, duration, 'notify')
   }
 
   /**
@@ -486,6 +506,7 @@ export const useAppStore = defineStore('app', () => {
     showError,
     showInfo,
     showWarning,
+    showNotify,
     hideToast,
     clearAllToasts,
     withLoading,

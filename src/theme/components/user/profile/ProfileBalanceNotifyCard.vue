@@ -271,7 +271,6 @@ async function sendCodeFor(idx: number) {
         pe.timer = null
       }
     }, 1000)
-    appStore.showSuccess(t('profile.balanceNotify.codeSent'))
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {
@@ -327,7 +326,6 @@ async function sendCodeForSaved(email: string) {
         verifyTimer = null
       }
     }, 1000)
-    appStore.showSuccess(t('profile.balanceNotify.codeSent'))
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {

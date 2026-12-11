@@ -348,13 +348,13 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
 
 async function copyCode(): Promise<void> {
   if (!detail.value?.aff_code) return
-  const ok = await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
+  const ok = await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'), { silent: true })
   if (ok) flashCopied('code')
 }
 
 async function copyInviteLink(): Promise<void> {
   if (!inviteLink.value) return
-  const ok = await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
+  const ok = await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'), { silent: true })
   if (ok) flashCopied('link')
 }
 
