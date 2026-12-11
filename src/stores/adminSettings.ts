@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { adminAPI } from '@/api'
 import type { CustomMenuItem } from '@/types'
 
 export const useAdminSettingsStore = defineStore('adminSettings', () => {
@@ -57,6 +56,9 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
 
     loading.value = true
     try {
+      // 整棵 admin API（含 settings/payment 等子模块）只在这里用，按需加载：
+      // 静态 import 会把它连同全部管理端接口打进首屏入口，普通用户也要下载。
+      const { adminAPI } = await import('@/api')
       const [settings, paymentConfigResp] = await Promise.all([
         adminAPI.settings.getSettings(),
         adminAPI.payment.getConfig()

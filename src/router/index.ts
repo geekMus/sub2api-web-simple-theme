@@ -11,6 +11,7 @@ import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
+import { isI18nReady, loadAdminMessages } from '@/i18n'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { FeatureFlags, resolveFeatureFlag, type FeatureFlagDefinition } from '@/utils/featureFlags'
@@ -841,6 +842,12 @@ router.beforeEach(async (to, _from, next) => {
     authInitialized = true
   }
 
+  // 管理端文案不在首屏包里，进管理端路由前先补齐（幂等，已载过就是空操作）。
+  // 必须放在 resolveRouteDocumentTitle 之前，否则首次进管理端的页签标题会显示 key。
+  if (to.meta.requiresAdmin === true) {
+    await loadAdminMessages()
+  }
+
   // Set page title
   const appStore = useAppStore()
   const adminSettingsStore = useAdminSettingsStore()
@@ -848,7 +855,11 @@ router.beforeEach(async (to, _from, next) => {
     ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
     ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
   ]
-  document.title = resolveRouteDocumentTitle(to, appStore.siteName, customMenuItems)
+  // 首屏语言包与路由 chunk 并行下载：文案未就绪时先不写标题，避免闪 key。
+  // App.vue 在挂载并拿到公开设置后会统一写入标题。
+  if (isI18nReady()) {
+    document.title = resolveRouteDocumentTitle(to, appStore.siteName, customMenuItems)
+  }
 
   // Check if route requires authentication
   const requiresAuth = to.meta.requiresAuth !== false // Default to true

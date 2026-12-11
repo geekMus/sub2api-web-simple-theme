@@ -24,6 +24,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import zh from '../src/i18n/locales/zh'
 import en from '../src/i18n/locales/en'
+import zhAdmin from '../src/i18n/locales/zh/admin'
+import enAdmin from '../src/i18n/locales/en/admin'
+import zhAdminBase from '../src/i18n/locales/zh/admin/base'
+import enAdminBase from '../src/i18n/locales/en/admin/base'
 
 type Messages = Record<string, unknown>
 
@@ -50,8 +54,38 @@ function flatten(node: unknown, prefix = '', out = new Map<string, Entry>()): Ma
   return out
 }
 
-const zhKeys = flatten(zh, '', new Map())
-const enKeys = flatten(en, '', new Map())
+/**
+ * 首屏只带 admin 子集，全量 admin 在进入管理端时按需加载；
+ * 这里把两边拼回完整命名空间再比对，避免管理端文案脱离守卫。
+ */
+const zhFull = { ...zh, admin: zhAdmin }
+const enFull = { ...en, admin: enAdmin }
+
+const zhKeys = flatten(zhFull, '', new Map())
+const enKeys = flatten(enFull, '', new Map())
+
+/** 首屏子集必须与全量 admin 同名同值，否则用户端会先显示过时文案。 */
+function collectLeafValues(node: unknown, prefix = '', out = new Map<string, string>()): Map<string, string> {
+  if (typeof node === 'string') {
+    out.set(prefix, node)
+    return out
+  }
+  if (node && typeof node === 'object' && !Array.isArray(node)) {
+    for (const [key, value] of Object.entries(node as Messages)) {
+      collectLeafValues(value, prefix ? prefix + '.' + key : key, out)
+    }
+  }
+  return out
+}
+
+function staleBaseKeys(base: unknown, full: Map<string, Entry>): string[] {
+  return [...collectLeafValues(base, 'admin')]
+    .filter(([key, value]) => full.get(key)?.value !== value)
+    .map(([key]) => key)
+}
+
+const staleZhBase = staleBaseKeys(zhAdminBase, zhKeys).sort()
+const staleEnBase = staleBaseKeys(enAdminBase, enKeys).sort()
 const missingInEn = [...zhKeys.keys()].filter((key) => !enKeys.has(key)).sort()
 const missingInZh = [...enKeys.keys()].filter((key) => !zhKeys.has(key)).sort()
 const typeMismatch = [...zhKeys.keys()]
@@ -96,13 +130,14 @@ const unusedCandidates = process.argv.includes('--unused')
 
 const result = {
   tool: 'check-i18n',
-  ok: missingInEn.length === 0 && missingInZh.length === 0 && typeMismatch.length === 0 && cjkInEn.length === 0,
+  ok: missingInEn.length === 0 && missingInZh.length === 0 && typeMismatch.length === 0 && cjkInEn.length === 0 && staleZhBase.length === 0 && staleEnBase.length === 0,
   zhKeys: zhKeys.size,
   enKeys: enKeys.size,
   missingInEn,
   missingInZh,
   typeMismatch,
   cjkInEn,
+  staleAdminBase: { zh: staleZhBase, en: staleEnBase },
   unusedCandidates,
 }
 
@@ -117,6 +152,8 @@ if (json) {
   if (missingInZh.length > 0) console.error('  zh 缺少 ' + missingInZh.length + ' 个键：' + missingInZh.slice(0, 12).join(', '))
   if (typeMismatch.length > 0) console.error('  类型不一致 ' + typeMismatch.length + ' 个：' + typeMismatch.slice(0, 12).join(', '))
   if (cjkInEn.length > 0) console.error('  en 里出现中文 ' + cjkInEn.length + ' 处：' + cjkInEn.slice(0, 12).join(', '))
+  if (staleZhBase.length > 0) console.error('  zh 首屏 admin 子集与全量不一致 ' + staleZhBase.length + ' 处：' + staleZhBase.slice(0, 12).join(', '))
+  if (staleEnBase.length > 0) console.error('  en 首屏 admin 子集与全量不一致 ' + staleEnBase.length + ' 处：' + staleEnBase.slice(0, 12).join(', '))
   console.error('')
   console.error('修法：补齐语言包；文案优先放 src/composables/copy/*，通用 key 放 src/i18n/locales/{zh,en}。')
 }

@@ -14,7 +14,12 @@
 | `utils/floatingPanel.ts` | 新增 `getTooltipPosition` 与 `TooltipPosition` | 上游 v0.2.28 帮助气泡需要视口内自动翻边定位 |
 | `composables/useBatchImageAccess.ts` | 批量生图权限缓存按用户隔离并合并并发读取 | 控制台导航与仪表盘共用权限检查 |
 | `composables/useOnboardingTour.ts` | 引导步骤改为从 `@/constants/onboardingSteps` 引入 | 避免内核反向依赖 upstream |
-| `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts` | 避免动态 import 产生分包警告 |
+| `composables/useRoutePrefetch.ts` | 自动预加载延后 3s，`saveData` / 2G 网络下跳过 | 邻接页 chunk 抢占首屏带宽，悬停预加载仍保留 |
+| `i18n/index.ts` | 页签标题同步拆到 `i18n/syncDocumentTitle.ts`；新增 `loadAdminMessages()` 按需加载管理端文案 | 避免分包警告；管理端文案占语言包七成体积，不进首屏 |
+| `i18n/locales/zh/index.ts` | `admin` 改为引入 `admin/base` 子集 | 首屏只带用户端用到的管理端文案 |
+| `i18n/locales/en/index.ts` | `admin` 改为引入 `admin/base` 子集 | 同上 |
+| `i18n/locales/zh/admin/index.ts` | 合并 `base` 子集，保持命名空间完整 | 懒加载全量后仍覆盖首屏那部分 |
+| `i18n/locales/en/admin/index.ts` | 合并 `base` 子集，保持命名空间完整 | 同上 |
 | `i18n/locales/en/admin/settings.ts` | 补全 CC Switch 导入开关文案 | 与用户端快捷导入名称一致 |
 | `i18n/locales/en/channelMonitorV2.ts` | 新增 V2 渠道卡片、列表、详情和图表快捷键文案 | 用户端渠道状态需要英文 |
 | `i18n/locales/en/common.ts` | `auth.errors` 覆盖登录、注册、重置密码、会话、token、验证码错误 | 避免后端英文错误直接透出 |
@@ -29,6 +34,7 @@
 | `i18n/locales/zh/dashboard.ts` | 同步密钥、兑换、订阅、活动、快捷导入等用户端 key | 与英文 key 对应 |
 | `i18n/locales/zh/landing.ts` | 同步 `keyUsage.errors` | 与英文 key 对应 |
 | `i18n/locales/zh/misc.ts` | 同步 `announcements.detail` | 与英文 key 对应 |
+| `stores/adminSettings.ts` | `adminAPI` 改为在 `fetch()` 内动态 import | 整棵管理端 API 不再进入首屏入口 |
 | `stores/app.ts` | `siteName` 默认值由 `'Sub2API'` 改为空串，`applySettings` 不再回退到 `'Sub2API'` | 空串表示「品牌未知」：公开配置到达前界面渲染中性占位，避免后端慢时先闪出内置品牌标识 |
 | `stores/announcements.ts` | 移除弹窗队列，只取最新一条未读公告 | 避免旧公告重复弹出 |
 | `types/index.ts` | `PublicSettings` 增加 `purchase_subscription_enabled` | 控制购买订阅入口；字段由后端提供，需求登记见 `docs/UI-REQUESTS.md` |
@@ -43,6 +49,7 @@
 以下文件上游没有，不计入补丁：
 
 - `composables/copy/{auth,billing,misc,userCore}.ts`
+- `i18n/locales/{zh,en}/admin/base.ts`（用户端引用的管理端文案子集）
 - `composables/{useBoundaryFloating,useNavLinks,useSimpleCopy,useTabBarNav,useUserShell}.ts`
 - `constants/onboardingSteps.ts`、`i18n/syncDocumentTitle.ts`
 - `utils/{agentImport,attribution,attribution.generated,theme-transition}.ts`

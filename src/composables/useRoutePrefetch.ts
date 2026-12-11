@@ -133,30 +133,40 @@ export function useRoutePrefetch(router?: Router) {
     const prefetchPaths = getPrefetchPaths(route)
     if (prefetchPaths.length === 0) return
 
-    pendingPrefetchHandle.value = scheduleIdleCallback(
-      () => {
-        pendingPrefetchHandle.value = null
+    // 省流 / 2G 网络不自动预加载邻接页：几个 chunk 加起来几百 kB，
+    // 会把首屏字体和图表挤到后面。导航项悬停/聚焦时仍会即时预加载。
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string }
+    }).connection
+    if (connection?.saveData === true || /(^|-)2g$/.test(connection?.effectiveType ?? '')) return
 
-        const routePath = route.path
-        if (prefetchedRoutes.value.has(routePath)) return
+    const runPrefetch = (): void => {
+      pendingPrefetchHandle.value = null
 
-        // 获取需要预加载的组件 import 函数
-        const importFns: ComponentImportFn[] = []
-        for (const path of prefetchPaths) {
-          const importFn = getComponentImporter(path)
-          if (importFn) {
-            importFns.push(importFn)
-          }
+      const routePath = route.path
+      if (prefetchedRoutes.value.has(routePath)) return
+
+      // 获取需要预加载的组件 import 函数
+      const importFns: ComponentImportFn[] = []
+      for (const path of prefetchPaths) {
+        const importFn = getComponentImporter(path)
+        if (importFn) {
+          importFns.push(importFn)
         }
+      }
 
-        if (importFns.length > 0) {
-          Promise.all(importFns.map(prefetchComponent)).then(() => {
-            prefetchedRoutes.value.add(routePath)
-          })
-        }
-      },
-      { timeout: 2000 }
-    )
+      if (importFns.length > 0) {
+        Promise.all(importFns.map(prefetchComponent)).then(() => {
+          prefetchedRoutes.value.add(routePath)
+        })
+      }
+    }
+
+    // 首屏（含字体、当前页 chunk）稳定后再预加载邻接页：requestIdleCallback
+    // 在网络等待期就会触发，光靠它不够，这里再压一个 3s 的窗口。
+    pendingPrefetchHandle.value = setTimeout(() => {
+      pendingPrefetchHandle.value = scheduleIdleCallback(runPrefetch, { timeout: 2000 })
+    }, 3000)
   }
 
   /**

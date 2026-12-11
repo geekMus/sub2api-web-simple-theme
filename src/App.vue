@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
 import Toast from '@/theme/components/common/Toast.vue'
 import NavigationProgress from '@/theme/components/common/NavigationProgress.vue'
-import AdminComplianceDialog from '@/upstream/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
-import AnnouncementPopup from '@/theme/components/common/AnnouncementPopup.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import ConsoleShell from '@/theme/components/shell/ConsoleShell.vue'
+
+// 管理端合规弹窗与公告弹窗都只在特定条件下出现：
+// 异步注册后，它们的依赖（上游图标/法务文档、marked + DOMPurify）不进首屏入口。
+const AdminComplianceDialog = defineAsyncComponent(() => import('@/upstream/components/admin/AdminComplianceDialog.vue'))
+const AnnouncementPopup = defineAsyncComponent(() => import('@/theme/components/common/AnnouncementPopup.vue'))
 
 const router = useRouter()
 const route = useRoute()

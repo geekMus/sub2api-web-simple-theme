@@ -54,6 +54,11 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - HTML5 history 模式，独立部署必须配置 SPA 回退。
 - 业务请求默认同源 `/api/v1`；可用 `VITE_API_BASE_URL` 覆盖，开发代理由 `VITE_DEV_PROXY_TARGET` 指定。
 - `App.vue` 统一挂载控制台外壳、Toast、公告、合规弹窗与主题配置。
+- 首屏是并行启动：`initI18n()`（基础语言包）与 `router.isReady()`（页面 chunk）同时下载，
+  演示构建的 mock chunk 也并行；挂载前一起等待。文案未就绪时路由守卫不写页签标题，
+  由 `App.vue` 挂载后统一补，避免闪 key。
+- 管理端文案（`admin.*`，约七成语言包体积）不在首屏：进入 `requiresAdmin` 路由时
+  `loadAdminMessages()` 深合并；首次进管理端多一次 chunk 下载，普通用户完全不下。
 
 ## 数据流
 
@@ -140,7 +145,13 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
   `echarts/core`，把整个图表运行时拉进入口依赖图 —— 登录页因此多下 253KB（gzip）的 echarts，
   而它一个图表都没有。需要重型库时改成「真的用到才 `import()`」。
 - 用户端图表运行时（echarts / zrender / vue-echarts）单独成块 `vendor-echarts`，只有图表页拉取；
-  上游管理端的 chart.js 走 `vendor-chart`。
+  上游管理端的 chart.js 走 `vendor-chart`。仪表盘的图表组件用 `defineAsyncComponent` + `<Suspense>`
+  延后到挂载后加载，骨架按真实卡片高度（280px）预留空间，避免布局跳动。
+- 同理不进首屏的还有：管理端 API 树（`stores/adminSettings` 内动态 import）、
+  主题切换动画库（首次切换才加载）、`marked` + `DOMPurify`（公告富文本，弹窗/详情按需）；
+  公告纯文本摘要走 `announcementText.ts`，不依赖 marked。
+- 语言包拆成「基础 + 管理端」两份；`admin/base.ts` 只保留用户端引用的 key，
+  与全量 admin 的一致性由 `bun run check:i18n` 校验。
 - 判断首屏依赖用生产构建 + `preview` 的实测（`scripts/dev/chunk-report.ts` 看体积，无头浏览器看
   各页真正加载了哪些脚本），不要用 dev server 的模块请求数推断：dev 未打包，数字不可比。
 提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。

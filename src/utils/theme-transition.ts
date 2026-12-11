@@ -1,5 +1,4 @@
 import { nextTick, readonly, shallowRef } from 'vue'
-import { runThemeTransition, ThemeAnimationType } from 'theme-switch-animation'
 
 export type ThemeName = 'dark' | 'light'
 export type ThemePreference = 'system' | ThemeName
@@ -19,13 +18,24 @@ let switching = false
 let requestedPreference: ThemePreference = 'system'
 let pendingPaints = 0
 
-/** 主题动画统一交给 theme-switch-animation：CIRCLE + reverse:'auto' 即亮转暗展开、暗转亮收拢。 */
-const animationOptions = {
-  animationType: ThemeAnimationType.CIRCLE,
-  darkClassName: 'dark',
-  duration: 300,
-  easing: 'cubic-bezier(0.35, 0, 0.35, 1)',
-  reverse: 'auto' as const,
+/**
+ * 主题动画库（约 41 kB 源码）只在带点击坐标的切换里用；
+ * 首次挂载只应用主题类，不需要它。动态 import 让首屏不下载这个包。
+ *
+ * CIRCLE + reverse:'auto' 即亮转暗展开、暗转亮收拢。
+ */
+async function loadThemeAnimation() {
+  const { runThemeTransition, ThemeAnimationType } = await import('theme-switch-animation')
+  return {
+    runThemeTransition,
+    animationOptions: {
+      animationType: ThemeAnimationType.CIRCLE,
+      darkClassName: 'dark',
+      duration: 300,
+      easing: 'cubic-bezier(0.35, 0, 0.35, 1)',
+      reverse: 'auto' as const,
+    },
+  }
 }
 
 /** 键盘切换没有点击坐标时，用 0 尺寸矩形把圆心锚在按钮中心。 */
@@ -130,6 +140,7 @@ async function applyRequest({ preference: value, origin }: ThemeRequest) {
   try {
     if (origin) {
       preserveThemeControlClicks(origin.control, clickRelay.signal)
+      const { runThemeTransition, animationOptions } = await loadThemeAnimation()
       const { finished } = runThemeTransition({
         domUpdate: update,
         trigger: origin.control ?? pointTrigger(origin),
