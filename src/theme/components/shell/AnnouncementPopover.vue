@@ -60,15 +60,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { useAnnouncementStore } from '@/stores/announcements'
-// 详情弹窗内部用 marked + DOMPurify，展开时才需要；静态 import 会把它
-// 连同公告富文本依赖一起带进首屏入口。
-const AnnouncementDetailDialog = defineAsyncComponent(() => import('@/theme/components/user/common/AnnouncementDetailDialog.vue'))
-import { announcementPlainText } from '@/theme/utils/announcementText'
+import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
+import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 import type { UserAnnouncement } from '@/types'
 
 const { t } = useI18n()

@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { OutputChunk } from 'rollup'
 import { loadEnvFile } from './scripts/env'
 
 function escapeHtml(value: string): string {
@@ -148,6 +149,89 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
+/**
+ * 首屏语言包预加载（仅构建期）。
+ *
+ * initI18n() 要等入口脚本执行后才开始下载 locale chunk。把当前语言对应的
+ * chunk 用 modulepreload 提前到 HTML 阶段，可与入口并行下载，少一个往返。
+ * 只预载一种语言（两份都下会白传 40+ kB）；语言判断与 src/i18n 的
+ * getDefaultLocale() 保持一致：localStorage.locale → navigator.language。
+ */
+function preloadInitialLocale(): Plugin {
+  return {
+    name: 'preload-initial-locale',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const bundle = ctx.bundle
+        if (!bundle) return html
+
+        const chunkFor = (locale: string) =>
+          Object.values(bundle).find(
+            (item): item is OutputChunk =>
+              item.type === 'chunk' &&
+              !item.isEntry &&
+              (item.facadeModuleId || '').replace(/\\/g, '/').endsWith('/i18n/locales/' + locale + '/index.ts'),
+          )
+
+        const zh = chunkFor('zh')
+        const en = chunkFor('en')
+        if (!zh || !en) return html
+
+        // 演示构建多一个 mock chunk，早于入口预载，避免它串在首次导航前。
+        // 生产构建里这个 chunk 不存在，chunkFor 返回 undefined，不会注入。
+        const demo = Object.values(bundle).find(
+          (item): item is OutputChunk =>
+            item.type === 'chunk' &&
+            !item.isEntry &&
+            (item.facadeModuleId || '').replace(/\\/g, '/').endsWith('/upstream-ext/demo/bootstrap.ts'),
+        )
+
+
+        // 控制台首屏入口：正常要等首次导航才开始下载页面 chunk。这里按路径
+        // 提前预载（只匹配这三个入口），与入口并行，渲染结果完全不变。
+        // 其余路由不预载，避免为不确定的访问白下 chunk。
+        const entryViews: Array<[string, string]> = [
+          ['/dashboard', '/theme/views/user/DashboardView.vue'],
+          ['/keys', '/theme/views/user/KeysView.vue'],
+          ['/usage', '/theme/views/user/UsageView.vue'],
+        ]
+        const entryChunks: Record<string, string> = {}
+        for (const [routePath, viewSuffix] of entryViews) {
+          const chunk = Object.values(bundle).find(
+            (item): item is OutputChunk =>
+              item.type === 'chunk' &&
+              !item.isEntry &&
+              (item.facadeModuleId || '').replace(/\\/g, '/').endsWith(viewSuffix),
+          )
+          if (chunk) entryChunks[routePath] = chunk.fileName
+        }
+        const routeScript = Object.keys(entryChunks).length
+          ? '<script>(function(){try{var p=location.pathname.replace(/\\/+$/,"");' +
+            'var m=' + JSON.stringify(entryChunks) + ';var f=null;' +
+            'for(var k in m){if(p.slice(-k.length)===k){f=m[k];break}}' +
+            'if(f){var link=document.createElement("link");link.rel="modulepreload";' +
+            'link.crossOrigin="";link.href=f;document.head.appendChild(link)}}catch(e){}})();</script>'
+          : ''
+        const demoLink = demo
+          ? '<link rel="modulepreload" crossorigin href="' + demo.fileName + '">'
+          : ''
+
+        const script =
+          '<script>(function(){try{' +
+          "var saved=localStorage.getItem('locale');" +
+          "var zh=(saved==='zh'||saved==='en')?saved==='zh':/^zh/i.test(navigator.language||'');" +
+          "var link=document.createElement('link');" +
+          "link.rel='modulepreload';link.crossOrigin='';" +
+          "link.href=zh?'" + zh.fileName + "':'" + en.fileName + "';" +
+          'document.head.appendChild(link)}catch(e){}})();</script>'
+        return html.replace('</head>', demoLink + script + routeScript + '\n</head>')
+      },
+    },
+  }
+}
+
 export default defineConfig(() => {
   const env = { ...loadEnvFile(__dirname), ...process.env }
   const publicEnv = Object.entries(env).filter(([key, value]) =>
@@ -170,6 +254,7 @@ export default defineConfig(() => {
       }),
       injectPublicSettings(backendUrl),
       injectDevSession(env),
+      preloadInitialLocale(),
     ],
   resolve: {
     alias: {

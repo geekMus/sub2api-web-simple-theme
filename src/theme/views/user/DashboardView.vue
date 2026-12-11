@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -13,16 +13,13 @@ import ContactChannels from '@/theme/components/common/ContactChannels.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import UserDashboardStats from '@/theme/components/user/dashboard/UserDashboardStats.vue'
-// 图表组件静态 import 会把 ECharts 运行时（约 540 kB / gzip 186 kB）拉进首屏；
-// 改为挂载后异步加载，先出骨架、空间预留好，避免布局跳动。
-const UserDashboardCharts = defineAsyncComponent(() => import('@/theme/components/user/dashboard/UserDashboardCharts.vue'))
+import UserDashboardCharts from '@/theme/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardQuickActions from '@/theme/components/user/dashboard/UserDashboardQuickActions.vue'
 import UserDashboardRecentUsage from '@/theme/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardServiceStatus from '@/theme/components/user/dashboard/UserDashboardServiceStatus.vue'
 import { getDashboardDateRange, useDashboardCharts } from '@/theme/components/user/dashboard/useDashboardCharts'
-// 只有点开公告才需要（内部用 marked + DOMPurify），不进首屏。
-const AnnouncementDetailDialog = defineAsyncComponent(() => import('@/theme/components/user/common/AnnouncementDetailDialog.vue'))
-import { announcementPlainText } from '@/theme/utils/announcementText'
+import AnnouncementDetailDialog from '@/theme/components/user/common/AnnouncementDetailDialog.vue'
+import { announcementPlainText } from '@/theme/utils/announcementMarkdown'
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -220,23 +217,15 @@ onBeforeUnmount(() => {
           <UserDashboardQuickActions />
         </div>
 
-        <Suspense>
-          <UserDashboardCharts
-            v-model:range="range"
-            v-model:granularity="granularity"
-            :loading="loadingCharts"
-            :failed="chartsFailed"
-            :trend="trend"
-            :models="models"
-            @refresh="loadCharts"
-          />
-          <template #fallback>
-            <div class="dash-charts-skeleton" aria-hidden="true">
-              <article class="st-card dash-charts-skeleton__panel"></article>
-              <article class="st-card dash-charts-skeleton__panel"></article>
-            </div>
-          </template>
-        </Suspense>
+        <UserDashboardCharts
+          v-model:range="range"
+          v-model:granularity="granularity"
+          :loading="loadingCharts"
+          :failed="chartsFailed"
+          :trend="trend"
+          :models="models"
+          @refresh="loadCharts"
+        />
 
         <div class="dash__bottom" :class="{ 'dash__bottom--with-status': monitorEnabled }">
           <UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" :failed="usageFailed" @retry="loadRecent" />
@@ -257,9 +246,6 @@ onBeforeUnmount(() => {
 }
 .dash__inner { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; container-type: inline-size; }
 .dash__overview, .dash__bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-/* 图表异步加载的占位：高度对齐真实卡片（两行图表），避免出现时把下方内容顶开。 */
-.dash-charts-skeleton { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.dash-charts-skeleton__panel { min-height: 280px; }
 .dash__bottom { flex: 1 1 auto; min-height: 0; align-items: stretch; }
 .dash__bottom > :deep(.st-card) { height: 100%; }
 .dash__notice-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

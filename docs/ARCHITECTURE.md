@@ -144,14 +144,20 @@ index.html → src/main.ts → src/App.vue → src/router/index.ts → theme / u
 - 全局安装的东西（`main.ts`）不要静态 import 重型库：`useChartFeedbackSync` 曾经静态 import
   `echarts/core`，把整个图表运行时拉进入口依赖图 —— 登录页因此多下 253KB（gzip）的 echarts，
   而它一个图表都没有。需要重型库时改成「真的用到才 `import()`」。
+- **首屏优化不改变渲染结果**：图表、公告、主题切换动画、管理端合规弹窗都保持静态导入，
+  不做骨架屏或延迟渲染；只做并行下载、拆包、预载这类网络与打包层面的调整。
 - 用户端图表运行时（echarts / zrender / vue-echarts）单独成块 `vendor-echarts`，只有图表页拉取；
-  上游管理端的 chart.js 走 `vendor-chart`。仪表盘的图表组件用 `defineAsyncComponent` + `<Suspense>`
-  延后到挂载后加载，骨架按真实卡片高度（280px）预留空间，避免布局跳动。
-- 同理不进首屏的还有：管理端 API 树（`stores/adminSettings` 内动态 import）、
-  主题切换动画库（首次切换才加载）、`marked` + `DOMPurify`（公告富文本，弹窗/详情按需）；
-  公告纯文本摘要走 `announcementText.ts`，不依赖 marked。
+  上游管理端的 chart.js 走 `vendor-chart`。
+- 管理端 API 树（`stores/adminSettings`）在 `fetch()` 内动态 import，普通用户不下载；
+  管理端文案拆成「基础子集 + 全量」，进入 `requiresAdmin` 路由时再深合并。
 - 语言包拆成「基础 + 管理端」两份；`admin/base.ts` 只保留用户端引用的 key，
   与全量 admin 的一致性由 `bun run check:i18n` 校验。
+- 构建期插件 `preloadInitialLocale` 在 HTML 阶段预载当前语言的基础包（只预载一种）；
+  演示构建预载 mock chunk；`/dashboard`、`/keys`、`/usage` 三个控制台入口按路径预载
+  对应页面 chunk。都只是把下载提前，与入口并行，不改变页面内容与渲染。
 - 判断首屏依赖用生产构建 + `preview` 的实测（`scripts/dev/chunk-report.ts` 看体积，无头浏览器看
   各页真正加载了哪些脚本），不要用 dev server 的模块请求数推断：dev 未打包，数字不可比。
+- 验证「观感没变」用同尺寸截图逐像素对比，并先跑一次「同一构建两次」的噪声基线：
+  差异面积低于噪声、且集中在 canvas 抗锯齿区域才算通过。
+
 提交前运行 `lint:check`、`typecheck` 及对应守卫脚本；视觉改动附真实截图。
