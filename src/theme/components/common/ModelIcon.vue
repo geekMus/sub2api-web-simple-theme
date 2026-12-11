@@ -5,7 +5,8 @@
     :height="size"
     viewBox="0 0 24 24"
     xmlns="http://www.w3.org/2000/svg"
-    class="model-icon"
+    :class="['model-icon', { 'model-icon--on-dark': useLightIconInDark }]"
+    :style="{ '--model-icon-color': iconInfo.color }"
     fill="currentColor"
     fill-rule="evenodd"
   >
@@ -259,6 +260,24 @@ const iconKey = computed(() => {
 })
 
 const iconInfo = computed(() => iconKey.value ? iconData[iconKey.value] : null)
+
+/**
+ * 深色品牌（OpenAI、Kimi 等接近黑）在暗色主题下几乎不可见，
+ * 按相对亮度判断是否需要在暗色下向浅色混合提亮；亮色主题保持原色。
+ */
+function relativeLuminance(hex: string): number {
+  const value = hex.replace('#', '')
+  const channel = (offset: number) => {
+    const c = parseInt(value.slice(offset, offset + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+}
+
+const useLightIconInDark = computed(() => {
+  const color = iconInfo.value?.color
+  return color ? relativeLuminance(color) < 0.12 : false
+})
 </script>
 
 <style scoped>
@@ -274,5 +293,13 @@ const iconInfo = computed(() => iconKey.value ? iconData[iconKey.value] : null)
   color: white;
   font-weight: 600;
   flex-shrink: 0;
+}
+</style>
+
+<style>
+/* 暗色主题下把过暗的品牌色向浅色混合，保留色相，避免黑底黑标。
+   用非 scoped 样式是为了能选中组件外的 html.dark。 */
+.dark .model-icon--on-dark path {
+  fill: color-mix(in srgb, var(--model-icon-color, #000) 45%, #f2f2f2);
 }
 </style>
