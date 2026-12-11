@@ -190,6 +190,7 @@
                     :style="{ '--accent': platformAccentColor(displayPlatform(card.section)) }"
                     :aria-expanded="isPricingOpen(card, model)"
                     aria-controls="ch-model-pricing"
+                    :aria-describedby="isPricingOpen(card, model) ? 'ch-model-pricing' : undefined"
                     @click="onModelClick($event, card, model)"
                     @mouseenter="onModelEnter($event, card, model)"
                     @mouseleave="onModelLeave"
