@@ -74,7 +74,7 @@ async function saveQr(channel: ContactChannel) {
 }
 async function copyId(channel: ContactChannel) {
   if (!channel.id) return
-  const ok = await copyToClipboard(channel.id, lc('已复制', 'Copied'))
+  const ok = await copyToClipboard(channel.id, lc('已复制', 'Copied'), { silent: true })
   if (!ok) return
   copiedKey.value = channel.kind
   if (copyTimer) clearTimeout(copyTimer)
@@ -122,6 +122,13 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
               @click="copyId(channel)"
             >
               <span class="contact-row__id-text" :class="{ 'contact-row__id-text--hidden': copiedKey === channel.kind }">{{ channel.id }}</span>
+              <Icon
+                name="copy"
+                size="xs"
+                class="contact-row__id-icon"
+                :class="{ 'contact-row__id-icon--hidden': copiedKey === channel.kind }"
+                aria-hidden="true"
+              />
               <span v-if="copiedKey === channel.kind" class="contact-row__id-copied" role="status">
                 <Icon name="check" size="xs" aria-hidden="true" />
                 {{ lc('已复制', 'Copied') }}
@@ -265,6 +272,9 @@ function onQrOpenChange(channel: ContactChannel, open: boolean) {
 .contact-row__id:hover { color: var(--st-brand-text); background: var(--st-brand-soft); }
 .contact-row__id:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
 .contact-row__id-text { display: inline-block; }
+.contact-row__id-icon { flex: none; color: var(--st-ink-3); }
+.contact-row__id:hover .contact-row__id-icon { color: var(--st-brand-text); }
+.contact-row__id-icon--hidden { visibility: hidden; }
 .contact-row__id-text--hidden { visibility: hidden; }
 .contact-row__id-copied {
   position: absolute;

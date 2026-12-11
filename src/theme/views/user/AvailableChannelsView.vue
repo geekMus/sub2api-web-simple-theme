@@ -237,21 +237,49 @@
         :class="{ 'is-pinned': pricingPinned }"
         :style="pricingStyle"
         role="tooltip"
+        @mouseenter="onPricingEnter"
+        @mouseleave="onPricingLeave"
       >
         <template v-if="pricingModel">
           <div class="ch__pricing-head">
-            <span class="ch__pricing-name">{{ pricingModel.model.name }}</span>
+            <button
+              type="button"
+              class="ch__pricing-name ch__pricing-name--copy"
+              :class="{ 'is-copied': pricingCopied }"
+              :title="pricingCopied ? lc('已复制', 'Copied') : lc('点击复制模型名', 'Click to copy model name')"
+              :aria-label="pricingCopied ? lc('已复制', 'Copied') : lc('复制模型名 ' + pricingModel.model.name, 'Copy model name ' + pricingModel.model.name)"
+              @click="copyPricingName"
+            >
+              <span class="ch__pricing-name-text" :class="{ 'ch__pricing-name-text--hidden': pricingCopied }">{{ pricingModel.model.name }}</span>
+              <Icon
+                name="copy"
+                size="xs"
+                class="ch__pricing-name-icon"
+                :class="{ 'ch__pricing-name-icon--hidden': pricingCopied }"
+                aria-hidden="true"
+              />
+              <span v-if="pricingCopied" class="ch__pricing-name-copied" role="status" aria-live="polite">
+                <Icon name="check" size="xs" aria-hidden="true" />
+                {{ lc('已复制', 'Copied') }}
+              </span>
+            </button>
             <span v-if="pricingModeLabel" class="ch__pricing-mode">{{ pricingModeLabel }}</span>
           </div>
           <div class="ch__pricing-body">
             <template v-if="pricingModel.model.pricing && pricingLines.length">
               <div v-if="singlePricingRate" class="ch__pricing-rate">
-                <span class="ch__pricing-rate-groups">{{ rateGroupsLabel(singlePricingRate) }}</span>
+                <span class="ch__pricing-rate-groups">
+                  <Icon name="grid" size="xs" class="ch__pricing-rate-icon" aria-hidden="true" />
+                  {{ rateGroupsLabel(singlePricingRate) }}
+                </span>
                 <b class="ch__pricing-rate-value" :class="rateTone(singlePricingRate.rate)">×{{ formatRate(singlePricingRate.rate) }}</b>
               </div>
               <template v-for="entry in pricingRates" :key="entry.rate">
                 <div v-if="pricingRates.length > 1" class="ch__pricing-rate">
-                  <span class="ch__pricing-rate-groups">{{ rateGroupsLabel(entry) }}</span>
+                  <span class="ch__pricing-rate-groups">
+                    <Icon name="grid" size="xs" class="ch__pricing-rate-icon" aria-hidden="true" />
+                    {{ rateGroupsLabel(entry) }}
+                  </span>
                   <b class="ch__pricing-rate-value" :class="rateTone(entry.rate)">×{{ formatRate(entry.rate) }}</b>
                 </div>
                 <div class="ch__pricing-table">
@@ -273,7 +301,7 @@
               <p class="ch__pricing-pin" :class="{ 'is-pinned': pricingPinned }">
                 {{ pricingPinned
                   ? lc('已固定 · 点击空白处或按 Esc 关闭', 'Pinned · click outside or press Esc')
-                  : lc('点击模型固定，方便仔细查看', 'Click the model to pin') }}
+                  : lc('点击名称复制；点击模型固定', 'Click the name to copy; click the model to pin') }}
               </p>
             </template>
             <p v-else class="ch__pricing-empty">{{ lc('暂无定价信息', 'No pricing info') }}</p>
@@ -309,10 +337,12 @@ import { formatScaled } from '@/utils/pricing'
 import { getPlatformSpec } from '@/constants/platformCatalog'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useMiscCopy } from '@/composables/copy/misc'
+import { useClipboard } from '@/composables/useClipboard'
 import type { GroupPlatform } from '@/types'
 
 const { t, locale } = useI18n()
 const { c } = useMiscCopy()
+const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 
 const isZh = computed(() => {
@@ -340,6 +370,10 @@ const pricingModel = ref<{ model: UserSupportedModel; section: UserChannelPlatfo
 const pricingTrigger = ref<HTMLElement | null>(null)
 const pricingPinned = ref(false)
 const pricingOpenKey = ref('')
+const pricingHovered = ref(false)
+const pricingCopied = ref(false)
+let pricingHideTimer: ReturnType<typeof setTimeout> | null = null
+let pricingCopiedTimer: ReturnType<typeof setTimeout> | null = null
 
 const {
   floatingRef: pricingEl,
@@ -368,16 +402,45 @@ function isPricingOpen(card: CardEntry, model: UserSupportedModel): boolean {
 }
 
 function showPricing(event: Event, card: CardEntry, model: UserSupportedModel) {
+  cancelScheduledHide()
   pricingTrigger.value = event.currentTarget as HTMLElement | null
   pricingModel.value = { model, section: card.section }
   pricingOpenKey.value = pricingKey(card, model)
+  pricingCopied.value = false
+  if (pricingCopiedTimer) {
+    clearTimeout(pricingCopiedTimer)
+    pricingCopiedTimer = null
+  }
 }
 
 function hidePricing() {
+  cancelScheduledHide()
+  pricingHovered.value = false
   pricingModel.value = null
   pricingTrigger.value = null
   pricingPinned.value = false
   pricingOpenKey.value = ''
+  pricingCopied.value = false
+  if (pricingCopiedTimer) {
+    clearTimeout(pricingCopiedTimer)
+    pricingCopiedTimer = null
+  }
+}
+
+function cancelScheduledHide() {
+  if (!pricingHideTimer) return
+  clearTimeout(pricingHideTimer)
+  pricingHideTimer = null
+}
+
+/** 给鼠标留一点时间从标签移入浮层（两者之间有 8px 间距）。 */
+function scheduleHide() {
+  if (pricingPinned.value || pricingHovered.value) return
+  cancelScheduledHide()
+  pricingHideTimer = setTimeout(() => {
+    pricingHideTimer = null
+    if (!pricingPinned.value && !pricingHovered.value) hidePricing()
+  }, 160)
 }
 
 function onModelEnter(event: Event, card: CardEntry, model: UserSupportedModel) {
@@ -390,8 +453,30 @@ function onModelFocus(event: Event, card: CardEntry, model: UserSupportedModel) 
 }
 
 function onModelLeave() {
-  if (pricingPinned.value) return
-  hidePricing()
+  scheduleHide()
+}
+
+function onPricingEnter() {
+  pricingHovered.value = true
+  cancelScheduledHide()
+}
+
+function onPricingLeave() {
+  pricingHovered.value = false
+  scheduleHide()
+}
+
+async function copyPricingName() {
+  const name = pricingModel.value?.model.name
+  if (!name) return
+  const ok = await copyToClipboard(name, lc('已复制', 'Copied'), { silent: true })
+  if (!ok) return
+  pricingCopied.value = true
+  if (pricingCopiedTimer) clearTimeout(pricingCopiedTimer)
+  pricingCopiedTimer = setTimeout(() => {
+    pricingCopied.value = false
+    pricingCopiedTimer = null
+  }, 1800)
 }
 
 function onModelClick(event: Event, card: CardEntry, model: UserSupportedModel) {
@@ -784,6 +869,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelScheduledHide()
+  if (pricingCopiedTimer) clearTimeout(pricingCopiedTimer)
   document.removeEventListener('pointerdown', onDocumentPointerDown, true)
   document.removeEventListener('keydown', onDocumentKeydown)
 })
@@ -1078,9 +1165,8 @@ onBeforeUnmount(() => {
   background: var(--st-bg);
   box-shadow: var(--st-shadow-3);
   overflow: hidden;
-  pointer-events: none;
+  pointer-events: auto;
 }
-.ch__pricing.is-pinned { pointer-events: auto; }
 .ch__pricing-head {
   display: flex;
   align-items: center;
@@ -1092,14 +1178,57 @@ onBeforeUnmount(() => {
 }
 .ch__pricing-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--st-ink);
   font-family: var(--st-font-display);
   font-size: 0.86rem;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+.ch__pricing-name--copy {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 4px;
+  margin-inline: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--st-ink);
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), background-color var(--st-t-fast) var(--st-ease);
+}
+.ch__pricing-name--copy:hover { color: var(--st-brand-text); background: var(--st-brand-soft); }
+.ch__pricing-name--copy:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 1px; }
+.ch__pricing-name--copy.is-copied { color: var(--st-brand-text); background: var(--st-brand-soft); overflow: visible; }
+.ch__pricing-name-text {
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch__pricing-name-text--hidden { visibility: hidden; }
+.ch__pricing-name-icon { flex: none; color: var(--st-ink-3); }
+.ch__pricing-name--copy:hover .ch__pricing-name-icon { color: var(--st-brand-text); }
+.ch__pricing-name-icon--hidden { visibility: hidden; }
+.ch__pricing-name-copied {
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transform: translateY(-50%);
+  color: var(--st-brand-text);
+  font-size: 0.72rem;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .ch__pricing-mode {
   flex: none;
@@ -1112,13 +1241,55 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ch__pricing-body { display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 12px; }
-.ch__pricing-rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.ch__pricing-rate-groups { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-ink-2); font-size: 0.72rem; }
-.ch__pricing-rate-value { flex: none; color: var(--st-ink-2); font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ch__pricing-rate-value.is-up { color: var(--st-warn); }
-.ch__pricing-rate-value.is-down { color: var(--st-ok); }
+.ch__pricing-rate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  background: var(--st-bg-soft);
+}
+.dark .ch__pricing-rate { background: var(--st-bg-sink); }
+.ch__pricing-rate-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-ink-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch__pricing-rate-icon { flex: none; color: var(--st-ink-3); }
+.ch__pricing-rate-value {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--st-line);
+  border-radius: 999px;
+  background: var(--st-bg);
+  color: var(--st-ink-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.ch__pricing-rate-value.is-up {
+  border-color: color-mix(in srgb, var(--st-warn) 45%, transparent);
+  background: var(--st-warn-soft);
+  color: var(--st-warn);
+}
+.ch__pricing-rate-value.is-down {
+  border-color: color-mix(in srgb, var(--st-ok) 45%, transparent);
+  background: var(--st-ok-soft);
+  color: var(--st-ok);
+}
 .ch__pricing-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; row-gap: 6px; }
-.ch__pricing-table + .ch__pricing-rate { margin-top: 3px; padding-top: 9px; border-top: 1px dashed var(--st-line); }
+.ch__pricing-table + .ch__pricing-rate { margin-top: 3px; }
 .ch__pricing-table-head { display: contents; }
 .ch__pricing-table-head span {
   color: var(--st-ink-2);
