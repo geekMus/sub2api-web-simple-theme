@@ -158,17 +158,29 @@ const iconData: Record<string, IconData> = {
   }
 }
 
-const fallbackText = computed(() => props.model.charAt(0).toUpperCase())
+/**
+ * 去掉 [xxx] 前缀与 provider/ 前缀（如 openai/gpt-4o、01-ai/yi-large），
+ * 否则带命名空间的模型名会匹配不到图标。
+ */
+const normalizedModel = computed(() => props.model
+  .trim()
+  .toLowerCase()
+  .replace(/^(?:\[[^\]]*]\s*)+/, '')
+  .replace(/^[a-z0-9._-]+\//, ''))
+
+const fallbackText = computed(() => normalizedModel.value.charAt(0).toUpperCase())
 
 const iconKey = computed(() => {
-  const modelLower = props.model.toLowerCase()
+  const modelLower = normalizedModel.value
 
   // OpenAI models
   if (modelLower.startsWith('gpt') || modelLower.startsWith('o1') ||
       modelLower.startsWith('o3') || modelLower.startsWith('o4') ||
       modelLower.includes('chatgpt') || modelLower.includes('dall-e') ||
+      modelLower.includes('sora') || modelLower.includes('codex') ||
       modelLower.includes('whisper') || modelLower.includes('tts-1') ||
-      modelLower.includes('text-embedding-3') || modelLower.includes('text-moderation') ||
+      modelLower.includes('text-embedding') || modelLower.includes('text-moderation') ||
+      modelLower.includes('computer-use') ||
       modelLower.includes('babbage') || modelLower.includes('davinci') ||
       modelLower.includes('curie') || modelLower.includes('ada')) return 'openai'
 
@@ -200,7 +212,9 @@ const iconKey = computed(() => {
 
   // Cohere
   if (modelLower.includes('command') || modelLower.includes('c4ai-') ||
-      modelLower.includes('embed-')) return 'cohere'
+      modelLower.includes('cohere') ||
+      modelLower.includes('embed-english') || modelLower.includes('embed-multilingual') ||
+      modelLower.startsWith('embed-v')) return 'cohere'
 
   // Yi
   if (modelLower.startsWith('yi-') || modelLower.startsWith('yi ')) return 'yi'
