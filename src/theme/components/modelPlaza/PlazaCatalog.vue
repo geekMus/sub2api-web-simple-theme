@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
@@ -15,9 +15,10 @@ import {
   type BillingMode,
 } from '@/constants/channel'
 import BaseDialog from '@/theme/components/common/BaseDialog.vue'
+import ModelIcon from '@/theme/components/common/ModelIcon.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
-import { platformLabel } from '@/utils/platformColors'
+import { platformAccentColor, platformLabel } from '@/utils/platformColors'
 import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
 import { useProgressiveList } from '@/theme/composables/useProgressiveList'
 import PlazaGroupSection from './PlazaGroupSection.vue'
@@ -25,8 +26,12 @@ import PlazaGroupSection from './PlazaGroupSection.vue'
 type Offer = { group: ModelPlazaGroup; model: PlazaModel; mode: BillingMode | null }
 type CatalogModel = { key: string; vendor: string; name: string; offers: Offer[] }
 type PriceKind = 'input' | 'output' | 'request'
-type PriceSummary = { kind: PriceKind; amount: number; from: boolean }
-type PriceRow = Record<PriceKind, number | null> & { rate: number }
+type PriceSummary = { kind: PriceKind; amount: number; officialAmount: number | null; from: boolean }
+type PriceRow = Record<PriceKind, number | null> & {
+  rate: number
+  officialInput: number | null
+  officialOutput: number | null
+}
 
 const props = defineProps<{
   response: ModelPlazaResponse | null
@@ -44,6 +49,10 @@ const selectedCategory = shallowRef<(typeof categories)[number]>('all')
 const selectedVendor = shallowRef<string | null>(null)
 const activeModelKey = shallowRef<string | null>(null)
 const selectedGroupId = shallowRef<number | null>(null)
+const copiedKey = shallowRef<string | null>(null)
+let copyResetTimer: ReturnType<typeof setTimeout> | undefined
+
+const isZh = computed(() => locale.value.toLowerCase().startsWith('zh'))
 
 const zh = {
   allVendors: '全部厂商',
@@ -54,14 +63,21 @@ const zh = {
   per_request: '按次',
   video: '按视频',
   mixed: '计费方式随分组而异',
-  standard: '卡片显示标准时段价格，Token 价格按基础档计算。完整价格见分组详情。',
+  standard: '卡片展示最低可用实付价（基础档）与官方原价参照。',
   pricingNotes: '价格说明',
   noModels: '暂时没有可用模型。',
-  viewGroups: '查看分组定价',
-  formatPrice: (value: string, from: boolean) => from ? value + ' 起' : value,
-  modelCount: (count: number) => count + ' 个模型',
-  groupCount: (count: number) => count + ' 个分组',
-  openModel: (model: string) => '查看 ' + model + ' 的分组定价',
+  viewGroups: '查看定价',
+  fromPrefix: '',
+  fromSuffix: '起',
+  officialShort: '官方',
+  cacheSupported: '支持缓存',
+  standardBilling: '标准计费',
+  perUnitBilling: '按次 / 媒体结算',
+  rateFrom: (rate: number) => `${rate}x 起`,
+  rateExact: (rate: number) => `${rate}x`,
+  modelCount: (count: number) => `${count} 个模型`,
+  groupCount: (count: number) => `${count} 个可用分组`,
+  openModel: (model: string) => `查看 ${model} 的分组定价`,
 }
 const en: typeof zh = {
   allVendors: 'All vendors',
@@ -72,16 +88,23 @@ const en: typeof zh = {
   per_request: 'Per request',
   video: 'Video',
   mixed: 'Billing varies by group',
-  standard: 'Cards show standard rates and use the base tier for token pricing. See group pricing for full details.',
+  standard: 'Cards show lowest available base-tier rates with official reference pricing.',
   pricingNotes: 'Pricing notes',
   noModels: 'No models are available yet.',
-  viewGroups: 'View group pricing',
-  formatPrice: (value, from) => from ? 'From ' + value : value,
-  modelCount: (count) => count + (count === 1 ? ' model' : ' models'),
-  groupCount: (count) => count + (count === 1 ? ' group' : ' groups'),
-  openModel: (model) => 'View group pricing for ' + model,
+  viewGroups: 'View pricing',
+  fromPrefix: 'From',
+  fromSuffix: '',
+  officialShort: 'Official',
+  cacheSupported: 'Cache supported',
+  standardBilling: 'Standard billing',
+  perUnitBilling: 'Unit / media billing',
+  rateFrom: (rate: number) => `From ${rate}x`,
+  rateExact: (rate: number) => `${rate}x`,
+  modelCount: (count: number) => count + (count === 1 ? ' model' : ' models'),
+  groupCount: (count: number) => count + (count === 1 ? ' group' : ' groups'),
+  openModel: (model: string) => `View group pricing for ${model}`,
 }
-const copy = computed(() => locale.value.toLowerCase().startsWith('zh') ? zh : en)
+const copy = computed(() => (isZh.value ? zh : en))
 
 const descriptionHtml = computed(() => {
   const description = props.response?.description?.trim()
@@ -114,17 +137,66 @@ const vendors = computed(() => {
 })
 
 const filtersActive = computed(() => selectedVendor.value !== null || selectedCategory.value !== 'all')
-const cards = computed(() => models.value.flatMap(model => {
-  if (selectedVendor.value !== null && selectedVendor.value !== model.vendor) return []
-  const category = selectedCategory.value
-  const offers = category === 'all' ? model.offers : model.offers.filter(offer => offer.mode === category)
-  if (!offers.length) return []
 
-  const billingModes = new Set(offers.map(offer => offer.mode).filter(mode => mode !== null))
-  const mixed = billingModes.size > 1
-  const mode = mixed ? null : billingModes.values().next().value ?? null
-  return [{ ...model, offers, mode, mixed, prices: mode ? summarizePrices(mode, offers) : [] }]
-}))
+function offerHasCache(offer: Offer): boolean {
+  const p = offer.model.pricing
+  if (!p) return false
+  if (
+    p.cache_read_price != null ||
+    p.cache_write_price != null ||
+    p.cache_write_1h_price != null ||
+    p.cache_write_12h_price != null
+  ) {
+    return true
+  }
+  return (p.intervals ?? []).some(
+    (iv) =>
+      iv.cache_read_price != null ||
+      iv.cache_write_price != null ||
+      iv.cache_write_1h_price != null ||
+      iv.cache_write_12h_price != null
+  )
+}
+
+const cards = computed(() => {
+  const list = models.value.flatMap(model => {
+    if (selectedVendor.value !== null && selectedVendor.value !== model.vendor) return []
+    const category = selectedCategory.value
+    const offers = category === 'all' ? model.offers : model.offers.filter(offer => offer.mode === category)
+    if (!offers.length) return []
+
+    const billingModes = new Set(offers.map(offer => offer.mode).filter(mode => mode !== null))
+    const mixed = billingModes.size > 1
+    const mode = mixed ? null : billingModes.values().next().value ?? null
+    const offerRates = offers.map(effectiveRate).filter((r) => Number.isFinite(r) && r >= 0)
+    const minRate = offerRates.length ? Math.min(...offerRates) : 1
+    const rateVaries = offerRates.some((r) => r !== minRate)
+    const hasCache = mode === BILLING_MODE_TOKEN && offers.some(offerHasCache)
+    return [{
+      ...model,
+      offers,
+      mode,
+      mixed,
+      minRate,
+      rateVaries,
+      hasCache,
+      prices: mode ? summarizePrices(mode, offers) : [],
+    }]
+  })
+
+  if (selectedVendor.value === null) {
+    list.sort((a, b) => platformLabel(a.vendor).localeCompare(platformLabel(b.vendor), locale.value))
+  }
+  return list
+})
+
+const vendorTotals = computed(() => {
+  const counts = new Map<string, number>()
+  for (const card of cards.value) counts.set(card.vendor, (counts.get(card.vendor) ?? 0) + 1)
+  return counts
+})
+
+const showVendorShelves = computed(() => selectedVendor.value === null && vendorTotals.value.size > 1)
 
 /**
  * 卡片分块渲染：模型数不多时整份渲染（与原来一致），超过阈值才分块，
@@ -135,6 +207,48 @@ const {
   hasMore: hasMoreCards,
   sentinel: cardsSentinel,
 } = useProgressiveList(cards)
+
+const renderedSections = computed(() => {
+  if (!showVendorShelves.value) {
+    return [{
+      key: 'flat',
+      showHead: false,
+      vendor: '',
+      label: '',
+      accent: '',
+      total: 0,
+      items: visibleCards.value,
+    }]
+  }
+  const sections: Array<{
+    key: string
+    showHead: boolean
+    vendor: string
+    label: string
+    accent: string
+    total: number
+    items: typeof visibleCards.value
+  }> = []
+  const byVendor = new Map<string, (typeof sections)[number]>()
+  for (const card of visibleCards.value) {
+    let section = byVendor.get(card.vendor)
+    if (!section) {
+      section = {
+        key: card.vendor,
+        showHead: true,
+        vendor: card.vendor,
+        label: platformLabel(card.vendor),
+        accent: platformAccentColor(card.vendor),
+        total: vendorTotals.value.get(card.vendor) ?? 0,
+        items: [],
+      }
+      byVendor.set(card.vendor, section)
+      sections.push(section)
+    }
+    section.items.push(card)
+  }
+  return sections
+})
 
 const activeCard = computed(() => {
   if (props.loading || props.error || activeModelKey.value === null) return null
@@ -172,7 +286,18 @@ function summarizePrices(mode: BillingMode, offers: Offer[]): PriceSummary[] {
       // Compare the base context tier even when the group bills longer contexts at higher tiers.
       const baseTier = [...intervals].sort((a, b) => a.min_tokens - b.min_tokens)[0]
       const tier = baseTier ? resolveIntervalPrices(baseTier, pricing) : pricing
-      return [{ rate, input: tier.input_price, output: tier.output_price, request: null }]
+      const official = offer.model.official_pricing
+      const baseOfficialTier = official?.intervals?.length
+        ? [...official.intervals].sort((a, b) => a.min_tokens - b.min_tokens)[0]
+        : null
+      return [{
+        rate,
+        input: tier.input_price,
+        output: tier.output_price,
+        request: null,
+        officialInput: baseOfficialTier?.input_price ?? official?.input_price ?? null,
+        officialOutput: baseOfficialTier?.output_price ?? official?.output_price ?? null,
+      }]
     }
     const tierPrices = intervals.flatMap(tier => tier.per_request_price == null ? [] : [tier.per_request_price])
     return (tierPrices.length ? tierPrices : [pricing.per_request_price]).map(request => ({
@@ -180,6 +305,8 @@ function summarizePrices(mode: BillingMode, offers: Offer[]): PriceSummary[] {
       input: null,
       output: null,
       request,
+      officialInput: null,
+      officialOutput: null,
     }))
   })
   return kinds.flatMap((kind) => {
@@ -192,7 +319,20 @@ function summarizePrices(mode: BillingMode, offers: Offer[]): PriceSummary[] {
     if (!amounts.length) return []
     const amount = amounts.reduce((minimum, price) => Math.min(minimum, price))
     const from = matching.length !== offers.length || amounts.length !== rows.length || amounts.some(price => price !== amount)
-    return [{ kind, amount, from }]
+
+    let officialAmount: number | null = null
+    if (kind === 'input' || kind === 'output') {
+      const officialKey = kind === 'input' ? 'officialInput' : 'officialOutput'
+      const officialList = rows
+        .map((row) => row[officialKey])
+        .filter((val): val is number => val != null && Number.isFinite(val) && val >= 0)
+      if (officialList.length) {
+        const minOfficial = officialList.reduce((m, val) => Math.min(m, val))
+        if (minOfficial > amount + 1e-12) officialAmount = minOfficial
+      }
+    }
+
+    return [{ kind, amount, officialAmount, from }]
   })
 }
 
@@ -202,8 +342,31 @@ function priceLabel(kind: PriceKind, mode: BillingMode | null): string {
   return c(mode === BILLING_MODE_IMAGE ? 'plaza.price.perImage' : 'plaza.price.perRequest')
 }
 
-function displayPrice(price: PriceSummary) {
-  return copy.value.formatPrice(formatScaled(price.amount, price.kind === 'request' ? 1 : 1_000_000, 2), price.from)
+function formatPriceAmount(amount: number, kind: PriceKind): string {
+  return formatScaled(amount, kind === 'request' ? 1 : 1_000_000, 2)
+}
+
+function formatRatePill(minRate: number, rateVaries: boolean): string {
+  return rateVaries ? copy.value.rateFrom(minRate) : copy.value.rateExact(minRate)
+}
+
+function openModel(key: string) {
+  activeModelKey.value = key
+}
+
+function onCardClick(key: string) {
+  const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : ''
+  if (selection) return
+  openModel(key)
+}
+
+function copyModelName(card: { key: string; name: string }) {
+  void copyToClipboard(card.name)
+  copiedKey.value = card.key
+  if (copyResetTimer) clearTimeout(copyResetTimer)
+  copyResetTimer = setTimeout(() => {
+    if (copiedKey.value === card.key) copiedKey.value = null
+  }, 1400)
 }
 
 function closeModel() {
@@ -215,6 +378,11 @@ function resetFilters() {
   selectedVendor.value = null
   selectedCategory.value = 'all'
 }
+
+onBeforeUnmount(() => {
+  if (copyResetTimer) clearTimeout(copyResetTimer)
+})
+
 const { showSkeleton } = useSkeleton(computed(() => props.loading))
 </script>
 
@@ -278,54 +446,103 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
         <p v-if="cards.length" class="catalog-results__hint">{{ copy.standard }}</p>
       </div>
 
-      <!-- 分块渲染的哨兵：滚到这里再追加一批，见 useProgressiveList -->
-      <div v-if="cards.length" ref="gridEl" class="catalog-grid">
-        <article v-for="card in visibleCards" :key="card.key" class="st-card flex flex-col gap-3 min-w-0 p-3.5">
-          <header class="catalog-card__header">
-            <span class="catalog-card__mark" aria-hidden="true">
-              <ProviderIcon :provider="card.vendor" :size="21" />
+      <!-- 模型目录：全部厂商且多于 1 家时按厂商分节；单选厂商时直接平铺 -->
+      <div v-if="cards.length" class="flex flex-col gap-6 min-w-0">
+        <section v-for="section in renderedSections" :key="section.key" class="flex flex-col gap-3 min-w-0">
+          <header v-if="section.showHead" class="catalog-shelf__head">
+            <span class="catalog-shelf__icon" :style="{ '--card-accent': section.accent }" aria-hidden="true">
+              <ProviderIcon :provider="section.vendor" :size="15" />
             </span>
-            <div class="catalog-card__identity">
-              <span class="catalog-card__vendor">{{ platformLabel(card.vendor) }}</span>
-              <h2 class="catalog-card__name">{{ card.name }}</h2>
-            </div>
-            <button
-              type="button"
-              class="st-icon-btn catalog-card__copy"
-              :title="t('modelPlaza.table.copyModelId', { model: card.name })"
-              :aria-label="t('modelPlaza.table.copyModelId', { model: card.name })"
-              @click="copyToClipboard(card.name)"
-            ><Icon name="copy" size="sm" aria-hidden="true" /></button>
+            <h2 class="catalog-shelf__title">{{ section.label }}</h2>
+            <span class="catalog-shelf__count st-num">{{ section.total }}</span>
+            <span class="catalog-shelf__rule" aria-hidden="true"></span>
           </header>
 
-          <div class="catalog-card__billing">
-            <div class="catalog-card__billing-meta">
-              <span v-if="card.mode">{{ copy[card.mode] }}</span>
-              <span v-else-if="card.mixed">{{ copy.mixed }}</span>
-              <span v-if="card.mode === BILLING_MODE_TOKEN && card.prices.length">{{ c('plaza.unit') }}</span>
-            </div>
-            <dl v-if="card.prices.length" class="catalog-card__prices">
-              <div v-for="price in card.prices" :key="price.kind">
-                <dt>{{ priceLabel(price.kind, card.mode) }}</dt>
-                <dd class="st-num">{{ displayPrice(price) }}</dd>
-              </div>
-            </dl>
-            <p v-else-if="!card.mixed" class="catalog-card__no-price">{{ t('modelPlaza.detail.noPricing') }}</p>
-          </div>
-
-          <footer class="catalog-card__footer">
-            <span>{{ copy.groupCount(card.offers.length) }}</span>
-            <button
-              type="button"
-              class="catalog-card__details"
-              aria-haspopup="dialog"
-              :aria-label="copy.openModel(card.name)"
-              @click="activeModelKey = card.key"
+          <div class="catalog-grid">
+            <article
+              v-for="card in section.items"
+              :key="card.key"
+              class="st-card catalog-card flex flex-col gap-3 min-w-0 cursor-pointer"
+              :style="{ '--card-accent': platformAccentColor(card.vendor) }"
+              @click="onCardClick(card.key)"
             >
-              {{ copy.viewGroups }} <Icon name="chevronRight" size="xs" aria-hidden="true" />
-            </button>
-          </footer>
-        </article>
+              <header class="flex items-start gap-2.5 min-w-0">
+                <span class="catalog-card__mark" aria-hidden="true">
+                  <ModelIcon :model="card.name" size="20px" />
+                </span>
+                <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <div class="catalog-card__meta">
+                    <span>{{ platformLabel(card.vendor) }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ card.mode ? copy[card.mode] : copy.mixed }}</span>
+                  </div>
+                  <component :is="section.showHead ? 'h3' : 'h2'" class="catalog-card__name" :title="card.name">
+                    {{ card.name }}
+                  </component>
+                </div>
+                <div class="flex items-center gap-1 flex-none">
+                  <span v-if="card.minRate < 1" class="catalog-card__rate st-num">
+                    {{ formatRatePill(card.minRate, card.rateVaries) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="st-icon-btn catalog-card__copy"
+                    :class="{ 'catalog-card__copy--done': copiedKey === card.key }"
+                    :title="t('modelPlaza.table.copyModelId', { model: card.name })"
+                    :aria-label="t('modelPlaza.table.copyModelId', { model: card.name })"
+                    @click.stop="copyModelName(card)"
+                  >
+                    <Icon :name="copiedKey === card.key ? 'check' : 'copy'" size="sm" aria-hidden="true" />
+                  </button>
+                </div>
+              </header>
+
+              <div class="catalog-card__well">
+                <template v-if="card.prices.length">
+                  <dl class="catalog-card__prices" :class="{ 'catalog-card__prices--single': card.prices.length === 1 }">
+                    <div v-for="price in card.prices" :key="price.kind" class="catalog-card__price">
+                      <dt>{{ priceLabel(price.kind, card.mode) }}</dt>
+                      <dd class="st-num">
+                        <span v-if="price.from && copy.fromPrefix" class="catalog-card__from">{{ copy.fromPrefix }}</span>
+                        <span class="catalog-card__amount">{{ formatPriceAmount(price.amount, price.kind) }}</span>
+                        <span v-if="price.from && copy.fromSuffix" class="catalog-card__from">{{ copy.fromSuffix }}</span>
+                      </dd>
+                      <dd v-if="price.officialAmount != null" class="catalog-card__official st-num">
+                        {{ copy.officialShort }} {{ formatPriceAmount(price.officialAmount, price.kind) }}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div class="catalog-card__well-meta">
+                    <span>
+                      <template v-if="card.mode === BILLING_MODE_TOKEN">
+                        {{ card.hasCache ? copy.cacheSupported : copy.standardBilling }}
+                      </template>
+                      <template v-else>{{ copy.perUnitBilling }}</template>
+                    </span>
+                    <span v-if="card.mode === BILLING_MODE_TOKEN">{{ c('plaza.unit') }}</span>
+                  </div>
+                </template>
+                <p v-else class="catalog-card__no-price">
+                  {{ card.mixed ? copy.mixed : t('modelPlaza.detail.noPricing') }}
+                </p>
+              </div>
+
+              <footer class="catalog-card__footer">
+                <span class="st-num">{{ copy.groupCount(card.offers.length) }}</span>
+                <button
+                  type="button"
+                  class="catalog-card__details"
+                  aria-haspopup="dialog"
+                  :aria-label="copy.openModel(card.name)"
+                  @click.stop="openModel(card.key)"
+                >
+                  <span>{{ copy.viewGroups }}</span>
+                  <Icon name="chevronRight" size="xs" class="catalog-card__arrow" aria-hidden="true" />
+                </button>
+              </footer>
+            </article>
+          </div>
+        </section>
 
         <!-- 分块渲染的哨兵：滚到附近再追加一批（见 useProgressiveList） -->
         <span v-if="hasMoreCards" ref="cardsSentinel" class="catalog-grid__sentinel" aria-hidden="true"></span>
@@ -425,69 +642,198 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
 .catalog-results { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .catalog-results__count { color: var(--st-ink); font-size: 0.875rem; font-weight: 650; }
-.catalog-results__hint { color: var(--st-ink-2); font-size: 0.8rem; }
+.catalog-results__hint { color: var(--st-ink-3); font-size: 0.78rem; }
 .catalog-grid__sentinel { grid-column: 1 / -1; display: block; height: 1px; }
-.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: var(--st-console-gap, 16px); }
-.catalog-placeholder { min-height: 176px; border-radius: var(--st-r-md); }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--st-console-gap, 16px); }
+.catalog-placeholder { min-height: 212px; border-radius: var(--st-r-md); }
 .catalog-state { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--st-ink-2); text-align: center; }
 
+.catalog-shelf__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.catalog-shelf__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--st-r-xs);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 26%, var(--st-line));
+  background: color-mix(in srgb, var(--card-accent) 10%, var(--st-bg-soft));
+  color: var(--card-accent);
+}
+.catalog-shelf__title {
+  margin: 0;
+  color: var(--st-ink);
+  font-family: var(--st-font-display);
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.catalog-shelf__count {
+  padding: 1px 6px;
+  border-radius: var(--st-r-xs);
+  background: var(--st-bg-sink);
+  color: var(--st-ink-2);
+  font-size: 0.72rem;
+}
+.catalog-shelf__rule { flex: 1; height: 1px; background: var(--st-line); }
 
-.catalog-card__header { display: flex; align-items: center; gap: 9px; }
+.catalog-card {
+  padding: 15px;
+  border-radius: var(--st-r-lg);
+  transition: border-color var(--st-t) var(--st-ease), box-shadow var(--st-t) var(--st-ease),
+    transform var(--st-t) var(--st-ease);
+}
+.catalog-card:hover,
+.catalog-card:has(.catalog-card__details:focus-visible) {
+  border-color: var(--st-brand-line);
+  box-shadow: var(--st-shadow-2), var(--st-edge);
+  transform: translateY(-2px);
+}
 .catalog-card__mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--st-line);
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 26%, var(--st-line));
   border-radius: var(--st-r-sm);
-  background: var(--st-bg-soft);
+  background: color-mix(in srgb, var(--card-accent) 10%, var(--st-bg-soft));
+  color: var(--card-accent);
+}
+.catalog-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--st-ink-3);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.catalog-card__name {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
   color: var(--st-ink);
+  font-family: var(--st-font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.catalog-card__identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.catalog-card__vendor { color: var(--st-ink-2); font-size: 0.75rem; }
-.catalog-card__name { color: var(--st-ink); font-family: var(--st-font-mono); font-size: 0.875rem; font-weight: 650; line-height: 1.3; }
-.catalog-card__copy { flex: none; width: 36px; height: 36px; }
-.catalog-card__billing {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-  flex: 1;
-  padding: 8px 10px;
+.catalog-card__rate {
+  padding: 2px 7px;
+  border: 1px solid var(--st-brand-line);
+  border-radius: var(--st-r-xs);
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.catalog-card__copy {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-top: -2px;
+  color: var(--st-ink-3);
+}
+.catalog-card:hover .catalog-card__copy { color: var(--st-ink-2); }
+.catalog-card__copy--done { color: var(--st-brand-text) !important; }
+
+.catalog-card__well {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid color-mix(in srgb, var(--st-line) 70%, transparent);
   border-radius: var(--st-r-sm);
   background: var(--st-bg-soft);
 }
-.catalog-card__billing-meta, .catalog-card__footer {
+.catalog-card__prices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+.catalog-card__prices--single { grid-template-columns: minmax(0, 1fr); }
+.catalog-card__price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.catalog-card__price dt { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.3; }
+.catalog-card__price dd { margin: 0; overflow-wrap: anywhere; }
+.catalog-card__price dd:first-of-type {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  gap: 3px;
+}
+.catalog-card__amount {
+  color: var(--st-ink);
+  font-family: var(--st-font-display);
+  font-size: 1.18rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.catalog-card__from { color: var(--st-ink-3); font-size: 0.7rem; font-weight: 500; }
+.catalog-card__official {
+  color: var(--st-ink-3);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  text-decoration: line-through;
+}
+.catalog-card__well-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 8px;
+  gap: 4px 10px;
+  margin-top: auto;
+  color: var(--st-ink-3);
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+.catalog-card__no-price { margin: 0; color: var(--st-ink-2); font-size: 0.78rem; }
+
+.catalog-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
   color: var(--st-ink-2);
   font-size: 0.75rem;
 }
-.catalog-card__billing-meta:empty { display: none; }
-.catalog-card__prices { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.catalog-card__prices dt, .catalog-card__no-price { color: var(--st-ink-2); font-size: 0.75rem; }
-.catalog-card__prices dd { color: var(--st-ink); font-size: 0.92rem; font-weight: 650; overflow-wrap: anywhere; }
 .catalog-card__details {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 32px;
+  min-height: 28px;
   border-radius: var(--st-r-xs);
-  color: var(--st-brand-text);
-  font-weight: 650;
+  color: var(--st-ink);
+  font-weight: 600;
   text-align: start;
+  transition: color var(--st-t-fast) var(--st-ease);
 }
-.catalog-card__details:hover { text-decoration: underline; }
+.catalog-card__arrow { transition: transform var(--st-t-fast) var(--st-ease); }
+.catalog-card:hover .catalog-card__details { color: var(--st-brand-text); }
+.catalog-card:hover .catalog-card__arrow { transform: translateX(2px); }
 
 .catalog-dialog__groups .st-btn { height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   .catalog-filters { padding-inline: 12px; }
+  .catalog-placeholder { min-height: 216px; }
   .catalog-filter { grid-template-columns: minmax(0, 1fr); }
   .catalog-filter__option, .catalog-card__details, .catalog-dialog__groups .st-btn { min-height: 44px; }
   .catalog-card__copy { width: 44px; height: 44px; }
+  .catalog-card__meta,
+  .catalog-card__price dt,
+  .catalog-card__well-meta,
+  .catalog-card__official,
+  .catalog-card__from { font-size: 12px; }
 }
 </style>
