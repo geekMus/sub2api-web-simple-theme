@@ -67,9 +67,10 @@ const zh = {
   video: '按视频',
   mixed: '计费方式随分组而异',
   standard: '卡片展示最低可用实付价（基础档）与官方原价参照。',
+  colType: '类型',
   originalPrice: '原价',
   currentPrice: '当前价',
-  unitToken: '单位：$ / 1M token',
+  unitToken: '/1M',
   exclusive: '专属',
   subscription: '订阅',
   peak: (multiplier: string) => '峰值 ×' + multiplier,
@@ -78,7 +79,6 @@ const zh = {
   noModels: '暂时没有可用模型。',
   dialogTitle: '模型详情',
   fieldOfficial: '官方参考',
-  expandHint: '点击展开查看价格',
   viewGroups: '查看定价',
   fromPrefix: '',
   fromSuffix: '起',
@@ -106,9 +106,10 @@ const en: typeof zh = {
   video: 'Video',
   mixed: 'Billing varies by group',
   standard: 'Cards show lowest available base-tier rates with official reference pricing.',
+  colType: 'Type',
   originalPrice: 'List price',
   currentPrice: 'Your price',
-  unitToken: 'Unit: $ / 1M tokens',
+  unitToken: '/1M',
   exclusive: 'Exclusive',
   subscription: 'Subscription',
   peak: (multiplier: string) => 'Peak ×' + multiplier,
@@ -117,7 +118,6 @@ const en: typeof zh = {
   noModels: 'No models are available yet.',
   dialogTitle: 'Model details',
   fieldOfficial: 'Official',
-  expandHint: 'Tap a group to see pricing',
   viewGroups: 'View pricing',
   fromPrefix: 'From',
   fromSuffix: '',
@@ -323,6 +323,9 @@ const dialogOffers = computed<DialogOffer[]>(() => {
     isBest: mapped.length > 1 && varies && row.rate === minRate,
   }))
 })
+
+/** 默认展开全部分组；换模型时 Accordion 靠 :key 重建，展开状态回到默认。 */
+const dialogGroupValues = computed(() => dialogOffers.value.map(row => String(row.offer.group.id)))
 
 const dialogOfficialSummary = computed(() => {
   const card = activeCard.value
@@ -763,12 +766,13 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
           </div>
         </div>
 
-        <p class="catalog-dialog__group-count">
-          {{ copy.groupCount(activeCard.offers.length) }} · {{ copy.expandHint }}
-        </p>
-
-        <!-- 分组定价：默认折叠，reka 的 Accordion 负责键盘操作与高度动画 -->
-        <AccordionRoot type="multiple" class="catalog-dialog__groups">
+        <!-- 分组定价：默认全部展开，reka 的 Accordion 负责键盘操作与高度动画 -->
+        <AccordionRoot
+          :key="activeCard.key"
+          type="multiple"
+          class="catalog-dialog__groups"
+          :default-value="dialogGroupValues"
+        >
           <AccordionItem
             v-for="row in dialogOffers"
             :key="row.offer.group.id"
@@ -799,25 +803,28 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
             <AccordionContent class="catalog-dialog__group-body">
               <div class="catalog-dialog__group-body-inner">
-                <p v-if="row.offer.group.description" class="catalog-dialog__group-desc">{{ row.offer.group.description }}</p>
-
                 <!-- 费用：固定两列，和「可用渠道」价格浮层一致 -->
-                <div v-if="row.lines.length" class="catalog-dialog__prices">
-                  <div class="catalog-dialog__price-head">
-                    <span></span>
-                    <span>{{ copy.originalPrice }}</span>
-                    <span>{{ copy.currentPrice }}</span>
-                  </div>
-                  <div v-for="line in row.lines" :key="line.key" class="catalog-dialog__price-row">
-                    <span class="catalog-dialog__price-k">{{ line.label }}</span>
-                    <span class="catalog-dialog__price-original st-num" :class="{ 'is-marked': row.rate !== 1 }">
-                      {{ formatDialogValue(line.original, line.kind) }}
-                    </span>
-                    <b class="catalog-dialog__price-current st-num">{{ formatDialogValue(line.original * row.rate, line.kind) }}</b>
-                  </div>
-                </div>
+                <table v-if="row.lines.length" class="catalog-dialog__prices">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ copy.colType }}</th>
+                      <th scope="col">{{ copy.originalPrice }}</th>
+                      <th scope="col">{{ copy.currentPrice }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="line in row.lines" :key="line.key">
+                      <th scope="row" class="catalog-dialog__price-k">{{ line.label }}</th>
+                      <td class="catalog-dialog__price-original st-num" :class="{ 'is-marked': row.rate !== 1 }">
+                        {{ formatDialogValue(line.original, line.kind) }}<span v-if="row.unit" class="catalog-dialog__price-unit-inline">{{ row.unit }}</span>
+                      </td>
+                      <td class="catalog-dialog__price-current st-num">
+                        {{ formatDialogValue(line.original * row.rate, line.kind) }}<span v-if="row.unit" class="catalog-dialog__price-unit-inline">{{ row.unit }}</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
                 <p v-else class="catalog-dialog__no-price">{{ t('modelPlaza.detail.noPricing') }}</p>
-                <p v-if="row.unit" class="catalog-dialog__unit">{{ row.unit }}</p>
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -1140,7 +1147,6 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   background: color-mix(in srgb, var(--chip-accent) 16%, var(--st-bg-sink));
 }
 .catalog-dialog__official { display: inline-flex; align-items: center; gap: 4px; color: var(--st-ink-3); font-size: 0.72rem; }
-.catalog-dialog__group-count { margin: 0; color: var(--st-ink-3); font-size: 0.72rem; }
 .catalog-dialog__copy-btn {
   display: inline-flex;
   align-items: center;
@@ -1210,7 +1216,7 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
 /* AccordionContent 负责高度，内层负责留白，收起时才不会残留 padding */
 .catalog-dialog__group-body { overflow: hidden; }
-.catalog-dialog__group-body-inner { display: flex; flex-direction: column; gap: 8px; padding: 2px 14px 13px; }
+.catalog-dialog__group-body-inner { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 13px; }
 .catalog-dialog__group-body[data-state='open'] { animation: catalog-accordion-down 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 .catalog-dialog__group-body[data-state='closed'] { animation: catalog-accordion-up 180ms cubic-bezier(0.32, 0.72, 0, 1); }
 
@@ -1228,41 +1234,34 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 }
 .catalog-dialog__group-name { min-width: 0; color: var(--st-ink); font-size: 0.86rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .catalog-dialog__best { flex: none; color: var(--st-ink-3); font-size: 0.68rem; font-weight: 600; }
-.catalog-dialog__group-desc {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--st-ink-3);
-  font-size: 0.72rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* 费用：固定原价 / 当前价两列，和「可用渠道」价格浮层一致 */
-.catalog-dialog__prices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  column-gap: 14px;
-  row-gap: 5px;
-  padding-top: 8px;
-  border-top: 1px solid var(--st-line);
-}
-.catalog-dialog__price-head { display: contents; }
-.catalog-dialog__price-head span {
+/* 费用：与「可用渠道」价格浮层同一套表格 */
+.catalog-dialog__prices { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.catalog-dialog__prices thead th {
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--st-line);
   color: var(--st-ink-3);
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-align: end;
+  white-space: nowrap;
 }
-.catalog-dialog__price-head span:first-child { text-align: start; }
-.catalog-dialog__price-row { display: contents; }
+.catalog-dialog__prices thead th:first-child { text-align: start; }
+.catalog-dialog__prices thead th:not(:first-child),
+.catalog-dialog__prices tbody td { padding-inline-start: 14px; }
+.catalog-dialog__prices tbody th { font-weight: 500; text-align: start; }
+.catalog-dialog__prices tbody th,
+.catalog-dialog__prices tbody td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+}
+.catalog-dialog__prices tbody tr:last-child th,
+.catalog-dialog__prices tbody tr:last-child td { border-bottom: 0; }
 .catalog-dialog__price-k { min-width: 0; color: var(--st-ink-2); font-size: 0.75rem; overflow-wrap: anywhere; }
 .catalog-dialog__price-original { color: var(--st-ink-2); font-size: 0.74rem; text-align: end; white-space: nowrap; }
 .catalog-dialog__price-original.is-marked {
+  color: var(--st-ink-3);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--st-ink-3) 60%, transparent);
 }
@@ -1274,7 +1273,13 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   white-space: nowrap;
 }
 
-.catalog-dialog__unit { margin: 0; color: var(--st-ink-3); font-size: 0.68rem; line-height: 1.4; }
+.catalog-dialog__price-unit-inline {
+  margin-inline-start: 4px;
+  color: var(--st-ink-3);
+  font-size: 0.62rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 .catalog-dialog__no-price { margin: 0; color: var(--st-ink-2); font-size: 0.76rem; }
 .catalog-dialog__rate {
   display: inline-flex;

@@ -287,8 +287,8 @@
               <table class="ch__pricing-table">
                 <thead>
                   <tr>
-                    <th scope="col">{{ lc('项目', 'Item') }}</th>
-                    <th scope="col">{{ t('availableChannels.pricing.originalPrice') }}</th>
+                    <th scope="col">{{ lc('类型', 'Type') }}</th>
+                    <th scope="col" class="ch__pricing-col--num">{{ t('availableChannels.pricing.originalPrice') }}</th>
                     <th scope="col">
                       {{ t('availableChannels.pricing.currentPrice') }}
                       <em v-if="activeRate !== 1" class="ch__pricing-table-rate">×{{ formatRate(activeRate) }}</em>
@@ -299,15 +299,14 @@
                   <tr v-for="line in pricingLines" :key="line.key">
                     <th scope="row" class="ch__pricing-label">{{ line.label }}</th>
                     <td class="ch__pricing-original" :class="{ 'is-marked': activeRate !== 1 }">
-                      {{ formatPricingLine(line, 1) }}
+                      {{ formatPricingLine(line, 1) }}<span class="ch__pricing-unit-inline">{{ priceUnitSuffix(line) }}</span>
                     </td>
                     <td class="ch__pricing-current">
-                      {{ formatPricingLine(line, activeRate) }}
+                      {{ formatPricingLine(line, activeRate) }}<span class="ch__pricing-unit-inline">{{ priceUnitSuffix(line) }}</span>
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <p v-if="pricingUnitLabel" class="ch__pricing-unit">{{ pricingUnitLabel }}</p>
               <p v-if="groupRatesFailed" class="ch__pricing-warn">{{ lc('未能读取你的专属倍率，当前价按分组默认倍率计算', 'Could not load your rates; current price uses the group default') }}</p>
               <p v-if="activeRate !== 1" class="ch__pricing-hint">{{ lc('当前价 = 原价 × 你的倍率', 'Current price = list × your multiplier') }}</p>
               <p class="ch__pricing-pin" :class="{ 'is-pinned': pricingPinned }">
@@ -596,14 +595,10 @@ function formatPricingLine(line: PricingLine, rate: number): string {
   return line.kind === 'token' ? formatPrice(line.value * rate) : formatScaled(line.value * rate, 1)
 }
 
-const pricingUnitLabel = computed(() => {
-  const line = pricingLines.value[0]
-  if (!line) return ''
-  const unit = line.kind === 'token'
-    ? t('availableChannels.pricing.unitPerMillion')
-    : t('availableChannels.pricing.unitPerRequest')
-  return lc('单位：$ ' + unit, 'Unit: $ ' + unit)
-})
+/** 价格单位跟着数字走：Token 按百万计价，按次 / 媒体按次。 */
+function priceUnitSuffix(line: PricingLine): string {
+  return line.kind === 'token' ? lc('/1M', '/1M') : lc('/次', '/req')
+}
 
 const PRICE_SCALE = 1_000_000
 
@@ -1181,8 +1176,8 @@ onBeforeUnmount(() => {
 /* ---- 模型价格浮层（hover / click） ---- */
 .ch__pricing {
   z-index: 100000030;
-  width: 300px;
-  max-width: 300px;
+  width: 340px;
+  max-width: 340px;
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-md);
   background: var(--st-bg);
@@ -1288,7 +1283,7 @@ onBeforeUnmount(() => {
 }
 .ch__pricing-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .ch__pricing-table thead th {
-  padding: 0 0 5px;
+  padding: 0 0 6px;
   border-bottom: 1px solid var(--st-line);
   color: var(--st-ink-3);
   font-size: 0.62rem;
@@ -1299,10 +1294,13 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ch__pricing-table thead th:first-child { text-align: left; }
+.ch__pricing-table thead th:not(:first-child),
+.ch__pricing-table tbody td { padding-inline-start: 14px; }
 .ch__pricing-table tbody th { font-weight: 500; text-align: left; }
 .ch__pricing-table tbody th,
 .ch__pricing-table tbody td {
-  padding: 5px 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
 }
 .ch__pricing-table tbody tr:last-child th,
@@ -1322,8 +1320,15 @@ onBeforeUnmount(() => {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--st-ink-3) 70%, transparent);
 }
-.ch__pricing-current { color: var(--st-ink); font-size: 0.78rem; font-weight: 700; text-align: right; }
-.ch__pricing-unit { margin: 0; color: var(--st-ink-2); font-size: 0.64rem; }
+.ch__pricing-current { color: var(--st-brand-text); font-size: 0.78rem; font-weight: 700; text-align: right; }
+.ch__pricing-unit-inline {
+  margin-inline-start: 4px;
+  color: var(--st-ink-3);
+  font-size: 0.62rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
 .ch__pricing-warn { margin: 0; color: var(--st-warn); font-size: 0.66rem; line-height: 1.45; }
 .ch__pricing-hint { margin: 0; color: var(--st-ink-2); font-size: 0.66rem; line-height: 1.45; }
 .ch__pricing-pin {
