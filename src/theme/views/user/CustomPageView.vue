@@ -143,7 +143,12 @@ const adminSettingsStore = useAdminSettingsStore()
 
 const loading = ref(false)
 const { showSkeleton } = useSkeleton(computed(() => loading.value))
-const pageTheme = ref<'light' | 'dark'>('light')
+/**
+ * initializeTheme() 在 createApp 之前已写好 <html class>，setup 阶段读到的就是最终值。
+ * 若这里写死 'light' 再用 onMounted 纠正，暗色下首帧会先给 iframe 一个 theme=light
+ * 的地址、随即被改掉，等于白跑一次导航。
+ */
+const pageTheme = ref<'light' | 'dark'>(detectTheme())
 const renderedHtml = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)
 const tocItems = ref<TocItem[]>([])
