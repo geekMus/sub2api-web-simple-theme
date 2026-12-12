@@ -1,6 +1,5 @@
 <template>
   <DistributionPanel
-    ref="panel"
     :title="title || t('usage.endpointDistribution')"
     :loading="showSkeleton"
     :skeleton-widths="[62, 88, 54]"
@@ -25,34 +24,7 @@
           :aria-label="title || t('usage.endpointDistribution')"
         />
       </div>
-      <div
-        class="distribution-table-wrap"
-        :class="{ 'distribution-table-wrap--limited': visibleRows }"
-        :style="visibleRows ? { '--distribution-rows': visibleRows } : undefined"
-        role="region"
-        :tabindex="visibleRows ? undefined : 0"
-        :aria-label="title || t('usage.endpointDistribution')"
-      >
-        <!-- 表头独立成表：只有下方 tbody 滚动，滚动条不会伸进表头 -->
-                        <!-- 表头独立成表：只有下方表体滚动，纵向滚动条不会伸进表头 -->
-        <div class="distribution-table-head" aria-hidden="true">
-          <div class="distribution-table-head-inner">
-            <table class="distribution-table st-num" role="presentation">
-              <thead>
-              <tr class="chart-muted">
-                <th scope="col">{{ t('usage.endpoint') }}</th>
-                <th>{{ t('admin.dashboard.requests') }}</th>
-                <th>{{ t('admin.dashboard.tokens') }}</th>
-                <th>{{ t('admin.dashboard.actual') }}</th>
-                <th>{{ t('admin.dashboard.standard') }}</th>
-              </tr>
-            </thead>
-            </table>
-          </div>
-        </div>
-        <div class="distribution-table-scroll" :class="{ 'is-scrolled': pinShadowVisible }">
-          <table class="distribution-table st-num" role="table">
-            <tbody ref="distributionBody" role="rowgroup" :tabindex="visibleRows ? 0 : undefined">
+      <DistributionTable :columns="columns" :visible-rows="visibleRows" :label="title || t('usage.endpointDistribution')">
               <tr v-for="item in displayStats" :key="item.endpoint" class="distribution-row">
                 <td class="font-medium chart-strong" :title="item.endpoint">
                   <span class="distribution-series">
@@ -65,10 +37,7 @@
                 <td class="chart-money">${{ formatCost(item.actual_cost) }}</td>
                 <td class="chart-dim">${{ formatCost(item.cost) }}</td>
               </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      </DistributionTable>
     </div>
   </DistributionPanel>
 </template>
@@ -77,11 +46,11 @@
 import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import DistributionPanel from './DistributionPanel.vue'
-import { useDistributionTableLimit } from './useDistributionTableLimit'
+import DistributionTable from './DistributionTable.vue'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
@@ -117,60 +86,23 @@ const emit = defineEmits<{
 const themeTick = ref(0)
 let themeObserver: MutationObserver | null = null
 
-/**
- * 首列吸左，只有横向滚动、右侧内容被压到它下面时才显示右边缘阴影。
- * 与使用记录表固定列、以及 Element Plus / Ant Design 的行为一致：
- * 没有内容被遮就不该有影子。
- */
-const pinShadowVisible = ref(false)
-
-/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开。
-    外壳是 DistributionPanel，根元素取它的 $el。 */
-const panel = useTemplateRef<ComponentPublicInstance>('panel')
-function rootElement(): HTMLElement | null {
-  const el = panel.value?.$el
-  return el instanceof HTMLElement ? el : null
-}
-
-/**
- * 判断首列右侧该不该有阴影：横向滚过以后，右侧内容才会被压到固定列下面。
- *
- * scroll 事件不冒泡，但会在捕获阶段经过 document，所以在 document 上挂一个
- * capture 监听，再把事件目标和本组件根节点比对，就能只响应自己的那张表 ——
- * 不用依赖 ref 何时绑定到元素（表格是 v-if 渲染的，ref 经常在手挂时还是 null）。
- */
-function onAnyScroll(event: Event) {
-  const target = event.target
-  if (!(target instanceof HTMLElement)) return
-  if (!target.classList.contains('distribution-table-scroll')) return
-  const root = rootElement()
-  if (root && !root.contains(target)) return
-  // 允许 1px 误差：缩放比例下 scrollLeft 常与目标值差零点几像素
-  pinShadowVisible.value = target.scrollLeft > 1
-}
-
-/** 首屏或数据到位后同步一次状态（此时可能已经滚过） */
-function syncPinShadow() {
-  const root = rootElement()
-  if (!root) return
-  const el = root.querySelector<HTMLElement>('.distribution-table-scroll')
-  pinShadowVisible.value = !!el && el.scrollLeft > 1
-}
-
 onMounted(() => {
   if (typeof MutationObserver !== 'undefined') {
     themeObserver = new MutationObserver(() => { themeTick.value++ })
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   }
-  syncPinShadow()
-  document.addEventListener('scroll', onAnyScroll, { capture: true, passive: true })
-  window.addEventListener('resize', syncPinShadow, { passive: true })
 })
 onUnmounted(() => {
   themeObserver?.disconnect()
-  document.removeEventListener('scroll', onAnyScroll, { capture: true })
-  window.removeEventListener('resize', syncPinShadow)
 })
+
+const columns = computed(() => [
+  { label: t('usage.endpoint') },
+  { label: t('admin.dashboard.requests') },
+  { label: t('admin.dashboard.tokens') },
+  { label: t('admin.dashboard.actual') },
+  { label: t('admin.dashboard.standard') },
+])
 
 const readToken = (name: string, fallback: string): string => {
   void themeTick.value
@@ -203,7 +135,6 @@ const displayStats = computed(() => {
   return [...props.endpointStats].sort((a, b) => toFiniteNumber(b[key]) - toFiniteNumber(a[key]))
 })
 
-const distributionBody = useDistributionTableLimit()
 
 const seriesColorMap = computed(() =>
   createSeriesColorMap(displayStats.value.map((item) => item.endpoint), chartTokens.value),
