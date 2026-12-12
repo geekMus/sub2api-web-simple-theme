@@ -48,50 +48,50 @@
         <div class="charts">
           <div class="charts__trend">
             <article class="st-card st-card--pad chart chart--trend">
-              <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading || !chartRevealed.trend" />
-            </article>
+                          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading || !chartRevealed.trend" />
+                        </article>
 
-            <article class="st-card st-card--pad chart chart--endpoint">
-              <EndpointDistributionChart
-                v-model:metric="endpointDistributionMetric"
-                :endpoint-stats="inboundEndpointStats"
-                :loading="endpointStatsLoading || !chartRevealed.endpoint"
-                :visible-rows="distributionVisibleRows"
-                :show-metric-toggle="true"
-              />
-            </article>
+            <article class="st-card st-card--pad chart chart--distribution">
+                          <ModelDistributionChart
+                            v-model:metric="modelDistributionMetric"
+                            :model-stats="requestedModelStats"
+                            :visible-rows="distributionVisibleRows"
+                            show-series-markers
+                            :loading="modelStatsLoading || !chartRevealed.model"
+                            :show-source-toggle="false"
+                            :show-metric-toggle="true"
+                            :enable-breakdown="false"
+                            :show-account-cost="false"
+                            :start-date="startDate"
+                            :end-date="endDate"
+                          />
+                        </article>
           </div>
 
           <div ref="distributionRowEl" class="charts__distribution">
-            <article class="st-card st-card--pad chart chart--distribution">
-              <ModelDistributionChart
-                v-model:metric="modelDistributionMetric"
-                :model-stats="requestedModelStats"
-                :visible-rows="distributionVisibleRows"
-                show-series-markers
-                :loading="modelStatsLoading || !chartRevealed.model"
-                :show-source-toggle="false"
-                :show-metric-toggle="true"
-                :enable-breakdown="false"
-                :show-account-cost="false"
-                :start-date="startDate"
-                :end-date="endDate"
-              />
-            </article>
+            <article class="st-card st-card--pad chart chart--endpoint">
+                          <EndpointDistributionChart
+                            v-model:metric="endpointDistributionMetric"
+                            :endpoint-stats="inboundEndpointStats"
+                            :loading="endpointStatsLoading || !chartRevealed.endpoint"
+                            :visible-rows="distributionVisibleRows"
+                            :show-metric-toggle="true"
+                          />
+                        </article>
 
             <article class="st-card st-card--pad chart chart--distribution">
-              <GroupDistributionChart
-                v-model:metric="groupDistributionMetric"
-                :group-stats="groupStats"
-                :visible-rows="distributionVisibleRows"
-                :loading="chartsLoading || !chartRevealed.group"
-                :show-metric-toggle="true"
-                :enable-breakdown="false"
-                :show-account-cost="false"
-                :start-date="startDate"
-                :end-date="endDate"
-              />
-            </article>
+                          <GroupDistributionChart
+                            v-model:metric="groupDistributionMetric"
+                            :group-stats="groupStats"
+                            :visible-rows="distributionVisibleRows"
+                            :loading="chartsLoading || !chartRevealed.group"
+                            :show-metric-toggle="true"
+                            :enable-breakdown="false"
+                            :show-account-cost="false"
+                            :start-date="startDate"
+                            :end-date="endDate"
+                          />
+                        </article>
           </div>
         </div>
       </div>
@@ -1531,19 +1531,12 @@ onUnmounted(() => {
 .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { height: 236px; min-height: 0; }
 /* 分布面板与仪表盘保持同一套布局：环形图在上、表格在下，行数按屏宽自适应 */
 @container usage-charts (min-width: 680px) {
+  /* 四张图表卡统一两列等宽：趋势 | 模型 / 端点 | 分组，
+     这样四张卡的左右边缘逐列对齐，不再出现「趋势一行宽、分布一行窄」。 */
+  .charts__trend,
   .charts__distribution { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container usage-charts (min-width: 1000px) {
-  /* 趋势图与端点分布同一行。
-     端点列给 44% 宽度（下限 560px）：太窄时环形图与表格挤在一起，
-     表格的「标准」列要横向滚动才看得到，所以下限必须高于并排布局的 445px 门槛。 */
-  .charts__trend { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); }
   .chart--trend { display: flex; flex-direction: column; }
   .chart--trend :deep(.chart-box) { flex: 1 1 auto; min-height: 0; }
-  /* 行高与下方分布行对齐：分布卡内部是「标题 34 + 间距 8 + 环形图 176」= 218，
-     趋势卡要撑出同样的 218，图区高度就得是 176。之前用 min-height: 200 会让
-     整行高出 16px，和下一行的模型分布对不齐。 */
-  .chart--trend :deep(:is(.chart-line, .chart-skeleton, .chart-empty)) { flex: 1 1 auto; height: 176px; min-height: 0; }
 }
 /* 翻页/改筛选时的加载态：旧表格保留，盖一层半透明遮罩 + 转圈。
    首次加载走骨架屏（showLogsSkeleton），这里只处理「已有数据」的情况，
