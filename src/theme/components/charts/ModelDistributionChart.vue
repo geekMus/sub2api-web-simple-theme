@@ -146,12 +146,14 @@ import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
 import DistributionPanel from './DistributionPanel.vue'
 import DistributionTable from './DistributionTable.vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
+import { buildDonutOption } from './distributionChart'
+import { formatCost, formatNumber, formatTokens, toFiniteNumber } from './distributionFormat'
+import { useChartTokens } from './useChartTokens'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
 import { use as useECharts } from 'echarts/core'
-import { sideTooltipPosition } from './positionTooltip'
 import { createSeriesColorMap } from './seriesColors'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
@@ -165,14 +167,6 @@ useECharts([PieChart, TooltipComponent, CanvasRenderer])
 
 const { t } = useI18n()
 
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
 
 const columns = computed(() => [
   { label: t('admin.dashboard.model'), class: 'pb-2 text-left' },
@@ -183,38 +177,7 @@ const columns = computed(() => [
   { label: t('admin.dashboard.standard'), class: 'pb-2 text-right' },
 ])
 
-const themeTick = ref(0)
-let themeObserver: MutationObserver | null = null
-
-onMounted(() => {
-  if (typeof MutationObserver !== 'undefined') {
-    themeObserver = new MutationObserver(() => { themeTick.value++ })
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  }
-})
-onUnmounted(() => {
-  themeObserver?.disconnect()
-})
-// 颜色全部来自 src/styles/simple-theme.css 的设计令牌，fallback 与令牌取值保持一致
-const readToken = (name: string, fallback: string): string => {
-  void themeTick.value
-  if (typeof document === 'undefined') return fallback
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
-}
-const chartTokens = computed(() => ({
-  text: readToken('--st-ink-2', '#55565c'),
-  grid: readToken('--st-line', '#e6e6e8'),
-  border: readToken('--st-line-2', '#d2d2d6'),
-  ink: readToken('--st-ink', '#060607'),
-  bg: readToken('--st-bg', '#ffffff'),
-  brand: readToken('--st-chart-1', '#c9f24a'),
-  brandText: readToken('--st-brand-text', '#5c7a00'),
-  ok: readToken('--st-ok', '#16a34a'),
-  warn: readToken('--st-warn', '#b45309'),
-  danger: readToken('--st-danger', '#dc2626'),
-  ink2: readToken('--st-ink-2', '#55565c'),
-  ink3: readToken('--st-ink-3', '#8a8b92'),
-}))
+const { chartTokens } = useChartTokens()
 
 
 type DistributionMetric = 'tokens' | 'actual_cost'
@@ -396,119 +359,33 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
-function tooltipHtml(title: string, color: string, value: number, total: number, asCost: boolean): string {
-  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-  const formatted = asCost ? `$${formatCost(value)}` : formatTokens(value)
-  return [
-    '<div class="chart-echarts-body">',
-    `<p class="chart-echarts-tip__title">${escapeHtml(title)}</p>`,
-    '<div class="chart-echarts-tip__row">',
-    `<span class="chart-echarts-tip__dot" style="background:${color}"></span>`,
-    `<span>${escapeHtml(formatted)} (${percentage}%)</span>`,
-    '</div>',
-    '</div>',
-  ].join('')
-}
-
 const doughnutOption = computed(() => {
   const data = chartData.value
   if (!data) return {}
-  const labels = data.labels
-  const values = data.datasets[0].data as number[]
-  const colors = data.datasets[0].backgroundColor as string[]
-  const total = values.reduce((sum, value) => sum + value, 0)
-  const asCost = props.metric === 'actual_cost'
-  return {
-    animation: !themeUpdating.value,
-    color: colors,
-    tooltip: {
-      trigger: 'item',
-      triggerOn: 'mousemove|click',
-      appendToBody: false,
-      confine: false,
-      position: sideTooltipPosition,
-      className: 'chart-echarts-tooltip',
-      backgroundColor: chartTokens.value.ink,
-      borderColor: chartTokens.value.border,
-      borderWidth: 1,
-      padding: 9,
-      borderRadius: 8,
-      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
-      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
-      formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, asCost),
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: ['54%', '82%'],
-        center: ['50%', '50%'],
-        avoidLabelOverlap: false,
-        label: { show: false },
-        labelLine: { show: false },
-        emphasis: { scale: true, scaleSize: 8, focus: 'self' },
-        blur: { itemStyle: { opacity: 0.45 } },
-        data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
-      },
-    ],
-  }
+  return buildDonutOption({
+    labels: data.labels,
+    values: data.datasets[0].data as number[],
+    colors: data.datasets[0].backgroundColor as string[],
+    asCost: props.metric === 'actual_cost',
+    tokens: chartTokens.value,
+    variant: 'boxed',
+    animated: !themeUpdating.value,
+  })
 })
 
 const rankingDoughnutOption = computed(() => {
   const data = rankingChartData.value
   if (!data) return {}
-  const labels = data.labels
-  const values = data.datasets[0].data as number[]
-  const colors = data.datasets[0].backgroundColor as string[]
-  const total = values.reduce((sum, value) => sum + value, 0)
-  return {
-    animation: !themeUpdating.value,
-    color: colors,
-    tooltip: {
-      trigger: 'item',
-      triggerOn: 'mousemove|click',
-      appendToBody: false,
-      confine: false,
-      position: sideTooltipPosition,
-      className: 'chart-echarts-tooltip',
-      backgroundColor: chartTokens.value.ink,
-      borderColor: chartTokens.value.border,
-      borderWidth: 1,
-      padding: 9,
-      borderRadius: 8,
-      textStyle: { color: chartTokens.value.bg, fontSize: 12 },
-      extraCssText: 'box-shadow:var(--st-shadow-2);max-width:calc(100vw - 40px);white-space:normal;',
-      formatter: (params: any) => tooltipHtml(String(params.name ?? ''), String(params.color ?? chartTokens.value.brand), Number(params.value) || 0, total, true),
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: ['54%', '82%'],
-        center: ['50%', '50%'],
-        avoidLabelOverlap: false,
-        label: { show: false },
-        labelLine: { show: false },
-        emphasis: { scale: true, scaleSize: 8, focus: 'self' },
-        blur: { itemStyle: { opacity: 0.45 } },
-        data: labels.map((name, index) => ({ name, value: values[index], itemStyle: { color: colors[index] } })),
-      },
-    ],
-  }
+  return buildDonutOption({
+    labels: data.labels,
+    values: data.datasets[0].data as number[],
+    colors: data.datasets[0].backgroundColor as string[],
+    asCost: true,
+    tokens: chartTokens.value,
+    variant: 'boxed',
+    animated: !themeUpdating.value,
+  })
 })
-
-const formatTokens = (value: number): string => {
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(2)}B`
-  } else if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(2)}M`
-  } else if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(2)}K`
-  }
-  return value.toLocaleString()
-}
-
-const formatNumber = (value: number): string => {
-  return toFiniteNumber(value).toLocaleString()
-}
 
 const getRankingUserLabel = (item: UserSpendingRankingItem): string => {
   if (item.username?.trim()) return item.username.trim()
@@ -521,22 +398,6 @@ const getRankingRowLabel = (item: RankingDisplayItem): string => {
   return getRankingUserLabel(item)
 }
 
-const toFiniteNumber = (value: unknown): number => {
-  const numberValue = Number(value)
-  return Number.isFinite(numberValue) ? numberValue : 0
-}
-
-const formatCost = (value: number | null | undefined): string => {
-  const safeValue = toFiniteNumber(value)
-  if (safeValue >= 1000) {
-    return (safeValue / 1000).toFixed(2) + 'K'
-  } else if (safeValue >= 1) {
-    return safeValue.toFixed(2)
-  } else if (safeValue >= 0.01) {
-    return safeValue.toFixed(3)
-  }
-  return safeValue.toFixed(4)
-}
 const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 const { showSkeleton: showRankingSkeleton } = useSkeleton(computed(() => props.rankingLoading ?? false))
 
