@@ -8,7 +8,8 @@
         </div>
 
         <nav id="cc-rail-nav" ref="railNavEl" class="cc__rail-nav" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
-          <span ref="railSliderEl" class="cc__rail-slider" aria-hidden="true"></span>
+          <span class="cc__rail-slider" :class="{ 'cc__rail-slider--motion': railSliderMoving }"
+            :style="railSliderStyle" aria-hidden="true"></span>
           <div v-for="group in railGroups" :key="group.key" class="cc__rail-group" role="group" :aria-label="group.label">
             <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
             <router-link
@@ -135,7 +136,8 @@
           <transition name="cc-drawer">
             <div v-if="drawerOpen" id="cc-drawer" ref="drawerRef" class="cc__drawer" @click.stop>
               <nav ref="drawerLinksEl" class="cc__drawer-links" :aria-label="c('console.navigation')" @click.capture="onNavCapture">
-                <span ref="drawerSliderEl" class="cc__drawer-slider" aria-hidden="true"></span>
+                <span class="cc__drawer-slider" :class="{ 'cc__drawer-slider--motion': drawerSliderMoving }"
+                  :style="drawerSliderStyle" aria-hidden="true"></span>
                 <div v-for="group in railGroups" :key="group.key" class="cc__drawer-group" role="group" :aria-label="group.label">
                   <span class="cc__nav-caption" aria-hidden="true">{{ group.label }}</span>
                   <router-link
@@ -202,6 +204,7 @@ import LocaleSwitcher from '@/theme/components/common/LocaleSwitcher.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { useConsoleCapabilities } from '@/theme/composables/useConsoleCapabilities'
+import { SLIDE_DURATION, useSlidingIndicator } from '@/theme/composables/useSlidingIndicator'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { provideUserShell } from '@/composables/useUserShell'
 import UserContextMenu from './UserContextMenu.vue'
@@ -387,12 +390,19 @@ watch(() => route.path, () => {
    只在「目标变化 / 侧栏收放 / 窗口缩放 / 菜单项数变化」时读一次布局并写 transform；
    位移动画由 CSS transition 完成，因此不需要逐帧 rAF，也不会与计时窗口错位。 */
 const railNavEl = ref<HTMLElement | null>(null)
-const railSliderEl = ref<HTMLElement | null>(null)
 const drawerLinksEl = ref<HTMLElement | null>(null)
-const drawerSliderEl = ref<HTMLElement | null>(null)
-/** 各自记「是否已落过位」：首次落位不做动画，之后才滑。 */
-const railSliderState = { placed: false }
-const drawerSliderState = { placed: false }
+// 两个胶囊共用同一套「测量 + 落位 + 过渡」，首次落位与抽屉重开由组合式内部处理
+const {
+  style: railSliderStyle,
+  moving: railSliderMoving,
+  place: placeRailSlider,
+} = useSlidingIndicator({ axis: 'y', size: 'height' })
+const {
+  style: drawerSliderStyle,
+  moving: drawerSliderMoving,
+  place: placeDrawerSlider,
+  reset: resetDrawerSlider,
+} = useSlidingIndicator({ axis: 'y', size: 'height' })
 
 /**
  * 把高亮胶囊放到容器内当前高亮项上；移动由 CSS 过渡负责。
@@ -401,49 +411,17 @@ const drawerSliderState = { placed: false }
  * 映射里可能留下已卸载的旧节点，读到的 offsetTop 就是过期的（表现为收起后错位）。
  * 高亮项一定带 --on（乐观高亮也加在它上面），所以查一次 DOM 就够。
  */
-function placeSliderOn(
-  container: HTMLElement | null,
-  slider: HTMLElement | null,
-  itemSelector: string,
-  state: { placed: boolean },
-): void {
-  if (!container || !slider) return
-  const el = container.querySelector<HTMLElement>(itemSelector)
-  // 容器不可见（窄屏下的侧栏 / 已收起的抽屉）时隐藏胶囊，避免停在 0,0
-  if (!el || container.offsetWidth === 0) {
-    slider.style.opacity = '0'
-    return
-  }
-  const transform = 'translateY(' + el.offsetTop + 'px)'
-  const height = el.offsetHeight + 'px'
-  if (!state.placed) {
-    state.placed = true
-    slider.style.transition = 'none'
-    slider.style.height = height
-    slider.style.transform = transform
-    requestAnimationFrame(() => { slider.style.transition = '' })
-  } else {
-    /**
-     * 只写目标，不做「读当前值再钉住」。
-     *
-     * 试过：改目标前先 getComputedStyle(slider).transform 读当前可见位置、
-     * 以 transition:none 写回再过渡。逐条 style 写入日志显示这个读到的值在
-     * 可合成过渡期间会明显滞后于用户看到的位置（实测差 44~57px），钉住等于把
-     * 胶囊瞬移到错误位置，反而制造「一帧到位」（生产 2/5，不钉住 1/5）。
-     * 浏览器重定向 CSS transition 用的是它自己那份当前值，比主线程读到的准。
-     */
-    slider.style.height = height
-    slider.style.transform = transform
-  }
-  slider.style.opacity = '1'
-}
-
 function syncRailSlider(): void {
-  placeSliderOn(railNavEl.value, railSliderEl.value, '.cc__rail-item--on', railSliderState)
+  const nav = railNavEl.value
+  if (!nav) return
+  // 容器不可见（窄屏下的侧栏）时收起胶囊，避免停在 0,0
+  placeRailSlider(nav.offsetWidth > 0 ? nav.querySelector<HTMLElement>('.cc__rail-item--on') : null)
 }
 
 function syncDrawerSlider(): void {
-  placeSliderOn(drawerLinksEl.value, drawerSliderEl.value, '.cc__drawer-item--on', drawerSliderState)
+  const links = drawerLinksEl.value
+  if (!links) return
+  placeDrawerSlider(links.offsetWidth > 0 ? links.querySelector<HTMLElement>('.cc__drawer-item--on') : null)
 }
 
 // 目标项由 .cc__rail-item--on 决定，路由落地、乐观高亮、侧栏收放、宽度跨断点都要重算一次。
@@ -514,7 +492,7 @@ watch(() => route.fullPath, () => {
   drawerCloseTimer = setTimeout(() => {
     drawerCloseTimer = undefined
     drawerOpen.value = false
-  }, 260)
+  }, SLIDE_DURATION)
 })
 watch(isDesktop, (desktop) => { if (desktop) drawerOpen.value = false })
 /**
@@ -539,7 +517,7 @@ function scrollDrawerToActive(): void {
 // 抽屉是 v-if 渲染的：关掉时元素销毁，下次打开重新落位（不要从上次的位置滑过来）
 watch(drawerOpen, (open) => {
   if (!open) {
-    drawerSliderState.placed = false
+    resetDrawerSlider()
     return
   }
   void nextTick().then(() => {
@@ -820,17 +798,15 @@ onBeforeUnmount(() => {
   --cc-rail-duration: 360ms;
   --cc-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
   /**
-   * 高亮胶囊的滑动曲线。
-   *
-   * 不能直接复用 --cc-rail-ease：那条是给「侧栏收起/展开」用的收敛型曲线，
+   * 高亮胶囊的滑动曲线统一放在 --st-slide-ease（见 simple-theme.css）：
+   * 不能直接复用 --cc-rail-ease —— 那条是给「侧栏收起/展开」用的收敛型曲线，
    * 42% 的时间就走完 86% 行程。放在胶囊这段 90px 的位移上，用户看到的
    * 是「一记约 100ms 的快滑 + 一条几乎看不见的尾巴」，容易被读成跳变、没有过渡。
-   * 这里换成前后段都收敛、但起步就可见位移的曲线：实测最陡段从 1.44px/ms 降到
+   * --st-slide-ease 前后段都收敛、但起步就可见位移：实测最陡段从 1.44px/ms 降到
    * 0.89px/ms（不再是一记快滑），26ms 时也有约 6% 行程（点击后立刻看得出在动）。
    * 更对称的 ease-in-out 虽然行程分布更均匀，但前 50ms 几乎不动，
    * 叠上点击到首次提交的延迟会显得「先卡一下再滑」，所以不用。
    */
-  --cc-pill-ease: cubic-bezier(0.35, 0.12, 0.2, 1);
   --cc-content-start: calc(var(--cc-rail-inset) + var(--cc-rail-width) + var(--cc-content-gutter));
   flex-direction: row;
   align-items: flex-start;
@@ -1095,7 +1071,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
   opacity: 0;
   /**
-   * 只过渡 transform（可合成），高度由 placeSliderOn 瞬时写入。
+   * 只过渡 transform（可合成），高度由 useSlidingIndicator 瞬时写入。
    *
    * 过渡里带 height 时，胶囊自己每帧都要主线程做 style/layout；而切到重页面时
    * 「取数落地后的重渲染」长任务正好压在这段窗口上（实测阻塞 174~317ms），
@@ -1103,9 +1079,12 @@ onBeforeUnmount(() => {
    * will-change 让合成层在点击前就存在：动画在第一帧就能移交给合成器，
    * 不再等 Blink 的 WAITING_FOR_TARGET_AVAILABILITY。
    * 菜单项都是等高单行（min-height 40px），高度本来就不会变，去掉过渡没有视觉代价。
+   * 过渡只在落位完成后由 --motion 打开，避免首次挂载从 0,0 飞过来。
    */
-  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
   will-change: transform;
+}
+.cc__rail-slider--motion {
+  transition: transform var(--st-slide-duration) var(--st-slide-ease), opacity 160ms var(--st-ease);
 }
 .cc__rail-slider::before {
   content: '';
@@ -1587,8 +1566,10 @@ onBeforeUnmount(() => {
   pointer-events: none;
   opacity: 0;
   /* 同侧栏胶囊：只过渡 transform + 提前建层 + 同一条铺满窗口的曲线，见 .cc__rail-slider 的说明 */
-  transition: transform 260ms var(--cc-pill-ease), opacity 160ms var(--st-ease);
   will-change: transform;
+}
+.cc__drawer-slider--motion {
+  transition: transform var(--st-slide-duration) var(--st-slide-ease), opacity 160ms var(--st-ease);
 }
 .cc__drawer-item {
   position: relative;

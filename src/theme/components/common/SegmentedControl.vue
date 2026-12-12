@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string | number | boolean">
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { useSlidingIndicator } from '@/theme/composables/useSlidingIndicator'
 
 const props = withDefaults(defineProps<{
   modelValue?: T
@@ -22,54 +23,36 @@ const selectedKey = computed(() => {
   const option = props.options.find(option => option.value === props.modelValue)
   return option ? optionKey(option.value) : null
 })
-const indicator = ref({ x: 0, y: 0, width: 0, height: 0, radius: '', visible: false })
-const animated = ref(false)
-const indicatorStyle = computed(() => ({
-  transform: `translate(${indicator.value.x}px, ${indicator.value.y}px)`,
-  width: `${indicator.value.width}px`,
-  height: `${indicator.value.height}px`,
-  borderRadius: indicator.value.radius,
-  opacity: indicator.value.visible ? 1 : 0,
-}))
+
+// 位移轴取 both：窄屏下分段控件会换行，胶囊要能同时横竖走
+const {
+  style: indicatorStyle,
+  moving: indicatorMoving,
+  visible: indicatorVisible,
+  place: placeIndicator,
+} = useSlidingIndicator({ axis: 'both', radius: true })
+
 let observer: ResizeObserver | undefined
-let frame = 0
 // 合帧测量的待执行帧：同一帧内的多次请求合并成一次布局读取
 let pendingFrame = 0
 let pendingLayout = false
 let observedButtons: HTMLButtonElement[] = []
-let disposed = false
 
 function buttons(): HTMLButtonElement[] {
   return root.value ? Array.from(root.value.querySelectorAll<HTMLButtonElement>('.st-seg__item')) : []
 }
 
-// offset* uses layout dimensions, so a parent's entrance transform cannot move the target.
-function measure(layoutChanged = false) {
+/**
+ * 把胶囊放到当前选中的分段上；容器不可见（面板收起 / v-show 隐藏）时收起胶囊，
+ * 避免它停在 0,0。位移与首次落位的静默处理都交给组合式。
+ */
+function measure(layoutChanged = false): void {
   const selected = buttons().find(button => button.getAttribute('aria-pressed') === 'true')
   if (!root.value?.offsetWidth || !selected?.offsetWidth) {
-    indicator.value.visible = false
-    animated.value = false
+    placeIndicator(null)
     return
   }
-  const target = {
-    x: selected.offsetLeft, y: selected.offsetTop,
-    width: selected.offsetWidth, height: selected.offsetHeight,
-    radius: getComputedStyle(selected).borderRadius, visible: true,
-  }
-  const previous = indicator.value
-  if (Object.keys(target).every(key => target[key as keyof typeof target] === previous[key as keyof typeof previous])) return
-  if (layoutChanged || !previous.visible) {
-    animated.value = false
-    cancelAnimationFrame(frame)
-    indicator.value = target
-    // Commit the first/layout position without a transition before enabling user motion.
-    void nextTick(() => {
-      if (disposed) return
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => { if (!disposed) animated.value = true })
-      })
-    })
-  } else indicator.value = target
+  placeIndicator(selected, { layout: layoutChanged })
 }
 
 /**
@@ -125,9 +108,7 @@ onMounted(() => {
   syncObserver()
 })
 onBeforeUnmount(() => {
-  disposed = true
   observer?.disconnect()
-  cancelAnimationFrame(frame)
   cancelAnimationFrame(pendingFrame)
 })
 </script>
@@ -135,7 +116,7 @@ onBeforeUnmount(() => {
 <template>
   <ToggleGroupRoot as-child type="single" :model-value="selectedKey" @update:model-value="choose">
     <div ref="root" v-bind="parentScopeAttrs" class="st-seg st-seg--control"
-      :class="[`st-seg--${size}`, `st-seg--${layout}`, { 'st-seg--ready': indicator.visible, 'st-seg--motion': animated }]"
+      :class="[`st-seg--${size}`, `st-seg--${layout}`, { 'st-seg--ready': indicatorVisible, 'st-seg--motion': indicatorMoving }]"
       :aria-label="label">
       <span class="st-seg__indicator" :style="indicatorStyle" aria-hidden="true"></span>
       <ToggleGroupItem v-for="option in options" :key="optionKey(option.value)" as-child

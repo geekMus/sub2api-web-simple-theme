@@ -2,7 +2,7 @@
   <nav class="tabbar" :aria-label="c('nav.menu')">
     <!-- 横向滑动功能区：核心页 + 站点功能页，超出屏宽左右滑 -->
     <div ref="trackRef" class="tabbar__track st-scrollbar-none" @scroll="onScroll">
-      <span ref="sliderEl" class="tabbar__slider" :style="sliderStyle" aria-hidden="true"></span>
+      <span class="tabbar__slider" :class="{ 'is-moving': sliderMoving }" :style="sliderStyle" aria-hidden="true"></span>
       <router-link
         v-for="item in items"
         :key="item.to"
@@ -29,10 +29,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSimpleCopy } from '@/composables/useSimpleCopy'
 import { useTabBarNav } from '@/composables/useTabBarNav'
+import { useSlidingIndicator, type IndicatorBox } from '@/theme/composables/useSlidingIndicator'
 
 const route = useRoute()
 const { c } = useSimpleCopy()
@@ -74,13 +75,12 @@ function isActive(to: string) {
 /* ---- 滑块：激活态背景在胶囊之间平滑滑动（与 PC 控制台同一套动效） ---- */
 const itemEls = new Map<string, HTMLElement>()
 // 切页会重挂载整个外壳：记住上一次滑块位置，回来时从旧位置滑过去（左右都能滑）
-const sliderMemory: { pos: { x: number; w: number } | null } = { pos: null }
-const sliderEl = ref<HTMLElement | null>(null)
-const slider = ref({
-  x: sliderMemory.pos?.x ?? 0,
-  w: sliderMemory.pos?.w ?? 0,
-  ready: sliderMemory.pos !== null,
-})
+const sliderMemory: { pos: IndicatorBox | null } = { pos: null }
+const {
+  style: sliderStyle,
+  moving: sliderMoving,
+  place: placeSlider,
+} = useSlidingIndicator({ axis: 'x' })
 
 function setItemRef(to: string, el: unknown) {
   const dom = el instanceof HTMLElement ? el : ((el as { $el?: unknown } | null)?.$el instanceof HTMLElement ? (el as { $el: HTMLElement }).$el : null)
@@ -93,29 +93,12 @@ async function syncSlider() {
   const active = items.value.find((item) => isActive(item.to)) ?? items.value[0]
   const el = active ? itemEls.get(active.to) : undefined
   if (!el) return
-  const to = { x: el.offsetLeft, w: el.offsetWidth }
-  const from = sliderMemory.pos
-  slider.value = { ...to, ready: true }
-  // 元素还没挂上时不写入记忆，避免把「上一位置」提前覆盖成新位置
-  if (sliderEl.value) sliderMemory.pos = to
-  if (from && sliderEl.value && (from.x !== to.x || from.w !== to.w)) {
-    sliderEl.value.animate(
-      [
-        { transform: `translateX(${from.x}px)`, width: `${from.w}px` },
-        { transform: `translateX(${to.x}px)`, width: `${to.w}px` },
-      ],
-      { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    )
-  }
+  // 重挂载时从记忆位置滑进来；元素还没挂上时返回 null，不覆盖记忆
+  const next = placeSlider(el, { from: sliderMemory.pos ?? undefined })
+  if (next) sliderMemory.pos = next
   // 激活项滑到可视区中间，换页后不用手找
   el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
 }
-
-const sliderStyle = computed(() => ({
-  opacity: slider.value.ready ? 1 : 0,
-  transform: `translateX(${slider.value.x}px)`,
-  width: `${slider.value.w}px`,
-}))
 
 watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
 </script>
@@ -149,7 +132,8 @@ watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
 }
 .tabbar__track { position: relative; }
 
-/* 滑块：激活背景在胶囊之间滑动 */
+/* 滑块：激活背景在胶囊之间滑动。默认不挂过渡，落位完成后再由 .is-moving 打开，
+   曲线与时长跟侧栏胶囊共用 --st-slide-* */
 .tabbar__slider {
   position: absolute;
   top: 0;
@@ -157,9 +141,14 @@ watch(() => [route.path, items.value.length], syncSlider, { immediate: true })
   height: 100%;
   border-radius: 12px;
   background: var(--st-brand-soft);
-  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), width 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
-  will-change: transform, width;
+  will-change: transform;
   pointer-events: none;
+}
+.tabbar__slider.is-moving {
+  transition: transform var(--st-slide-duration) var(--st-slide-ease), opacity 160ms var(--st-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar__slider.is-moving { transition: none; }
 }
 
 /* ---- 功能项：胶囊按钮，一眼可点 ---- */

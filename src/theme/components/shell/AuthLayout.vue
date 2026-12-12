@@ -8,15 +8,12 @@
 
       <div class="st-shell auth__wrap">
         <div class="auth__card st-card" :class="{ 'auth__card--compact': !showTabs || compact }">
-          <nav v-if="showTabs" class="auth__tabs" role="tablist">
+          <nav v-if="showTabs" ref="tabsEl" class="auth__tabs" role="tablist">
             <!-- 滑块指示器：随当前 tab 平移，切换时是滑过去而不是瞬间跳 -->
             <span
               class="auth__tabs-glider"
-              :class="{
-                'auth__tabs-glider--right': !isLogin,
-                'auth__tabs-glider--slide-right': enteredFrom === 'right',
-                'auth__tabs-glider--slide-left': enteredFrom === 'left',
-              }"
+              :class="{ 'is-moving': gliderMoving }"
+              :style="gliderStyle"
               aria-hidden="true"
             ></span>
             <router-link to="/login" class="auth__tab" :class="{ 'auth__tab--on': isLogin }" role="tab">
@@ -60,10 +57,11 @@ export function claimAuthEntry(cur: 'login' | 'register'): 'none' | 'left' | 'ri
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores'
 import UserShell from '@/theme/components/shell/UserShell.vue'
+import { readIndicatorBox, useSlidingIndicator } from '@/theme/composables/useSlidingIndicator'
 import { useAuthCopy } from '@/composables/copy/auth'
 
 /** 内容比表单短（如「注册已关闭」）时不再撑固定高度 */
@@ -86,8 +84,29 @@ const enteredFrom = ref<'none' | 'left' | 'right'>(
   claimAuthEntry(route.path === '/login' ? 'login' : 'register'),
 )
 
+const tabsEl = useTemplateRef<HTMLElement>('tabsEl')
+const {
+  style: gliderStyle,
+  moving: gliderMoving,
+  place: placeGlider,
+} = useSlidingIndicator({ axis: 'x' })
+
+/* 滑片位置量自当前 tab（与原来的 50% - 6px 完全等价，但不写死两列宽度）。
+   从另一个 tab 切过来时先落在对面再滑回来；首次进入直接落位。 */
+function syncGlider(): void {
+  const tabs = tabsEl.value
+  if (!tabs) return
+  const active = tabs.querySelector<HTMLElement>('.auth__tab--on')
+  if (!active) return
+  const other = enteredFrom.value === 'none'
+    ? undefined
+    : Array.from(tabs.querySelectorAll<HTMLElement>('.auth__tab')).find((el) => el !== active)
+  placeGlider(active, { from: other ? readIndicatorBox(other) : undefined })
+}
+
 onMounted(() => {
   appStore.fetchPublicSettings?.()
+  syncGlider()
 })
 </script>
 
@@ -181,6 +200,7 @@ onMounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .auth__body-in--from-left,
   .auth__body-in--from-right { animation: none; }
+  .auth__tabs-glider.is-moving { transition: none; }
 }
 /* 登录/注册切换直接显示，不做上移动画 */
 .auth__card :deep(.st-reveal) {
@@ -216,36 +236,20 @@ onMounted(() => {
 /* 文字层压在滑块之上；滑块自己负责底色，tab 不再各自带背景 */
 .auth__tab { position: relative; z-index: 1; background: transparent; }
 .auth__tab--on { color: var(--st-ink); box-shadow: none; }
-/* 滑块：位置由 --right 决定；只有从另一个 tab 切过来时才播放滑入动画。
-   首次进入不带动画，直接落在当前 tab 上。 */
+/* 滑块：位置与尺寸量自当前 tab；只有从另一个 tab 切过来时才播放滑入动画。
+   首次进入不带动画，直接落在当前 tab 上。曲线与时长与侧栏胶囊共用 --st-slide-* */
 .auth__tabs-glider {
   position: absolute;
   z-index: 0;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 6px);
+  top: 0;
+  left: 0;
   border-radius: 999px;
   background: var(--st-bg);
   box-shadow: var(--st-shadow-1);
   will-change: transform;
 }
-.auth__tabs-glider--right { transform: translateX(calc(100% + 4px)); }
-/* 从左侧滑到右侧（切到注册） */
-.auth__tabs-glider--slide-right { animation: auth-glider-slide-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-/* 从右侧滑到左侧（切到登录） */
-.auth__tabs-glider--slide-left { animation: auth-glider-slide-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes auth-glider-slide-right {
-  from { transform: translateX(0); }
-  to { transform: translateX(calc(100% + 4px)); }
-}
-@keyframes auth-glider-slide-left {
-  from { transform: translateX(calc(100% + 4px)); }
-  to { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth__tabs-glider--slide-right,
-  .auth__tabs-glider--slide-left { animation: none; }
+.auth__tabs-glider.is-moving {
+  transition: transform var(--st-slide-duration) var(--st-slide-ease), opacity 160ms var(--st-ease);
 }
 
 .auth__footer { margin-top: 14px; text-align: center; }
