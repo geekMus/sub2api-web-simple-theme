@@ -1,23 +1,22 @@
 <template>
-  <div ref="wrapRef" class="keys-table st-card" role="region" :aria-label="vm.t('nav.apiKeys')">
-    <div ref="scrollRef" class="keys-table__scroll">
-      <table class="keys-table__table st-num">
-        <thead>
-          <tr>
-            <th class="keys-table__th--select" scope="col"><span class="sr-only">{{ vm.lc('选择', 'Select') }}</span></th>
-            <th v-for="col in vm.columns" :key="col.key" scope="col" :class="headerClass(col.key)">{{ col.label }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in rows"
-            :key="row.id"
-            class="keys-table__row"
-            :class="{ 'keys-table__row--off': row.status !== 'active' }"
-            :data-key-id="row.id"
-            @contextmenu.prevent="vm.openKeyContextMenu($event, row)"
-          >
-            <td class="keys-table__td--select">
+  <TableShell
+    ref="shell"
+    :label="vm.t('nav.apiKeys')"
+    root-class="keys-table st-card"
+    scroll-class="keys-table__scroll"
+    table-class="keys-table__table st-num"
+    :row-class="(row) => row.status !== 'active' ? 'keys-table__row keys-table__row--off' : 'keys-table__row'"
+    :row-attrs="(row) => ({ 'data-key-id': row.id })"
+    :columns="columns"
+    :rows="rows"
+    :row-key="(row) => row.id"
+    @row-contextmenu="(event, row) => vm.openKeyContextMenu(event, row)"
+  >
+    <template #head-select>
+      <span class="sr-only">{{ vm.lc('选择', 'Select') }}</span>
+    </template>
+
+    <template #cell-select="{ row }">
               <label class="keys__select">
                 <input
                   type="checkbox"
@@ -26,10 +25,12 @@
                   @change="vm.onKeySelectChange(row, ($event.target as HTMLInputElement).checked)"
                 />
               </label>
-            </td>
-            <td v-for="col in vm.columns" :key="col.key" :class="cellClass(col.key)">
+            
+    </template>
+
+    <template #cell="{ row, column }">
               <!-- 名称 -->
-              <template v-if="col.key === 'name'">
+              <template v-if="column.key === 'name'">
                 <span class="keys-table__cell-inline">
                   <span class="keys-table__name" :title="row.name">{{ row.name }}</span>
                   <Icon v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0" name="shield" size="xs" class="keys-table__shield" :title="vm.t('keys.ipRestrictionEnabled')" />
@@ -37,12 +38,12 @@
               </template>
 
               <!-- ID -->
-              <template v-else-if="col.key === 'id'">
+              <template v-else-if="column.key === 'id'">
                 <span class="keys-table__id">#{{ row.id }}</span>
               </template>
 
               <!-- 密钥 -->
-              <template v-else-if="col.key === 'key'">
+              <template v-else-if="column.key === 'key'">
                 <span class="keys-table__cell-inline">
                   <code class="keys-table__code">{{ vm.maskApiKey(row.key) }}</code>
                   <button
@@ -58,7 +59,7 @@
               </template>
 
               <!-- 分组：点击可切换 -->
-              <template v-else-if="col.key === 'group'">
+              <template v-else-if="column.key === 'group'">
                 <PopoverRoot :open="vm.groupSelectorKeyId === row.id" @update:open="(open: boolean) => vm.setGroupSelectorOpen(row, open)">
                   <PopoverTrigger as-child>
                     <button
@@ -138,14 +139,14 @@
               </template>
 
               <!-- 当前并发 -->
-              <template v-else-if="col.key === 'current_concurrency'">
+              <template v-else-if="column.key === 'current_concurrency'">
                 <span class="keys-table__pill" :class="{ 'keys-table__pill--on': (row.current_concurrency ?? 0) > 0 }">
                   {{ row.current_concurrency ?? 0 }}
                 </span>
               </template>
 
               <!-- 用量：今日 / 累计 / 限额进度 -->
-              <template v-else-if="col.key === 'usage'">
+              <template v-else-if="column.key === 'usage'">
                 <div class="keys-table__meters">
                   <div class="keys-table__meter">
                     <span class="keys-table__meter-head">
@@ -175,7 +176,7 @@
               </template>
 
               <!-- 速率限制：各窗口用量 + 重置 -->
-              <template v-else-if="col.key === 'rate_limit'">
+              <template v-else-if="column.key === 'rate_limit'">
                 <div v-if="vm.hasRateLimits(row)" class="keys-table__meters">
                   <div v-for="w in vm.rateWindows(row)" :key="w.key" class="keys-table__meter">
                     <span class="keys-table__meter-head">
@@ -202,7 +203,7 @@
               </template>
 
               <!-- 到期 -->
-              <template v-else-if="col.key === 'expires_at'">
+              <template v-else-if="column.key === 'expires_at'">
                 <span v-if="row.expires_at" :class="['keys-table__muted', { 'keys-table__danger': new Date(row.expires_at) < new Date() }]">
                   {{ vm.formatDateTime(row.expires_at) }}
                 </span>
@@ -210,7 +211,7 @@
               </template>
 
               <!-- 状态 -->
-              <template v-else-if="col.key === 'status'">
+              <template v-else-if="column.key === 'status'">
                 <span class="keys-table__badge" :class="'keys-table__badge--' + row.status">
                   <span class="keys-table__badge-dot" aria-hidden="true"></span>
                   {{ vm.t('keys.status.' + row.status) }}
@@ -218,18 +219,18 @@
               </template>
 
               <!-- 最近使用 / IP / 创建 -->
-              <template v-else-if="col.key === 'last_used_at'">
+              <template v-else-if="column.key === 'last_used_at'">
                 <span class="keys-table__muted">{{ row.last_used_at ? vm.formatDateTime(row.last_used_at) : '-' }}</span>
               </template>
-              <template v-else-if="col.key === 'last_used_ip'">
+              <template v-else-if="column.key === 'last_used_ip'">
                 <span class="keys-table__muted">{{ row.last_used_ip || '-' }}</span>
               </template>
-              <template v-else-if="col.key === 'created_at'">
+              <template v-else-if="column.key === 'created_at'">
                 <span class="keys-table__muted">{{ vm.formatDateTime(row.created_at) }}</span>
               </template>
 
               <!-- 操作 -->
-              <template v-else-if="col.key === 'actions'">
+              <template v-else-if="column.key === 'actions'">
                 <div class="keys-table__actions">
                   <button type="button" class="keys-table__action" :title="vm.t('keys.quickImport')" @click="vm.openQuickImport(row)">
                     <Icon name="sparkles" size="sm" aria-hidden="true" />
@@ -267,24 +268,22 @@
                   </button>
                 </div>
               </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+            
+    </template>
+  </TableShell>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Icon from '@/theme/components/icons/Icon.vue'
 import LoadingSpinner from '@/theme/components/common/LoadingSpinner.vue'
+import TableShell from '@/theme/components/common/TableShell.vue'
 import GroupBadge from '@/theme/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/theme/components/common/GroupOptionItem.vue'
 import { usePopoverFocusGuard } from '@/theme/composables/usePopoverFocusGuard'
 
-defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
+const props = defineProps<{ rows: Record<string, any>[]; vm: Record<string, any> }>()
 
 /** 指针打开分组弹层时不聚焦搜索框（移动端会弹软键盘），键盘打开时保留。 */
 const { onTriggerPointerDown: onGroupPointerDown, onTriggerKeydown: onGroupKeydown, onOpenAutoFocus: onGroupOpenAutoFocus } = usePopoverFocusGuard()
@@ -296,6 +295,17 @@ const headerClass = (_key: string): string =>
   ''
 const cellClass = (_key: string): string =>
   ''
+
+/** 列配置：首列是选择列，其余来自用户列设置（vm.columns） */
+const columns = computed(() => [
+  { key: 'select', label: '', thClass: 'keys-table__th--select', tdClass: 'keys-table__td--select' },
+  ...props.vm.columns.map((col: Record<string, any>) => ({
+    key: col.key,
+    label: col.label,
+    thClass: headerClass(col.key),
+    tdClass: cellClass(col.key),
+  })),
+])
 
 function quotaClass(row: Record<string, any>): string {
   if ((row.quota_used ?? 0) >= row.quota) return 'keys-table__level--danger'
@@ -309,14 +319,13 @@ function limitClass(w: Record<string, any>): string {
   return 'keys-table__level--ok'
 }
 
-const wrapRef = ref<HTMLElement | null>(null)
-const scrollRef = ref<HTMLElement | null>(null)
+const shell = useTemplateRef<{ rootEl?: HTMLElement | null; scrollEl?: HTMLElement | null }>('shell')
 let observer: ResizeObserver | null = null
 
 /** 把表头高度与滚动条宽度写给外层，用来把滚动条遮在表头之外（只露在内容区）。 */
 function syncScrollMask(): void {
-  const wrap = wrapRef.value
-  const scroller = scrollRef.value
+  const wrap = shell.value?.rootEl
+  const scroller = shell.value?.scrollEl
   if (!wrap || !scroller) return
   const head = scroller.querySelector('thead')
   wrap.style.setProperty('--keys-head-h', Math.ceil(head?.getBoundingClientRect().height ?? 0) + 'px')
@@ -327,11 +336,20 @@ function syncLayout(): void {
   syncScrollMask()
 }
 
+function watchLayout(): void {
+  observer?.disconnect()
+  const wrap = shell.value?.rootEl
+  const scroller = shell.value?.scrollEl
+  if (typeof ResizeObserver === 'undefined' || !wrap || !scroller) return
+  observer = new ResizeObserver(syncLayout)
+  observer.observe(wrap)
+  observer.observe(scroller)
+}
+
+/* 壳是子组件：挂载后再取节点，节点变化时重挂观察 */
 onMounted(() => {
   syncLayout()
-  observer = new ResizeObserver(syncLayout)
-  if (wrapRef.value) observer.observe(wrapRef.value)
-  if (scrollRef.value) observer.observe(scrollRef.value)
+  watchLayout()
 })
 onBeforeUnmount(() => {
   observer?.disconnect()

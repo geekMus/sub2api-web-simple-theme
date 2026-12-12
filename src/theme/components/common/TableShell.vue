@@ -16,7 +16,7 @@
  *     <template #cell-actions="{ row }">…</template>
  *   </TableShell>
  */
-import { computed, getCurrentInstance, useSlots } from 'vue'
+import { computed, getCurrentInstance, useSlots, useTemplateRef } from 'vue'
 import type { TableClassValue, TableColumn } from './tableTypes'
 
 /* 行的静态类型交给调用方（例如 PaymentOrder），壳内部按 any 处理：
@@ -66,6 +66,11 @@ const emit = defineEmits<{
 
 const slots = useSlots()
 
+const rootEl = useTemplateRef<HTMLDivElement>('rootEl')
+const scrollEl = useTemplateRef<HTMLDivElement>('scrollEl')
+/** 表头高度、滚动条宽度这类测量需要拿到壳的节点 */
+defineExpose({ rootEl, scrollEl })
+
 /**
  * 使用方的 scoped 样式要能命中壳渲染出来的节点。
  * Vue 只给子组件根节点打父级 scopeId，壳内部的 table/th/td 拿不到，
@@ -97,8 +102,8 @@ function toggleSort(column: TableColumn<Row>): void {
 </script>
 
 <template>
-  <div v-bind="scopeAttrs" :class="rootClass" role="region" :aria-label="label">
-    <div v-bind="scopeAttrs" :class="scrollClass">
+  <div ref="rootEl" v-bind="scopeAttrs" :class="rootClass" role="region" :aria-label="label">
+    <div ref="scrollEl" v-bind="scopeAttrs" :class="scrollClass">
       <table v-bind="scopeAttrs" :class="tableClass">
         <thead v-bind="scopeAttrs" :class="{ 'tbl-head--sticky': sticky }">
           <tr v-bind="scopeAttrs">
@@ -146,8 +151,11 @@ function toggleSort(column: TableColumn<Row>): void {
               @contextmenu.prevent.stop="emit('row-contextmenu', $event, row)"
             >
               <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="column.tdClass">
-                <slot :name="`cell-${column.key}`" :row="row" :value="column.format?.(row) ?? ''">
-                  {{ column.format?.(row) ?? '' }}
+                <slot :name="`cell-${column.key}`" :row="row" :column="column"
+                  :value="column.format?.(row) ?? ''">
+                  <slot name="cell" :row="row" :column="column" :value="column.format?.(row) ?? ''">
+                    {{ column.format?.(row) ?? '' }}
+                  </slot>
                 </slot>
               </td>
             </tr>
