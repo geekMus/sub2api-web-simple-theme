@@ -1,17 +1,21 @@
 <template>
-  <div ref="rootEl" class="chart-box distribution-panel">
-    <div class="chart-box__head">
-      <h3 class="chart-box__title">{{ title || t('usage.endpointDistribution') }}</h3>
+  <DistributionPanel
+    ref="panel"
+    :title="title || t('usage.endpointDistribution')"
+    :loading="showSkeleton"
+    :skeleton-widths="[62, 88, 54]"
+    :empty="displayStats.length === 0"
+    empty-variant="compact"
+    :empty-text="t('admin.dashboard.noDataAvailable')"
+  >
+    <template #actions>
       <SegmentedControl v-if="showMetricToggle" :model-value="metric" size="compact"
         :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
         :label="t('admin.dashboard.metricTokens') + ' / ' + t('admin.dashboard.metricActualCost')"
         @update:model-value="value => emit('update:metric', value)" />
-    </div>
+    </template>
 
-    <div v-if="showSkeleton" class="chart-skeleton">
-      <span v-for="i in 3" :key="i" class="st-skeleton chart-skeleton__row"></span>
-    </div>
-    <div v-else-if="displayStats.length > 0" class="distribution-layout">
+    <div v-if="displayStats.length > 0" class="distribution-layout">
       <div class="distribution-ring">
         <VChart
           class="distribution-echart"
@@ -66,20 +70,18 @@
         </div>
       </div>
     </div>
-    <div v-else class="chart-empty" role="status">
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
-  </div>
+  </DistributionPanel>
 </template>
 
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import DistributionPanel from './DistributionPanel.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
 import { createSeriesColorMap } from './seriesColors'
 import { sideTooltipPosition } from './positionTooltip'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { use as useECharts } from 'echarts/core'
@@ -122,8 +124,13 @@ let themeObserver: MutationObserver | null = null
  */
 const pinShadowVisible = ref(false)
 
-/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开 */
-const rootEl = ref<HTMLElement | null>(null)
+/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开。
+    外壳是 DistributionPanel，根元素取它的 $el。 */
+const panel = useTemplateRef<ComponentPublicInstance>('panel')
+function rootElement(): HTMLElement | null {
+  const el = panel.value?.$el
+  return el instanceof HTMLElement ? el : null
+}
 
 /**
  * 判断首列右侧该不该有阴影：横向滚过以后，右侧内容才会被压到固定列下面。
@@ -136,7 +143,7 @@ function onAnyScroll(event: Event) {
   const target = event.target
   if (!(target instanceof HTMLElement)) return
   if (!target.classList.contains('distribution-table-scroll')) return
-  const root = rootEl.value
+  const root = rootElement()
   if (root && !root.contains(target)) return
   // 允许 1px 误差：缩放比例下 scrollLeft 常与目标值差零点几像素
   pinShadowVisible.value = target.scrollLeft > 1
@@ -144,7 +151,7 @@ function onAnyScroll(event: Event) {
 
 /** 首屏或数据到位后同步一次状态（此时可能已经滚过） */
 function syncPinShadow() {
-  const root = rootEl.value
+  const root = rootElement()
   if (!root) return
   const el = root.querySelector<HTMLElement>('.distribution-table-scroll')
   pinShadowVisible.value = !!el && el.scrollLeft > 1
@@ -291,17 +298,3 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 </script>
 
 <style src="./distribution-layout.css"></style>
-
-<style scoped>
-.chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-/* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
-   以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
-.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
-.chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
-.chart-skeleton__row:nth-child(1) { width: 62%; }
-.chart-skeleton__row:nth-child(2) { width: 88%; }
-.chart-skeleton__row:nth-child(3) { width: 54%; }
-.chart-empty { display: flex; align-items: center; justify-content: center; height: 150px; font-size: 0.82rem; color: var(--st-ink-3); }
-</style>

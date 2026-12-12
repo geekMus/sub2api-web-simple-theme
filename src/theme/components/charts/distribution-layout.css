@@ -152,3 +152,19 @@
   .distribution-layout { grid-template-columns: var(--distribution-ring) minmax(0, 1fr); }
   .distribution-ring { justify-self: start; }
 }
+
+/* ---- 分布面板外壳：端点 / 模型 / 分组三张分布图共用 ----
+   标题行、骨架、空态的样式收在这里，组件本身只负责分支与插槽。
+   骨架行宽由调用方按真实内容给（行数 = 数组长度），不再用 nth-child 猜。 */
+.chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
+/* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
+   以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
+.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
+.chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
+.chart-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
+.chart-empty::before { content: ""; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--st-line); background: var(--st-bg-soft); }
+/* 端点分布：所在卡片更矮，且不画占位圆 */
+.chart-empty--compact { flex-direction: row; gap: 0; height: 150px; }
+.chart-empty--compact::before { content: none; }

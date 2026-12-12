@@ -1,11 +1,12 @@
 <template>
-  <div ref="rootEl" class="chart-box distribution-panel">
-    <div class="chart-box__head">
-      <h3 class="chart-box__title">
-        {{ !enableRankingView || activeView === 'model_distribution'
-          ? t('admin.dashboard.modelDistribution')
-          : t('admin.dashboard.spendingRankingTitle') }}
-      </h3>
+  <DistributionPanel
+    ref="panel"
+    :title="panelTitle"
+    :loading="panelLoading"
+    :empty="panelEmpty"
+    :empty-text="panelEmptyText"
+  >
+    <template #actions>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <slot name="controls" />
         <SegmentedControl v-if="showSourceToggle" :model-value="source" size="compact"
@@ -19,13 +20,10 @@
           :options="[{ value: 'model_distribution', label: t('admin.dashboard.viewModelDistribution') }, { value: 'spending_ranking', label: t('admin.dashboard.viewSpendingRanking') }]"
           :label="t('admin.dashboard.viewModelDistribution') + ' / ' + t('admin.dashboard.viewSpendingRanking')" />
       </div>
-    </div>
+    </template>
 
-    <div v-if="activeView === 'model_distribution' && showSkeleton" class="chart-skeleton">
-      <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
-    </div>
     <div
-      v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
+      v-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
       class="distribution-layout"
     >
       <div class="distribution-ring">
@@ -115,24 +113,7 @@
         </div>
       </div>
     </div>
-    <div
-      v-else-if="activeView === 'model_distribution'"
-      class="chart-empty"
-      role="status"
-    >
-      {{ emptyMessage ?? t('admin.dashboard.noDataAvailable') }}
-    </div>
-
-    <div v-else-if="showRankingSkeleton" class="chart-skeleton">
-      <span v-for="i in 4" :key="i" class="st-skeleton chart-skeleton__row"></span>
-    </div>
-    <div
-      v-else-if="rankingError"
-      class="chart-empty"
-    >
-      {{ t('admin.dashboard.failedToLoad') }}
-    </div>
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="chart-body">
+    <div v-else-if="!rankingError && rankingDisplayItems.length > 0 && rankingChartData" class="chart-body">
       <div class="chart-doughnut">
         <VChart
           class="distribution-echart"
@@ -189,21 +170,15 @@
         </table>
       </div>
     </div>
-    <div
-      v-else
-      class="chart-empty"
-    >
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
-
-  </div>
+  </DistributionPanel>
 </template>
 
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
 import SegmentedControl from '@/theme/components/common/SegmentedControl.vue'
+import DistributionPanel from './DistributionPanel.vue'
 import { useDistributionTableLimit } from './useDistributionTableLimit'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeUpdating } from '@/utils/theme-transition'
 import { CHART_AUTORESIZE } from '@/theme/utils/chartAutoresize'
@@ -240,8 +215,13 @@ let themeObserver: MutationObserver | null = null
  */
 const pinShadowVisible = ref(false)
 
-/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开 */
-const rootEl = ref<HTMLElement | null>(null)
+/** 本组件根节点，用来把「这个表格的滚动」和页面上其它表格区分开。
+    外壳是 DistributionPanel，根元素取它的 $el。 */
+const panel = useTemplateRef<ComponentPublicInstance>('panel')
+function rootElement(): HTMLElement | null {
+  const el = panel.value?.$el
+  return el instanceof HTMLElement ? el : null
+}
 
 /**
  * 判断首列右侧该不该有阴影：横向滚过以后，右侧内容才会被压到固定列下面。
@@ -254,7 +234,7 @@ function onAnyScroll(event: Event) {
   const target = event.target
   if (!(target instanceof HTMLElement)) return
   if (!target.classList.contains('distribution-table-scroll')) return
-  const root = rootEl.value
+  const root = rootElement()
   if (root && !root.contains(target)) return
   // 允许 1px 误差：缩放比例下 scrollLeft 常与目标值差零点几像素
   pinShadowVisible.value = target.scrollLeft > 1
@@ -262,7 +242,7 @@ function onAnyScroll(event: Event) {
 
 /** 首屏或数据到位后同步一次状态（此时可能已经滚过） */
 function syncPinShadow() {
-  const root = rootEl.value
+  const root = rootElement()
   if (!root) return
   const el = root.querySelector<HTMLElement>('.distribution-table-scroll')
   pinShadowVisible.value = !!el && el.scrollLeft > 1
@@ -628,15 +608,32 @@ const formatCost = (value: number | null | undefined): string => {
 }
 const { showSkeleton } = useSkeleton(computed(() => props.loading ?? false))
 const { showSkeleton: showRankingSkeleton } = useSkeleton(computed(() => props.rankingLoading ?? false))
+
+/* 面板状态：模型分布与消费排行是两套分支，外壳只关心「加载中 / 空 / 内容」 */
+const panelTitle = computed(() =>
+  !props.enableRankingView || activeView.value === 'model_distribution'
+    ? t('admin.dashboard.modelDistribution')
+    : t('admin.dashboard.spendingRankingTitle'),
+)
+const panelLoading = computed(() =>
+  activeView.value === 'model_distribution' ? showSkeleton.value : showRankingSkeleton.value,
+)
+const panelEmpty = computed(() =>
+  activeView.value === 'model_distribution'
+    ? !(displayModelStats.value.length > 0 && chartData.value)
+    : props.rankingError || !(rankingDisplayItems.value.length > 0 && rankingChartData.value),
+)
+const panelEmptyText = computed(() => {
+  if (activeView.value === 'model_distribution') {
+    return props.emptyMessage ?? t('admin.dashboard.noDataAvailable')
+  }
+  return props.rankingError ? t('admin.dashboard.failedToLoad') : t('admin.dashboard.noDataAvailable')
+})
 </script>
 
 <style src="./distribution-layout.css"></style>
 
 <style scoped>
-.chart-box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.chart-box__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.chart-box__title { margin: 0; font-family: var(--st-font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: var(--st-ink); }
-.chart-box__title--mb { margin-bottom: 2px; }
 .chart-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
 .chart-doughnut { width: 100%; max-width: 190px; height: 190px; flex-shrink: 0; }
 .chart-tablewrap { width: 100%; min-width: 0; max-height: 220px; overflow: auto; flex: 1; }
@@ -655,7 +652,7 @@ const { showSkeleton: showRankingSkeleton } = useSkeleton(computed(() => props.r
 .chart-account { color: var(--st-warn); }
 .chart-link { color: var(--st-brand-text); }
 .chart-link:hover { text-decoration: underline; }
-.chart-state, .chart-empty { display: flex; align-items: center; justify-content: center; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
+.chart-state { display: flex; align-items: center; justify-content: center; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
 .chart-line { position: relative; height: 220px; min-width: 0; }
 @media (min-width: 640px) {
   .chart-body { flex-direction: row; gap: 22px; }
@@ -675,12 +672,4 @@ const { showSkeleton: showRankingSkeleton } = useSkeleton(computed(() => props.r
 }
 /* 骨架高度对齐真实分布区高度（实测 .distribution-layout 159~168px，取 163）：
    以前 190px 会让卡片在数据落地时矮 27px，把下面的明细整块往上顶 */
-.chart-skeleton { display: flex; flex-direction: column; gap: 10px; justify-content: center; min-height: 163px; padding: 8px 0; }
-.chart-skeleton__row { display: block; height: 14px; border-radius: 999px; }
-.chart-skeleton__row:nth-child(1) { width: 62%; }
-.chart-skeleton__row:nth-child(2) { width: 88%; }
-.chart-skeleton__row:nth-child(3) { width: 74%; }
-.chart-skeleton__row:nth-child(4) { width: 52%; }
-.chart-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 190px; font-size: 0.82rem; color: var(--st-ink-3); }
-.chart-empty::before { content: ""; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--st-line); background: var(--st-bg-soft); }
 </style>
