@@ -9,16 +9,24 @@
       <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="loadSubscriptions">{{ c('plans.retry') }}</button>
     </div>
 
-    <div v-else-if="!loading && subscriptions.length === 0" class="st-card st-card--pad st-card--halo empty st-reveal" style="--i: 2">
-      <span class="empty__art" aria-hidden="true">
-        <span class="empty__ring empty__ring--outer"></span>
-        <span class="empty__ring empty__ring--inner"></span>
-        <Icon name="creditCard" size="xl" class="empty__icon" />
-      </span>
-      <h2 class="st-display-3">{{ c('plans.emptyTitle') }}</h2>
-      <p class="st-body">{{ c('plans.emptyBody') }}</p>
-      <RouterLink v-if="allowPurchase" to="/topup?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
-    </div>
+    <EmptyState
+      v-else-if="!loading && subscriptions.length === 0"
+      class="st-card st-card--pad st-card--halo st-reveal"
+      style="--i: 2"
+      :title="c('plans.emptyTitle')"
+      :description="c('plans.emptyBody')"
+    >
+      <template #illustration>
+        <span class="empty__art" aria-hidden="true">
+          <span class="empty__ring empty__ring--outer"></span>
+          <span class="empty__ring empty__ring--inner"></span>
+          <Icon name="creditCard" size="xl" class="empty__icon" />
+        </span>
+      </template>
+      <template #action>
+        <RouterLink v-if="allowPurchase" to="/topup?tab=subscription" class="st-btn st-btn--primary st-btn--lg">{{ c('plans.emptyCta') }}</RouterLink>
+      </template>
+    </EmptyState>
 
     <!-- 订阅列表：骨架与真实卡片共用同一个 .subs 容器，数据到达后原地替换，避免整块跳动 -->
     <div v-else class="subs" :aria-busy="showSubsSkeleton">
@@ -191,6 +199,7 @@ import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import Icon from '@/theme/components/icons/Icon.vue'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'

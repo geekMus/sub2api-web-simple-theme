@@ -121,10 +121,13 @@
                 <div v-for="i in 4" :key="i" class="st-skeleton hist__sk"></div>
               </div>
 
-              <div v-else-if="history.length === 0 && !historyError" class="hist__empty">
-                <p class="st-body">{{ c('redeem.historyEmpty') }}</p>
-                <button type="button" class="st-btn st-btn--quiet st-btn--sm" @click="focusRedeemInput">{{ c('redeem.historyEmptyCta') }}</button>
-              </div>
+              <EmptyState
+                v-else-if="history.length === 0 && !historyError"
+                size="inline"
+                :title="c('redeem.historyEmpty')"
+                :secondary-action-text="c('redeem.historyEmptyCta')"
+                @secondary-action="focusRedeemInput"
+              />
 
               <div v-else-if="history.length > 0" class="flex flex-col gap-2">
                 <div
@@ -164,6 +167,7 @@
 
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ContactChannels from '@/theme/components/common/ContactChannels.vue'

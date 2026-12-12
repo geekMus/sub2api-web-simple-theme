@@ -66,7 +66,7 @@
             </header>
 
             <div v-if="hasContent" class="doc__body" v-html="renderedHtml.html"></div>
-            <div v-else class="doc__empty">{{ c('legal.empty') }}</div>
+            <EmptyState v-else size="inline" :title="c('legal.empty')" />
 
             <footer class="doc__foot">
               <router-link to="/home" class="st-btn st-btn--ghost st-btn--sm">{{ c('legal.backHome') }}</router-link>
@@ -80,6 +80,7 @@
 
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { marked } from 'marked'

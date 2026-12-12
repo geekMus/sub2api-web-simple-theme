@@ -216,13 +216,14 @@
             </article>
           </div>
 
-          <div v-else class="ch__state st-card st-card--pad">
-            <Icon name="inbox" size="lg" aria-hidden="true" />
-            <p>{{ hasActiveFilters ? lc('没有符合筛选条件的渠道', 'No channels match these filters') : t('availableChannels.empty') }}</p>
-            <button v-if="hasActiveFilters" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="resetFilters">
-              {{ lc('清除筛选', 'Clear filters') }}
-            </button>
-          </div>
+          <EmptyState
+            v-else
+            class="st-card st-card--pad"
+            size="inline"
+            :title="hasActiveFilters ? lc('没有符合筛选条件的渠道', 'No channels match these filters') : t('availableChannels.empty')"
+            :secondary-action-text="hasActiveFilters ? lc('清除筛选', 'Clear filters') : ''"
+            @secondary-action="resetFilters"
+          />
         </div>
       </div>
     </section>
@@ -354,6 +355,7 @@ import { PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigge
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import ChannelFilterFields from '@/theme/components/user/channels/ChannelFilterFields.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import PlatformIcon from '@/theme/components/common/PlatformIcon.vue'
 import ModelIcon from '@/theme/components/common/ModelIcon.vue'
 import userChannelsAPI, {
