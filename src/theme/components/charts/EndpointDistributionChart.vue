@@ -102,7 +102,7 @@ const displayStats = computed(() => {
 })
 
 const seriesColorMap = computed(() =>
-  createSeriesColorMap(displayStats.value.map((item) => item.endpoint), chartTokens.value),
+  createSeriesColorMap(displayStats.value.map((item) => item.endpoint)),
 )
 function seriesColor(name: string) {
   return seriesColorMap.value.get(name) ?? chartTokens.value.ink3

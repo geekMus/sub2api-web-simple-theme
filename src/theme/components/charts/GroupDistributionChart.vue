@@ -168,10 +168,7 @@ const toggleBreakdown = async (type: string, id: number | string) => {
 }
 
 const seriesColorMap = computed(() =>
-  createSeriesColorMap(
-    displayGroupStats.value.map((group) => group.group_name || String(group.group_id)),
-    chartTokens.value,
-  ),
+  createSeriesColorMap(displayGroupStats.value.map((group) => group.group_name || String(group.group_id))),
 )
 
 function seriesColor(name: string) {

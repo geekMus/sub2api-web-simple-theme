@@ -267,7 +267,7 @@ const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
 const seriesColorMap = computed(() =>
-  createSeriesColorMap(displayModelStats.value.map((model) => model.model), chartTokens.value),
+  createSeriesColorMap(displayModelStats.value.map((model) => model.model)),
 )
 
 function seriesColor(name: string) {
@@ -313,8 +313,10 @@ const rankingChartData = computed(() => {
     data.push(otherRankingItem.value.actual_cost)
   }
 
-  const rankingColors = createSeriesColorMap(labels, chartTokens.value)
+  const rankingColors = createSeriesColorMap(labels)
   const backgroundColor = labels.map((label) => rankingColors.get(label) ?? chartTokens.value.ink3)
+  // 「其他」用中性灰收尾，与上游一致，避免它看起来又是一个正经系列
+  if (otherRankingItem.value) backgroundColor[backgroundColor.length - 1] = chartTokens.value.ink3
 
   return {
     labels,
