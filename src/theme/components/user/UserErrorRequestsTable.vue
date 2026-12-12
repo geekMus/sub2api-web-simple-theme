@@ -139,7 +139,7 @@
       </template>
 
       <template #empty>
-        <EmptyState :message="t('usage.errors.empty')" />
+        <EmptyState size="inline" :title="t('usage.errors.empty')" />
       </template>
 
       <template #cell="{ row: row, column }">

@@ -156,16 +156,7 @@
             :class="['dt-empty-cell py-12 text-center text-ui-2 ', getAdaptivePaddingClass()]"
           >
             <slot name="empty">
-              <div class="flex flex-col items-center">
-                <Icon
-                  name="inbox"
-                  size="xl"
-                  class="mb-4 h-12 w-12 text-ui-3"
-                />
-                <p class="text-lg font-medium text-ui dark:text-ui">
-                  {{ t('empty.noData') }}
-                </p>
-              </div>
+              <EmptyState size="inline" :title="t('empty.noData')" />
             </slot>
           </td>
         </tr>
@@ -230,6 +221,7 @@ import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import Icon from '@/theme/components/icons/Icon.vue'
 import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 

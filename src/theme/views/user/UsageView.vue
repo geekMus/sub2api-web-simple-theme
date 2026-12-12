@@ -234,17 +234,22 @@
             <button type="button" class="st-btn st-btn--primary st-btn--sm" @click="refreshData">{{ c('usage.retry') }}</button>
           </div>
 
-          <div v-else-if="!loading && usageLogs.length === 0" class="st-card st-card--pad st-card--halo empty">
-            <div class="empty__mark" aria-hidden="true">
+          <EmptyState
+            v-else-if="!loading && usageLogs.length === 0"
+            class="st-card st-card--pad st-card--halo"
+            :title="c('usage.logs.empty')"
+            :description="c('usage.logs.emptyHint')"
+          >
+            <template #icon>
               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
                 <path d="M4 7h16M4 12h10M4 17h7" stroke-linecap="round" />
                 <circle cx="18" cy="16" r="3.2" />
               </svg>
-            </div>
-            <h2 class="st-display-3">{{ c('usage.logs.empty') }}</h2>
-            <p class="st-body">{{ c('usage.logs.emptyHint') }}</p>
-            <RouterLink to="/keys" class="st-btn st-btn--primary st-btn--sm">{{ c('usage.logs.emptyCta') }}</RouterLink>
-          </div>
+            </template>
+            <template #action>
+              <RouterLink to="/keys" class="st-btn st-btn--primary st-btn--sm">{{ c('usage.logs.emptyCta') }}</RouterLink>
+            </template>
+          </EmptyState>
 
           <!-- 明细表：骨架与真实表格共用同一个容器，数据到达后原地替换，避免整块跳动 -->
           <div v-else class="logs" :aria-busy="showLogsSkeleton" :class="{ 'logs--paging': pagingLogs }">
@@ -352,6 +357,7 @@ import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import UserShell from '@/theme/components/shell/UserShell.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
 import Pagination from '@/theme/components/common/Pagination.vue'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import Select, { type SelectOption } from '@/theme/components/common/Select.vue'
 import UserDateRangePicker from '@/theme/components/user/usage/UserDateRangePicker.vue'
 import { clampUsageDateRange, getUsagePresetDates, isUsagePresetAvailable, type UsageDatePreset, type UsageDateRange } from '@/theme/components/user/usage/usageDateRange'

@@ -23,15 +23,7 @@
       </template>
 
       <template #empty>
-        <div class="ordt__empty-state">
-          <span class="ordt__empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
-              <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span>{{ t('payment.orders.empty') }}</span>
-        </div>
+        <EmptyState size="inline" :title="t('payment.orders.empty')" />
       </template>
 
       <template #cell-order_no="{ row: order }">
@@ -160,6 +152,7 @@ import type { PaymentOrder } from '@/types/payment'
 import { useBillingCopy } from '@/composables/copy/billing'
 import OrderStatusBadge from './OrderStatusBadge.vue'
 import TableShell from '@/theme/components/common/TableShell.vue'
+import EmptyState from '@/theme/components/common/EmptyState.vue'
 import type { TableColumn } from '@/theme/components/common/tableTypes'
 import { currencySymbol } from './currency'
 

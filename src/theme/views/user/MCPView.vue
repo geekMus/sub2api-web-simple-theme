@@ -109,16 +109,19 @@
                 <span class="st-skeleton mcp__sk-btn"></span>
               </div>
             </div>
-            <div v-else-if="grants.length === 0" class="mcp__empty">
-              <span class="mcp__empty-mark" aria-hidden="true">
+            <EmptyState
+              v-else-if="grants.length === 0"
+              size="inline"
+              :title="t('mcp.empty')"
+              :description="lc('连接一次，授权记录就会出现在这里，之后可以随时撤销。', 'Connect once and the authorization shows up here, ready to revoke whenever you want.')"
+            >
+              <template #icon>
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6">
                   <path d="M7 12h10M12 7v10" stroke-linecap="round" />
                   <circle cx="12" cy="12" r="9" />
                 </svg>
-              </span>
-              <p class="mcp__empty-title">{{ t('mcp.empty') }}</p>
-              <p class="mcp__empty-hint">{{ lc('连接一次，授权记录就会出现在这里，之后可以随时撤销。', 'Connect once and the authorization shows up here, ready to revoke whenever you want.') }}</p>
-            </div>
+              </template>
+            </EmptyState>
             <ul v-else class="st-list flex flex-col gap-2 mt-0.5">
               <li v-for="grant in grants" :key="grant.id" class="st-row mcp__row" :data-grant-id="grant.id">
                 <div class="min-w-0 flex flex-col gap-1.5">

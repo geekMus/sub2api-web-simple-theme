@@ -236,17 +236,22 @@
             </div>
 
             <template v-else-if="detail">
-            <div v-if="detail.invitees.length === 0" class="aff__empty">
-              <span class="aff__empty-mark" aria-hidden="true">
+            <EmptyState
+              v-if="detail.invitees.length === 0"
+              size="inline"
+              :title="c('aff.inviteesEmpty')"
+            >
+              <template #icon>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
                   <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1" stroke-linecap="round" />
                   <circle cx="9.5" cy="8" r="3" />
                   <path d="M18 8v6M21 11h-6" stroke-linecap="round" />
                 </svg>
-              </span>
-              <p>{{ c('aff.inviteesEmpty') }}</p>
-              <button class="st-btn st-btn--primary aff__empty-btn" @click="copyInviteLink">{{ c('aff.emptyCta') }}</button>
-            </div>
+              </template>
+              <template #action>
+                <button class="st-btn st-btn--primary st-btn--sm" @click="copyInviteLink">{{ c('aff.emptyCta') }}</button>
+              </template>
+            </EmptyState>
 
             <ul v-else class="st-list aff__invitees">
               <li v-for="item in detail.invitees" :key="item.user_id" class="st-row aff__invitee">
