@@ -36,7 +36,7 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 
 ## 依赖总表
 
-依赖质量检查：共 48 个（运行时 28 / 开发 20）
+依赖质量检查：共 47 个（运行时 28 / 开发 19）
 
 | 依赖 | 版本 | 类型 | 使用层 | 使用示例 | 备注 |
 | --- | --- | --- | --- | --- | --- |
@@ -59,33 +59,32 @@ bun scripts/check-deps.ts --markdown   # 打印本文件的表格部分，用于
 | `@vueuse/core` | ^10.7.0 | 运行时 | 内核 + 主题 + 上游 | `src/composables/useTableLoader.ts`<br>`src/theme/components/common/SearchInput.vue`<br>`src/theme/components/common/Select.vue` | 18 处引用 |
 | `autoprefixer` | ^10.7.1 | 开发 | — | — | PostCSS 自动补前缀插件，由 postcss 配置加载 |
 | `axe-core` | ^4.14.1 | 开发 | 工具链 | `scripts/dev/a11y-scan.ts` | 1 处引用 |
-| `axios` | ^1.21.1 | 运行时 | 内核 | `src/api/client.ts`<br>`src/api/setup.ts`<br>`src/api/tokenRefresh.ts` | 3 处引用 |
+| `axios` | ^1.21.1 | 运行时 | 内核 + 主题 | `src/api/client.ts`<br>`src/api/setup.ts`<br>`src/api/tokenRefresh.ts` | 6 处引用 |
 | `chart.js` | ^4.6.2 | 运行时 | 上游 | `src/upstream/components/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/payment/DailyRevenueChart.vue` | 15 处引用 |
 | `dompurify` | ^3.5.0 | 运行时 | 主题 + 上游 + 内核 | `src/theme/components/modelPlaza/ModelPlazaContent.vue`<br>`src/theme/components/modelPlaza/PlazaCatalog.vue`<br>`src/theme/utils/announcementMarkdown.ts` | 12 处引用 |
 | `driver.js` | ^1.14.0 | 运行时 | 内核 + 上游 | `src/composables/useOnboardingTour.ts`<br>`src/constants/onboardingSteps.ts`<br>`src/stores/onboarding.ts` | 5 处引用 |
-| `echarts` | ^6.1.0 | 运行时 | 主题 | `src/theme/components/charts/EndpointDistributionChart.vue`<br>`src/theme/components/charts/GroupDistributionChart.vue`<br>`src/theme/components/charts/ModelDistributionChart.vue` | 21 处引用 |
+| `echarts` | ^6.1.0 | 运行时 | 主题 | `src/theme/components/charts/EndpointDistributionChart.vue`<br>`src/theme/components/charts/GroupDistributionChart.vue`<br>`src/theme/components/charts/ModelDistributionChart.vue` | 23 处引用 |
 | `eslint` | ^8.57.0 | 开发 | 工具链 | `package.json scripts` | 代码检查，走 CLI |
 | `eslint-plugin-vue` | ^9.25.0 | 开发 | — | — | ESLint 的 Vue 规则，由 eslint.config.js 加载 |
 | `file-saver` | ^2.0.5 | 运行时 | 上游 | `src/upstream/components/keys/UseKeyModal.vue`<br>`src/upstream/views/admin/UsageView.vue` | 2 处引用 |
 | `marked` | ^17.0.1 | 运行时 | 主题 + 上游 | `src/theme/components/modelPlaza/ModelPlazaContent.vue`<br>`src/theme/components/modelPlaza/PlazaCatalog.vue`<br>`src/theme/utils/announcementMarkdown.ts` | 10 处引用 |
-| `mri` | ^1.2.0 | 开发 | 工具链 | `scripts/dev/a11y-scan.ts`<br>`scripts/dev/chunk-report.ts`<br>`scripts/dev/smoke.ts` | 4 处引用 |
+| `mri` | ^1.2.0 | 开发 | 工具链 | `scripts/check-workflows.ts`<br>`scripts/dev/a11y-scan.ts`<br>`scripts/dev/chunk-report.ts` | 5 处引用 |
 | `picocolors` | ^1.1.1 | 开发 | 工具链 | `scripts/devstack/ui.ts`<br>`scripts/devstack/util.ts` | 2 处引用 |
 | `pinia` | ^2.1.7 | 运行时 | 内核 + 主题 + 上游 | `src/main.ts`<br>`src/stores/adminCompliance.ts`<br>`src/stores/adminSettings.ts` | 11 处引用 |
 | `postcss` | ^8.5.34 | 开发 | — | — | CSS 处理管线，由构建链路调用 |
 | `qrcode` | ^1.5.4 | 运行时 | 主题 + 上游 | `src/theme/components/user/profile/TotpSetupModal.vue`<br>`src/upstream/components/payment/PaymentQRDialog.vue`<br>`src/upstream/components/payment/PaymentStatusPanel.vue` | 6 处引用 |
-| `reka-ui` | 2.12.0 | 运行时 | 内核 + 主题 | `src/App.vue`<br>`src/theme/components/auth/LoginAgreementPrompt.vue`<br>`src/theme/components/common/AnnouncementPopup.vue` | 23 处引用 |
+| `reka-ui` | 2.12.0 | 运行时 | 内核 + 主题 | `src/App.vue`<br>`src/theme/components/auth/LoginAgreementPrompt.vue`<br>`src/theme/components/common/AnnouncementPopup.vue` | 26 处引用 |
 | `tailwindcss` | ^3.4.0 | 开发 | 主题 | `tailwind.config.js` | 1 处引用 |
 | `theme-switch-animation` | 0.5.1 | 运行时 | 内核 | `src/utils/theme-transition.ts` | 1 处引用 |
 | `typescript` | 6.0.3 | 开发 | — | — | 类型检查与编译，走 CLI（tsc / vue-tsc） |
-| `vite` | ^7.3.8 | 开发 | 工具链 | `vite.config.ts`<br>`package.json` | 2 处引用 |
-| `vite-plugin-checker` | ^1.1.0 | 开发 | 工具链 | `vite.config.ts` | 1 处引用 |
-| `vue` | ^3.5.46 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/App.vue`<br>`src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts` | 445 处引用 |
+| `vite` | ^7.3.8 | 开发 | 工具链 | `vite.config.ts` | 1 处引用 |
+| `vue` | ^3.5.46 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/App.vue`<br>`src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts` | 452 处引用 |
 | `vue-chartjs` | ^5.3.7 | 运行时 | 上游 | `src/upstream/components/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/account/AccountStatsModal.vue`<br>`src/upstream/components/admin/payment/DailyRevenueChart.vue` | 16 处引用 |
 | `vue-draggable-plus` | ^0.6.1 | 运行时 | 上游 | `src/upstream/components/payment/PaymentProviderList.vue`<br>`src/upstream/views/admin/GroupsView.vue` | 2 处引用 |
 | `vue-echarts` | ^8.3.2 | 运行时 | 主题 | `src/theme/components/charts/EndpointDistributionChart.vue`<br>`src/theme/components/charts/GroupDistributionChart.vue`<br>`src/theme/components/charts/ModelDistributionChart.vue` | 5 处引用 |
 | `vue-eslint-parser` | ^9.4.3 | 开发 | — | — | .vue 解析器，由 eslint.config.js 加载 |
-| `vue-i18n` | ^11.4.24 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts`<br>`src/composables/copy/misc.ts` | 377 处引用 |
-| `vue-router` | ^4.2.5 | 运行时 | 内核 + 工具链 + 主题 + 上游 | `src/App.vue`<br>`src/composables/useRoutePrefetch.ts`<br>`src/router/index.ts` | 57 处引用 |
+| `vue-i18n` | ^11.4.24 | 运行时 | 内核 + 主题 + 上游 + 工具链 | `src/composables/copy/auth.ts`<br>`src/composables/copy/billing.ts`<br>`src/composables/copy/misc.ts` | 379 处引用 |
+| `vue-router` | ^4.2.5 | 运行时 | 内核 + 工具链 + 主题 + 上游 | `src/App.vue`<br>`src/composables/useRoutePrefetch.ts`<br>`src/router/index.ts` | 58 处引用 |
 | `vue-tsc` | 2.2.12 | 开发 | 工具链 | `package.json scripts` | 单文件组件类型检查，走 CLI |
 | `xlsx` | npm:@e965/xlsx@0.20.3 | 运行时 | 上游 | `src/upstream/views/admin/UsageView.vue` | 1 处引用 |
 

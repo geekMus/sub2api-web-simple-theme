@@ -1,6 +1,5 @@
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { OutputChunk } from 'rollup'
@@ -280,9 +279,6 @@ export default defineConfig(() => {
     define: Object.fromEntries(publicEnv.map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)])),
     plugins: [
       vue(),
-      checker({
-        vueTsc: true,
-      }),
       injectPublicSettings(backendUrl),
       injectDevSession(env),
       preloadInitialChunks(),

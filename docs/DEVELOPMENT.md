@@ -9,7 +9,7 @@
 | 需要 | 版本 | 用途 |
 | --- | --- | --- |
 | Bun | **1.3+** | 包管理与脚本运行时 |
-| Node.js | **22.18+**（在 PATH 里） | Vite 运行环境；`vite-plugin-checker` 在 Node 下是官方验证链路 |
+| Node.js | **22.18+**（在 PATH 里） | Vite 运行环境 |
 
 ```bash
 git clone git@github.com:geekMus/sub2api-web-simple-theme.git
@@ -43,6 +43,10 @@ bun run serve    # 终端 2：后端栈
 需要指向别处时在 `.env` 设 `VITE_DEV_PROXY_TARGET`。
 
 `server` 未启动时 `dev` 仍可运行，只是接口请求会失败。
+
+dev server **不做类型检查**：原先由 `vite-plugin-checker` 在启动时跑一遍 `vue-tsc`
+（实测约 24s CPU，与首屏编译抢核），现已移除。类型错误以提交前的 `bun run typecheck` 为准，
+需要即时反馈时看编辑器的 Volar 提示。
 
 端口被占用时前端自动顺延，以启动输出为准；固定端口（后端 8891）被占用则直接失败。
 详见 [DEVSTACK.md](./DEVSTACK.md#地址与端口)。
