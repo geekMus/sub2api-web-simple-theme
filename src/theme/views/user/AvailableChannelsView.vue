@@ -267,37 +267,42 @@
           </div>
           <div class="ch__pricing-body">
             <template v-if="pricingModel.model.pricing && pricingLines.length">
-              <div v-if="singlePricingRate" class="ch__pricing-rate">
-                <span class="ch__pricing-rate-groups">
-                  <Icon name="grid" size="xs" class="ch__pricing-rate-icon" aria-hidden="true" />
-                  {{ rateGroupsLabel(singlePricingRate) }}
-                </span>
-                <b class="ch__pricing-rate-value" :class="rateTone(singlePricingRate.rate)">×{{ formatRate(singlePricingRate.rate) }}</b>
+              <div
+                v-if="hasMultipleRates"
+                class="ch__pricing-rates"
+                role="group"
+                :aria-label="lc('切换倍率', 'Switch multiplier')"
+              >
+                <button
+                  v-for="entry in pricingRates"
+                  :key="entry.rate"
+                  type="button"
+                  class="ch__pricing-rate-chip"
+                  :class="{ 'is-active': entry.rate === activeRate }"
+                  :aria-pressed="entry.rate === activeRate"
+                  :title="rateGroupsLabel(entry)"
+                  @click="selectRate(entry.rate)"
+                >×{{ formatRate(entry.rate) }}</button>
               </div>
-              <template v-for="entry in pricingRates" :key="entry.rate">
-                <div v-if="pricingRates.length > 1" class="ch__pricing-rate">
-                  <span class="ch__pricing-rate-groups">
-                    <Icon name="grid" size="xs" class="ch__pricing-rate-icon" aria-hidden="true" />
-                    {{ rateGroupsLabel(entry) }}
-                  </span>
-                  <b class="ch__pricing-rate-value" :class="rateTone(entry.rate)">×{{ formatRate(entry.rate) }}</b>
+              <div class="ch__pricing-table" :class="{ 'is-flat': !showOriginalColumn }">
+                <div class="ch__pricing-table-head">
+                  <span></span>
+                  <span v-if="showOriginalColumn">{{ t('availableChannels.pricing.originalPrice') }}</span>
+                  <span>{{ priceHeaderLabel }}</span>
                 </div>
-                <div class="ch__pricing-table">
-                  <div class="ch__pricing-table-head">
-                    <span></span>
-                    <span>{{ t('availableChannels.pricing.originalPrice') }}</span>
-                    <span>{{ t('availableChannels.pricing.currentPrice') }}</span>
-                  </div>
-                  <div v-for="line in pricingLines" :key="line.key" class="ch__pricing-row">
-                    <span class="ch__pricing-label">{{ line.label }}</span>
-                    <span class="ch__pricing-original" :class="{ 'is-marked': entry.rate !== 1 }">{{ formatPricingLine(line, 1) }}</span>
-                    <b class="ch__pricing-current">{{ formatPricingLine(line, entry.rate) }}</b>
-                  </div>
+                <div v-for="line in pricingLines" :key="line.key" class="ch__pricing-row">
+                  <span class="ch__pricing-label">{{ line.label }}</span>
+                  <span
+                    v-if="showOriginalColumn"
+                    class="ch__pricing-original"
+                    :class="{ 'is-marked': activeRate !== 1 }"
+                  >{{ formatPricingLine(line, 1) }}</span>
+                  <b class="ch__pricing-current" :class="{ 'is-flat': activeRate === 1 }">{{ formatPricingLine(line, activeRate) }}</b>
                 </div>
-              </template>
+              </div>
               <p v-if="pricingUnitLabel" class="ch__pricing-unit">{{ pricingUnitLabel }}</p>
               <p v-if="groupRatesFailed" class="ch__pricing-warn">{{ lc('未能读取你的专属倍率，当前价按分组默认倍率计算', 'Could not load your rates; current price uses the group default') }}</p>
-              <p class="ch__pricing-hint">{{ lc('原价为渠道标价；当前价 = 原价 × 分组倍率', 'List price; current price = list × group multiplier') }}</p>
+              <p v-if="activeRate !== 1" class="ch__pricing-hint">{{ lc('当前价 = 原价 × 你的倍率', 'Current price = list × your multiplier') }}</p>
               <p class="ch__pricing-pin" :class="{ 'is-pinned': pricingPinned }">
                 {{ pricingPinned
                   ? lc('已固定 · 点击空白处或按 Esc 关闭', 'Pinned · click outside or press Esc')
@@ -406,6 +411,7 @@ function showPricing(event: Event, card: CardEntry, model: UserSupportedModel) {
   pricingTrigger.value = event.currentTarget as HTMLElement | null
   pricingModel.value = { model, section: card.section }
   pricingOpenKey.value = pricingKey(card, model)
+  pricingRate.value = null
   pricingCopied.value = false
   if (pricingCopiedTimer) {
     clearTimeout(pricingCopiedTimer)
@@ -420,6 +426,7 @@ function hidePricing() {
   pricingTrigger.value = null
   pricingPinned.value = false
   pricingOpenKey.value = ''
+  pricingRate.value = null
   pricingCopied.value = false
   if (pricingCopiedTimer) {
     clearTimeout(pricingCopiedTimer)
@@ -557,16 +564,36 @@ const pricingRates = computed<PricingRateEntry[]>(() => {
     .map(([rate, groupNames]) => ({ rate, groupNames }))
 })
 
-const singlePricingRate = computed(() => (pricingRates.value.length === 1 ? pricingRates.value[0] : null))
+/** 浮层里选中的倍率；null 表示回到该渠道的最低倍率。 */
+const pricingRate = ref<number | null>(null)
+
+const activeRateEntry = computed<PricingRateEntry | null>(() => {
+  const list = pricingRates.value
+  if (!list.length) return null
+  return list.find(entry => entry.rate === pricingRate.value) ?? list[0]
+})
+
+const activeRate = computed(() => activeRateEntry.value?.rate ?? 1)
+
+const hasMultipleRates = computed(() => pricingRates.value.length > 1)
+
+/** 倍率为 ×1 时原价与当前价相同，只留一列，避免两列一模一样的数字。 */
+const showOriginalColumn = computed(() => hasMultipleRates.value || activeRate.value !== 1)
+
+const priceHeaderLabel = computed(() => {
+  const rate = activeRate.value
+  if (rate === 1) return hasMultipleRates.value ? t('availableChannels.pricing.currentPrice') : lc('价格', 'Price')
+  return hasMultipleRates.value
+    ? t('availableChannels.pricing.currentPrice')
+    : lc('当前价 ×' + formatRate(rate), 'Current ×' + formatRate(rate))
+})
+
+function selectRate(rate: number) {
+  pricingRate.value = rate
+}
 
 function rateGroupsLabel(entry: PricingRateEntry): string {
   return entry.groupNames.length ? entry.groupNames.join(' / ') : lc('未绑定分组', 'No group')
-}
-
-function rateTone(rate: number): string {
-  if (rate > 1) return 'is-up'
-  if (rate < 1) return 'is-down'
-  return ''
 }
 
 function formatPricingLine(line: PricingLine, rate: number): string {
@@ -1241,55 +1268,30 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ch__pricing-body { display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 12px; }
-.ch__pricing-rate {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  padding: 5px 8px;
+.ch__pricing-rates { display: flex; flex-wrap: wrap; gap: 5px; }
+.ch__pricing-rate-chip {
+  min-height: 24px;
+  padding: 0 8px;
   border: 1px solid var(--st-line);
-  border-radius: 8px;
-  background: var(--st-bg-soft);
-}
-.dark .ch__pricing-rate { background: var(--st-bg-sink); }
-.ch__pricing-rate-groups {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--st-ink-2);
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ch__pricing-rate-icon { flex: none; color: var(--st-ink-3); }
-.ch__pricing-rate-value {
-  flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--st-line);
-  border-radius: 999px;
+  border-radius: 7px;
   background: var(--st-bg);
   color: var(--st-ink-2);
   font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.6;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color var(--st-t-fast) var(--st-ease), border-color var(--st-t-fast) var(--st-ease),
+    background-color var(--st-t-fast) var(--st-ease);
 }
-.ch__pricing-rate-value.is-up {
-  border-color: color-mix(in srgb, var(--st-warn) 45%, transparent);
-  background: var(--st-warn-soft);
-  color: var(--st-warn);
-}
-.ch__pricing-rate-value.is-down {
-  border-color: color-mix(in srgb, var(--st-ok) 45%, transparent);
-  background: var(--st-ok-soft);
-  color: var(--st-ok);
+.ch__pricing-rate-chip:hover { color: var(--st-ink); border-color: var(--st-line-2); }
+.ch__pricing-rate-chip:focus-visible { outline: 2px solid var(--st-brand); outline-offset: 2px; }
+.ch__pricing-rate-chip.is-active {
+  border-color: color-mix(in srgb, var(--st-brand) 42%, var(--st-line));
+  background: var(--st-brand-soft);
+  color: var(--st-brand-text);
 }
 .ch__pricing-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; row-gap: 6px; }
-.ch__pricing-table + .ch__pricing-rate { margin-top: 3px; }
+.ch__pricing-table.is-flat { grid-template-columns: minmax(0, 1fr) auto; }
 .ch__pricing-table-head { display: contents; }
 .ch__pricing-table-head span {
   color: var(--st-ink-2);
@@ -1305,6 +1307,7 @@ onBeforeUnmount(() => {
 .ch__pricing-original { color: var(--st-ink-2); font-size: 0.74rem; font-variant-numeric: tabular-nums; text-align: right; }
 .ch__pricing-original.is-marked { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--st-ink-3) 70%, transparent); }
 .ch__pricing-current { color: var(--st-brand-text); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.ch__pricing-current.is-flat { color: var(--st-ink); font-weight: 650; }
 .ch__pricing-unit { margin: 0; color: var(--st-ink-2); font-size: 0.64rem; }
 .ch__pricing-warn { margin: 0; color: var(--st-warn); font-size: 0.66rem; line-height: 1.45; }
 .ch__pricing-hint { margin: 0; color: var(--st-ink-2); font-size: 0.66rem; line-height: 1.45; }
@@ -1312,12 +1315,12 @@ onBeforeUnmount(() => {
   margin: 2px 0 0;
   padding-top: 8px;
   border-top: 1px dashed var(--st-line);
-  color: var(--st-brand-text);
+  color: var(--st-ink-3);
   font-size: 0.66rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
 }
-.ch__pricing-pin.is-pinned { color: var(--st-ink-2); font-weight: 500; }
+.ch__pricing-pin.is-pinned { color: var(--st-brand-text); font-weight: 600; }
 .ch__pricing-empty { margin: 0; color: var(--st-ink-2); font-size: 0.78rem; }
 
 @media (max-width: 1100px) {
