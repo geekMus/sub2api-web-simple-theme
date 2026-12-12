@@ -253,7 +253,8 @@ import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 import UsageLogMetrics from './UsageLogMetrics.vue'
 import UsageTokenPopover from './UsageTokenPopover.vue'
 import UsageCostPopover from './UsageCostPopover.vue'
-import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+import { fmtClock, fmtDate, tableColLabel, tableIsShown } from './usageTableFormat'
+import { useIpGeoBatch } from './useIpGeoBatch'
 
 /**
  * 固定列（费用）在最右侧，只有横向滚动时它左侧才有内容被压住。
@@ -342,49 +343,14 @@ const timeSort = computed(() => {
 })
 
 /** 移动端卡片里是否展示某个字段（跟随用户的列设置） */
-function isShown(key: string): boolean {
-  return props.columns.some((col) => col.key === key)
-}
-
+const isShown = (key: string) => tableIsShown(props.columns, key)
 /** 取列的中文/本地化标题，卡片里作为字段名 */
-function colLabel(key: string): string {
-  return props.columns.find((col) => col.key === key)?.label ?? key
-}
+const colLabel = (key: string) => tableColLabel(props.columns, key)
 
-const geoIps = computed(() =>
-  Array.from(new Set(props.logs.map((log) => log.ip_address).filter((ip): ip is string => Boolean(ip)))),
+const { pendingGeoCount, geoLoading, runGeoBatch } = useIpGeoBatch(
+  () => props.logs.map((log) => log.ip_address),
+  () => emit('ipGeoBatchFailed'),
 )
-
-const pendingGeoCount = computed(
-  () => geoIps.value.filter((ip) => ['idle', 'error'].includes(getEntry(ip).status)).length,
-)
-
-const geoLoading = ref(false)
-async function runGeoBatch() {
-  geoLoading.value = true
-  try {
-    const ok = await fetchBatch(geoIps.value)
-    if (!ok) emit('ipGeoBatchFailed')
-  } finally {
-    geoLoading.value = false
-  }
-}
-
-function toDate(raw: string | null | undefined): Date | null {
-  if (!raw) return null
-  const date = new Date(raw)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-function fmtDate(raw: string | null | undefined): string {
-  const date = toDate(raw)
-  if (!date) return String(raw ?? '—').slice(5, 10)
-  return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
-}
-function fmtClock(raw: string | null | undefined): string {
-  const date = toDate(raw)
-  if (!date) return String(raw ?? '').slice(11, 16)
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
 /**
  * 计费模式文案。
  *

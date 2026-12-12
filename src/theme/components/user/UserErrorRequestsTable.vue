@@ -267,7 +267,8 @@ import Pagination from '@/theme/components/common/Pagination.vue'
 import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 import UserErrorDetailModal from '@/theme/components/user/UserErrorDetailModal.vue'
 import { useBillingCopy } from '@/composables/copy/billing'
-import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
+import { fmtClock, fmtDate, tableColLabel, tableIsShown } from './usage/usageTableFormat'
+import { useIpGeoBatch } from './usage/useIpGeoBatch'
 import { mapErrorSortKey, numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges'
 import { platformLabel } from '@/utils/platformColors'
 import type { UserErrorRequest } from '@/types'
@@ -358,25 +359,8 @@ function toggleTimeSort() {
   onSort('created_at')
 }
 
-function isShown(key: string): boolean {
-  return columns.value.some((col) => col.key === key)
-}
-
-function colLabel(key: string): string {
-  return columns.value.find((col) => col.key === key)?.label ?? key
-}
-
-function fmtDate(raw: string | null | undefined): string {
-  const date = raw ? new Date(raw) : null
-  if (!date || Number.isNaN(date.getTime())) return String(raw ?? '—').slice(5, 10)
-  return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' })
-}
-
-function fmtClock(raw: string | null | undefined): string {
-  const date = raw ? new Date(raw) : null
-  if (!date || Number.isNaN(date.getTime())) return String(raw ?? '').slice(11, 16)
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
+const isShown = (key: string) => tableIsShown(columns.value, key)
+const colLabel = (key: string) => tableColLabel(columns.value, key)
 
 function categoryLabel(category: string): string {
   return category ? t('usage.errors.categories.' + category) : '—'
@@ -408,12 +392,9 @@ function isStreamRequestType(row: UserErrorRequest): boolean {
   return kind === 'stream' || kind === 'ws_v2' || kind === 'live'
 }
 
-const geoIps = computed(() =>
-  Array.from(new Set(props.rows.map((row) => row.client_ip).filter((ip): ip is string => Boolean(ip)))),
-)
-
-const pendingGeoCount = computed(
-  () => geoIps.value.filter((ip) => ['idle', 'error'].includes(getEntry(ip).status)).length,
+const { pendingGeoCount, geoLoading, runGeoBatch } = useIpGeoBatch(
+  () => props.rows.map((row) => row.client_ip),
+  () => emit('ipGeoBatchFailed'),
 )
 
 const scrollEl = ref<HTMLElement | null>(null)
@@ -447,16 +428,6 @@ onBeforeUnmount(() => {
   pinResizeObserver = null
 })
 
-const geoLoading = ref(false)
-async function runGeoBatch() {
-  geoLoading.value = true
-  try {
-    const ok = await fetchBatch(geoIps.value)
-    if (!ok) emit('ipGeoBatchFailed')
-  } finally {
-    geoLoading.value = false
-  }
-}
 
 const showDetail = ref(false)
 const selectedId = ref<number | null>(null)

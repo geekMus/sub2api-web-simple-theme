@@ -1,84 +1,87 @@
 <template>
   <div class="ordt">
-    <!-- 桌面 / 平板：表格 -->
-    <div class="ordt__scroll">
-      <table class="ordt__table">
-        <thead>
-          <tr>
-            <th scope="col" class="ordt__th">{{ t('payment.orders.orderNo') }}</th>
-            <th scope="col" class="ordt__th ordt__th--opt">{{ t('payment.orders.orderType') }}</th>
-            <th scope="col" class="ordt__th ordt__th--opt">{{ t('payment.orders.paymentMethod') }}</th>
-            <th scope="col" class="ordt__th ordt__th--num">{{ t('payment.orders.payAmount') }}</th>
-            <th scope="col" class="ordt__th ordt__th--num">{{ c('orders.creditedAmount') }}</th>
-            <th scope="col" class="ordt__th">{{ t('payment.orders.status') }}</th>
-            <th scope="col" class="ordt__th">{{ t('payment.orders.createdAt') }}</th>
-            <th scope="col" class="ordt__th ordt__th--actions">{{ t('payment.orders.actions') }}</th>
-          </tr>
-        </thead>
-        <tbody v-if="showSkeleton">
-          <tr v-for="i in 4" :key="'sk-row-' + i" class="ordt__row ordt__row--sk st-skeleton-delay" aria-hidden="true">
-            <td v-for="n in 8" :key="n" class="ordt__td">
-              <span class="st-skeleton ordt__sk" :class="{ 'ordt__sk--wide': n === 1, 'w-12 ml-auto': n > 3 && n < 7 }"></span>
-            </td>
-          </tr>
-        </tbody>
-        <tbody v-else>
-          <tr v-if="orders.length === 0" class="ordt__row">
-            <td class="ordt__td" colspan="8">
-              <div class="ordt__empty-state">
-                <span class="ordt__empty-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
-                    <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </span>
-                <span>{{ t('payment.orders.empty') }}</span>
-              </div>
-            </td>
-          </tr>
-          <tr v-for="order in orders" :key="order.id" class="ordt__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, order)">
-            <td class="ordt__td ordt__td--order">
-              <span class="ordt__no st-num" :title="order.out_trade_no || '#' + order.id">
-                {{ order.out_trade_no || '#' + order.id }}
-              </span>
-              <span class="ordt__sub st-num">#{{ order.id }}</span>
-            </td>
-            <td class="ordt__td ordt__td--opt">
-              <span class="ordt__type" :class="'ordt__type--' + order.order_type">{{ orderTypeLabel(order) }}</span>
-            </td>
-            <td class="ordt__td ordt__td--opt">{{ methodLabel(order) }}</td>
-            <td class="ordt__td ordt__td--num">
-              <span class="ordt__money st-num">{{ paymentAmountSymbol(order) }}{{ order.pay_amount.toFixed(2) }}</span>
-            </td>
-            <td class="ordt__td ordt__td--num">
-              <span class="ordt__money st-num">{{ creditedAmountSymbol }}{{ order.amount.toFixed(2) }}</span>
-              <span v-if="(order.bonus_amount ?? 0) > 0" class="ordt__sub st-num">
-                {{ t('payment.orders.bonusIncluded', { amount: creditedAmountSymbol + (order.bonus_amount ?? 0).toFixed(2) }) }}
-              </span>
-              <span v-if="order.refund_amount > 0" class="ordt__sub ordt__sub--warn st-num">
-                {{ c('orders.refundedAmount') }} {{ paymentAmountSymbol(order) }}{{ order.refund_amount.toFixed(2) }}
-              </span>
-            </td>
-            <td class="ordt__td"><OrderStatusBadge :status="order.status" /></td>
-            <td class="ordt__td ordt__td--time">
-              <span class="st-num">{{ formatDate(order.created_at) }}</span>
-              <span v-if="order.completed_at" class="ordt__sub st-num">{{ c('orders.completedAt') }} {{ formatDate(order.completed_at) }}</span>
-            </td>
-            <td class="ordt__td ordt__td--actions">
-              <div class="inline-flex flex-wrap justify-end gap-1.5">
-                <button v-if="order.status === 'PENDING'" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('cancel', order.id)">
-                  {{ t('payment.orders.cancel') }}
-                </button>
-                <button v-if="canRequestRefund(order)" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('refund', order)">
-                  {{ t('payment.orders.requestRefund') }}
-                </button>
-                <span v-if="!hasActions(order)" class="ordt__dash" aria-hidden="true">—</span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- 桌面 / 平板：表格（结构与列由 TableShell 配置驱动） -->
+    <TableShell
+      :label="c('orders.title')"
+      scroll-class="ordt__scroll"
+      table-class="ordt__table"
+      row-class="ordt__row"
+      :columns="columns"
+      :rows="orders"
+      :row-key="(order) => order.id"
+      :loading="showSkeleton"
+      :skeleton-rows="4"
+      :empty="orders.length === 0"
+      @row-contextmenu="(event, order) => emit('rowContextMenu', event, order)"
+    >
+      <template #skeleton>
+        <tr v-for="i in 4" :key="'sk-row-' + i" class="ordt__row ordt__row--sk st-skeleton-delay" aria-hidden="true">
+          <td v-for="n in 8" :key="n" class="ordt__td">
+            <span class="st-skeleton ordt__sk" :class="{ 'ordt__sk--wide': n === 1, 'w-12 ml-auto': n > 3 && n < 7 }"></span>
+          </td>
+        </tr>
+      </template>
+
+      <template #empty>
+        <div class="ordt__empty-state">
+          <span class="ordt__empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke-linejoin="round" />
+              <path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>{{ t('payment.orders.empty') }}</span>
+        </div>
+      </template>
+
+      <template #cell-order_no="{ row: order }">
+        <span class="ordt__no st-num" :title="order.out_trade_no || '#' + order.id">
+          {{ order.out_trade_no || '#' + order.id }}
+        </span>
+        <span class="ordt__sub st-num">#{{ order.id }}</span>
+      </template>
+
+      <template #cell-type="{ row: order }">
+        <span class="ordt__type" :class="'ordt__type--' + order.order_type">{{ orderTypeLabel(order) }}</span>
+      </template>
+
+      <template #cell-method="{ row: order }">{{ methodLabel(order) }}</template>
+
+      <template #cell-pay="{ row: order }">
+        <span class="ordt__money st-num">{{ paymentAmountSymbol(order) }}{{ order.pay_amount.toFixed(2) }}</span>
+      </template>
+
+      <template #cell-credited="{ row: order }">
+        <span class="ordt__money st-num">{{ creditedAmountSymbol }}{{ order.amount.toFixed(2) }}</span>
+        <span v-if="(order.bonus_amount ?? 0) > 0" class="ordt__sub st-num">
+          {{ t('payment.orders.bonusIncluded', { amount: creditedAmountSymbol + (order.bonus_amount ?? 0).toFixed(2) }) }}
+        </span>
+        <span v-if="order.refund_amount > 0" class="ordt__sub ordt__sub--warn st-num">
+          {{ c('orders.refundedAmount') }} {{ paymentAmountSymbol(order) }}{{ order.refund_amount.toFixed(2) }}
+        </span>
+      </template>
+
+      <template #cell-status="{ row: order }">
+        <OrderStatusBadge :status="order.status" />
+      </template>
+
+      <template #cell-created="{ row: order }">
+        <span class="st-num">{{ formatDate(order.created_at) }}</span>
+        <span v-if="order.completed_at" class="ordt__sub st-num">{{ c('orders.completedAt') }} {{ formatDate(order.completed_at) }}</span>
+      </template>
+
+      <template #cell-actions="{ row: order }">
+        <div class="inline-flex flex-wrap justify-end gap-1.5">
+          <button v-if="order.status === 'PENDING'" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('cancel', order.id)">
+            {{ t('payment.orders.cancel') }}
+          </button>
+          <button v-if="canRequestRefund(order)" type="button" class="st-btn st-btn--quiet st-btn--sm" @click="emit('refund', order)">
+            {{ t('payment.orders.requestRefund') }}
+          </button>
+          <span v-if="!hasActions(order)" class="ordt__dash" aria-hidden="true">—</span>
+        </div>
+      </template>
+    </TableShell>
 
     <!-- 窄屏：卡片（表格列太多，卡片更好读） -->
     <div class="ordt__cards">
@@ -156,6 +159,8 @@ import { useI18n } from 'vue-i18n'
 import type { PaymentOrder } from '@/types/payment'
 import { useBillingCopy } from '@/composables/copy/billing'
 import OrderStatusBadge from './OrderStatusBadge.vue'
+import TableShell from '@/theme/components/common/TableShell.vue'
+import type { TableColumn } from '@/theme/components/common/tableTypes'
 import { currencySymbol } from './currency'
 
 const props = defineProps<{
@@ -175,6 +180,18 @@ const { c } = useBillingCopy()
 const creditedAmountSymbol = currencySymbol('USD')
 
 const refundEligibleSet = computed(() => new Set(props.refundEligibleProviders ?? []))
+
+/** 列配置：结构、对齐、样式类全在这里；单元格内容走 #cell-<key> 插槽 */
+const columns = computed<TableColumn<PaymentOrder>[]>(() => [
+  { key: 'order_no', label: t('payment.orders.orderNo'), thClass: 'ordt__th', tdClass: 'ordt__td ordt__td--order' },
+  { key: 'type', label: t('payment.orders.orderType'), thClass: ['ordt__th', 'ordt__th--opt'], tdClass: ['ordt__td', 'ordt__td--opt'] },
+  { key: 'method', label: t('payment.orders.paymentMethod'), thClass: ['ordt__th', 'ordt__th--opt'], tdClass: ['ordt__td', 'ordt__td--opt'] },
+  { key: 'pay', label: t('payment.orders.payAmount'), thClass: ['ordt__th', 'ordt__th--num'], tdClass: ['ordt__td', 'ordt__td--num'] },
+  { key: 'credited', label: c('orders.creditedAmount'), thClass: ['ordt__th', 'ordt__th--num'], tdClass: ['ordt__td', 'ordt__td--num'] },
+  { key: 'status', label: t('payment.orders.status'), thClass: 'ordt__th', tdClass: 'ordt__td' },
+  { key: 'created', label: t('payment.orders.createdAt'), thClass: 'ordt__th', tdClass: ['ordt__td', 'ordt__td--time'] },
+  { key: 'actions', label: t('payment.orders.actions'), thClass: ['ordt__th', 'ordt__th--actions'], tdClass: ['ordt__td', 'ordt__td--actions'] },
+])
 
 function paymentAmountSymbol(order: PaymentOrder): string {
   return currencySymbol(order.currency)
