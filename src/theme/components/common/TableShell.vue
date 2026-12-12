@@ -16,7 +16,7 @@
  *     <template #cell-actions="{ row }">…</template>
  *   </TableShell>
  */
-import { computed, useSlots } from 'vue'
+import { computed, getCurrentInstance, useSlots } from 'vue'
 import type { TableClassValue, TableColumn } from './tableTypes'
 
 /* 行的静态类型交给调用方（例如 PaymentOrder），壳内部按 any 处理：
@@ -66,6 +66,16 @@ const emit = defineEmits<{
 
 const slots = useSlots()
 
+/**
+ * 使用方的 scoped 样式要能命中壳渲染出来的节点。
+ * Vue 只给子组件根节点打父级 scopeId，壳内部的 table/th/td 拿不到，
+ * 结果就是各表 `.xxx__td` 的 scoped 规则全部失效（只剩全局基础样式）。
+ * 这里把「使用这个壳的组件」的 scopeId 显式带到每个节点上，与旧版
+ * SegmentedControl 处理 Reka as-child 的做法一致。
+ */
+const instance = getCurrentInstance()
+const scopeAttrs = instance?.vnode.scopeId ? { [instance.vnode.scopeId]: '' } : {}
+
 const isEmpty = computed(() => props.empty ?? props.rows.length === 0)
 
 function rowClassFor(row: Row): string {
@@ -87,12 +97,13 @@ function toggleSort(column: TableColumn<Row>): void {
 </script>
 
 <template>
-  <div :class="rootClass" role="region" :aria-label="label">
-    <div :class="scrollClass">
-      <table :class="tableClass">
-        <thead :class="{ 'tbl-head--sticky': sticky }">
-          <tr>
+  <div v-bind="scopeAttrs" :class="rootClass" role="region" :aria-label="label">
+    <div v-bind="scopeAttrs" :class="scrollClass">
+      <table v-bind="scopeAttrs" :class="tableClass">
+        <thead v-bind="scopeAttrs" :class="{ 'tbl-head--sticky': sticky }">
+          <tr v-bind="scopeAttrs">
             <th
+              v-bind="scopeAttrs"
               v-for="column in columns"
               :key="column.key"
               scope="col"
@@ -109,19 +120,19 @@ function toggleSort(column: TableColumn<Row>): void {
           </tr>
         </thead>
 
-        <tbody v-if="loading">
+        <tbody v-if="loading" v-bind="scopeAttrs">
           <slot name="skeleton">
-            <tr v-for="index in skeletonRows" :key="`sk-${index}`" :class="rowClass" aria-hidden="true">
-              <td v-for="column in columns" :key="column.key" :class="column.tdClass">
-                <span class="st-skeleton tbl-skeleton"></span>
+            <tr v-for="index in skeletonRows" :key="`sk-${index}`" v-bind="scopeAttrs" :class="rowClass" aria-hidden="true">
+              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="column.tdClass">
+                <span class="st-skeleton tbl-skeleton" v-bind="scopeAttrs"></span>
               </td>
             </tr>
           </slot>
         </tbody>
 
-        <tbody v-else>
-          <tr v-if="isEmpty" :class="rowClass">
-            <td :colspan="columns.length" :class="columns[0]?.tdClass">
+        <tbody v-else v-bind="scopeAttrs">
+          <tr v-if="isEmpty" v-bind="scopeAttrs" :class="rowClass">
+            <td :colspan="columns.length" v-bind="scopeAttrs" :class="columns[0]?.tdClass">
               <slot name="empty">{{ emptyText }}</slot>
             </td>
           </tr>
@@ -130,11 +141,11 @@ function toggleSort(column: TableColumn<Row>): void {
               v-for="row in rows"
               :key="rowKey(row)"
               :class="rowClassFor(row)"
-              v-bind="rowAttrs?.(row) ?? {}"
+              v-bind="{ ...scopeAttrs, ...(rowAttrs?.(row) ?? {}) }"
               @click="emit('row-click', row)"
               @contextmenu.prevent.stop="emit('row-contextmenu', $event, row)"
             >
-              <td v-for="column in columns" :key="column.key" :class="column.tdClass">
+              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="column.tdClass">
                 <slot :name="`cell-${column.key}`" :row="row" :value="column.format?.(row) ?? ''">
                   {{ column.format?.(row) ?? '' }}
                 </slot>
