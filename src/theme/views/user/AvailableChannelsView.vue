@@ -242,6 +242,14 @@
       >
         <template v-if="pricingModel">
           <div class="ch__pricing-head">
+            <span
+              class="ch__pricing-mark"
+              :style="{ '--accent': platformAccentColor(displayPlatform(pricingModel.section)) }"
+              aria-hidden="true"
+            >
+              <ModelIcon :model="pricingModel.model.name" size="16px" />
+            </span>
+            <div class="ch__pricing-title">
             <button
               type="button"
               class="ch__pricing-name ch__pricing-name--copy"
@@ -263,7 +271,22 @@
                 {{ lc('已复制', 'Copied') }}
               </span>
             </button>
-            <span v-if="pricingModeLabel" class="ch__pricing-mode">{{ pricingModeLabel }}</span>
+            <div class="ch__pricing-tags">
+              <span
+                class="ch__pricing-tag ch__pricing-tag--platform"
+                :style="{ '--accent': platformAccentColor(displayPlatform(pricingModel.section)) }"
+              >
+                <PlatformIcon
+                  v-if="displayPlatform(pricingModel.section) !== 'domestic'"
+                  :platform="displayPlatform(pricingModel.section) as GroupPlatform"
+                  size="xs"
+                />
+                <span v-else class="ch__pricing-tag-glyph" aria-hidden="true">国</span>
+                {{ displayPlatformLabel(pricingModel.section) }}
+              </span>
+              <span v-if="pricingModeLabel" class="ch__pricing-tag">{{ pricingModeLabel }}</span>
+            </div>
+            </div>
           </div>
           <div class="ch__pricing-body">
             <template v-if="pricingModel.model.pricing && pricingLines.length">
@@ -1187,13 +1210,42 @@ onBeforeUnmount(() => {
 }
 .ch__pricing-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 10px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--st-line);
   background: var(--st-bg-soft);
 }
+.ch__pricing-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--st-line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--st-bg));
+}
+.ch__pricing-title { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.ch__pricing-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.ch__pricing-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--st-ink) 6%, var(--st-bg));
+  color: var(--st-ink-2);
+  font-size: 0.64rem;
+  font-weight: 550;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ch__pricing-tag--platform {
+  background: color-mix(in srgb, var(--accent) 10%, var(--st-bg));
+  color: var(--accent);
+}
+.ch__pricing-tag-glyph { font-size: 0.6rem; font-weight: 700; }
 .ch__pricing-name {
   min-width: 0;
   color: var(--st-ink);
@@ -1247,16 +1299,6 @@ onBeforeUnmount(() => {
   font-weight: 550;
   white-space: nowrap;
   pointer-events: none;
-}
-.ch__pricing-mode {
-  flex: none;
-  padding: 1px 6px;
-  border: 1px solid var(--st-line);
-  border-radius: 5px;
-  color: var(--st-ink-2);
-  font-size: 0.64rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 .ch__pricing-body { display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 12px; }
 .ch__pricing-rates { display: flex; flex-wrap: wrap; gap: 5px; }
