@@ -284,22 +284,29 @@
                   @click="selectRate(entry.rate)"
                 >×{{ formatRate(entry.rate) }}</button>
               </div>
-              <div class="ch__pricing-table" :class="{ 'is-flat': !showOriginalColumn }">
-                <div class="ch__pricing-table-head">
-                  <span></span>
-                  <span v-if="showOriginalColumn">{{ t('availableChannels.pricing.originalPrice') }}</span>
-                  <span>{{ priceHeaderLabel }}</span>
-                </div>
-                <div v-for="line in pricingLines" :key="line.key" class="ch__pricing-row">
-                  <span class="ch__pricing-label">{{ line.label }}</span>
-                  <span
-                    v-if="showOriginalColumn"
-                    class="ch__pricing-original"
-                    :class="{ 'is-marked': activeRate !== 1 }"
-                  >{{ formatPricingLine(line, 1) }}</span>
-                  <b class="ch__pricing-current" :class="{ 'is-flat': activeRate === 1 }">{{ formatPricingLine(line, activeRate) }}</b>
-                </div>
-              </div>
+              <table class="ch__pricing-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ lc('项目', 'Item') }}</th>
+                    <th scope="col">{{ t('availableChannels.pricing.originalPrice') }}</th>
+                    <th scope="col">
+                      {{ t('availableChannels.pricing.currentPrice') }}
+                      <em v-if="activeRate !== 1" class="ch__pricing-table-rate">×{{ formatRate(activeRate) }}</em>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="line in pricingLines" :key="line.key">
+                    <th scope="row" class="ch__pricing-label">{{ line.label }}</th>
+                    <td class="ch__pricing-original" :class="{ 'is-marked': activeRate !== 1 }">
+                      {{ formatPricingLine(line, 1) }}
+                    </td>
+                    <td class="ch__pricing-current">
+                      {{ formatPricingLine(line, activeRate) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
               <p v-if="pricingUnitLabel" class="ch__pricing-unit">{{ pricingUnitLabel }}</p>
               <p v-if="groupRatesFailed" class="ch__pricing-warn">{{ lc('未能读取你的专属倍率，当前价按分组默认倍率计算', 'Could not load your rates; current price uses the group default') }}</p>
               <p v-if="activeRate !== 1" class="ch__pricing-hint">{{ lc('当前价 = 原价 × 你的倍率', 'Current price = list × your multiplier') }}</p>
@@ -576,17 +583,6 @@ const activeRateEntry = computed<PricingRateEntry | null>(() => {
 const activeRate = computed(() => activeRateEntry.value?.rate ?? 1)
 
 const hasMultipleRates = computed(() => pricingRates.value.length > 1)
-
-/** 倍率为 ×1 时原价与当前价相同，只留一列，避免两列一模一样的数字。 */
-const showOriginalColumn = computed(() => hasMultipleRates.value || activeRate.value !== 1)
-
-const priceHeaderLabel = computed(() => {
-  const rate = activeRate.value
-  if (rate === 1) return hasMultipleRates.value ? t('availableChannels.pricing.currentPrice') : lc('价格', 'Price')
-  return hasMultipleRates.value
-    ? t('availableChannels.pricing.currentPrice')
-    : lc('当前价 ×' + formatRate(rate), 'Current ×' + formatRate(rate))
-})
 
 function selectRate(rate: number) {
   pricingRate.value = rate
@@ -1290,24 +1286,43 @@ onBeforeUnmount(() => {
   background: var(--st-brand-soft);
   color: var(--st-brand-text);
 }
-.ch__pricing-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; row-gap: 6px; }
-.ch__pricing-table.is-flat { grid-template-columns: minmax(0, 1fr) auto; }
-.ch__pricing-table-head { display: contents; }
-.ch__pricing-table-head span {
-  color: var(--st-ink-2);
+.ch__pricing-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ch__pricing-table thead th {
+  padding: 0 0 5px;
+  border-bottom: 1px solid var(--st-line);
+  color: var(--st-ink-3);
   font-size: 0.62rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-align: right;
   text-transform: uppercase;
+  white-space: nowrap;
 }
-.ch__pricing-table-head span:first-child { text-align: left; }
-.ch__pricing-row { display: contents; }
+.ch__pricing-table thead th:first-child { text-align: left; }
+.ch__pricing-table tbody th { font-weight: 500; text-align: left; }
+.ch__pricing-table tbody th,
+.ch__pricing-table tbody td {
+  padding: 5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--st-line) 60%, transparent);
+}
+.ch__pricing-table tbody tr:last-child th,
+.ch__pricing-table tbody tr:last-child td { border-bottom: 0; }
+.ch__pricing-table-rate {
+  margin-inline-start: 3px;
+  color: var(--st-brand-text);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .ch__pricing-label { color: var(--st-ink-2); font-size: 0.74rem; }
-.ch__pricing-original { color: var(--st-ink-2); font-size: 0.74rem; font-variant-numeric: tabular-nums; text-align: right; }
-.ch__pricing-original.is-marked { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--st-ink-3) 70%, transparent); }
-.ch__pricing-current { color: var(--st-brand-text); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.ch__pricing-current.is-flat { color: var(--st-ink); font-weight: 650; }
+.ch__pricing-original { color: var(--st-ink-2); font-size: 0.74rem; text-align: right; }
+.ch__pricing-original.is-marked {
+  color: var(--st-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--st-ink-3) 70%, transparent);
+}
+.ch__pricing-current { color: var(--st-ink); font-size: 0.78rem; font-weight: 700; text-align: right; }
 .ch__pricing-unit { margin: 0; color: var(--st-ink-2); font-size: 0.64rem; }
 .ch__pricing-warn { margin: 0; color: var(--st-warn); font-size: 0.66rem; line-height: 1.45; }
 .ch__pricing-hint { margin: 0; color: var(--st-ink-2); font-size: 0.66rem; line-height: 1.45; }
