@@ -595,9 +595,9 @@ function formatPricingLine(line: PricingLine, rate: number): string {
   return line.kind === 'token' ? formatPrice(line.value * rate) : formatScaled(line.value * rate, 1)
 }
 
-/** 价格单位跟着数字走：Token 按百万计价，按次 / 媒体按次。 */
+/** 价格单位跟着数字走：只有 Token 价需要补 /1M，按次 / 媒体价的标签已说明单位。 */
 function priceUnitSuffix(line: PricingLine): string {
-  return line.kind === 'token' ? lc('/1M', '/1M') : lc('/次', '/req')
+  return line.kind === 'token' ? '/1M' : ''
 }
 
 const PRICE_SCALE = 1_000_000

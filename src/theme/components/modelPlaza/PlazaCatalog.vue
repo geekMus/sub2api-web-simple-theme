@@ -68,6 +68,7 @@ const zh = {
   mixed: '计费方式随分组而异',
   standard: '卡片展示最低可用实付价（基础档）与官方原价参照。',
   colType: '类型',
+  priceBasis: '原价',
   originalPrice: '原价',
   currentPrice: '当前价',
   unitToken: '/1M',
@@ -78,7 +79,6 @@ const zh = {
   pricingNotes: '价格说明',
   noModels: '暂时没有可用模型。',
   dialogTitle: '模型详情',
-  fieldOfficial: '官方参考',
   viewGroups: '查看定价',
   fromPrefix: '',
   fromSuffix: '起',
@@ -89,7 +89,6 @@ const zh = {
   copyId: '复制 ID',
   copied: '已复制',
   best: '最低',
-  officialRefLine: (input: string, output: string) => `${input} / ${output}`,
   rateFrom: (rate: number) => `${rate}x 起`,
   rateExact: (rate: number) => `${rate}x`,
   modelCount: (count: number) => `${count} 个模型`,
@@ -107,6 +106,7 @@ const en: typeof zh = {
   mixed: 'Billing varies by group',
   standard: 'Cards show lowest available base-tier rates with official reference pricing.',
   colType: 'Type',
+  priceBasis: 'List price',
   originalPrice: 'List price',
   currentPrice: 'Your price',
   unitToken: '/1M',
@@ -117,7 +117,6 @@ const en: typeof zh = {
   pricingNotes: 'Pricing notes',
   noModels: 'No models are available yet.',
   dialogTitle: 'Model details',
-  fieldOfficial: 'Official',
   viewGroups: 'View pricing',
   fromPrefix: 'From',
   fromSuffix: '',
@@ -128,7 +127,6 @@ const en: typeof zh = {
   copyId: 'Copy ID',
   copied: 'Copied',
   best: 'Best',
-  officialRefLine: (input: string, output: string) => `${input} / ${output}`,
   rateFrom: (rate: number) => `From ${rate}x`,
   rateExact: (rate: number) => `${rate}x`,
   modelCount: (count: number) => count + (count === 1 ? ' model' : ' models'),
@@ -327,37 +325,15 @@ const dialogOffers = computed<DialogOffer[]>(() => {
 /** 默认展开全部分组；换模型时 Accordion 靠 :key 重建，展开状态回到默认。 */
 const dialogGroupValues = computed(() => dialogOffers.value.map(row => String(row.offer.group.id)))
 
-const dialogOfficialSummary = computed(() => {
-  const card = activeCard.value
-  if (!card || card.mode !== BILLING_MODE_TOKEN) return ''
-  const officialInputs: number[] = []
-  const officialOutputs: number[] = []
-  for (const offer of card.offers) {
-    const official = offer.model.official_pricing
-    if (!official) continue
-    const base = official.intervals?.length
-      ? [...official.intervals].sort((a, b) => a.min_tokens - b.min_tokens)[0]
-      : null
-    const inp = base?.input_price ?? official.input_price
-    const out = base?.output_price ?? official.output_price
-    if (inp != null && Number.isFinite(inp)) officialInputs.push(inp)
-    if (out != null && Number.isFinite(out)) officialOutputs.push(out)
-  }
-  if (!officialInputs.length && !officialOutputs.length) return ''
-  const inText = officialInputs.length ? formatScaled(Math.min(...officialInputs), 1_000_000, 2) : '-'
-  const outText = officialOutputs.length ? formatScaled(Math.min(...officialOutputs), 1_000_000, 2) : '-'
-  return copy.value.officialRefLine(inText, outText)
-})
-
 /** 计费方式图标：身份区一眼能看出按 Token / 图片 / 视频 / 按次。 */
-const modeIcon = computed(() => {
-  const mode = activeCard.value?.mode
+function modeIconName(mode: BillingMode | null | undefined) {
   if (mode === BILLING_MODE_IMAGE) return 'sparkles'
   if (mode === BILLING_MODE_VIDEO) return 'play'
   if (mode === BILLING_MODE_PER_REQUEST) return 'calculator'
   if (mode === BILLING_MODE_TOKEN) return 'cpu'
   return 'swap'
-})
+}
+const modeIcon = computed(() => modeIconName(activeCard.value?.mode))
 
 watch(activeCard, (card) => {
   if (!card) closeModel()
@@ -479,6 +455,11 @@ function priceLabel(kind: PriceKind, mode: BillingMode | null): string {
 
 function formatPriceAmount(amount: number, kind: PriceKind): string {
   return formatScaled(amount, kind === 'request' ? 1 : 1_000_000, 2)
+}
+
+/** 卡片价格单位：只有 Token 价需要补 /1M；按次 / 图片 / 视频的标签本身已带单位。 */
+function cardPriceUnit(kind: PriceKind): string {
+  return kind === 'request' ? '' : '/1M'
 }
 
 function formatRatePill(minRate: number, rateVaries: boolean): string {
@@ -630,15 +611,23 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
                 >
                   <ModelIcon :model="card.name" size="20px" />
                 </span>
-                <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <div class="catalog-card__meta">
-                    <span>{{ platformLabel(card.vendor) }}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{{ card.mode ? copy[card.mode] : copy.mixed }}</span>
-                  </div>
+                <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                   <component :is="section.showHead ? 'h3' : 'h2'" class="catalog-card__name" :title="card.name">
                     {{ card.name }}
                   </component>
+                  <div class="catalog-card__tags">
+                    <span
+                      class="catalog-card__tag catalog-card__tag--vendor"
+                      :style="{ '--tag-accent': platformAccentColor(card.vendor) }"
+                    >
+                      <ProviderIcon :provider="card.vendor" :size="12" aria-hidden="true" />
+                      {{ platformLabel(card.vendor) }}
+                    </span>
+                    <span class="catalog-card__tag">
+                      <Icon :name="modeIconName(card.mode)" size="xs" aria-hidden="true" />
+                      {{ card.mode ? copy[card.mode] : copy.mixed }}
+                    </span>
+                  </div>
                 </div>
                 <div class="flex items-center gap-1 flex-none">
                   <span v-if="card.minRate < 1" class="catalog-card__rate st-num">
@@ -659,28 +648,15 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
               <div class="catalog-card__well">
                 <template v-if="card.prices.length">
+                  <span class="catalog-card__well-label">{{ copy.priceBasis }}</span>
                   <dl class="catalog-card__prices" :class="{ 'catalog-card__prices--single': card.prices.length === 1 }">
                     <div v-for="price in card.prices" :key="price.kind" class="catalog-card__price">
                       <dt>{{ priceLabel(price.kind, card.mode) }}</dt>
                       <dd class="st-num">
-                        <span v-if="price.from && copy.fromPrefix" class="catalog-card__from">{{ copy.fromPrefix }}</span>
-                        <span class="catalog-card__amount">{{ formatPriceAmount(price.amount, price.kind) }}</span>
-                        <span v-if="price.from && copy.fromSuffix" class="catalog-card__from">{{ copy.fromSuffix }}</span>
-                      </dd>
-                      <dd v-if="price.officialAmount != null" class="catalog-card__official st-num">
-                        {{ copy.officialShort }} {{ formatPriceAmount(price.officialAmount, price.kind) }}
+                        <span class="catalog-card__amount">{{ formatPriceAmount(price.officialAmount ?? price.amount, price.kind) }}</span><span class="catalog-card__unit">{{ cardPriceUnit(price.kind) }}</span>
                       </dd>
                     </div>
                   </dl>
-                  <div class="catalog-card__well-meta">
-                    <span>
-                      <template v-if="card.mode === BILLING_MODE_TOKEN">
-                        {{ card.hasCache ? copy.cacheSupported : copy.standardBilling }}
-                      </template>
-                      <template v-else>{{ copy.perUnitBilling }}</template>
-                    </span>
-                    <span v-if="card.mode === BILLING_MODE_TOKEN">{{ c('plaza.unit') }}</span>
-                  </div>
                 </template>
                 <p v-else class="catalog-card__no-price">
                   {{ card.mixed ? copy.mixed : t('modelPlaza.detail.noPricing') }}
@@ -757,10 +733,6 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
               <span class="catalog-dialog__chip">
                 <Icon :name="modeIcon" size="xs" aria-hidden="true" />
                 {{ activeCard.mode ? copy[activeCard.mode] : copy.mixed }}
-              </span>
-              <span v-if="dialogOfficialSummary" class="catalog-dialog__official">
-                <Icon name="dollar" size="xs" aria-hidden="true" />
-                {{ copy.fieldOfficial }} {{ dialogOfficialSummary }}
               </span>
             </div>
           </div>
@@ -971,14 +943,28 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 .dark .catalog-card__mark--mono :deep(.st-brand-icon--on-dark path) {
   fill: color-mix(in srgb, var(--st-brand-icon-color, var(--st-ink-inv)) 22%, var(--st-ink));
 }
-.catalog-card__meta {
-  display: flex;
-  flex-wrap: wrap;
+.catalog-card__well-label { color: var(--st-ink-3); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.02em; }
+.catalog-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.catalog-card__tag {
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--st-ink-3);
-  font-size: 0.72rem;
-  line-height: 1.3;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--st-bg-soft);
+  color: var(--st-ink-2);
+  font-size: 0.66rem;
+  font-weight: 550;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dark .catalog-card__tag { background: var(--st-bg-sink); }
+.catalog-card__tag--vendor {
+  background: color-mix(in srgb, var(--tag-accent) 10%, var(--st-bg-soft));
+  color: var(--tag-accent);
+}
+.dark .catalog-card__tag--vendor {
+  background: color-mix(in srgb, var(--tag-accent) 16%, var(--st-bg-sink));
 }
 .catalog-card__name {
   display: -webkit-box;
@@ -1017,8 +1003,7 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 11px 12px;
   border-radius: var(--st-r-sm);
   background: var(--st-bg-soft);
@@ -1027,13 +1012,13 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 .catalog-card__prices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 14px;
+  gap: 10px 18px;
   margin: 0;
 }
 .catalog-card__prices--single { grid-template-columns: minmax(0, 1fr); }
 .catalog-card__price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .catalog-card__price + .catalog-card__price {
-  padding-inline-start: 14px;
+  padding-inline-start: 16px;
   border-inline-start: 1px solid color-mix(in srgb, var(--st-line) 70%, transparent);
 }
 .catalog-card__price dt { color: var(--st-ink-3); font-size: 0.72rem; line-height: 1.3; }
@@ -1042,7 +1027,7 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 3px;
+  gap: 4px;
 }
 .catalog-card__amount {
   color: var(--st-ink);
@@ -1052,19 +1037,9 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
+.catalog-card__unit { color: var(--st-ink-3); font-size: 0.68rem; font-weight: 500; }
 .catalog-card__from { color: var(--st-ink-3); font-size: 0.7rem; font-weight: 500; }
 .catalog-card__official {
-  color: var(--st-ink-3);
-  font-size: 0.7rem;
-  line-height: 1.3;
-}
-.catalog-card__well-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-  margin-top: auto;
   color: var(--st-ink-3);
   font-size: 0.7rem;
   line-height: 1.3;
@@ -1098,7 +1073,7 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 /* ---- 模型详情弹窗：单列排版，价格走表格，不加描边卡片 ---- */
 .catalog-dialog { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* 模型身份：品牌图标 + 名称 + 带图标的元信息胶囊 */
-.catalog-dialog__identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.catalog-dialog__identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .catalog-dialog__mark {
   display: grid;
   flex: none;
@@ -1111,19 +1086,22 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 }
 .catalog-dialog__mark--mono { border-color: var(--st-line); background: var(--st-bg-soft); }
 .dark .catalog-dialog__mark--mono { background: var(--st-bg-sink); }
-.catalog-dialog__identity-main { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
-.catalog-dialog__name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.catalog-dialog__identity-main { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
+.catalog-dialog__name-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .catalog-dialog__name {
+  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
+  overflow: hidden;
   color: var(--st-ink);
   font-family: var(--st-font-mono);
   font-size: 0.98rem;
   font-weight: 650;
   line-height: 1.35;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.catalog-dialog__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.catalog-dialog__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .catalog-dialog__chip {
   display: inline-flex;
   align-items: center;
@@ -1136,6 +1114,7 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
   font-size: 0.72rem;
   font-weight: 550;
   line-height: 1.5;
+  white-space: nowrap;
 }
 .dark .catalog-dialog__chip { background: var(--st-bg-sink); }
 .catalog-dialog__chip--vendor {
@@ -1146,10 +1125,10 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 .dark .catalog-dialog__chip--vendor {
   background: color-mix(in srgb, var(--chip-accent) 16%, var(--st-bg-sink));
 }
-.catalog-dialog__official { display: inline-flex; align-items: center; gap: 4px; color: var(--st-ink-3); font-size: 0.72rem; }
 .catalog-dialog__copy-btn {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 4px;
   margin-inline-start: auto;
   padding: 1px 5px;
