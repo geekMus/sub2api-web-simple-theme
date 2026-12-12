@@ -66,7 +66,6 @@ const zh = {
   per_request: '按次',
   video: '按视频',
   mixed: '计费方式随分组而异',
-  standard: '卡片展示最低可用实付价（基础档）与官方原价参照。',
   colType: '类型',
   priceBasis: '原价',
   originalPrice: '原价',
@@ -104,7 +103,6 @@ const en: typeof zh = {
   per_request: 'Per request',
   video: 'Video',
   mixed: 'Billing varies by group',
-  standard: 'Cards show lowest available base-tier rates with official reference pricing.',
   colType: 'Type',
   priceBasis: 'List price',
   originalPrice: 'List price',
@@ -580,7 +578,6 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
       <div v-if="models.length" class="catalog-results">
         <p class="catalog-results__count st-num" role="status">{{ copy.modelCount(cards.length) }}</p>
-        <p v-if="cards.length" class="catalog-results__hint">{{ copy.standard }}</p>
       </div>
 
       <!-- 模型目录：全部厂商且多于 1 家时按厂商分节；单选厂商时直接平铺 -->
@@ -875,7 +872,6 @@ const { showSkeleton } = useSkeleton(computed(() => props.loading))
 
 .catalog-results { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .catalog-results__count { color: var(--st-ink); font-size: 0.875rem; font-weight: 650; }
-.catalog-results__hint { color: var(--st-ink-3); font-size: 0.78rem; }
 .catalog-grid__sentinel { grid-column: 1 / -1; display: block; height: 1px; }
 .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--st-console-gap, 16px); }
 .catalog-placeholder { min-height: 212px; border-radius: var(--st-r-md); }
