@@ -16,7 +16,7 @@
  *     <template #cell-actions="{ row }">…</template>
  *   </TableShell>
  */
-import { computed, getCurrentInstance, useSlots, useTemplateRef } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch } from 'vue'
 import type { TableClassValue, TableColumn } from './tableTypes'
 
 /* 行的静态类型交给调用方（例如 PaymentOrder），壳内部按 any 处理：
@@ -83,6 +83,51 @@ const scopeAttrs = instance?.vnode.scopeId ? { [instance.vnode.scopeId]: '' } : 
 
 const isEmpty = computed(() => props.empty ?? props.rows.length === 0)
 
+/* ---- 吸列与横向滚动阴影 ---- */
+const scrolledStart = ref(false)
+const scrolledEnd = ref(false)
+
+function updateScrollState(): void {
+  const el = scrollEl.value
+  if (!el) {
+    scrolledStart.value = false
+    scrolledEnd.value = false
+    return
+  }
+  scrolledStart.value = el.scrollLeft > 1
+  scrolledEnd.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+}
+
+function onScroll(): void {
+  updateScrollState()
+}
+
+function pinClasses(column: TableColumn<Row>, body: boolean): unknown {
+  if (!column.pin) return undefined
+  const base = column.pin === 'start' ? 'st-pin-start' : 'st-pin-end'
+  const shadow = column.pin === 'start' ? scrolledStart.value : scrolledEnd.value
+  return [
+    base,
+    body ? `${base}--body` : '',
+    shadow ? `${base}--shadow` : '',
+  ]
+}
+
+let scrollObserver: ResizeObserver | null = null
+onMounted(() => {
+  updateScrollState()
+  const el = scrollEl.value
+  if (typeof ResizeObserver !== 'undefined' && el) {
+    scrollObserver = new ResizeObserver(updateScrollState)
+    scrollObserver.observe(el)
+  }
+})
+onUnmounted(() => {
+  scrollObserver?.disconnect()
+  scrollObserver = null
+})
+watch(() => props.rows.length, () => nextTick(updateScrollState))
+
 function rowClassFor(row: Row): string {
   if (typeof props.rowClass === 'function') return props.rowClass(row)
   return typeof props.rowClass === 'string' ? props.rowClass : ''
@@ -103,7 +148,7 @@ function toggleSort(column: TableColumn<Row>): void {
 
 <template>
   <div ref="rootEl" v-bind="scopeAttrs" :class="rootClass" role="region" :aria-label="label">
-    <div ref="scrollEl" v-bind="scopeAttrs" :class="scrollClass">
+    <div ref="scrollEl" v-bind="scopeAttrs" :class="scrollClass" @scroll="onScroll">
       <table v-bind="scopeAttrs" :class="tableClass">
         <thead v-bind="scopeAttrs" :class="{ 'tbl-head--sticky': sticky }">
           <tr v-bind="scopeAttrs">
@@ -112,15 +157,17 @@ function toggleSort(column: TableColumn<Row>): void {
               v-for="column in columns"
               :key="column.key"
               scope="col"
-              :class="column.thClass"
+              :class="[column.thClass, pinClasses(column, false)]"
               :style="column.width ? { width: column.width } : undefined"
               :aria-sort="ariaSortFor(column)"
             >
               <slot v-if="slots[`head-${column.key}`]" :name="`head-${column.key}`" :column="column" />
-              <button v-else-if="column.sortable" type="button" class="tbl-sort" @click="toggleSort(column)">
-                {{ column.label }}
-              </button>
-              <template v-else>{{ column.label }}</template>
+              <slot v-else name="head" :column="column">
+                <button v-if="column.sortable" type="button" class="tbl-sort" @click="toggleSort(column)">
+                  {{ column.label }}
+                </button>
+                <template v-else>{{ column.label }}</template>
+              </slot>
             </th>
           </tr>
         </thead>
@@ -128,7 +175,7 @@ function toggleSort(column: TableColumn<Row>): void {
         <tbody v-if="loading" v-bind="scopeAttrs">
           <slot name="skeleton">
             <tr v-for="index in skeletonRows" :key="`sk-${index}`" v-bind="scopeAttrs" :class="rowClass" aria-hidden="true">
-              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="column.tdClass">
+              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="[column.tdClass, pinClasses(column, true)]">
                 <span class="st-skeleton tbl-skeleton" v-bind="scopeAttrs"></span>
               </td>
             </tr>
@@ -150,7 +197,7 @@ function toggleSort(column: TableColumn<Row>): void {
               @click="emit('row-click', row)"
               @contextmenu.prevent.stop="emit('row-contextmenu', $event, row)"
             >
-              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="column.tdClass">
+              <td v-for="column in columns" :key="column.key" v-bind="scopeAttrs" :class="[column.tdClass, pinClasses(column, true)]">
                 <slot :name="`cell-${column.key}`" :row="row" :column="column"
                   :value="column.format?.(row) ?? ''">
                   <slot name="cell" :row="row" :column="column" :value="column.format?.(row) ?? ''">

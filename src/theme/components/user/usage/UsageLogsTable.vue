@@ -106,58 +106,48 @@
       </article>
     </div>
 
-    <div ref="scrollEl" class="ulog__scroll">
-      <table class="ulog__table">
-        <thead>
-          <tr>
-            <th
-              v-for="col in columns"
-              :key="col.key"
-              scope="col"
-              :class="['ulog__th ulog__th--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow, 'st-pin-end': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
-              :aria-sort="col.key === 'created_at' ? timeSort?.ariaSort : undefined"
-            >
-              <button
-                v-if="col.key === 'created_at' && timeSort"
-                type="button"
-                class="ulog__sort"
-                :title="timeSort.nextLabel"
-                @click="emit('toggleTimeSort')"
-              >
-                {{ col.label }}
-                <SortIndicator :direction="timeSort.direction" />
-              </button>
-              <template v-else>{{ col.label }}</template>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="log in logs" :key="log.id" class="ulog__row" @contextmenu.prevent.stop="emit('rowContextMenu', $event, log)">
-            <td
-              v-for="col in columns"
-              :key="col.key"
-              :class="['ulog__td ulog__td--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--body': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow, 'st-pin-end': col.key === 'cost', 'st-pin-end--body': col.key === 'cost', 'st-pin-end--shadow': col.key === 'cost' && showPinShadow }]"
-            >
-              <template v-if="col.key === 'created_at'">
+    <TableShell
+      :label="c('usage.logs.title')"
+      scroll-class="ulog__scroll"
+      table-class="ulog__table"
+      :columns="tableColumns"
+      :rows="logs"
+      :row-key="(log) => log.id"
+      row-class="ulog__row"
+      sort-key="created_at"
+      :sort-order="timeSortOrder ?? 'desc'"
+      @row-contextmenu="(event, log) => emit('rowContextMenu', event, log)"
+    >
+      <template #head-created_at="{ column }">
+        <button v-if="timeSort" type="button" class="ulog__sort" :title="timeSort.nextLabel"
+          @click="emit('toggleTimeSort')">
+          {{ column.label }}
+          <SortIndicator :direction="timeSort.direction" />
+        </button>
+        <template v-else>{{ column.label }}</template>
+      </template>
+
+      <template #cell="{ row: log, column }">
+<template v-if="column.key === 'created_at'">
                 <span class="ulog__time">
                   <b class="st-num">{{ fmtDate(log.created_at) }}</b>
                   <span class="st-num">{{ fmtClock(log.created_at) }}</span>
                 </span>
               </template>
 
-              <template v-else-if="col.key === 'api_key'">
+              <template v-else-if="column.key === 'api_key'">
                 <span v-if="log.api_key?.name" class="ulog__key" :title="log.api_key.name">{{ log.api_key.name }}</span>
                 <span v-else class="ulog__muted">—</span>
               </template>
 
-              <template v-else-if="col.key === 'model'">
+              <template v-else-if="column.key === 'model'">
                 <span class="ulog__model-wrap">
                   <i class="ulog__model-dot" aria-hidden="true"></i>
                   <span class="ulog__model" :title="log.model || ''">{{ log.model || '—' }}</span>
                 </span>
               </template>
 
-              <template v-else-if="col.key === 'reasoning_effort'">
+              <template v-else-if="column.key === 'reasoning_effort'">
                 <span
                   v-if="log.reasoning_effort"
                   class="ulog__effort"
@@ -170,7 +160,7 @@
                 <span v-else class="ulog__muted">—</span>
               </template>
 
-              <template v-else-if="col.key === 'ip_address'">
+              <template v-else-if="column.key === 'ip_address'">
                 <template v-if="log.ip_address">
                   <span class="ulog__mono">{{ log.ip_address }}</span>
                   <IpGeoCell :ip="log.ip_address" />
@@ -178,12 +168,12 @@
                 <span v-else class="ulog__muted">—</span>
               </template>
 
-              <template v-else-if="col.key === 'group'">
+              <template v-else-if="column.key === 'group'">
                 <span v-if="log.group?.name" class="ulog__group" :title="log.group.name">{{ log.group.name }}</span>
                 <span v-else class="ulog__muted">—</span>
               </template>
 
-              <template v-else-if="col.key === 'stream'">
+              <template v-else-if="column.key === 'stream'">
                 <span class="ulog__badge" :class="log.stream ? 'ulog__badge--stream' : 'ulog__badge--sync'">
                   <svg v-if="log.stream" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                     <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
@@ -195,18 +185,18 @@
                 </span>
               </template>
 
-              <template v-else-if="col.key === 'billing_mode'">
+              <template v-else-if="column.key === 'billing_mode'">
                 <span class="ulog__badge ulog__badge--billing">{{ billingText(log) }}</span>
               </template>
 
-              <template v-else-if="col.key === 'tokens'">
+              <template v-else-if="column.key === 'tokens'">
                 <div class="ulog__cell-with-info ulog__cell-with-info--tokens">
                   <UsageLogMetrics :log="log" kind="tokens" />
                   <UsageTokenPopover :log="log" />
                 </div>
               </template>
 
-              <template v-else-if="col.key === 'cost'">
+              <template v-else-if="column.key === 'cost'">
                 <div class="ulog__cell-with-info ulog__cell-with-info--cost">
                   <span
                     v-if="log.long_context_billing_applied"
@@ -218,22 +208,20 @@
                 </div>
               </template>
 
-              <template v-else-if="col.key === 'latency'">
+              <template v-else-if="column.key === 'latency'">
                 <UsageLogMetrics :log="log" kind="latency" />
               </template>
 
-              <template v-else-if="col.key === 'endpoint'">
+              <template v-else-if="column.key === 'endpoint'">
                 <span class="ulog__mono" :title="log.inbound_endpoint || ''">{{ log.inbound_endpoint || '—' }}</span>
               </template>
 
-              <template v-else-if="col.key === 'user_agent'">
+              <template v-else-if="column.key === 'user_agent'">
                 <span class="ulog__ua" :title="log.user_agent || ''">{{ log.user_agent || '—' }}</span>
               </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            
+      </template>
+    </TableShell>
 
     <div v-if="$slots.footer" class="ulog__footer" :class="{ 'ulog__footer--attached': logs.length > 0 }">
       <slot name="footer" />
@@ -242,7 +230,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UsageLog } from '@/types'
 import { useBillingCopy } from '@/composables/copy/billing'
@@ -253,6 +241,7 @@ import SortIndicator from '@/theme/components/icons/SortIndicator.vue'
 import UsageLogMetrics from './UsageLogMetrics.vue'
 import UsageTokenPopover from './UsageTokenPopover.vue'
 import UsageCostPopover from './UsageCostPopover.vue'
+import TableShell from '@/theme/components/common/TableShell.vue'
 import { fmtClock, fmtDate, tableColLabel, tableIsShown } from './usageTableFormat'
 import { useIpGeoBatch } from './useIpGeoBatch'
 
@@ -262,50 +251,6 @@ import { useIpGeoBatch } from './useIpGeoBatch'
  *   只有「滚动条还没到最右端」时才显示阴影 —— 滚到最右就说明没有内容被遮了。
  * 容器不需要滚动（内容没超出）时，也自然不显示。
  */
-const scrollEl = ref<HTMLElement | null>(null)
-const showPinShadow = ref(false)
-const showStartPinShadow = ref(false)
-let pinResizeObserver: ResizeObserver | null = null
-
-function updatePinShadow() {
-  const el = scrollEl.value
-  if (!el) {
-    showPinShadow.value = false
-    showStartPinShadow.value = false
-    return
-  }
-  showStartPinShadow.value = el.scrollLeft > 0
-  // 允许 1px 误差：缩放比例下 scrollLeft + clientWidth 常与 scrollWidth 差零点几像素
-  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
-  showPinShadow.value = !atEnd
-}
-
-onMounted(() => {
-  updatePinShadow()
-  scrollEl.value?.addEventListener('scroll', updatePinShadow, { passive: true })
-  /**
-   * 容器宽度变了也要重算。
-   *
-   * 侧栏收起/展开会改变内容区宽度，但**既不触发 window.resize 也不触发 scroll**：
-   * 只监听这两个事件时，表格从「溢出」变成「放得下」之后阴影会一直留着
-   * （实测 clientWidth 1526 = scrollWidth 1526，阴影却还在）。
-   * 监听容器自身就把侧栏收放、窗口缩放、内容增减一并覆盖了。
-   */
-  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
-    pinResizeObserver = new ResizeObserver(updatePinShadow)
-    pinResizeObserver.observe(scrollEl.value)
-  } else {
-    // 降级：不支持 ResizeObserver 时退回 window resize
-    window.addEventListener('resize', updatePinShadow, { passive: true })
-  }
-})
-
-onBeforeUnmount(() => {
-  scrollEl.value?.removeEventListener('scroll', updatePinShadow)
-  window.removeEventListener('resize', updatePinShadow)
-  pinResizeObserver?.disconnect()
-  pinResizeObserver = null
-})
 
 interface Column { key: string; label: string }
 
@@ -329,6 +274,16 @@ defineSlots<{
 
 const { t } = useI18n()
 const { c } = useBillingCopy()
+
+/** 列配置：类名、吸列与可排序全部在这里声明，单元格内容走 #cell 兜底插槽 */
+const tableColumns = computed(() => props.columns.map((col) => ({
+  key: col.key,
+  label: col.label,
+  sortable: col.key === 'created_at',
+  pin: col.key === 'created_at' ? 'start' as const : col.key === 'cost' ? 'end' as const : undefined,
+  thClass: ['ulog__th', `ulog__th--${col.key}`],
+  tdClass: ['ulog__td', `ulog__td--${col.key}`],
+})))
 
 const timeSort = computed(() => {
   if (!props.timeSortOrder) return undefined

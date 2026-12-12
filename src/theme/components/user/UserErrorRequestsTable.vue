@@ -101,76 +101,66 @@
       </article>
     </div>
 
-    <div ref="scrollEl" class="ulog__scroll">
-      <table class="ulog__table">
-        <thead>
-          <tr>
-            <th
-              v-for="col in columns"
-              :key="col.key"
-              scope="col"
-              :class="['ulog__th', 'ulog__th--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
-              :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
-            >
-              <button
-                v-if="col.sortable"
-                type="button"
-                class="ulog__sort"
-                :title="sortTitle(col.key)"
-                @click="onSort(col.key)"
-              >
-                {{ col.label }}
-                <SortIndicator :direction="sortDirection(col.key)" />
-              </button>
-              <template v-else>{{ col.label }}</template>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-if="showSkeleton">
-            <tr v-for="i in 5" :key="'sk-' + i" class="ulog__row st-skeleton-delay">
-              <td v-for="col in columns" :key="col.key" class="ulog__td" :class="'ulog__td--' + col.key">
-                <span class="st-skeleton ulog__sk"></span>
-              </td>
-            </tr>
-          </template>
-          <template v-else-if="rows.length === 0">
-            <tr>
-              <td :colspan="columns.length" class="ulog__td ulog__td--empty">
-                <EmptyState :message="t('usage.errors.empty')" />
-              </td>
-            </tr>
-          </template>
-          <template v-else>
-            <tr
-              v-for="row in rows"
-              :key="row.id"
-              class="ulog__row"
-            >
-              <td
-                v-for="col in columns"
-                :key="col.key"
-                class="ulog__td"
-                :class="['ulog__td--' + col.key, { 'st-pin-start': col.key === 'created_at', 'st-pin-start--body': col.key === 'created_at', 'st-pin-start--shadow': col.key === 'created_at' && showStartPinShadow }]"
-              >
-                <template v-if="col.key === 'key_name'">
+    <TableShell
+      :label="t('usage.tabs.errors')"
+      scroll-class="ulog__scroll"
+      table-class="ulog__table"
+      :columns="tableColumns"
+      :rows="rows"
+      :row-key="rowKeyOf"
+      row-class="ulog__row"
+      :loading="showSkeleton"
+      :skeleton-rows="5"
+      :empty="rows.length === 0"
+      :sort-key="sortBy"
+      :sort-order="sortOrder"
+      @sort-change="onSortChange"
+    >
+      <template #head="{ column }">
+        <button
+          v-if="column.sortable"
+          type="button"
+          class="ulog__sort"
+          :title="sortTitle(column.key)"
+          @click="onSort(column.key)"
+        >
+          {{ column.label }}
+          <SortIndicator :direction="sortDirection(column.key)" />
+        </button>
+        <template v-else>{{ column.label }}</template>
+      </template>
+
+      <template #skeleton>
+        <tr v-for="i in 5" :key="'sk-' + i" class="ulog__row st-skeleton-delay">
+                      <td v-for="col in columns" :key="col.key" class="ulog__td" :class="'ulog__td--' + col.key">
+                        <span class="st-skeleton ulog__sk"></span>
+                      </td>
+                    </tr>
+      </template>
+
+      <template #empty>
+        <EmptyState :message="t('usage.errors.empty')" />
+      </template>
+
+      <template #cell="{ row: row, column }">
+        <template v-if="column.key === 'key_name'">
                   <span v-if="row.key_name" class="ulog__key" :title="row.key_name">{{ row.key_name }}</span>
                   <span v-else class="ulog__muted">—</span>
                   <span v-if="row.key_deleted" class="ulog__badge ulog__badge--danger ulog__badge--inline">{{ t('usage.errors.keyDeleted') }}</span>
                 </template>
 
-                <template v-else-if="col.key === 'model'">
+                <template v-else-if="column.key === 'model'">
                   <span class="ulog__model-wrap">
                     <i class="ulog__model-dot" aria-hidden="true"></i>
                     <span class="ulog__model" :title="row.model || ''">{{ row.model || '—' }}</span>
                   </span>
                 </template>
 
-                <template v-else-if="col.key === 'endpoint'">
+                <template v-else-if="column.key === 'endpoint'">
                   <span class="ulog__mono" :title="row.inbound_endpoint || ''">{{ row.inbound_endpoint || '—' }}</span>
                 </template>
 
-                <template v-else-if="col.key === 'client_ip'">
+                <template v-else-if="column.key === 'client_ip'">
                   <div @click.stop>
                     <template v-if="row.client_ip">
                       <span class="ulog__mono">{{ row.client_ip }}</span>
@@ -180,12 +170,12 @@
                   </div>
                 </template>
 
-                <template v-else-if="col.key === 'group'">
+                <template v-else-if="column.key === 'group'">
                   <span v-if="row.group_name" class="ulog__group" :title="row.group_name">{{ row.group_name }}</span>
                   <span v-else class="ulog__muted">—</span>
                 </template>
 
-                <template v-else-if="col.key === 'type'">
+                <template v-else-if="column.key === 'type'">
                   <span v-if="requestTypeLabel(row)" class="ulog__badge" :class="requestTypeClass(row)">
                     <svg v-if="isStreamRequestType(row)" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                       <path d="M1.5 8c1.6-3 3.2-3 4.8 0s3.2 3 4.8 0 2.4-2.2 3.4-1.2" stroke-linecap="round" />
@@ -198,7 +188,7 @@
                   <span v-else class="ulog__muted">—</span>
                 </template>
 
-                <template v-else-if="col.key === 'platform'">
+                <template v-else-if="column.key === 'platform'">
                   <span v-if="row.platform" class="ulog__platform" :title="row.platform">
                     <ProviderIcon :provider="row.platform" :size="14" />
                     <span>{{ platformLabel(row.platform) }}</span>
@@ -206,39 +196,36 @@
                   <span v-else class="ulog__muted">—</span>
                 </template>
 
-                <template v-else-if="col.key === 'category'">
+                <template v-else-if="column.key === 'category'">
                   <span class="ulog__text">{{ categoryLabel(row.category) }}</span>
                 </template>
 
-                <template v-else-if="col.key === 'status'">
+                <template v-else-if="column.key === 'status'">
                   <span class="ulog__status" :class="statusTone(row.status_code)">
                     <i class="ulog__status-dot" aria-hidden="true"></i>
                     <span class="st-num">{{ row.status_code || '—' }}</span>
                   </span>
                 </template>
 
-                <template v-else-if="col.key === 'message'">
+                <template v-else-if="column.key === 'message'">
                   <span class="ulog__message">
                     <button type="button" class="ulog__message-link" :title="row.message || ''" @click="openDetail(row.id)">{{ row.message || '—' }}</button>
                   </span>
                 </template>
 
-                <template v-else-if="col.key === 'created_at'">
+                <template v-else-if="column.key === 'created_at'">
                   <span class="ulog__time">
                     <b class="st-num">{{ fmtDate(row.created_at) }}</b>
                     <span class="st-num">{{ fmtClock(row.created_at) }}</span>
                   </span>
                 </template>
 
-                <template v-else-if="col.key === 'user_agent'">
+                <template v-else-if="column.key === 'user_agent'">
                   <span class="ulog__ua" :title="row.user_agent || ''">{{ row.user_agent || '—' }}</span>
                 </template>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
+              
+      </template>
+    </TableShell>
 
     <div v-if="total > 0" class="ulog__footer">
       <div class="logs__pager">
@@ -258,7 +245,7 @@
 
 <script setup lang="ts">
 import { useSkeleton } from '@/composables/useSkeleton'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/theme/components/common/EmptyState.vue'
 import ProviderIcon from '@/theme/components/icons/ProviderIcon.vue'
@@ -322,6 +309,22 @@ const columns = computed<Column[]>(() =>
     : allColumns.value
 )
 
+/** 列配置：类名、吸列、可排序由配置声明；表头/单元格内容走通用插槽 */
+const rowKeyOf = (row: any) => row.id
+
+function onSortChange(payload: { key: string; order: 'asc' | 'desc' }): void {
+  onSort(payload.key)
+}
+
+const tableColumns = computed(() => columns.value.map((col) => ({
+  key: col.key,
+  label: col.label,
+  sortable: col.sortable,
+  pin: col.key === 'created_at' ? 'start' as const : undefined,
+  thClass: ['ulog__th', `ulog__th--${col.key}`],
+  tdClass: ['ulog__td', `ulog__td--${col.key}`],
+})))
+
 const timeSort = computed(() => {
   const ascending = props.sortBy === 'created_at' && props.sortOrder === 'asc'
   return {
@@ -339,10 +342,6 @@ function sortDirection(key: string): 'asc' | 'desc' | 'none' {
   return props.sortBy === sortKeyOf(key) ? props.sortOrder : 'none'
 }
 
-function ariaSort(key: string): 'ascending' | 'descending' | undefined {
-  if (props.sortBy !== sortKeyOf(key)) return undefined
-  return props.sortOrder === 'asc' ? 'ascending' : 'descending'
-}
 
 function sortTitle(key: string): string | undefined {
   if (props.sortBy !== sortKeyOf(key)) return undefined
@@ -397,36 +396,6 @@ const { pendingGeoCount, geoLoading, runGeoBatch } = useIpGeoBatch(
   () => emit('ipGeoBatchFailed'),
 )
 
-const scrollEl = ref<HTMLElement | null>(null)
-const showStartPinShadow = ref(false)
-let pinResizeObserver: ResizeObserver | null = null
-
-function updateStartPinShadow() {
-  const el = scrollEl.value
-  if (!el) {
-    showStartPinShadow.value = false
-    return
-  }
-  showStartPinShadow.value = el.scrollLeft > 0
-}
-
-onMounted(() => {
-  updateStartPinShadow()
-  scrollEl.value?.addEventListener('scroll', updateStartPinShadow, { passive: true })
-  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
-    pinResizeObserver = new ResizeObserver(updateStartPinShadow)
-    pinResizeObserver.observe(scrollEl.value)
-  } else {
-    window.addEventListener('resize', updateStartPinShadow, { passive: true })
-  }
-})
-
-onBeforeUnmount(() => {
-  scrollEl.value?.removeEventListener('scroll', updateStartPinShadow)
-  window.removeEventListener('resize', updateStartPinShadow)
-  pinResizeObserver?.disconnect()
-  pinResizeObserver = null
-})
 
 
 const showDetail = ref(false)
