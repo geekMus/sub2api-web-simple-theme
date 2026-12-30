@@ -26,9 +26,9 @@
 | `i18n/locales/zh/admin/audit.ts` | 移除未被源码引用的文案 key | 精简语言包 |
 | `i18n/locales/en/admin/accounts.ts` | `admin.accounts.cacheTTLOverride.hint` 术语统一为 cache write | 缓存 Token 文案统一为 Cache Write |
 | `i18n/locales/en/admin/channels.ts` | 渠道定价短标签统一为 Cache Write / Cache Read | 移除 Cache W / Cache R 等同一概念的不同写法 |
-| `i18n/locales/en/admin/overview.ts` | Claude Max 模拟说明中的 `1h cache creation` 改为 `1h cache write` | 缓存 Token 文案统一为 Cache Write |
+| `i18n/locales/en/admin/overview.ts` | Claude Max 模拟说明中的 `1h cache creation` 改为 `1h cache write`；补 `geminiGroundingPricing` 定价文案 | 缓存 Token 文案统一为 Cache Write；上游 v0.2.33 分组页新增 Gemini 搜索定价 |
 | `i18n/locales/en/admin/resources.ts` | 使用记录缓存文案统一为 Cache Write Cost / Cache Write Tokens | 缓存 Token 文案统一为 Cache Write |
-| `i18n/locales/en/admin/settings.ts` | 补全 CC Switch 导入开关文案；缓存指标文案统一为 cache hit rate | 与用户端快捷导入名称一致；同一缓存指标使用同一表述 |
+| `i18n/locales/en/admin/settings.ts` | 补全 CC Switch 导入开关文案；缓存指标文案统一为 cache hit rate；补前端地址白名单 4 个 key | 与用户端快捷导入名称一致；同一缓存指标使用同一表述；上游 v0.2.33 设置页新增白名单输入 |
 | `i18n/locales/en/channelMonitorV2.ts` | 新增 V2 渠道卡片、列表、详情和图表快捷键文案；缓存指标统一为 Cache hit rate / Cache read share；更新时间统一为 `Updated {time}` | 用户端渠道状态需要英文；同一概念使用同一表述 |
 | `i18n/locales/en/common.ts` | `auth.errors` 覆盖登录、注册、重置密码、会话、token、验证码错误 | 避免后端英文错误直接透出 |
 | `i18n/locales/en/dashboard.ts` | 新增密钥、兑换、订阅、活动、快捷导入等用户端 key；缓存 Token 与命中率统一为 Cache Write / Cache Hit Rate；价格、首 Token 与计费模式术语统一为 Base price / Your price / Official reference / First Token / Per request / Per image；模型广场分组高峰提示精简 | 用户端页面文案；同一概念使用同一表述 |
@@ -36,10 +36,10 @@
 | `i18n/locales/en/misc.ts` | 新增 `announcements.detail` | 公告详情按钮 |
 | `i18n/locales/zh/admin/accounts.ts` | `cacheTTLOverride.hint` 术语统一为「缓存写入」 | 缓存 Token 文案统一为「缓存写入」 |
 | `i18n/locales/zh/admin/channels.ts` | 渠道定价短标签与倍率文案统一为「缓存写入 / 缓存读取」；推理强度相关文案统一为「推理强度」 | 同一概念使用同一表述 |
-| `i18n/locales/zh/admin/overview.ts` | Claude Max 模拟说明中的「1h 缓存创建」改为「1h 缓存写入」 | 缓存 Token 文案统一为「缓存写入」 |
+| `i18n/locales/zh/admin/overview.ts` | Claude Max 模拟说明中的「1h 缓存创建」改为「1h 缓存写入」；补 `geminiGroundingPricing` 定价文案 | 缓存 Token 文案统一为「缓存写入」；上游 v0.2.33 分组页新增 Gemini 搜索定价 |
 | `i18n/locales/zh/admin/ops.ts` | `avgTokensPerSec` 统一为「平均 Token/秒」；`outputTps` 提示中的「首字」改为「首 Token」 | 术语统一为 Token / 首 Token |
 | `i18n/locales/zh/admin/resources.ts` | 使用记录缓存文案统一为「缓存写入费用 / 缓存写入 Token」 | 缓存 Token 文案统一为「缓存写入」 |
-| `i18n/locales/zh/admin/settings.ts` | 补全 CC Switch 导入开关文案；缓存指标文案统一为「缓存命中率」 | 与用户端快捷导入名称一致；同一缓存指标使用同一表述 |
+| `i18n/locales/zh/admin/settings.ts` | 补全 CC Switch 导入开关文案；缓存指标文案统一为「缓存命中率」；补前端地址白名单 4 个 key | 与用户端快捷导入名称一致；同一缓存指标使用同一表述；上游 v0.2.33 设置页新增白名单输入 |
 | `i18n/locales/zh/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案；参考图提示中的 Token 大小写统一 | 批量任务行选择框需要可访问名称；术语一致 |
 | `i18n/locales/en/batchImage.ts` | 补 `list.selectJob` 复选框无障碍文案 | 批量任务行选择框需要可访问名称 |
 | `i18n/locales/zh/channelMonitorV2.ts` | 新增 V2 渠道卡片、列表、详情和图表快捷键文案；缓存指标统一为「缓存命中率 / 缓存读取占比」；更新时间统一为「更新于 {time}」 | 用户端渠道状态需要中文；同一概念使用同一表述 |
