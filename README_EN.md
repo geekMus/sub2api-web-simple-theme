@@ -7,7 +7,7 @@
 [![Live Demo](https://img.shields.io/badge/live%20demo-online-2ea44f?style=flat-square)](https://geekmus.github.io/sub2api-web-simple-theme/)
 [![License](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue?style=flat-square)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/geekMus/sub2api-web-simple-theme?style=flat-square&label=release)](https://github.com/geekMus/sub2api-web-simple-theme/releases)
-[![Upstream](https://img.shields.io/badge/upstream-sub2api%20v0.2.32-6b7280?style=flat-square)](https://github.com/Wei-Shaw/sub2api)
+[![Upstream](https://img.shields.io/badge/upstream-sub2api%20v0.2.33-6b7280?style=flat-square)](https://github.com/Wei-Shaw/sub2api)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org)
 
